@@ -19,7 +19,7 @@ test('paused puzzle stops redundant 3D draws, redraws on resize, and resumes on 
   });
   const draws = () => page.evaluate(() => (window as unknown as { renderProbe: { draws: number } }).renderProbe.draws);
   await page.goto('/'); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
-  await page.locator('[data-open="puzzle"]').click(); await page.locator('[data-action="start"]').click();
+  await page.locator('[data-open="gamelab"]').click(); await page.locator('[data-launch-game="game_01"]').click(); await page.locator('[data-action="start"]').click();
   await page.waitForTimeout(200);
   const paused = await draws(); await page.waitForTimeout(400); expect(await draws()).toBe(paused);
   const viewport = page.viewportSize()!; await page.setViewportSize({ ...viewport, width: viewport.width + 8 });
@@ -44,7 +44,7 @@ test('legacy creator board retains virus guidance and supports keyboard lifeline
     }
   }, { fixture, key: KEY });
   await page.goto('/'); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
-  await page.locator('[data-open="puzzle"]').click(); await expect(page.locator('.hazard-info')).toContainText('virus');
+  await page.locator('[data-open="gamelab"]').click(); await page.locator('[data-launch-game="game_01"]').click(); await expect(page.locator('.hazard-info')).toContainText('virus');
   await page.locator('[data-booster="gpu"]').focus(); await page.keyboard.press('Enter');
   await expect(page.locator('[data-cell="24"]')).toBeFocused(); await page.keyboard.press('Escape');
   await expect(page.locator('.lifeline-selected-banner')).toHaveCount(0);

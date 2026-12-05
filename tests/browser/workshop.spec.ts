@@ -15,7 +15,10 @@ async function ready(page: Page) {
   await page.locator('button[data-view="lounge"]').click();
   await expect(page.locator('body')).toHaveAttribute('data-camera-moving', 'false');
 }
-async function openPuzzle(page: Page) { await page.getByRole('button', { name: /Puzzle Lab/ }).click(); }
+async function openPuzzle(page: Page) {
+  await page.getByRole('button', { name: /Game Lab/ }).click();
+  await page.locator('[data-launch-game="game_01"]').click();
+}
 async function start(page: Page) { await openPuzzle(page); await page.getByRole('button', { name: /Start Puzzle 1/ }).click(); }
 async function close(page: Page) { await page.getByRole('button', { name: 'Close workshop' }).click(); }
 
@@ -196,7 +199,7 @@ test('responsive layout and keyboard focus stay inside the dialog', async ({ pag
   expect(await page.locator('.workshop-dialog').evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await page.screenshot({ path: info.outputPath('responsive-puzzle.png') });
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Puzzle Lab/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /Game Lab/ })).toBeFocused();
 });
 
 test('swipe plays a real move and lifelines do not consume moves', async ({ page, context }, info) => {

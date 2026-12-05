@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WorkshopSystem, newWorkshopState, rewardChangeCost } from '../../src/systems/WorkshopSystem.ts';
 import { getLevel, PIECES } from '../../src/puzzle/catalog.ts';
+import { getRegisteredGame, getRegisteredGames } from '../../src/gamelab/registry.ts';
 import type { WorkshopState } from '../../src/systems/WorkshopSystem.ts';
 
 const setup = (state = newWorkshopState()) => {
@@ -178,4 +179,70 @@ test('2,000 mixed equipment operations preserve every copy and one part per slot
     for (const station of ['pc_a', 'pc_b']) assert.ok(updated.parts.filter((part) => part.stationId === station).length <= 1);
     if (step % 25 === 0) system = setup(updated);
   }
+});
+
+test('Game Lab registry exposes all 4 mini-games as available', () => {
+  const games = getRegisteredGames();
+  assert.deepEqual(games.map((g) => g.id), ['game_01', 'game_02', 'game_03', 'game_04']);
+  assert.ok(games.every((g) => g.available));
+  assert.equal(games[0].gameType, 'puzzle');
+  assert.equal(games[1].gameType, 'snake_escape');
+  assert.equal(games[2].gameType, 'city_rush');
+  assert.equal(games[3].gameType, 'cooking_rush');
+  assert.equal(getRegisteredGame('game_01')?.number, 1);
+  assert.equal(getRegisteredGame('game_04')?.number, 4);
+  assert.equal(getRegisteredGame('missing'), undefined);
+});
+
+test('WorkshopSystem records shared mini-game progress and rewards into existing inventory', () => {
+  const system = setup(newWorkshopState());
+  const awarded = system.recordMiniGameResult('game_02', {
+    completedLevel: 1,
+    score: 450,
+    rewardPartId: 'ram_t1',
+    diamonds: 5,
+    sessionWon: true,
+  });
+  assert.ok(awarded);
+  assert.equal(system.state.parts.length, 1);
+  assert.equal(system.state.parts[0].partId, 'ram_t1');
+  assert.equal(system.state.diamonds, 105);
+  assert.deepEqual(system.state.miniGames?.game_02, {
+    currentLevel: 2,
+    completedLevels: [1],
+    bestScore: 450,
+    bestDistance: 0,
+    sessionsCompleted: 1,
+  });
+  const restored = setup(system.state);
+  assert.deepEqual(restored.state.miniGames?.game_02, system.state.miniGames?.game_02);
+});
+
+
+test('Shared Game Lives system deducts once per failure, recovers every 30m, and blocks at zero', () => {
+  const baseTime = Date.now();
+  const interval = 30 * 60 * 1000;
+  const system = setup(newWorkshopState());
+  assert.equal(system.getLives(baseTime).current, 5);
+  assert.equal(system.canPlayMiniGame(baseTime), true);
+
+  // Deduplicate same attempt key
+  assert.equal(system.consumeLife('game_02', 'collisions', 'attempt-1', baseTime), true);
+  assert.equal(system.consumeLife('game_02', 'collisions', 'attempt-1', baseTime + 1000), false);
+  assert.equal(system.getLives(baseTime + 1000).current, 4);
+
+  // Drain remaining 4 lives
+  for (let i = 2; i <= 5; i++) {
+    assert.equal(system.consumeLife('game_02', 'moves', `attempt-${i}`, baseTime + i * 1000), true);
+  }
+  assert.equal(system.getLives(baseTime + 6000).current, 0);
+  assert.equal(system.canPlayMiniGame(baseTime + 6000), false);
+  assert.throws(() => system.start(1), /Out of lives/);
+
+  // Recover 1 life after 30 minutes, all 5 after 150 minutes
+  assert.equal(system.getLives(baseTime + interval).current, 1);
+  assert.equal(system.getLives(baseTime + 3 * interval).current, 3);
+  const full = system.refreshLives(baseTime + 6 * interval);
+  assert.equal(full.current, 5);
+  assert.equal(full.nextRecoveryAt, null);
 });

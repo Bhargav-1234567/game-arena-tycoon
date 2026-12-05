@@ -300,7 +300,7 @@ export class StatsModal {
       if (this.onSave?.()) {
         SoundManager.getInstance().playUpgrade();
         if (toast) {
-          toast.textContent = '✅ Lounge, parts, diamonds and puzzle progress saved!';
+          toast.textContent = '✅ Lounge, parts, diamonds and Game Lab progress saved!';
           toast.className = 'save-toast success';
           toast.hidden = false;
         }

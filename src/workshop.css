@@ -1514,3 +1514,1523 @@
   color: #e2e8f0 !important;
   font-weight: 700;
 }
+
+
+/* =========================================================
+   GAMING ARCADE UI/UX — GAME LAB & SHARED MINI-GAME SYSTEM
+   ========================================================= */
+.arcade-hub-shell,
+.arcade-puzzle-shell,
+.arcade-inv-shell {
+  background: radial-gradient(circle at top right, #12223d 0%, #09111f 52%, #060a13 100%);
+  border-color: #253d63;
+  box-shadow: 0 30px 110px #000000d9, inset 0 1px 0 #ffffff14;
+}
+
+.gamelab-dialog {
+  width: min(100%, 1120px);
+}
+
+.arcade-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #22d3ee24;
+}
+
+.arcade-header h2 {
+  background: linear-gradient(90deg, #f8fafc, #7dd3fc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arcade-nav-btn {
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12px;
+  background: #111e35;
+  border-color: #2a4570;
+}
+
+.arcade-nav-btn:hover:not(:disabled) {
+  background: #1a2d4f;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.arcade-inv-count {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #22d3ee26;
+  color: #67e8f9;
+  font-size: 11px;
+}
+
+.arcade-diamond-pill {
+  background: linear-gradient(135deg, #0f2544, #0b1930);
+  border-color: #38bdf866;
+  border-radius: 999px;
+  padding: 7px 13px;
+}
+
+.arcade-close-btn {
+  border-radius: 999px;
+  background: #152238;
+  border-color: #2c4368;
+}
+
+/* Theme tokens per mini-game */
+.theme-puzzle { --game-accent: #22d3ee; --game-accent-2: #34d399; --game-glow: #22d3ee38; }
+.theme-snake_escape { --game-accent: #10b981; --game-accent-2: #2dd4bf; --game-glow: #10b98138; }
+.theme-city_rush { --game-accent: #3b82f6; --game-accent-2: #f97316; --game-glow: #3b82f638; }
+.theme-cooking_rush { --game-accent: #f97316; --game-accent-2: #ef4444; --game-glow: #f9731638; }
+
+/* Featured Hero Spotlight */
+.arcade-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--game-accent) 45%, #1e293b);
+  background: #0a1426;
+  margin: 18px 0 22px;
+  min-height: 210px;
+  display: grid;
+  align-items: end;
+  box-shadow: 0 18px 50px #00000073, 0 0 36px var(--game-glow);
+}
+
+.arcade-hero-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arcade-hero-art .arcade-art,
+.arcade-hero-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcade-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #060b16f2 0%, #070e1cc9 48%, #070e1c4d 100%),
+              linear-gradient(0deg, #060b16f0 0%, transparent 65%);
+}
+
+.arcade-hero-content {
+  position: relative;
+  z-index: 2;
+  padding: 24px;
+  max-width: 660px;
+}
+
+.arcade-hero-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.arcade-featured-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--game-accent), var(--game-accent-2));
+  color: #03151e;
+}
+
+.arcade-hud-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0f1f38cc;
+  border: 1px solid #334e78;
+  color: #cbd5e1;
+}
+
+.arcade-hero-content h3 {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -.4px;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+
+.arcade-hero-content p {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.arcade-hero-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.arcade-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.arcade-hero-meta b {
+  color: #fbbf24;
+  font-weight: 800;
+}
+
+.arcade-play-cta {
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--game-accent), var(--game-accent-2));
+  border: 0;
+  color: #03191e;
+  box-shadow: 0 8px 24px var(--game-glow);
+}
+
+.arcade-play-cta:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  filter: brightness(1.08);
+}
+
+.arcade-play-cta:active:not(:disabled),
+.arcade-tile-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Collection Section */
+.arcade-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.arcade-section-head .workshop-eyebrow {
+  margin-bottom: 2px;
+}
+
+.arcade-section-head h3 {
+  font-size: 20px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.arcade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.arcade-tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0c1629;
+  border: 1px solid #223554;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.arcade-tile-live:hover {
+  transform: translateY(-3px) scale(1.01);
+  border-color: var(--game-accent);
+  box-shadow: 0 14px 34px #00000080, 0 0 24px var(--game-glow);
+}
+
+.arcade-tile-soon {
+  border-color: #1e2d47;
+}
+
+.arcade-tile-media {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  background: #070e1b;
+}
+
+.arcade-tile-media .arcade-art,
+.arcade-tile-media svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform .35s ease;
+}
+
+.arcade-tile-live:hover .arcade-tile-media svg {
+  transform: scale(1.05);
+}
+
+.arcade-tile-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 25%, #0c1629 100%);
+}
+
+.arcade-tile-num {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: #ffffffd9;
+  text-shadow: 0 2px 10px #000;
+}
+
+.arcade-tile-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.arcade-tile-badge.badge-live,
+.arcade-tile-badge.badge-active {
+  background: #0f3d35d9;
+  color: #6ee7b7;
+  border: 1px solid #34d39988;
+}
+
+.arcade-tile-badge.badge-done {
+  background: #422006d9;
+  color: #fde68a;
+  border: 1px solid #fbbf2488;
+}
+
+.arcade-tile-badge.badge-soon {
+  background: #0f172ad9;
+  color: #94a3b8;
+  border: 1px solid #47556988;
+}
+
+.arcade-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  flex: 1;
+}
+
+.arcade-tile-title h4 {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.arcade-tile-title span {
+  display: block;
+  font-size: 12px;
+  color: var(--game-accent);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.arcade-tile-desc {
+  font-size: 12.5px;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.arcade-tile-reward {
+  font-size: 11px;
+  color: #cbd5e1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #091120;
+  border: 1px solid #1e2e4a;
+}
+
+.arcade-progress-wrap {
+  display: grid;
+  gap: 5px;
+}
+
+.arcade-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.arcade-progress-meta b {
+  color: var(--game-accent-2);
+}
+
+.arcade-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #17253e;
+  overflow: hidden;
+}
+
+.arcade-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--game-accent), var(--game-accent-2));
+}
+
+.arcade-tile-footer {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.arcade-tile-btn {
+  width: 100%;
+  border-radius: 10px;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--game-accent), var(--game-accent-2));
+  border: 0;
+  color: #03191e;
+}
+
+.arcade-soon-btn {
+  width: 100%;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #111b2e;
+  border: 1px solid #243656;
+  color: #94a3b8;
+  opacity: 0.78 !important;
+}
+
+/* Shared Arcade HUD & Puzzle Polish */
+.arcade-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-hud-pill {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #0a1426;
+  border: 1px solid #22385c;
+}
+
+.arcade-hud-pill span {
+  display: block;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.arcade-hud-pill strong {
+  font-size: 15px;
+  color: #38bdf8;
+}
+
+.arcade-puzzle-shell .puzzle-board {
+  background: radial-gradient(circle at center, #0a1d2e 0%, #050c17 100%);
+  border-color: #22d3ee4d;
+  box-shadow: 0 0 36px #22d3ee14, inset 0 1px 14px #000c;
+}
+
+@media (max-width: 760px) {
+  .arcade-hero-content {
+    padding: 18px;
+  }
+
+  .arcade-hero-content h3 {
+    font-size: 22px;
+  }
+
+  .arcade-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-tile,
+  .arcade-tile-media svg,
+  .arcade-play-cta,
+  .arcade-nav-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* 4-in-a-row Icon Grid & Info Popover */
+.arcade-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.arcade-icon-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0c1629;
+  border: 1px solid #223554;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.arcade-icon-card.arcade-tile-live:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: var(--game-accent);
+  box-shadow: 0 14px 32px #00000080, 0 0 22px var(--game-glow);
+}
+
+.arcade-icon-box {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #070e1b;
+}
+
+.arcade-icon-box .arcade-art,
+.arcade-icon-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform .3s ease;
+}
+
+.arcade-icon-card.arcade-tile-live:hover .arcade-icon-box svg {
+  transform: scale(1.06);
+}
+
+.arcade-icon-num {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffffd9;
+  text-shadow: 0 2px 8px #000;
+}
+
+.arcade-info-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #ffffff44;
+  background: #070e1ccc;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  padding: 0;
+}
+
+.arcade-info-btn:hover {
+  background: var(--game-accent);
+  color: #03151e;
+  border-color: transparent;
+}
+
+.arcade-soon-pill {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #0f172ad9;
+  color: #94a3b8;
+  border: 1px solid #47556988;
+}
+
+.arcade-icon-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  flex: 1;
+}
+
+.arcade-icon-footer h4 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-align: center;
+}
+
+.arcade-icon-footer button {
+  margin-top: auto;
+}
+
+/* Game Details Info Modal */
+.arcade-info-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #020611b8;
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.arcade-info-modal {
+  width: min(100%, 440px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0c1629;
+  border: 1px solid color-mix(in srgb, var(--game-accent) 50%, #223554);
+  box-shadow: 0 24px 70px #000000b3, 0 0 30px var(--game-glow);
+}
+
+.arcade-info-art {
+  position: relative;
+  height: 150px;
+}
+
+.arcade-info-art .arcade-art,
+.arcade-info-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcade-info-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #ffffff38;
+  background: #070e1cd9;
+  color: #f8fafc;
+  display: grid;
+  place-items: center;
+}
+
+.arcade-info-body {
+  padding: 18px 20px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.arcade-info-body h3 {
+  font-size: 22px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.arcade-info-body p {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.arcade-info-meta {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #08101f;
+  border: 1px solid #1d2f4d;
+  font-size: 12px;
+}
+
+.arcade-info-meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arcade-info-meta span {
+  color: #94a3b8;
+}
+
+.arcade-info-meta strong {
+  color: #e2e8f0;
+  text-align: right;
+}
+
+.arcade-info-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.arcade-info-actions > :first-child {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .arcade-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .arcade-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .arcade-icon-footer {
+    padding: 10px;
+  }
+
+  .arcade-icon-footer h4 {
+    font-size: 14px;
+  }
+}
+
+
+/* Game #2 — Snake Escape */
+.arcade-snake-shell {
+  width: min(100%, 760px);
+}
+
+.snake-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 16px;
+}
+
+.snake-level-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snake-level-meta strong {
+  font-size: 16px;
+  color: #f1f5f9;
+}
+
+.snake-diff-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: .6px;
+}
+
+.diff-easy { background: #0f3d35; color: #6ee7b7; border: 1px solid #34d39988; }
+.diff-medium { background: #173459; color: #7dd3fc; border: 1px solid #38bdf888; }
+.diff-hard { background: #4a2c10; color: #fdba74; border: 1px solid #fb923c88; }
+.diff-expert { background: #4c1330; color: #f9a8d4; border: 1px solid #f472b688; }
+
+.snake-level-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.snake-level-select select {
+  width: auto;
+  min-width: 155px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.snake-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.snake-board-wrap {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 10px;
+  border-radius: 16px;
+  background: radial-gradient(circle at center, #08201e 0%, #050d12 100%);
+  border: 1px solid #2dd4bf4d;
+  box-shadow: 0 0 32px #10b9811a, inset 0 1px 14px #000c;
+  overflow: hidden;
+}
+
+.snake-board {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  touch-action: none;
+}
+
+.snake-svg-layer {
+  position: absolute;
+  inset: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.snake-hit {
+  background: transparent;
+  border: 0;
+  z-index: 3;
+  cursor: pointer;
+}
+
+.snake-svg-group {
+  filter: drop-shadow(0 4px 8px #00000080);
+}
+
+.snake-svg-blocked {
+  animation: snake-shake .28s ease-in-out;
+}
+
+.snake-cell {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.snake-empty {
+  background: #0c1b22;
+  border: 1px solid #163038;
+}
+
+.snake-wall {
+  background: linear-gradient(145deg, #273449, #151e2c);
+  border: 1px solid #3e506b;
+  box-shadow: inset 0 1px 2px #ffffff1f;
+}
+
+.snake-exit {
+  background: radial-gradient(circle, #10b98144 0%, #062c24 75%);
+  border: 2px dashed #34d399;
+  color: #a7f3d0;
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 0 14px #10b9814d;
+}
+
+.snake-seg {
+  border: 1px solid #ffffff33;
+  padding: 0;
+  color: #041d15;
+  font-weight: 900;
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+
+.snake-seg i {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: #ffffff4d;
+}
+
+.snake-head {
+  box-shadow: inset 0 2px 3px #ffffff59;
+}
+
+.snake-arrow {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.snake-color-emerald { background: linear-gradient(145deg, #34d399, #059669); }
+.snake-color-cyan { background: linear-gradient(145deg, #22d3ee, #0284c7); }
+.snake-color-amber { background: linear-gradient(145deg, #fbbf24, #d97706); }
+.snake-color-violet { background: linear-gradient(145deg, #c084fc, #7e22ce); color: #fff; }
+.snake-color-rose { background: linear-gradient(145deg, #fb7185, #be123c); color: #fff; }
+.snake-color-sky { background: linear-gradient(145deg, #60a5fa, #2563eb); color: #fff; }
+
+.snake-selected {
+  outline: 3px solid #fef08a;
+  outline-offset: -1px;
+  transform: scale(0.95);
+  z-index: 2;
+}
+
+.snake-blocked {
+  animation: snake-shake .28s ease-in-out;
+}
+
+@keyframes snake-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.snake-move-bar {
+  margin-top: 6px;
+  width: min(100%, 420px);
+}
+
+.snake-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: #040914d9;
+  backdrop-filter: blur(6px);
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.snake-overlay-card {
+  width: min(100%, 380px);
+  padding: 22px;
+  border-radius: 16px;
+  background: #0d182c;
+  border: 1px solid #2dd4bf66;
+  text-align: center;
+  display: grid;
+  gap: 12px;
+}
+
+.snake-overlay-card h3 {
+  font-size: 22px;
+  color: #f8fafc;
+}
+
+.snake-overlay-card p {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.snake-overlay-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.arcade-reward-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #102b33, #13223b);
+  border: 1px solid #34d39988;
+}
+
+.arcade-reward-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #fbbf2426;
+  color: #fde68a;
+  border: 1px solid #fbbf2466;
+  white-space: nowrap;
+}
+
+.arcade-reward-reveal strong {
+  display: block;
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.arcade-reward-reveal small {
+  font-size: 11px;
+  color: #a7f3d0;
+}
+
+
+/* Shared Game Lives System */
+.lives-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #251122, #150c1d);
+  border: 1px solid #f43f5e66;
+  color: #ffe4e6;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lives-pill.lives-zero {
+  border-color: #ef4444;
+  background: linear-gradient(135deg, #3b1019, #1f0a11);
+}
+
+.lives-hearts {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.life-heart.heart-full {
+  color: #fb7185;
+  text-shadow: 0 0 8px #f43f5e80;
+}
+
+.life-heart.heart-empty {
+  color: #64748b;
+}
+
+.lives-timer {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fda4af;
+  padding-left: 4px;
+  border-left: 1px solid #ffffff24;
+}
+
+.arcade-lives-overlay {
+  position: fixed;
+  z-index: 130;
+  border-radius: 0;
+}
+
+.arcade-lives-modal {
+  border-color: #f43f5e88;
+  box-shadow: 0 24px 70px #000000cc, 0 0 36px #f43f5e33;
+}
+
+.lives-modal-hearts {
+  font-size: 26px;
+  letter-spacing: 4px;
+  color: #64748b;
+}
+
+.lives-modal-countdown {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fda4af;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #080d1a;
+  border: 1px solid #f43f5e4d;
+}
+
+
+/* Game #3 — City Rush */
+.arcade-city-shell {
+  width: min(100%, 920px);
+}
+
+.city-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 56vh, 480px);
+  margin-top: 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #3b82f666;
+  background: #070e1f;
+  touch-action: none;
+}
+
+.city-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.city-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.city-pu-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #0f172ae6;
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.city-controls-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #060b16bf;
+  color: #cbd5e1;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+
+/* Game #4 — Cooking Rush (Side-View 2D/2.5D Kitchen Simulator) */
+.arcade-cooking-shell {
+  width: min(100%, 1040px);
+}
+
+.cook-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.cook-scene {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid #f9731666;
+  background: linear-gradient(180deg, #2d1810 0%, #3d2117 42%, #24140e 42%, #1a0f0b 100%);
+  padding: 14px 16px 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.cook-backdrop {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 44%;
+  pointer-events: none;
+  background-image: radial-gradient(#ffffff0a 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.cook-lamps {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 10%;
+}
+
+.cook-lamps span {
+  width: 44px;
+  height: 14px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, #9a3412, #f97316);
+  box-shadow: 0 8px 26px #fb923c66;
+}
+
+.cook-menu-sign {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #451a03cc;
+  border: 1px solid #fb923c66;
+  color: #fed7aa;
+}
+
+/* Area A: Customer Queue */
+.cook-area-customers {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 16px;
+  min-height: 158px;
+  padding-top: 22px;
+}
+
+.cook-queue-wait {
+  color: #fdba74;
+  font-size: 13px;
+  padding-bottom: 42px;
+}
+
+.cook-cust-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 6px 10px 2px;
+  min-width: 112px;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.cook-cust-slot.slot-selected {
+  border-color: #fb923c;
+  background: #43140766;
+}
+
+.cook-order-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #451a03;
+  box-shadow: 0 6px 16px #00000066;
+}
+
+.cook-dish-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.cook-bubble-ings {
+  display: flex;
+  gap: 3px;
+}
+
+.cook-bubble-ings .cook-svg-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cook-cust-patience {
+  width: 84px;
+}
+
+.cook-char-wrap {
+  width: 60px;
+  height: 70px;
+  animation: cook-bob 1.8s ease-in-out infinite;
+}
+
+.cook-char-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 6px #00000080);
+}
+
+.cook-cust-slot.mood-ready .cook-char-wrap {
+  animation: cook-happy .6s ease-in-out infinite alternate;
+}
+
+.cook-cust-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffedd5;
+}
+
+@keyframes cook-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes cook-happy {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-5px) scale(1.04); }
+}
+
+/* Area B: Side-View Cooking Counter */
+.cook-area-counter {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+  border-top: 4px solid #b45309;
+  box-shadow: inset 0 2px 6px #ffffff24, 0 8px 20px #00000066;
+}
+
+.cook-station {
+  background: #1c120d;
+  border: 1px solid #7c2d12;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cook-station-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  color: #fdba74;
+}
+
+.cook-chopping-board {
+  min-height: 66px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #d97706, #b45309);
+  border: 2px solid #f59e0b;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+
+.cook-board-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fef3c7;
+  text-align: center;
+}
+
+.cook-board-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cook-board-items .cook-svg-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.cook-station-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.cook-station-btns > :first-child {
+  flex: 1;
+}
+
+.cook-pan-area {
+  flex: 1;
+  min-height: 82px;
+  border-radius: 10px;
+  background: radial-gradient(circle, #334155 0%, #0f172a 75%);
+  border: 2px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.cook-pan-area.pan-sizzling {
+  border-color: #f97316;
+  box-shadow: inset 0 0 18px #f973164d;
+}
+
+.cook-pan-idle,
+.cook-plate-empty {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.cook-pan-active {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+}
+
+.cook-steam {
+  position: absolute;
+  top: -8px;
+  display: flex;
+  gap: 6px;
+}
+
+.cook-steam i {
+  width: 6px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff66;
+  animation: cook-steam-rise 1s ease-out infinite;
+}
+
+.cook-steam i:last-child {
+  animation-delay: .4s;
+}
+
+@keyframes cook-steam-rise {
+  from { transform: translateY(0) scale(0.8); opacity: .7; }
+  to { transform: translateY(-10px) scale(1.2); opacity: 0; }
+}
+
+.cook-plates-row {
+  flex: 1;
+  min-height: 82px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: #140d0a;
+  padding: 6px;
+}
+
+.cook-plate-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: radial-gradient(circle, #f8fafc 0%, #cbd5e1 100%);
+  color: #0f172a;
+  border: 2px solid #34d399;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 0 16px #34d39955;
+}
+
+.cook-plate-ready:hover {
+  transform: scale(1.05);
+}
+
+/* Area C: Ingredient Storage Crates */
+.cook-area-storage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cook-crate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #2b1a12, #1b100b);
+  border: 1px solid #7c2d12;
+  color: #ffedd5;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cook-crate .cook-svg-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.cook-crate.crate-picked {
+  border-color: #f97316;
+  background: linear-gradient(145deg, #5c2410, #38160c);
+  box-shadow: 0 0 12px #f973164d;
+}
+
+.cook-toast-line {
+  text-align: center;
+  font-size: 12px;
+  color: #fed7aa;
+  min-height: 18px;
+}
+
+.cook-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #17233b;
+  overflow: hidden;
+}
+
+.cook-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width .1s linear;
+}
+
+.bar-ok { background: #34d399; }
+.bar-warn { background: #fbbf24; }
+.bar-crit { background: #ef4444; }
+.bar-prep { background: linear-gradient(90deg, #f97316, #fbbf24); }
+.cook-prep-track { width: 100%; }
+
+@media (max-width: 760px) {
+  .cook-area-counter {
+    grid-template-columns: 1fr;
+  }
+
+  .cook-area-storage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+.cook-3d-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(360px, 60vh, 520px);
+  margin-top: 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #f9731666;
+  background: #1e162b;
+}
+
+.cook-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cook-edge-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.cook-status-toast {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #090d16d9;
+  border: 1px solid #f9731666;
+  color: #fed7aa;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}

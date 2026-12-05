@@ -11,7 +11,10 @@ const settled = (page: Page) => expect(page.locator('.board-resolving')).toHaveC
 async function ready(page: Page) {
   await page.goto('/'); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
 }
-async function open(page: Page) { await page.locator('[data-open="puzzle"]').click(); }
+async function open(page: Page) {
+  await page.locator('[data-open="gamelab"]').click();
+  await page.locator('[data-launch-game="game_01"]').click();
+}
 
 /** Explicit seeded fixtures isolate specials and hazards; ordinary campaign tests earn their wins. */
 async function seed(page: Page, levelNumber: number, arrange: (state: GameSaveState) => void = () => {}) {

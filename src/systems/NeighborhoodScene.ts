@@ -108,7 +108,7 @@ export class NeighborhoodScene {
     this.box(this.group, 8.6, .38, 7.6, x, 3.9, z, 0x233d51);
     for (const offset of [-2.6, 2.6]) this.box(this.group, 1.8, 1.7, .08, x + offset, 1.8, z + 3.55, 0x8cc4ce, true);
     this.box(this.group, 1.4, 2.5, .1, x, 1.25, z + 3.56, 0x183b49);
-    this.text(this.group, 'BUILD & BOOT', 'PUZZLE LAB • HARDWARE WORKSHOP', 7.3, x, 3.05, z + 3.64);
+    this.text(this.group, 'BUILD & BOOT', 'GAME LAB • HARDWARE WORKSHOP', 7.3, x, 3.05, z + 3.64);
     this.box(this.group, 8.5, .16, 1.3, x, 2.55, z + 4, 0x56c4a6);
     this.text(this.group, 'MATCH • EARN • CONNECT', 'Collect your next PC upgrade', 6.2, x, 1.1, z + 3.72);
   }

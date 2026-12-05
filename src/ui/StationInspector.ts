@@ -668,7 +668,7 @@ export class StationInspector {
   private renderHardware(stationId: string): string {
     if (!this.workshop) return '';
     const parts = this.workshop.state.parts;
-    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>⚡ Rig Loadout Slots</h4><span class="hardware-hint">Puzzle Lab Gear</span></div>
+    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>⚡ Rig Loadout Slots</h4><span class="hardware-hint">Game Lab Gear</span></div>
       ${PART_SLOTS.map((slot) => {
         const installed = parts.find((part) => part.stationId === stationId && getPart(part.partId).slot === slot);
         const free = parts.filter((part) => !part.stationId && getPart(part.partId).slot === slot);

@@ -122,7 +122,7 @@ export class Game {
     this.neighborhoodUI = new NeighborhoodUI(uiContainer, this.neighborhood);
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.neighborhoodUI.onView = (view) => this.switchView(view);
-    this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('puzzle');
+    this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
     this.neighborhoodUI.onExpand = () => this.expansionSystem.tryExpand();
     this.neighborhoodUI.getExpansion = () => ({ stage: this.expansionSystem.currentStage,

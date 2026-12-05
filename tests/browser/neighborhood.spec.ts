@@ -18,7 +18,7 @@ test('neighborhood overview, physical workshop entrance, lighting and lounge cut
   await page.screenshot({ path: info.outputPath('district-night.png') });
   await page.locator('#district-lighting').selectOption('day');
   await page.locator('.world-hotspot[data-place="workshop"]').click();
-  await expect(page.getByRole('dialog', { name: 'Puzzle Lab' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Game Lab' })).toBeVisible();
   await page.getByRole('button', { name: 'Close workshop' }).click();
   await page.locator('button[data-view="lounge"]').click();
   await expect(page.locator('body')).toHaveAttribute('data-camera-moving', 'false');

@@ -18,6 +18,23 @@ export interface PuzzleSession {
   score: number;
   status: 'playing' | 'won' | 'lost';
 }
+export interface MiniGameProgress {
+  currentLevel: number;
+  completedLevels: number[];
+  bestScore: number;
+  bestDistance: number;
+  sessionsCompleted: number;
+}
+export interface LivesState {
+  current: number;
+  max: number;
+  recoveryIntervalMs: number;
+  nextRecoveryAt: number | null;
+  lastConsumedKey?: string;
+}
+export interface LivesSnapshot extends LivesState {
+  msUntilNext: number;
+}
 export interface WorkshopState {
   diamonds: number;
   highestUnlocked: number;
@@ -28,6 +45,60 @@ export interface WorkshopState {
   charge: number;
   lifelinesEarned?: number;
   session: PuzzleSession | null;
+  miniGames?: Record<string, MiniGameProgress>;
+  lives?: LivesState;
+}
+
+export const LIFE_CONFIG = {
+  maxLives: 5,
+  initialLives: 5,
+  recoveryIntervalMs: 30 * 60 * 1000,
+} as const;
+
+export function newLivesState(): LivesState {
+  return {
+    current: LIFE_CONFIG.initialLives,
+    max: LIFE_CONFIG.maxLives,
+    recoveryIntervalMs: LIFE_CONFIG.recoveryIntervalMs,
+    nextRecoveryAt: null,
+  };
+}
+
+export function syncLivesState(raw: LivesState | undefined, now = Date.now()): { state: LivesState; changed: boolean } {
+  const base: LivesState = raw
+    ? {
+        current: Math.max(0, Math.min(raw.max, raw.current)),
+        max: raw.max,
+        recoveryIntervalMs: raw.recoveryIntervalMs,
+        nextRecoveryAt: raw.nextRecoveryAt,
+        ...(raw.lastConsumedKey ? { lastConsumedKey: raw.lastConsumedKey } : {}),
+      }
+    : newLivesState();
+  let changed = !raw;
+
+  if (base.current >= base.max) {
+    if (base.nextRecoveryAt !== null) { base.nextRecoveryAt = null; changed = true; }
+    return { state: base, changed };
+  }
+
+  // Guard against missing or corrupted far-future timestamps.
+  const maxWindow = base.max * base.recoveryIntervalMs;
+  if (base.nextRecoveryAt === null || !Number.isFinite(base.nextRecoveryAt) || base.nextRecoveryAt > now + maxWindow) {
+    base.nextRecoveryAt = now + base.recoveryIntervalMs;
+    return { state: base, changed: true };
+  }
+
+  if (now >= base.nextRecoveryAt) {
+    const gained = 1 + Math.floor((now - base.nextRecoveryAt) / base.recoveryIntervalMs);
+    base.current = Math.min(base.max, base.current + gained);
+    if (base.current >= base.max) {
+      base.nextRecoveryAt = null;
+    } else {
+      base.nextRecoveryAt += gained * base.recoveryIntervalMs;
+    }
+    changed = true;
+  }
+  return { state: base, changed };
 }
 
 export const STARTING_DIAMONDS = 100;
@@ -38,7 +109,8 @@ const integer = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value 
 
 export function newWorkshopState(): WorkshopState {
   return { diamonds: STARTING_DIAMONDS, highestUnlocked: 1, completed: [], wins: 0, parts: [],
-    boosters: { gpu: 2, cpu: 2, mouse: 2, cooling: 2 }, charge: 0, lifelinesEarned: 0, session: null };
+    boosters: { gpu: 2, cpu: 2, mouse: 2, cooling: 2 }, charge: 0, lifelinesEarned: 0, session: null,
+    lives: newLivesState() };
 }
 
 /** One owner per part; every money/reward/equipment operation is persisted before publication. */
@@ -96,6 +168,27 @@ export class WorkshopSystem {
       if ((session.status === 'won') !== complete || (session.status === 'lost' && session.movesLeft !== 0) ||
         (session.status === 'playing' && session.movesLeft === 0)) throw new Error('Invalid puzzle completion state.');
     }
+    if (state.miniGames !== undefined) {
+      if (!state.miniGames || typeof state.miniGames !== 'object' || Array.isArray(state.miniGames)) {
+        throw new Error('The saved Game Lab progress is invalid.');
+      }
+      for (const [gameId, progress] of Object.entries(state.miniGames)) {
+        if (!gameId || !progress || !integer(progress.currentLevel, 1) || !integer(progress.bestScore) ||
+          !integer(progress.bestDistance) || !integer(progress.sessionsCompleted) || !Array.isArray(progress.completedLevels) ||
+          progress.completedLevels.some((lvl) => !integer(lvl, 1)) ||
+          new Set(progress.completedLevels).size !== progress.completedLevels.length) {
+          throw new Error('The saved Game Lab progress entry is invalid.');
+        }
+      }
+    }
+    if (state.lives !== undefined) {
+      const l = state.lives;
+      if (!l || !integer(l.max, 1, 10) || !integer(l.current, 0, l.max) ||
+        !integer(l.recoveryIntervalMs, 1000) ||
+        (l.nextRecoveryAt !== null && (typeof l.nextRecoveryAt !== 'number' || !Number.isFinite(l.nextRecoveryAt) || l.nextRecoveryAt < 0))) {
+        throw new Error('The saved Game Lab lives state is invalid.');
+      }
+    }
   }
 
   private transact(change: (draft: WorkshopState) => void): void {
@@ -110,6 +203,9 @@ export class WorkshopSystem {
   start(levelNumber = this.value.highestUnlocked): void {
     this.transact((draft) => {
       if (draft.session && draft.session.status !== 'won') throw new Error('Finish or retry your current puzzle first. Your reward offer is preserved.');
+      const synced = syncLivesState(draft.lives);
+      draft.lives = synced.state;
+      if (draft.lives.current <= 0) throw new Error('Out of lives! Wait for your energy to recover.');
       if (!integer(levelNumber, 1, draft.highestUnlocked)) throw new Error('This puzzle is locked.');
       const level = getLevel(levelNumber);
       const pool = HARDWARE_PARTS.filter((part) => part.tier === level.rewardTier);
@@ -139,8 +235,11 @@ export class WorkshopSystem {
     this.transact((draft) => {
       const session = draft.session;
       if (!session || session.status !== 'lost') throw new Error('Retry is available after running out of moves.');
+      const synced = syncLivesState(draft.lives);
+      draft.lives = synced.state;
+      if (draft.lives.current <= 0) throw new Error('Out of lives! Wait for your energy to recover.');
       const level = getLevel(session.level);
-      Object.assign(session, { board: new MatchBoard(level).snapshot(), movesLeft: level.moves, collected: 0, score: 0, status: 'playing' });
+      Object.assign(session, { id: crypto.randomUUID(), board: new MatchBoard(level).snapshot(), movesLeft: level.moves, collected: 0, score: 0, status: 'playing' });
     });
   }
 
@@ -192,6 +291,15 @@ export class WorkshopSystem {
         draft.highestUnlocked = Math.max(draft.highestUnlocked, Math.min(100, session.level + 1));
       } else if (!session.movesLeft) {
         session.status = 'lost';
+        const now = Date.now();
+        const { state: lives } = syncLivesState(draft.lives, now);
+        const key = `game_01:${session.id}:${draft.wins}:${session.movesLeft}`;
+        if (lives.lastConsumedKey !== key && lives.current > 0) {
+          lives.current--;
+          lives.lastConsumedKey = key;
+          if (lives.nextRecoveryAt === null) lives.nextRecoveryAt = now + lives.recoveryIntervalMs;
+        }
+        draft.lives = lives;
       }
     });
     return result!;
@@ -216,5 +324,91 @@ export class WorkshopSystem {
       if (!part) throw new Error('This part is no longer attached to that PC.');
       part.stationId = null;
     });
+  }
+
+  getLives(now = Date.now()): LivesSnapshot {
+    const { state } = syncLivesState(this.value.lives, now);
+    const msUntilNext = state.current >= state.max || state.nextRecoveryAt === null
+      ? 0
+      : Math.max(0, state.nextRecoveryAt - now);
+    return { ...state, msUntilNext };
+  }
+
+  canPlayMiniGame(now = Date.now()): boolean {
+    return this.getLives(now).current > 0;
+  }
+
+  refreshLives(now = Date.now()): LivesSnapshot {
+    const { changed } = syncLivesState(this.value.lives, now);
+    if (changed) {
+      this.transact((draft) => {
+        draft.lives = syncLivesState(draft.lives, now).state;
+      });
+    }
+    return this.getLives(now);
+  }
+
+  consumeLife(gameId: string, reason: string, attemptKey?: string, now = Date.now()): boolean {
+    let consumed = false;
+    this.transact((draft) => {
+      const { state } = syncLivesState(draft.lives, now);
+      const dedupeKey = attemptKey ?? `${gameId}:${reason}:${now}`;
+      if (state.lastConsumedKey === dedupeKey) {
+        draft.lives = state;
+        return;
+      }
+      if (state.current > 0) {
+        state.current--;
+        state.lastConsumedKey = dedupeKey;
+        if (state.nextRecoveryAt === null) state.nextRecoveryAt = now + state.recoveryIntervalMs;
+        consumed = true;
+      }
+      draft.lives = state;
+    });
+    return consumed;
+  }
+
+  recordMiniGameResult(
+    gameId: string,
+    result: {
+      level?: number;
+      completedLevel?: number;
+      score?: number;
+      distance?: number;
+      rewardPartId?: string;
+      diamonds?: number;
+      sessionWon?: boolean;
+    }
+  ): OwnedPart | null {
+    let awardedPart: OwnedPart | null = null;
+    this.transact((draft) => {
+      if (!draft.miniGames) draft.miniGames = {};
+      const entry: MiniGameProgress = draft.miniGames[gameId] ?? {
+        currentLevel: 1,
+        completedLevels: [],
+        bestScore: 0,
+        bestDistance: 0,
+        sessionsCompleted: 0,
+      };
+      if (result.level !== undefined && result.level > entry.currentLevel) entry.currentLevel = result.level;
+      if (result.completedLevel !== undefined && !entry.completedLevels.includes(result.completedLevel)) {
+        entry.completedLevels.push(result.completedLevel);
+        entry.currentLevel = Math.max(entry.currentLevel, result.completedLevel + 1);
+      }
+      if (result.score !== undefined) entry.bestScore = Math.max(entry.bestScore, result.score);
+      if (result.distance !== undefined) entry.bestDistance = Math.max(entry.bestDistance, result.distance);
+      if (result.sessionWon) entry.sessionsCompleted++;
+      draft.miniGames[gameId] = entry;
+
+      if (result.rewardPartId) {
+        getPart(result.rewardPartId);
+        awardedPart = { id: crypto.randomUUID(), partId: result.rewardPartId, stationId: null };
+        draft.parts.push(awardedPart);
+      }
+      if (result.diamonds && result.diamonds > 0) {
+        draft.diamonds += result.diamonds;
+      }
+    });
+    return awardedPart;
   }
 }
