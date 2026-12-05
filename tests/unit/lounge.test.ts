@@ -220,7 +220,7 @@ test('building unrelated furniture does not restart a waiting customer\'s servic
   assert.equal(customer.assignedStation, station); assert.equal(customer.state, 'WALKING_TO_STATION');
 });
 
-test('occupied chair/desk changes fail before preparing a model or charging cash', async () => {
+test('occupied chair and desk can upgrade without clearing the assignment', async () => {
   const { placement } = setup(), station = stationAt(placement), manager = AssetManager.getInstance();
   const original = manager.loadModel; let loads = 0, charges = 0;
   manager.loadModel = async () => { loads++; return new Group(); };
@@ -228,9 +228,10 @@ test('occupied chair/desk changes fail before preparing a model or charging cash
   try {
     const { chairUpgrades } = await import('../../src/data/chair-upgrades.ts');
     const { deskUpgrades } = await import('../../src/data/desk-upgrades.ts');
-    await assert.rejects(station.upgradeChair(chairUpgrades[1], () => { charges++; return true; }), /customer/);
-    await assert.rejects(station.upgradeDesk(deskUpgrades[1], () => { charges++; return true; }), /customer/);
-    assert.equal(loads, 0); assert.equal(charges, 0); assert.equal(station.currentChair.level, 1); assert.equal(station.currentDesk.level, 1);
+    await station.upgradeChair(chairUpgrades[1], () => { charges++; return true; });
+    await station.upgradeDesk(deskUpgrades[1], () => { charges++; return true; });
+    assert.ok(loads >= 2); assert.equal(charges, 2); assert.equal(station.currentChair.level, 2); assert.equal(station.currentDesk.level, 2);
+    assert.equal(station.isOccupied, true);
   } finally { manager.loadModel = original; }
 });
 
@@ -323,7 +324,13 @@ test('unreachable, interrupted and reserved facilities cannot charge or move und
   assert.ok(machine.inUse);
   await placement.startMoveFacility(machine);
   assert.equal(placement.isMovingItem, false);
-  await assert.rejects(machine.upgrade(VENDING_TIERS[1]), /visitor/);
+  const manager = AssetManager.getInstance();
+  const original = manager.loadModel;
+  manager.loadModel = async () => new Group();
+  try { await machine.upgrade(VENDING_TIERS[1]); }
+  finally { manager.loadModel = original; }
+  assert.equal(machine.reservedBy, visitor.id);
+  assert.equal(machine.inUse, true);
   visitor.update(1);
   visitor.leave();
   visitor.update(5);

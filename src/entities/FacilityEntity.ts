@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildVRRoom, VR_BELT_CENTER_Z, VR_EQUIPMENT, VR_ROOM_PRICES, VR_SESSION_PRICES } from '../data/VRRoom.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
@@ -141,6 +142,11 @@ export const ARCADE_TIERS: FacilityTier[] = [
   }
 ];
 
+const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Pod', 'Haptic Studio', 'VR Arena']
+  .map((name, index) => ({ level: index + 1, name, price: VR_ROOM_PRICES[index], model: 'builtin:vr-room',
+    perkDescription: `Premium VR sessions earn $${VR_SESSION_PRICES[index]} before equipment bonuses.`,
+    pricePerUse: VR_SESSION_PRICES[index], reputationBonus: 8 + index * 4 }));
+
 export class FacilityEntity {
   public readonly id: string;
   public readonly type: FacilityType;
@@ -148,6 +154,31 @@ export class FacilityEntity {
   public gridX: number;
   public gridZ: number;
   public rotationIndex: number = 0;
+
+  private vrCleanupUntil = 0;
+  public get isCleaningVR(): boolean { return this.type === 'vr' && performance.now() < this.vrCleanupUntil; }
+  public vrEquipment: number[] = VR_EQUIPMENT.map(() => 1);
+
+  public get vrPower(): number {
+    return this.inUse ? .36 + this.currentTier.level * .09 - (this.vrEquipment[3] - 1) * .02 : .09;
+  }
+  public get vrCleanupSeconds(): number { return 3 - (this.vrEquipment[4] - 1) * .5; }
+  public get vrSatisfaction(): number { return (this.vrEquipment[5] - 1) * 3 + (this.vrEquipment[6] - 1) * 2; }
+  public get payment(): number {
+    const base = this.currentTier.pricePerUse ?? 0;
+    if (this.type !== 'vr') return base;
+    const [headset, sensors, controllers] = this.vrEquipment;
+    return base + (headset - 1) * 10 + (sensors - 1) * 6 + (controllers - 1) * 8;
+  }
+  public upgradeVRComponent(index: number, spend: (amount: number) => boolean): boolean {
+    const component = VR_EQUIPMENT[index];
+    const level = this.vrEquipment[index];
+    if (this.type !== 'vr' || !component || level >= 5 || this.isUpgrading || this.serviceOwner || !this.group.visible) return false;
+    if (!spend(component.price * level)) return false;
+    this.vrEquipment[index]++;
+    this.setModel(buildVRRoom(this.currentTier.level, this.vrEquipment), this.currentTier);
+    return true;
+  }
 
   public currentTier: FacilityTier;
   private mesh?: THREE.Group;
@@ -174,11 +205,12 @@ export class FacilityEntity {
 
   public getUsePosition(): THREE.Vector3 {
     const seat = this.layout.seat;
+    if (this.type === 'vr') return this.group.localToWorld(new THREE.Vector3(0, 0, VR_BELT_CENTER_Z));
     return seat ? this.group.localToWorld(new THREE.Vector3(seat[0], 0, seat[2])) : this.getApproachPosition();
   }
 
   public reserve(customerId: string): boolean {
-    if ((this.type === 'vending' && this.stock <= 0) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (this.isCleaningVR || (this.type === 'vending' && this.stock <= 0) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
     this.reservedBy = customerId;
     return true;
   }
@@ -188,7 +220,16 @@ export class FacilityEntity {
     this.inUse = false;
     if (this.type === 'vending') this.salesSinceRefill++;
     if (this.type === 'arcade') this.playsSinceService++;
-    return this.currentTier.pricePerUse ?? 0;
+    if (this.type === 'vr') this.vrCleanupUntil = performance.now() + this.vrCleanupSeconds * 1000;
+    return this.payment;
+  }
+
+  public animateVRTreadmill(distance: number): void {
+    for (const slat of this.mesh?.children ?? []) {
+      if (slat.name !== 'VR belt tread') continue;
+      const offset = THREE.MathUtils.euclideanModulo(slat.userData.beltOffset + distance / 1.44, 1);
+      slat.position.z = VR_BELT_CENTER_Z - .72 + offset * 1.44;
+    }
   }
 
   public release(customerId: string): void {
@@ -227,6 +268,8 @@ export class FacilityEntity {
         return VENDING_TIERS;
       case 'arcade':
         return ARCADE_TIERS;
+      case 'vr':
+        return VR_TIERS;
     }
   }
 
@@ -238,6 +281,8 @@ export class FacilityEntity {
         return 0x10b981; // Emerald
       case 'arcade':
         return 0x8b5cf6; // Purple
+      case 'vr':
+        return 0x43e5d1;
     }
   }
 
@@ -260,9 +305,23 @@ export class FacilityEntity {
   }
 
   private async applyTierModel(tier: FacilityTier) {
-    const assetMgr = AssetManager.getInstance();
-    const model = await assetMgr.loadRequiredModel(tier.model);
-    if (this.mesh) this.group.remove(this.mesh);
+    const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(tier.model);
+    this.setModel(model, tier);
+  }
+
+  private setModel(model: THREE.Group, tier: FacilityTier): void {
+    if (this.mesh) {
+      this.group.remove(this.mesh);
+      if (this.type === 'vr') {
+        const materials = new Set<THREE.Material>();
+        this.mesh.traverse(child => {
+          if (!(child instanceof THREE.Mesh)) return;
+          child.geometry.dispose();
+          materials.add(child.material);
+        });
+        materials.forEach(material => material.dispose());
+      }
+    }
     this.mesh = model;
     this.mesh.position.set(0, tier.yOffset ?? 0, 0);
     this.mesh.rotation.y = tier.rotationOffset ?? 0;
@@ -283,20 +342,17 @@ export class FacilityEntity {
 
   public async upgrade(nextTier: FacilityTier, beforeCommit: () => boolean = () => true): Promise<void> {
     if (this.serviceOwner) throw new Error('Wait for the employee to finish servicing the machine.');
-    if (this.reservedBy) throw new Error('Wait for the visitor to finish before upgrading.');
     if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
-      const model = await AssetManager.getInstance().loadRequiredModel(nextTier.model);
+      const model = this.type === 'vr' ? buildVRRoom(nextTier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(nextTier.model);
       model.position.set(0, nextTier.yOffset ?? 0, 0);
       model.rotation.y = nextTier.rotationOffset ?? 0;
       model.traverse((child) => { child.userData.facility = this; });
       this.validateUpgrade?.(nextTier);
       if (!beforeCommit()) throw new Error('Not enough cash.');
-      if (this.mesh) this.group.remove(this.mesh);
       this.currentTier = nextTier;
-      this.mesh = model;
-      this.group.add(model);
+      this.setModel(model, nextTier);
       this.onLayoutChanged?.();
     } finally { this.isUpgrading = false; }
   }

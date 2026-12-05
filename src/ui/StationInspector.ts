@@ -1,3 +1,4 @@
+import { VR_EQUIPMENT } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../entities/ReceptionDesk.ts';
@@ -147,14 +148,17 @@ export class StationInspector {
     if (facility && !this.isUpgrading) {
       const label = this.element.querySelector('.status-text');
       const activity = facility.type === 'sofa' ? 'Visitor resting' : facility.type === 'arcade' ? 'Game in progress' : 'Visitor purchasing';
-      const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.stock === 0 ? 'Empty · refill at the machine' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
+      const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.stock === 0 ? 'Empty · refill at the machine' : facility.isCleaningVR && !facility.reservedBy ? 'Sanitizing equipment' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
       const stock = facility.type === 'vending' ? ` · Stock ${facility.stock}/${facility.capacity}` : '';
       const text = `${facility.currentTier.name} · ${status}${stock}`;
       if (label && label.textContent !== text) label.textContent = text;
-      const busy = !!facility.reservedBy || !!facility.serviceOwner || facility.isUpgrading;
+      const busy = !!facility.serviceOwner || facility.isUpgrading;
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
-      if (move) move.disabled = busy;
+      if (move) move.disabled = busy || !!facility.reservedBy;
       const upgrade = this.element.querySelector<HTMLButtonElement>('#upgrade-facility-btn');
+      this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
+        button.disabled = busy || !this.economySystem.canAfford(Number(button.dataset.price));
+      });
       const next = facility.getTiers()[facility.currentTier.level];
       if (upgrade && next) upgrade.disabled = busy || !this.economySystem.canAfford(next.price);
       return;
@@ -169,7 +173,7 @@ export class StationInspector {
     for (const [selector, next] of [['#upgrade-chair-btn', chairUpgrades.find((tier) => tier.level === station.currentChair.level + 1)],
       ['#upgrade-desk-btn', deskUpgrades.find((tier) => tier.level === station.currentDesk.level + 1)]] as const) {
       const button = this.element.querySelector<HTMLButtonElement>(selector);
-      if (button && next) button.disabled = !!station.serviceOwner || station.isOccupied || station.isUpgrading || !this.economySystem.canAfford(next.price);
+      if (button && next) button.disabled = !!station.serviceOwner || station.isUpgrading || !this.economySystem.canAfford(next.price);
     }
   }
 
@@ -275,6 +279,8 @@ export class StationInspector {
     const nextTier = tiers.find((t) => t.level === f.currentTier.level + 1);
 
     const typeConfig = {
+      vr: { badgeText: 'VR ROOM', badgeBg: '#149c93', themeHex: 0x43e5d1, icon: '', title: 'VR Room',
+        metric2Label: 'Session income', metric2Val: `$${f.payment} / session` },
       arcade: {
         badgeText: 'ARCADE',
         badgeBg: '#8b5cf6',
@@ -308,7 +314,7 @@ export class StationInspector {
       <div class="inspector-header">
         <div class="inspector-title">
           <span class="inspector-badge" style="background: ${typeConfig.badgeBg};">${typeConfig.badgeText}</span>
-          <h3>LEVEL ${f.currentTier.level}/4</h3>
+          <h3>LEVEL ${f.currentTier.level}/${tiers.length}</h3>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
           <button id="move-item-btn" class="move-item-btn" title="Reposition this facility (M)">
@@ -344,8 +350,9 @@ export class StationInspector {
       <div class="upgrade-list">
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/4` : 'Maximum Tier Reached'}</span>
+            <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/${tiers.length}` : 'Maximum Tier Reached'}</span>
             <span class="component-name">${nextTier ? nextTier.name : 'Fully Maxed Out ' + typeConfig.icon}</span>
+            ${nextTier && f.type === 'vr' ? `<span class="component-name">Base pay $${f.currentTier.pricePerUse} to $${nextTier.pricePerUse} · Active draw +0.09 kW</span>` : ''}
           </div>
           ${
             nextTier
@@ -356,8 +363,25 @@ export class StationInspector {
           }
         </div>
       </div>
+      ${f.type === 'vr' ? `<h4 class="section-title">VR Equipment</h4><div class="upgrade-list">
+        ${VR_EQUIPMENT.map((component, index) => {
+          const level = f.vrEquipment[index];
+          const price = component.price * level;
+          return `<div class="upgrade-row"><div class="upgrade-info">
+            <span class="component-tag">${component.name} &middot; Level ${level}/5</span>
+            <span class="component-name">${component.benefit} per upgrade</span></div>
+            ${level < 5 ? `<button class="upgrade-action-btn" data-vr-upgrade="${index}" data-price="${price}">Upgrade ($${price})</button>` : '<span class="max-badge">MAX</span>'}</div>`;
+        }).join('')}</div>` : ''}
     `;
 
+    this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
+      button.onclick = () => {
+        if (f.upgradeVRComponent(Number(button.dataset.vrUpgrade), price => this.economySystem.spend(price))) {
+          this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+          this.inspectFacility(f);
+        }
+      };
+    });
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectFacility(null);
     });
@@ -591,9 +615,6 @@ export class StationInspector {
     const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn')!;
     move.disabled = !!s.serviceOwner || s.isOccupied || !!s.currentGamerId || s.isUpgrading;
     if (move.disabled) move.title = 'Wait for the customer or upgrade to finish before moving this PC.';
-    if (s.isOccupied) this.element.querySelectorAll<HTMLButtonElement>('#upgrade-chair-btn, #upgrade-desk-btn').forEach((button) => {
-      button.disabled = true; button.title = 'Wait for the customer to leave before changing chair or desk geometry.';
-    });
     if (s.accessIssue) {
       const warning = document.createElement('p'); warning.className = 'upgrade-error'; warning.textContent = s.accessIssue;
       this.element.prepend(warning);

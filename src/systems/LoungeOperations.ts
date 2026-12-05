@@ -15,6 +15,7 @@ export interface ShiftResult {
   pc: number;
   vending: number;
   arcade: number;
+  vr?: number;
 }
 export function newShift(day: number): ShiftResult {
   return { day, served: 0, lost: 0, waitSeconds: 0, waitSamples: 0, pc: 0, vending: 0, arcade: 0 };

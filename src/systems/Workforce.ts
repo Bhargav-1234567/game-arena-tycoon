@@ -198,7 +198,7 @@ export class Workforce {
   private sites() {
     const sites: JobSite[] = [];
     let pc=0,counter=0;
-    const counts={sofa:0,arcade:0,vending:0};
+    const counts={sofa:0,arcade:0,vending:0,vr:0};
     for (const m of [...this.placement.stations.values(),...this.placement.facilities.values()]) {
       const facility='type' in m ? m : undefined;
       const label=facility ? facility.type.charAt(0).toUpperCase()+facility.type.slice(1)+' '+(++counts[facility.type]) : 'PC '+(++pc);

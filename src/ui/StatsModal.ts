@@ -14,6 +14,7 @@ export class StatsModal {
   public workforce?: Workforce;
   public onLocate?: (id: string) => void;
   private refreshTime = 0;
+  private activeTab: 'overview' | 'finances' | 'staff' | 'settings' = 'overview';
 
   public update(dt: number) {
     if (!this.isOpen) return;
@@ -24,8 +25,31 @@ export class StatsModal {
       const text = this.element.querySelector<HTMLElement>(`[data-staff-status="${e.id}"]`);
       if (text) text.textContent = this.employeeStatus(e);
     }
+    const finance = this.element.querySelector('[data-finances]');
+    if (finance) finance.innerHTML = this.finances();
     const current = this.element.querySelector('[data-current-shift]');
     if (current && this.operations) current.innerHTML = this.report(this.operations.shift, 'Live Shift');
+  }
+
+  private finances(): string {
+    const state = this.economy.business;
+    const money = (amount: number) => (amount < 0 ? '-$' : '$') + Math.abs(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const row = (label: string, value: string) => '<div class="finance-row"><span>' + label + '</span><strong>' + value + '</strong></div>';
+    const report = (day: typeof state.today, label: string) => {
+      const revenue = EconomySystem.revenueTotal(day);
+      const profit = revenue - EconomySystem.costs(day);
+      const cashFlow = revenue + day.otherIncome - day.wages - day.supplies - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
+      return '<section class="finance-report"><header><h4>' + label + '</h4><span>DAY ' + day.day + '</span></header>' +
+        '<div class="finance-summary"><div><small>SALES</small><strong>' + money(revenue) + '</strong></div><div><small>OPERATING PROFIT</small><strong class="' + (profit < 0 ? 'negative' : '') + '">' + money(profit) + '</strong></div></div>' +
+        '<div class="finance-columns"><div><h5>Income</h5>' + row('PC sessions', money(day.pc)) + row('Arcade', money(day.arcade)) + row('VR sessions', money(day.vr ?? 0)) + row('Arena tickets', money(day.arenaTickets ?? 0)) + row('Arena sponsors', money(day.arenaSponsors ?? 0)) + row('Vending', money(day.vending)) + row('Other income', money(day.otherIncome)) + '</div>' +
+        '<div><h5>Costs</h5>' + row('Wages', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Rent', money(day.rent)) + row('Electricity', money(day.electricity)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
+        '<div class="finance-foot">' + row('Purchases', money(day.purchases)) + row('Bills paid', money(day.billPayments)) + row('Cash flow', money(cashFlow)) + '</div></section>';
+    };
+    return '<div class="business-hero"><div><span>YOUR LOUNGE</span><strong>Level ' + this.economy.level + '</strong><small>' + state.xp + ' / ' + this.economy.nextLevelXp + ' XP</small></div>' +
+      '<div><span>LIFETIME SALES</span><strong>' + money(state.lifetimeRevenue) + '</strong><small>' + this.economy.nextUnlock + '</small></div></div>' +
+      '<div class="utility-card"><img src="/assets/icons/game-icons/sun.svg" alt=""><div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; $100/day rent &middot; billed at midnight</small></div><b>' + money(state.electricityDue + state.rentDue) + '<small>unpaid</small></b></div>' +
+      report(state.today, 'Today') + (state.previous ? report(state.previous, 'Previous day') : '') +
+      '<p class="finance-note">Vending stock costs 30% of sales. Sales totals begin when financial tracking is enabled. Unpaid bills carry forward.</p>';
   }
 
   private employeeStatus(e: Employee) {
@@ -75,7 +99,7 @@ export class StatsModal {
 
   private report(shift: ShiftResult, title: string) {
     const average = shift.waitSamples ? (shift.waitSeconds / shift.waitSamples).toFixed(1)+' s' : '—';
-    const gross = shift.pc + shift.vending + shift.arcade;
+    const gross = shift.pc + shift.vending + shift.arcade + (shift.vr ?? 0);
     const net = gross - (shift.wages ?? 0);
     return `<section class="shift-report">
       <div class="shift-report-head">
@@ -83,10 +107,10 @@ export class StatsModal {
         <span class="shift-day-pill">DAY ${shift.day}</span>
       </div>
       <div class="shift-score-grid">
-        <div class="shift-score-tile"><span>Guests</span><b>${shift.served} served · ${shift.lost} lost</b><small>Avg wait ${average}</small></div>
-        <div class="shift-score-tile"><span>Revenue</span><b class="text-teal">$${gross}</b><small>PC $${shift.pc} · Vend $${shift.vending} · Arc $${shift.arcade}</small></div>
-        <div class="shift-score-tile"><span>Payroll & Net</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : ''}$${net}</b><small>Wages $${shift.wages ?? 0}</small></div>
-        <div class="shift-score-tile"><span>Operations</span><b>${shift.jobs ?? 0} jobs</b><small>${Math.round(shift.downtime ?? 0)}s downtime</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/group.svg" alt=""><span>Guests</span><b>${shift.served} served · ${shift.lost} lost</b><small>Avg wait ${average}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/cash.svg" alt=""><span>Revenue</span><b class="text-teal">$${gross}</b><small>PC $${shift.pc} · Vend $${shift.vending} · Arc $${shift.arcade}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/chart.svg" alt=""><span>Sales less payroll</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : ''}$${net}</b><small>Wages $${shift.wages ?? 0}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/wrench.svg" alt=""><span>Operations</span><b>${shift.jobs ?? 0} jobs</b><small>${Math.round(shift.downtime ?? 0)}s downtime</small></div>
       </div>
     </section>`;
   }
@@ -163,24 +187,32 @@ export class StatsModal {
       <div class="stats-modal-card" role="dialog" aria-modal="true" aria-label="Lounge management">
         <div class="modal-header">
           <div class="modal-title-wrap">
-            <span class="tier-badge" style="background: ${tier.color};">${tier.badge}</span>
+            <span class="hq-emblem"><img src="/assets/icons/game-icons/gamepad.svg" alt=""></span>
             <div>
-              <span class="modal-eyebrow">LOUNGE HQ</span>
-              <h3>${tier.name}</h3>
+              <span class="modal-eyebrow">YOUR LOUNGE</span>
+              <h3>LOUNGE HQ</h3><span class="hq-subtitle">${tier.name} <b>${tier.badge}</b></span>
             </div>
           </div>
           <button id="close-stats-btn" class="close-btn game-close-btn" aria-label="Close management">✕</button>
         </div>
 
-        <nav class="management-links" aria-label="Staff management">
+        <nav class="management-tabs" aria-label="Management sections">${([["overview","Overview","gamepad"],["finances","Finances","cash"],["staff","Crew","group"],["settings","Settings","wrench"]] as const).map(([id,label,icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}"><img src="/assets/icons/game-icons/${icon}.svg" alt=""><span>${label}</span></button>`).join("")}</nav>
+        <div class="management-section" data-section="staff"><nav class="management-links" aria-label="Staff management">
           <button type="button" class="staff-action-btn jump-pill" data-jump="roster">👥 Crew Roster</button>
           <button type="button" class="staff-action-btn jump-pill" data-jump="hiring">🤝 Recruit Staff</button>
-        </nav>
+        </nav></div>
+        <div class="management-section" data-section="overview">
         ${this.operations?.previous ? this.report(this.operations.previous, 'Completed Shift') : ''}
         <div data-current-shift>${this.operations ? this.report(this.operations.shift, 'Live Shift') : ''}</div>
-        <div class="dashboard-grid">
+        </div><section class="management-section" data-section="finances" aria-label="Business finances">
+          <div data-finances>${this.finances()}</div>
+          <label class="pricing-control"><span><strong>Session pricing</strong><small>Adjust customer prices</small></span><select id="business-pricing">
+            ${[.8, 1, 1.2].map(rate => '<option value="' + rate + '" ' + (rate === this.economy.business.priceMultiplier ? 'selected' : '') + (rate > 1 && this.economy.level < 2 ? ' disabled' : '') + '>' + Math.round(rate * 100) + '%' + (rate > 1 ? ' - Level 2' : '') + '</option>').join('')}
+          </select></label>
+        </section>
+        <div class="management-section" data-section="overview"><div class="dashboard-grid">
           <div class="dash-card dash-accent-teal">
-            <span class="dash-label">⚡ Net PC Income</span>
+            <span class="dash-label">⚡ Potential PC margin</span>
             <span class="dash-val ${netHourly >= 0 ? 'text-teal' : 'text-red'}">
               ${netHourly >= 0 ? '+' : ''}$${netHourly}/hr
             </span>
@@ -202,7 +234,7 @@ export class StatsModal {
           </div>
         </div>
 
-        <h4 id="roster" class="section-title">Active Shift Crew</h4>
+        </div><div class="management-section" data-section="staff"><h4 id="roster" class="section-title">Active Shift Crew</h4>
         <div class="employee-roster">
           <div class="player-crew-banner">
             <span class="employee-avatar">🎮</span>
@@ -245,7 +277,7 @@ export class StatsModal {
             .join('')}
         </div>
 
-        <p id="save-toast" class="save-toast" role="status" hidden></p>
+        </div><div class="management-section" data-section="settings"><p class="icon-credits">Icons by Delapouite and Lorc, <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>, licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Colors and backgrounds modified.</p><p id="save-toast" class="save-toast" role="status" hidden></p>
         <div class="manage-actions-row" style="margin-top: 18px;">
           <button id="save-game-btn" class="modal-action-btn primary-action-btn">
             💾 Save Progress
@@ -254,14 +286,38 @@ export class StatsModal {
             ⚠️ Reset Lounge
           </button>
         </div>
+        </div>
       </div>
     `;
 
+    this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
+      section.hidden = section.dataset.section !== this.activeTab;
+    });
+    this.element.querySelectorAll<HTMLButtonElement>('[data-management-tab]').forEach(button => {
+      button.onclick = () => {
+        this.activeTab = button.dataset.managementTab as typeof this.activeTab;
+        this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
+          section.hidden = section.dataset.section !== this.activeTab;
+        });
+        this.element.querySelectorAll<HTMLButtonElement>('[data-management-tab]').forEach(tab => {
+          tab.setAttribute('aria-pressed', String(tab.dataset.managementTab === this.activeTab));
+        });
+        this.element.querySelector('.stats-modal-card')!.scrollTop = 0;
+      };
+    });
     this.element.querySelector('.stats-modal-card')!.scrollTop = scrollTop;
     this.element.querySelector('#close-stats-btn')?.addEventListener('click', () => this.close());
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach(button => {
       button.onclick = () => this.element.querySelector('#'+button.dataset.jump)?.scrollIntoView({block:'start'});
+    });
+
+    this.element.querySelector('#business-pricing')?.addEventListener('change', (event) => {
+      const previous = this.economy.business.priceMultiplier;
+      if (this.economy.setPricing(Number((event.target as HTMLSelectElement).value)) && !this.onSave?.()) {
+        this.economy.setPricing(previous);
+      }
+      this.render();
     });
 
     // Staff Hire & Dismiss event listeners

@@ -1,5 +1,7 @@
+import { ARENA_EQUIPMENT, ARENA_PRICES, ARENA_TEAMS, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
+import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
-import { BUS_PASSENGERS, DISTRICT_PLACES } from '../data/world-layout.ts';
+import { DISTRICT_PLACES } from '../data/world-layout.ts';
 import type { WorldLocation } from '../data/world-layout.ts';
 import { CAFE_PRICE, EVENT_GOAL, FRONTAGE_NAMES, FRONTAGE_PRICES } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodSystem, WorldLighting, WorldView } from '../systems/NeighborhoodSystem.ts';
@@ -14,6 +16,10 @@ export class NeighborhoodUI {
   private selected: WorldLocation | 'guide' | null = null;
   private error = '';
   private lastFocus: HTMLElement | null = null;
+  private arenaViewing = false;
+  private arenaBar: HTMLDivElement;
+  public onArenaView?: () => void;
+  public onExitArena?: () => void;
   public onView?: (view: WorldView) => void;
   public onPuzzle?: () => void;
   public onExpand?: () => Promise<boolean>;
@@ -25,15 +31,20 @@ export class NeighborhoodUI {
   constructor(parent: HTMLElement, system: NeighborhoodSystem) {
     this.system = system;
     this.root = document.createElement('div'); this.root.className = 'district-ui';
-    this.toolbar = document.createElement('div'); this.toolbar.className = 'district-toolbar';
+    this.toolbar = document.createElement('div'); this.toolbar.className = 'district-toolbar'; this.toolbar.hidden = true;
     this.labels = document.createElement('div'); this.labels.className = 'district-labels';
     this.dialog = document.createElement('div'); this.dialog.className = 'district-backdrop'; this.dialog.hidden = true;
     this.labels.innerHTML = DISTRICT_PLACES.map((place) => `<button class="world-hotspot" data-place="${place.id}"><span>${({ lounge: '⌂', workshop: '🎮', cafe: '☕', plaza: '🏆', bus: '▣', parking: 'P', expansion: '+' })[place.id]}</span>${place.label}</button>`).join('');
-    this.root.append(this.labels, this.toolbar, this.dialog); parent.append(this.root);
+    this.arenaBar = document.createElement('div');
+    this.arenaBar.className = 'arena-view-controls';
+    this.arenaBar.hidden = true;
+    this.arenaBar.innerHTML = '<button class="workshop-secondary" data-world-action="arena-exit">Back to district</button><button class="workshop-primary" data-world-action="arena-manage">Tournament controls</button><span data-arena-live></span>';
+    this.root.append(this.labels, this.toolbar, this.arenaBar, this.dialog); parent.append(this.root);
     this.root.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button || button.disabled || !this.canOpen()) return;
-      if (button.dataset.place) this.open(button.dataset.place as WorldLocation);
+      if (button.dataset.place === 'plaza' && button.classList.contains('world-hotspot') && this.system.arena) { this.close(); this.onArenaView?.(); }
+      else if (button.dataset.place) this.open(button.dataset.place as WorldLocation);
       else if (button.dataset.view) { this.close(); this.onView?.(button.dataset.view as WorldView); }
       else if (button.dataset.zoom) this.onZoom?.(Number(button.dataset.zoom));
       else void this.action(button.dataset.worldAction ?? '');
@@ -57,6 +68,12 @@ export class NeighborhoodUI {
     system.subscribe(() => this.updateSummary()); this.renderToolbar();
   }
 
+  setArenaViewing(viewing: boolean): void {
+    this.arenaViewing = viewing;
+    this.arenaBar.hidden = !viewing;
+    this.updateSummary();
+  }
+
   get isOpen(): boolean { return this.selected !== null; }
   close(): void { this.selected = null; this.dialog.hidden = true; this.onModalChange?.(false); this.lastFocus?.focus(); }
   open(place: WorldLocation | 'guide'): void {
@@ -72,8 +89,8 @@ export class NeighborhoodUI {
     const state = this.system.state;
     this.toolbar.innerHTML = `<div class="district-title"><span>PIXEL DISTRICT</span><strong data-shop-name>${escapeHtml(state.shopName)}</strong><small data-district-status></small></div>
       <div class="world-view-switch" role="group" aria-label="Camera view"><button data-view="lounge" aria-pressed="${state.view === 'lounge'}">⌂ Lounge</button><button data-view="neighborhood" aria-pressed="${state.view === 'neighborhood'}">▦ Neighborhood</button></div>
-      <div class="district-tools"><label>Lighting<select id="district-lighting"><option value="evening">Evening</option><option value="day">Day</option><option value="night">Night</option><option value="auto">Day / night cycle</option></select></label>
-      <button data-zoom="0.8" aria-label="Zoom in">+</button><button data-zoom="1.25" aria-label="Zoom out">−</button><button data-world-action="guide">District guide</button><button data-place="expansion">Property</button></div>`;
+      <details class="district-options"><summary>Camera & district</summary><div class="district-tools"><label>Lighting<select id="district-lighting"><option value="evening">Evening</option><option value="day">Day</option><option value="night">Night</option><option value="auto">Day / night cycle</option></select></label>
+      <button data-zoom="0.8" aria-label="Zoom in">+</button><button data-zoom="1.25" aria-label="Zoom out">−</button><button data-world-action="guide">District guide</button><button data-place="expansion">Property</button></div></details>`;
     this.toolbar.querySelector<HTMLSelectElement>('#district-lighting')!.value = state.lighting;
     this.root.dataset.view = state.view; this.updateSummary();
   }
@@ -92,7 +109,58 @@ export class NeighborhoodUI {
       : state.event?.status === 'won' ? 'Champion! $500 and +5 reputation have been saved.'
         : state.event?.status === 'expired' ? 'Time is up. Your next attempt is free.' : 'Ready for your first neighborhood title?';
     const start = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="tournament"]'); if (start) start.disabled = state.event?.status === 'active';
+    const arena = state.arena;
+    const arenaButton = this.labels.querySelector<HTMLButtonElement>('[data-place="plaza"]');
+    if (arenaButton) arenaButton.lastChild!.textContent = arena ? 'Enter Tournament Arena' : 'Tournament Plaza';
+    if (arena) {
+      const current = this.dialog.querySelector('[data-arena-status]');
+      if (current) current.textContent = this.arenaStatus(arena);
+      const indicator = this.arenaBar.querySelector('[data-arena-live]')!;
+      indicator.textContent = arena.active ? this.arenaStatus(arena) : '';
+      const host = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="arena-start"]');
+      if (host?.disabled && !arena.active) this.renderDialog();
+    }
     const bus = this.dialog.querySelector('[data-bus-status]'); if (bus) bus.textContent = `Next scheduled bus in ${Math.ceil(state.busIn)} seconds.`;
+  }
+
+  private arenaStatus(arena: ArenaState): string {
+    if (arena.active) return arenaScore(arena.active).join(' – ') + ' · ' + Math.ceil(arena.active.remaining) + 's remaining';
+    if (!arena.last) return 'Ready for the first match';
+    const score = arenaScore(arena.last);
+    const winner = ARENA_TEAMS[score[0] > score[1] ? 0 : 1];
+    return winner + ' won ' + score.join(' – ') + ' · $' + arena.last.prize + ' paid to the winners';
+  }
+
+  private arenaContent(arena: ArenaState | undefined): string {
+    const money = (amount: number) => '$' + amount.toLocaleString();
+    if (!arena) {
+      const locked = this.system.getPlayerLevel() < ARENA_UNLOCK_LEVEL;
+      return `<div class="district-card"><h3>Tournament Arena</h3><p>Build an indoor esports hall with two team stations, a live scoreboard and a ticketed grandstand.</p>
+        <button class="workshop-primary" data-world-action="arena-build" ${locked ? 'disabled' : ''}>${locked ? 'Unlocks at level 6' : 'Build arena · ' + money(ARENA_PRICES[0])}</button></div>`;
+    }
+    const offer = arenaOffer(arena, this.system.getReputation());
+    const active = arena.active;
+    const report = active ?? arena.last;
+    return `<div class="district-card arena-management">
+      <h3>Level ${arena.level}/5 · ${arena.level >= 3 ? '4v4' : '2v2'} Arena</h3>
+      <p>Best of three · ${arenaCapacity(arena)} spectator seats</p>
+      <strong data-arena-status>${this.arenaStatus(arena)}</strong>
+      ${report ? `<p>${report.attendance} tickets · ${money(report.ticketRevenue)} ticket sales · ${money(report.sponsorRevenue)} sponsors</p>` : ''}
+      <p><strong>Next event</strong> · ${money(offer.ticket)} per seat · ${money(offer.prize)} guaranteed winner prize</p>
+      <div class="arena-actions">
+        <button class="workshop-primary" data-world-action="arena-start" ${active ? 'disabled' : ''}>Host match</button>
+        <button class="workshop-secondary" data-world-action="arena-enter">Enter arena</button>
+      </div>
+    </div>
+    <div class="district-card">
+      <h3>Arena upgrades</h3>
+      ${arena.level < 5 ? `<button class="workshop-primary" data-world-action="arena-upgrade" ${active ? 'disabled' : ''}>Expand arena · ${money(ARENA_PRICES[arena.level])}</button>` : '<p>Arena fully upgraded</p>'}
+      <div class="arena-equipment">${ARENA_EQUIPMENT.map((component,index) => {
+        const level = arena.equipment[index];
+        return `<div><strong>${component.name} · ${level}/5</strong><small>${component.benefit}</small>
+          ${level === 5 ? '' : `<button class="workshop-secondary" data-world-action="arena-component-${index}" ${active ? 'disabled' : ''}>Upgrade · ${money(component.price * level)}</button>`}</div>`;
+      }).join('')}</div>
+    </div>`;
   }
 
   private renderDialog(): void {
@@ -107,9 +175,9 @@ export class NeighborhoodUI {
       <button class="workshop-primary" data-world-action="expand" ${expansion.stage >= 6 ? 'disabled' : ''}>${expansion.stage >= 6 ? 'All six wings complete' : `Build next wing · $${expansion.price.toLocaleString()}`}</button></div>`;
     else if (this.selected === 'cafe') content = `<div class="district-hero">☕</div><h3>Good games. Great neighbors.</h3><p>Partner with Pixel Bites to offer snacks to your players. Every gaming customer receives +5 satisfaction while the partnership is active.</p>
       <button class="workshop-primary" data-world-action="cafe" ${state.cafePartner ? 'disabled' : ''}>${state.cafePartner ? 'Café partnership active · +5 satisfaction' : `Partner with the café · $${CAFE_PRICE}`}</button>`;
-    else if (this.selected === 'plaza') content = `<div class="district-hero">🏆</div><h3>Neighborhood Cup</h3><p>Serve ${EVENT_GOAL} paying gaming customers within 120 seconds to earn $500 and +5 reputation. Entry is free. Time pauses while you play puzzles or manage your parts.</p>
-      <div class="district-card"><strong data-event-status></strong><p>District titles won: ${state.eventsWon}</p></div><button class="workshop-primary" data-world-action="tournament">Start tournament</button>`;
-    else if (this.selected === 'bus') content = `<div class="district-hero">▣</div><h3>Circuit Line arrivals</h3><p>Each bus brings ${BUS_PASSENGERS} visitors. They use the zebra crossing and wait outside until a reception place or lounge facility opens up.</p><p data-bus-status></p>`;
+    else if (this.selected === 'plaza') content = `${this.arenaContent(state.arena)}<div class="district-hero">🏆</div><h3>Neighborhood Cup</h3><p>Serve ${EVENT_GOAL} paying gaming customers within 120 seconds to earn $500 and +5 reputation. Entry is free. Time pauses while you play puzzles or manage your parts.</p>
+      <div class="district-card"><strong data-event-status></strong><p>District titles won: ${state.eventsWon}</p></div><button class="workshop-secondary" data-world-action="tournament">Start Neighborhood Cup</button>`;
+    else if (this.selected === 'bus') content = `<div class="district-hero">▣</div><h3>Circuit Line arrivals</h3><p>Passenger numbers vary with time, reputation, pricing and lounge capacity. They use the zebra crossing and wait outside until a reception place or lounge facility opens up.</p><p data-bus-status></p>`;
     else if (this.selected === 'parking') content = `<div class="district-hero">P</div><h3>Visitor parking & bicycle racks</h3><p>A small parking area and bicycle stands give the street a welcoming entrance. The pavement and doorway remain clear for customers.</p>`;
     else content = `<p>Your lounge is the heart of a compact gaming neighborhood. Pan with right-drag or one finger; zoom with the wheel, pinch or the + / − buttons.</p>
       <div class="district-guide">${DISTRICT_PLACES.map((place) => `<button class="workshop-secondary" data-place="${place.id}">${place.label} →</button>`).join('')}</div>
@@ -127,10 +195,13 @@ export class NeighborhoodUI {
 
   private async action(action: string): Promise<void> {
     if (action === 'close') { this.close(); return; }
+    if (action === 'arena-enter') { this.close(); this.onArenaView?.(); return; }
+    if (action === 'arena-exit') { this.onExitArena?.(); return; }
+    if (action === 'arena-manage') { this.open('plaza'); return; }
     if (action === 'guide') { this.open('guide'); return; }
     if (action === 'expand') {
       const button = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="expand"]'); if (button) button.disabled = true;
-      try { if (!await this.onExpand?.()) this.error = 'This wing could not be built. Check your cash and try again.'; }
+      try { if (!await this.onExpand?.()) this.error = 'This wing requires level 3 and enough cash.'; }
       catch (error) { this.error = error instanceof Error ? error.message : 'Please try again.'; }
       this.renderDialog(); return;
     }
@@ -139,15 +210,20 @@ export class NeighborhoodUI {
       else if (action === 'frontage') this.system.upgradeFrontage();
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
+      else if (action === 'arena-build') this.system.buildArena();
+      else if (action === 'arena-start') this.system.startArenaMatch();
+      else if (action === 'arena-upgrade') this.system.upgradeArena();
+      else if (action.startsWith('arena-component-')) this.system.upgradeArena(Number(action.slice('arena-component-'.length)));
     });
   }
 
   update(camera: THREE.Camera): void {
     const state = this.system.state;
-    this.labels.hidden = state.view !== 'neighborhood';
+    this.labels.hidden = this.arenaViewing || state.view !== 'neighborhood';
     if (this.labels.hidden) return;
     for (const place of DISTRICT_PLACES) {
-      const point = new THREE.Vector3(place.x, place.y, place.z).project(camera);
+      const entrance = place.id === 'plaza' && state.arena;
+      const point = new THREE.Vector3(place.x, entrance ? 2.5 : place.y, entrance ? 20.1 : place.z).project(camera);
       const button = this.labels.querySelector<HTMLElement>(`[data-place="${place.id}"]`)!;
       button.hidden = Math.abs(point.x) > .98 || Math.abs(point.y) > .95 || point.z < -1 || point.z > 1;
       button.style.left = `${(point.x + 1) / 2 * window.innerWidth}px`;

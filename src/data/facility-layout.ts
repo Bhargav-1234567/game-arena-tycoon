@@ -1,4 +1,4 @@
-export type FacilityType = 'sofa' | 'vending' | 'arcade';
+export type FacilityType = 'sofa' | 'vending' | 'arcade' | 'vr';
 
 export interface FacilityLayout {
   halfWidth: number;
@@ -23,6 +23,7 @@ export const FACILITY_LAYOUTS: Record<FacilityType, FacilityLayout[]> = {
     { halfWidth: .460, halfDepth: .386, entry: [.17, .73], controls: [1.09, .40] },
     { halfWidth: .540, halfDepth: .563, entry: [.24, .91], controls: [1.15, .41] }
   ],
+  vr: Array.from({ length: 5 }, () => ({ halfWidth: 1.4, halfDepth: 1.18, entry: [0, 1.54] })),
   arcade: [
     { halfWidth: .314, halfDepth: .419, entry: [0, .76], controls: [1.04, .38] },
     { halfWidth: .805, halfDepth: .925, entry: [.44, 1.27], controls: [1.07, .39] },

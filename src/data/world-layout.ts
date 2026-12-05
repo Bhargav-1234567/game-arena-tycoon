@@ -1,3 +1,5 @@
+import { ARENA_BOUNDS } from './TournamentArena.ts';
+
 export interface WorldBounds { minX: number; maxX: number; minZ: number; maxZ: number; }
 export type WorldLocation = 'lounge' | 'workshop' | 'cafe' | 'plaza' | 'bus' | 'parking' | 'expansion';
 
@@ -35,7 +37,7 @@ export const DISTRICT_PLACES: DistrictPlace[] = [
   { id: 'cafe', label: 'Pixel Bites Café', x: 21, z: 2, y: 5.6,
     footprint: { minX: 17, maxX: 25, minZ: -2, maxZ: 6 } },
   { id: 'plaza', label: 'Tournament Plaza', x: 12, z: 25, y: 3,
-    footprint: { minX: 5, maxX: 19, minZ: 20, maxZ: 30 } },
+    footprint: ARENA_BOUNDS },
   { id: 'bus', label: 'Circuit Line Bus Stop', x: -5, z: 20.5, y: 3 },
   { id: 'parking', label: 'Visitor Parking', x: -25, z: 4, y: 1.8 },
   { id: 'expansion', label: 'Future Lounge Wings', x: 2, z: -11, y: .8 }

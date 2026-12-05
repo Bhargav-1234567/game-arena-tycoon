@@ -39,6 +39,12 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     reputationBonus: 10
   },
 
+  {
+    id: 'vr_room', name: 'VR Room (Level 1)', category: 'facility', price: 2400,
+    width: 3, height: 3, modelPath: 'builtin:vr-room',
+    description: 'Level 8 unlock. Earn $80 per VR session and upgrade seven pieces of equipment.'
+  },
+
   // Arcade Machine (Base Lvl 1 - upgradeable in-place)
   {
     id: 'arcade_lvl1',

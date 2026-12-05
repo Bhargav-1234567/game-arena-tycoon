@@ -62,7 +62,7 @@ export class CustomerSystem {
     this.collisionSystem = placementSystem.collisionSystem;
     placementSystem.getCustomerBodies = () => {
       const bodies = [...this.customers.values()].filter((customer) => customer.state !== 'DESPAWNED')
-        .map((customer) => ({ x: customer.group.position.x, z: customer.group.position.z, stationId: customer.assignedStation?.id }));
+        .map((customer) => ({ x: customer.group.position.x, z: customer.group.position.z, stationId: customer.facility?.id ?? customer.assignedStation?.id }));
       if (this.player.enabled) bodies.push({ x: this.player.group.position.x, z: this.player.group.position.z, stationId: undefined });
       for (const worker of this.workforce?.workers.values() ?? []) {
         const {x,z} = worker.avatar.group.position;
@@ -115,6 +115,7 @@ export class CustomerSystem {
       this.operations.shift.waitSamples++;
       this.operations.shift.waitSeconds += this.waitTotals.get(customer.id)!;
     }
+    customer.group.userData.waitSeconds = this.waitTotals.get(customer.id) ?? customer.group.userData.waitSeconds ?? 0;
     this.waitTotals.delete(customer.id);
     this.waitTimers.delete(customer.id);
   }
@@ -130,7 +131,7 @@ export class CustomerSystem {
     for (const c of this.customers.values()) {
       if (['LEAVING','DESPAWNED','UNSEATING'].includes(c.state)) continue;
       const type = c.facility?.type;
-      const labels = { sofa: 'Sofa', vending: 'Drink', arcade: 'Arcade' };
+      const labels = { sofa: 'Sofa', vending: 'Drink', arcade: 'Arcade', vr: 'VR session' };
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : c.wantsPerformance ? 'Performance PC' : 'PC';
       let progress = c.operationProgress;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
@@ -202,6 +203,7 @@ export class CustomerSystem {
         this.waitTotals.set(customer.id, (this.waitTotals.get(customer.id) ?? 0) + deltaTime);
         if (waited > (customer.state === 'WAITING_OUTSIDE' ? 30 : 60)) {
           this.operations.shift.lost++;
+          this.economySystem.lostCustomer();
           this.pending = this.pending.filter(c => c !== customer);
           this.recordWait(customer);
           customer.leave();
@@ -384,9 +386,14 @@ export class CustomerSystem {
       waste('wrapper',customer.facility?.getApproachPosition());
       this.operations.shift.served++; this.recordWait(customer);
     };
+    const satisfaction = () => Math.max(0, Math.min(100,
+      88 - Number(customer.group.userData.waitSeconds ?? 0) * .5 -
+      Math.min(20, (this.workforce?.litter.length ?? 0) * 2) -
+      (this.economySystem.business.priceMultiplier - 1) * 50 +
+      (customer.assignedStation ? Math.min(10, customer.assignedStation.getSatisfactionScore() / 10) : 0)));
     // Revenue callback
     customer.onPayment = (amount, worldPos) => {
-      this.economySystem.earn(amount);
+      amount = this.economySystem.revenue(amount, 'pc', satisfaction());
       waste('cup',customer.assignedStation?.getApproachWorldPosition());
       this.operations.shift.pc += amount;
       this.operations.shift.served++;
@@ -397,13 +404,14 @@ export class CustomerSystem {
       }
     };
     customer.onFacilityPayment = (amount, facility) => {
-      this.economySystem.earn(amount);
+      const source = facility.type === 'vr' ? 'vr' : facility.type === 'arcade' ? 'arcade' : 'vending';
+      amount = this.economySystem.revenue(amount, source, satisfaction() + (source === 'vr' ? facility.vrSatisfaction : 0));
       SoundManager.getInstance().playCash();
       this.operations.shift.served++;
       this.recordWait(customer);
-      const arcade = facility.type === 'arcade';
+      const arcade = source !== 'vending';
       waste(arcade ? 'wrapper' : Math.random()<.3 ? 'spill' : 'cup',facility.getApproachPosition());
-      this.operations.shift[arcade ? 'arcade' : 'vending'] += amount;
+      this.operations.shift[source] = (this.operations.shift[source] ?? 0) + amount;
       this.onFloatingText?.(`+$${amount} ${arcade ? '🕹️' : '🥤'}`,
         facility.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), arcade ? '#c084fc' : '#34d399');
     };
@@ -412,6 +420,7 @@ export class CustomerSystem {
       this.pending = this.pending.filter(c => c !== cust);
       if (cust.waitingForPc || cust.state === 'WALKING_TO_RECEPTION') {
         this.operations.shift.lost++;
+          this.economySystem.lostCustomer();
         this.recordWait(cust);
       }
       cust.leave();

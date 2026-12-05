@@ -6,8 +6,8 @@
       "id": "customer_aarav",
       "file": "public/assets/models/characters/original/customer_aarav.glb",
       "height": 1.74,
-      "triangles": 93160,
-      "maxActiveTriangles": 42664,
+      "triangles": 91816,
+      "maxActiveTriangles": 42328,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -72,10 +72,10 @@
           "shorts": 2688
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -99,8 +99,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4120472,
-      "sha256": "aba7e55eb2ad650b30c92a8c7f6ab62cf273c181fcc1ca0b3f3a95b5bf663eeb",
+      "bytes": 4068212,
+      "sha256": "c718480e0f36dbe60f80a32e3066aae5d1a26e833c8e005e3171dac89067ac4d",
       "clips": [
         "Idle",
         "Walk",
@@ -115,8 +115,8 @@
       "id": "customer_aarav_game",
       "file": "public/assets/models/characters/original/customer_aarav_game.glb",
       "height": 1.74,
-      "triangles": 35870,
-      "maxActiveTriangles": 15514,
+      "triangles": 35662,
+      "maxActiveTriangles": 15462,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -181,10 +181,10 @@
           "shorts": 1272
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -208,8 +208,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1876300,
-      "sha256": "dab128b598e32836490c2fb38f59c3b3a48e6f20ab0c9542de8600a83cb914e8",
+      "bytes": 1868044,
+      "sha256": "cc0ffef796e6c7401e96a7bd4bfe19dc9937cbdb42c69ff2c6867ce8d26f5f1f",
       "clips": [
         "Idle",
         "Walk",
@@ -224,8 +224,8 @@
       "id": "customer_kabir",
       "file": "public/assets/models/characters/original/customer_kabir.glb",
       "height": 1.8,
-      "triangles": 93160,
-      "maxActiveTriangles": 42664,
+      "triangles": 91816,
+      "maxActiveTriangles": 42328,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -290,10 +290,10 @@
           "shorts": 2688
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -317,8 +317,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4120504,
-      "sha256": "4e09e6402c4135f752d60f201c092433ce946cb6af608de59a6780486da7b78c",
+      "bytes": 4068268,
+      "sha256": "2ad6c4f62fbd4464b2afa164630444ab50afa656e0d2be4ec86eead870920da2",
       "clips": [
         "Idle",
         "Walk",
@@ -333,8 +333,8 @@
       "id": "customer_kabir_game",
       "file": "public/assets/models/characters/original/customer_kabir_game.glb",
       "height": 1.8,
-      "triangles": 35870,
-      "maxActiveTriangles": 15514,
+      "triangles": 35662,
+      "maxActiveTriangles": 15462,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -399,10 +399,10 @@
           "shorts": 1272
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -426,8 +426,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1876280,
-      "sha256": "c847d21eda4cd99d6f8d3dff925ac96d1fa4f7294af19d58f1062f5bd3f8bdd3",
+      "bytes": 1868036,
+      "sha256": "4dcb0be1781d4a4cfbd51d54069f548695b1d35e0e7911f44b962c25b21fb06f",
       "clips": [
         "Idle",
         "Walk",
@@ -442,8 +442,8 @@
       "id": "customer_rohan",
       "file": "public/assets/models/characters/original/customer_rohan.glb",
       "height": 1.69,
-      "triangles": 93160,
-      "maxActiveTriangles": 42664,
+      "triangles": 91816,
+      "maxActiveTriangles": 42328,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -508,10 +508,10 @@
           "shorts": 2688
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -535,8 +535,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4120516,
-      "sha256": "62f938e7c54994bcd00e27b1390c001ae85a9b0e0512917686ff8a723948f387",
+      "bytes": 4068284,
+      "sha256": "cb14d6360efaeb596b702d4eaa484cb587d3d6823439c3cf0557307829900d69",
       "clips": [
         "Idle",
         "Walk",
@@ -551,8 +551,8 @@
       "id": "customer_rohan_game",
       "file": "public/assets/models/characters/original/customer_rohan_game.glb",
       "height": 1.69,
-      "triangles": 35870,
-      "maxActiveTriangles": 15514,
+      "triangles": 35662,
+      "maxActiveTriangles": 15462,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -617,10 +617,10 @@
           "shorts": 1272
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -644,8 +644,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1876284,
-      "sha256": "1eb1e3997ae59a6f45546009495fb73d43f69e7ad2dca700b96ef389e3fad955",
+      "bytes": 1868044,
+      "sha256": "560aee642ece0c7da40a44ae878c95d57c708b4f59a1a6163401890bfa5a4449",
       "clips": [
         "Idle",
         "Walk",
@@ -660,8 +660,8 @@
       "id": "customer_meera",
       "file": "public/assets/models/characters/original/customer_meera.glb",
       "height": 1.67,
-      "triangles": 115268,
-      "maxActiveTriangles": 44512,
+      "triangles": 113924,
+      "maxActiveTriangles": 44176,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -734,10 +734,10 @@
           "pleated_skirt": 1712
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -763,8 +763,8 @@
         }
       },
       "joints": 29,
-      "bytes": 5034724,
-      "sha256": "55c4bb15bb9abf4484d044d1d012064511694d9855d3aa576d9c57ff59a3f33b",
+      "bytes": 4982484,
+      "sha256": "fbf09e214bd5128c504254c92d8206fa9b0b321995331cde7cdd2805cc30bf9a",
       "clips": [
         "Idle",
         "Walk",
@@ -779,8 +779,8 @@
       "id": "customer_meera_game",
       "file": "public/assets/models/characters/original/customer_meera_game.glb",
       "height": 1.67,
-      "triangles": 45288,
-      "maxActiveTriangles": 16426,
+      "triangles": 45080,
+      "maxActiveTriangles": 16374,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -853,10 +853,10 @@
           "pleated_skirt": 1092
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -882,8 +882,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2290732,
-      "sha256": "3c22bc2e24010ff01db03396482fa76d274b44b2f500a8046f8d2afcd443d878",
+      "bytes": 2282488,
+      "sha256": "405b9f10763eed14339e5244532e229675daee514eefcec03e635b271a76a34a",
       "clips": [
         "Idle",
         "Walk",
@@ -898,8 +898,8 @@
       "id": "customer_anaya",
       "file": "public/assets/models/characters/original/customer_anaya.glb",
       "height": 1.71,
-      "triangles": 115268,
-      "maxActiveTriangles": 44512,
+      "triangles": 113924,
+      "maxActiveTriangles": 44176,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -972,10 +972,10 @@
           "pleated_skirt": 1712
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -1001,8 +1001,8 @@
         }
       },
       "joints": 29,
-      "bytes": 5034768,
-      "sha256": "869e80dd586e432fa3dc4e325d22d71010c1273faf6b42393b6c3cadc781142e",
+      "bytes": 4982524,
+      "sha256": "a5e79b8087dc3995cae0b3f7af3bea3696643624e001caf78510d950832203ac",
       "clips": [
         "Idle",
         "Walk",
@@ -1017,8 +1017,8 @@
       "id": "customer_anaya_game",
       "file": "public/assets/models/characters/original/customer_anaya_game.glb",
       "height": 1.71,
-      "triangles": 45288,
-      "maxActiveTriangles": 16426,
+      "triangles": 45080,
+      "maxActiveTriangles": 16374,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1091,10 +1091,10 @@
           "pleated_skirt": 1092
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -1120,8 +1120,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2290720,
-      "sha256": "6058516ed1b9150c5704e951dce4c71576cfd03b9227813ce59211e59b3bbc4a",
+      "bytes": 2282476,
+      "sha256": "94705ceafa10034ada9ceaebe9697a7f7017412aa1a9564ac85d8df2bb7a59d1",
       "clips": [
         "Idle",
         "Walk",
@@ -1136,8 +1136,8 @@
       "id": "receptionist_isha",
       "file": "public/assets/models/characters/original/receptionist_isha.glb",
       "height": 1.69,
-      "triangles": 115700,
-      "maxActiveTriangles": 44944,
+      "triangles": 114356,
+      "maxActiveTriangles": 44608,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1210,10 +1210,10 @@
           "pleated_skirt": 1712
         },
         "shoes": {
-          "sneakers": 2192,
-          "high_tops": 2608,
-          "boots": 2608,
-          "loafers": 2048
+          "sneakers": 1856,
+          "high_tops": 2272,
+          "boots": 2272,
+          "loafers": 1712
         },
         "headwear": {
           "baseball_cap": 1104,
@@ -1239,8 +1239,8 @@
         }
       },
       "joints": 29,
-      "bytes": 5053332,
-      "sha256": "bdfe1d238b0735772303a11461d2a7dd650a31420b65e373ae85a7167c1efca7",
+      "bytes": 5001088,
+      "sha256": "7490f93f980f0b93fcf4386c583aa3ed1d335df872e30bb85e5618acb92e99f5",
       "clips": [
         "Idle",
         "Walk",
@@ -1255,8 +1255,8 @@
       "id": "receptionist_isha_game",
       "file": "public/assets/models/characters/original/receptionist_isha_game.glb",
       "height": 1.69,
-      "triangles": 45432,
-      "maxActiveTriangles": 16570,
+      "triangles": 45224,
+      "maxActiveTriangles": 16518,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1329,10 +1329,10 @@
           "pleated_skirt": 1092
         },
         "shoes": {
-          "sneakers": 780,
-          "high_tops": 972,
-          "boots": 972,
-          "loafers": 636
+          "sneakers": 728,
+          "high_tops": 920,
+          "boots": 920,
+          "loafers": 584
         },
         "headwear": {
           "baseball_cap": 420,
@@ -1358,8 +1358,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2298064,
-      "sha256": "e204df5df95148aea650095d9d5d9a7976d7382349eb6e41d2d19a9e68b00282",
+      "bytes": 2289824,
+      "sha256": "aa48ef34fc2776ff2ef853240aceec5475855fd46a13ae0e7aa7a04bd45d762c",
       "clips": [
         "Idle",
         "Walk",

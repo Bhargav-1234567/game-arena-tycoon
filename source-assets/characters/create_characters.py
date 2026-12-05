@@ -440,8 +440,16 @@ class Character:
             rx=.057*w; rz=.137; top=.057
             if style=='loafers': rx=.053*w; rz=.124; top=.046
             if style=='boots': rx=.060*w; rz=.139; top=.062
-            self.ellipsoid((x,.076,.048),(rx,top,rz),'Shoe',bone,28,12)
-            self.tube([(x,.006,.049),(x,.023,.049)],[(rx+.001,rz+.001),(rx+.002,rz+.002)],'Sole',self.weight(bone),32)
+            # The upper meets the thin sole at full width, then rounds over the toe.
+            upper=[(x,.014,.048),(x,.060,.048)]
+            radii=[(rx,rz),(rx*.99,rz*.99)]
+            steps=4 if self.game else 8
+            for step in range(1,steps+1):
+                angle=math.pi*step/(2*steps)
+                upper.append((x,.060+(top+.016)*math.sin(angle),.048))
+                radii.append((max(.0001,rx*math.cos(angle)),max(.0001,rz*math.cos(angle))))
+            self.tube(upper,radii,'Shoe',self.weight(bone),28)
+            self.tube([(x,.006,.048),(x,.014,.048)],[(rx,rz),(rx+.001,rz+.001)],'Sole',self.weight(bone),32)
             self.tube([(x,.12,0),(x,.16,0)],[(.032,.035)]*2,'Accent',self.weight(bone),24)
             if style in ['high_tops','boots']:
                 height=.20 if style=='boots' else .17
@@ -615,21 +623,36 @@ class Character:
             feet={}
             for side,offset in [('L',0),('R',.5)]:
                 f=(t/duration+offset)%1
-                if f<.62: feet[side]=(.30-.60*f/.62,0.,0.)
+                if f<.62:
+                    z=.30-.60*f/.62
+                    lift=0.
+                    pitch=-.16*(1-ease(min(1,f/.09)))+.28*ease(max(0,(f-.49)/.13))
                 else:
                     swing=(f-.62)/.38
-                    feet[side]=(-.30+.60*ease(swing),.10*math.sin(math.pi*swing),.12*math.sin(math.pi*swing))
-            hip_y=min(.92,min(.09+lift+.04+math.sqrt(max(.1,(.43+.36-.006)**2-z*z)) for z,lift,toe in feet.values()))
+                    # Match stance velocity at liftoff and touchdown.
+                    z=-.30+.60*ease(swing)-(.60*.38/.62)*swing*(1-swing)*(1-2*swing)
+                    lift=.068*math.sin(math.pi*swing)**2
+                    pitch=.28-.44*ease(swing)
+                # Roll around the sole edge instead of lifting a planted shoe.
+                pivot=.188 if pitch>=0 else -.092
+                lift+=pivot*math.sin(pitch)+.084*(math.cos(pitch)-1)
+                z+=pivot*(1-math.cos(pitch))+.084*math.sin(pitch)
+                feet[side]=(z,lift,pitch)
+            hip_y=.888-.017*math.cos(2*phase)
             hips=(0,hip_y,0)
             for sign,side in [(-1,'L'),(1,'R')]:
                 z,lift,toe=feet[side]; down=hip_y-.04-.09-lift; distance=math.hypot(z,down)
                 theta=math.atan2(z,down); alpha=math.acos(max(-1,min(1,(.43**2+distance**2-.36**2)/(2*.43*distance))))
                 a=-theta-alpha; k=math.acos(max(-1,min(1,(distance**2-.43**2-.36**2)/(2*.43*.36))))
                 rotations['Thigh.'+side]=(a,0,0); rotations['Shin.'+side]=(k,0,0); rotations['Foot.'+side]=(-a-k+toe,0,0)
-                rotations['UpperArm.'+side]=(.24*math.cos(phase+(math.pi if side=='R' else 0)),0,sign*.025)
-                rotations['Forearm.'+side]=(-.15,0,0)
-            rotations['Chest']=(.02,.025*math.sin(phase),.015*math.sin(phase))
-            rotations['Head']=(.025,-.025*math.sin(phase),0)
+                swing=-sign*math.cos(phase-.22)
+                rotations['UpperArm.'+side]=(.22*swing-.035,sign*.04,sign*.055)
+                rotations['Forearm.'+side]=(-.23+.13*swing,0,0)
+                rotations['Hand.'+side]=(.035*math.sin(phase)*-sign,0,0)
+                for finger in range(5): rotations[f'Finger{finger}.{side}']=(.12,0,0)
+            rotations['Spine']=(.025,.023*math.cos(phase),.025*math.sin(phase))
+            rotations['Chest']=(.02,.04*math.cos(phase),.018*math.sin(phase))
+            rotations['Head']=(.014*math.cos(2*phase),-.056*math.cos(phase),-.033*math.sin(phase))
         elif name in ['SitDown','StandUp','Gaming']:
             blend=1 if name=='Gaming' else ease(t/duration if name=='SitDown' else 1-t/duration)
             hips=(0,.92-.43*blend,0)

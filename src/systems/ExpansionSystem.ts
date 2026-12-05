@@ -558,6 +558,10 @@ export class ExpansionSystem {
 
   public async tryExpand(): Promise<boolean> {
     if (this.expanding) return false;
+    if (this.economySystem.level < 3) {
+      this.onFloatingText?.('Reach level 3 to expand', new THREE.Vector3(0, 2, 0), '#fbbf24');
+      return false;
+    }
     this.expanding = true;
     try { return await this.expandCurrent(); }
     finally { this.expanding = false; }

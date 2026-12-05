@@ -1,3 +1,6 @@
+import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
+import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
+import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
 import { Workforce } from '../systems/Workforce.ts';
 import { ReceptionUI } from '../ui/ReceptionUI.ts';
 import { newShift } from '../systems/LoungeOperations.ts';
@@ -31,6 +34,8 @@ import { NeighborhoodUI } from '../ui/NeighborhoodUI.ts';
 
 export class Game {
   public neighborhood: NeighborhoodSystem;
+  private tournamentArena: TournamentArenaScene;
+  private viewingArena = false;
   public neighborhoodUI: NeighborhoodUI;
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
@@ -65,6 +70,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiContainer: HTMLElement) {
     this.sceneManager = new SceneManager(canvas);
     this.cameraController = new CameraController(canvas);
+    this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
     this.gridSystem = new GridSystem(24, 24);
     this.economySystem = new EconomySystem();
     this.staffSystem = new StaffSystem(this.economySystem);
@@ -113,14 +119,27 @@ export class Game {
     this.workshopUI = new WorkshopUI(uiContainer, this.workshop);
     this.neighborhood = new NeighborhoodSystem(this.restored?.neighborhood);
     this.neighborhood.getCash = () => this.economySystem.cash;
-    this.neighborhood.persist = (draft, cash, reputation) => {
-      if (!this.save(this.workshop.state, draft, cash, reputation)) return false;
+    this.neighborhood.getPlayerLevel = () => this.economySystem.level;
+    this.neighborhood.getReputation = () => this.economySystem.reputation;
+    this.neighborhood.persist = (draft, cash, reputation, settlement) => {
+      const business = this.businessSnapshot(cash, settlement);
+      if (!this.save(this.workshop.state, draft, cash, reputation, business)) return false;
       this.economySystem.cash += cash;
+      this.economySystem.business = business;
       this.economySystem.reputation = Math.min(100, Math.max(0, this.economySystem.reputation + reputation));
       return true;
     };
     this.neighborhoodUI = new NeighborhoodUI(uiContainer, this.neighborhood);
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
+    this.neighborhoodUI.onArenaView = () => {
+      if (this.neighborhood.state.view !== 'neighborhood') this.switchView('neighborhood');
+      if (this.neighborhood.state.view !== 'neighborhood') return;
+      this.viewingArena = true;
+      this.tournamentArena.setViewing(true);
+      this.neighborhoodUI.setArenaViewing(true);
+      this.cameraController.focusBounds(ARENA_BOUNDS);
+    };
+    this.neighborhoodUI.onExitArena = () => this.applyView('neighborhood');
     this.neighborhoodUI.onView = (view) => this.switchView(view);
     this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
@@ -129,10 +148,18 @@ export class Game {
       price: this.expansionSystem.getCurrentPrice(), name: this.expansionSystem.getCurrentStageDef()?.name ?? 'District flagship complete' });
     this.neighborhoodUI.onModalChange = (open) => { this.cameraController.enabled = !open && !this.workshopUI.isOpen; this.statsModal.close(); };
     this.neighborhood.subscribe(() => this.updateNeighborhood());
-    this.neighborhood.onBusArrival = () => this.exteriorEnvironmentSystem.arriveBus();
+    this.neighborhood.getMinutes = () => this.economySystem.timeMinutes;
+    this.neighborhood.onBusArrival = () => {
+      const hour = this.economySystem.timeMinutes / 60;
+      const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
+      this.exteriorEnvironmentSystem.busPassengerCount = Math.min(12, Math.max(1, Math.round(
+        (peak ? 8 : 4) * (.3 + this.economySystem.reputation / 100) / this.economySystem.business.priceMultiplier +
+        Math.min(2, this.placementSystem.stations.size / 3))));
+      this.exteriorEnvironmentSystem.arriveBus();
+    };
     this.exteriorEnvironmentSystem.onBusPassenger = (index) => this.customerSystem.spawnBusPassenger(index);
     this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0;
-    this.customerSystem.getSpawnInterval = () => this.neighborhood.getSpawnInterval(this.economySystem.reputation);
+    this.customerSystem.getSpawnInterval = () => this.neighborhood.getSpawnInterval(this.economySystem.reputation) * this.economySystem.business.priceMultiplier;
     this.customerSystem.onCustomerServed = () => {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
     };
@@ -316,6 +343,8 @@ export class Game {
     if (this.restored) {
       await this.placementSystem.restore(this.restored);
       const economy = this.restored.economy;
+      if (this.restored.business) this.economySystem.business = structuredClone(this.restored.business);
+      else this.economySystem.business.today.day = economy.day;
       this.economySystem.cash = economy.cash;
       this.economySystem.reputation = economy.reputation;
       this.economySystem.day = economy.day;
@@ -515,9 +544,16 @@ export class Game {
 
     // System Updates
     this.neighborhood.update(deltaTime);
+    this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
     this.sceneManager.setLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
+    const arena = this.neighborhood.arena;
+    this.economySystem.powerKw = .15 + (arena ? arena.active ? 1.2 + arena.level * .22 : .12 : 0) +
+      [...this.placementSystem.stations.values()].filter(s => s.group.visible).reduce((sum, s) =>
+        sum + (s.isOccupied ? .18 + s.currentPC.level * .09 : .055), 0) +
+      [...this.placementSystem.facilities.values()].filter(f => f.group.visible).reduce((sum, f) =>
+        sum + (f.type === 'vr' ? f.vrPower : f.type === 'vending' ? .12 : f.type === 'arcade' ? .18 : 0), 0);
     this.economySystem.update(deltaTime);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
@@ -549,6 +585,11 @@ export class Game {
   }
 
   private applyView(view: WorldView, immediate = false): void {
+    if (this.viewingArena) {
+      this.viewingArena = false;
+      this.tournamentArena.setViewing(false);
+      this.neighborhoodUI.setArenaViewing(false);
+    }
     document.body.dataset.worldView = view;
     this.cameraController.setView(view, this.expansionSystem.currentBounds, immediate);
     this.expansionSystem.setCutaway(view === 'lounge');
@@ -559,15 +600,30 @@ export class Game {
   private updateNeighborhood(): void {
     const state = this.neighborhood.state;
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
+    this.tournamentArena.sync(state.arena);
     this.exteriorEnvironmentSystem.updatePoster(state);
     document.body.dataset.worldView = state.view;
     document.body.dataset.frontageLevel = String(state.frontageLevel);
     if (this.cameraController.mode !== state.view && this.ready) this.applyView(state.view);
   }
 
-  private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state, cashChange = 0, reputationChange = 0): boolean {
+  private businessSnapshot(cashChange: number, settlement?: ArenaSettlement) {
+    const business = structuredClone(this.economySystem.business);
+    if (settlement) {
+      business.today.arenaTickets = (business.today.arenaTickets ?? 0) + settlement.tickets;
+      business.today.arenaSponsors = (business.today.arenaSponsors ?? 0) + settlement.sponsors;
+      business.today.arenaPrizes = (business.today.arenaPrizes ?? 0) + settlement.prize;
+      business.lifetimeRevenue += settlement.tickets + settlement.sponsors;
+    } else if (cashChange < 0) business.today.purchases -= cashChange;
+    else business.today.otherIncome += cashChange;
+    return business;
+  }
+
+  private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
+    cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange)): boolean {
     if (!this.ready || this.placementSystem.busy || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
+      business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,
       receptionist: { x: this.customerSystem.player.group.position.x, z: this.customerSystem.player.group.position.z },
@@ -586,6 +642,7 @@ export class Game {
       })),
       facilities: [...this.placementSystem.facilities.values()].map((facility) => ({
         id: facility.id, itemId: facility.type, gridX: facility.gridX, gridZ: facility.gridZ,
+        vrEquipment: facility.type === 'vr' ? [...facility.vrEquipment] : undefined,
         salesSinceRefill: facility.salesSinceRefill, playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
       })),
       objects: [...this.placementSystem.buildingObjects, ...this.placementSystem.decorObjects].map((object) => ({

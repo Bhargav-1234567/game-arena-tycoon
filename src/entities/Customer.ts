@@ -1,3 +1,4 @@
+import { VR_BELT_HEIGHT, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 import { loungeRoute } from '../systems/Navigation.ts';
 import * as THREE from 'three';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
@@ -52,6 +53,7 @@ export class Customer {
   private sofaDeparture?: number;
   private facilityProgress = 0;
   private facilityTime = 0;
+  private facilityArrival = 0;
 
   public get operationProgress(): number | undefined {
     if (this.state === 'USING_BIN') return Math.min(1,this.binTime);
@@ -169,7 +171,18 @@ export class Customer {
     return this.waypoints.length > 0;
   }
 
+  private routeLayout = '';
+
+  private get routeLayoutKey(): string {
+    if (this.state === 'WALKING_TO_FACILITY') return String(this.facility?.currentTier.level);
+    if (this.state === 'WALKING_TO_STATION' && this.assignedStation) {
+      return this.assignedStation.currentChair.level + ':' + this.assignedStation.currentDesk.level;
+    }
+    return '';
+  }
+
   private setRoute(waypoints: THREE.Vector3[]): void {
+    this.routeLayout = this.routeLayoutKey;
     this.waypoints = waypoints;
     this.currentWaypointIndex = 0;
     this.stuckTimer = 0;
@@ -240,12 +253,19 @@ export class Customer {
         return;
       }
       if (this.state === 'GAMING') {
+        if (this.assignedStation) this.group.position.copy(this.assignedStation.getSeatingWorldPosition());
         this.gamingTimer += deltaTime;
         if (this.gamingTimer >= this.gamingDuration) this.finishSession();
         return;
       }
       if (this.state === 'WAITING_CHECKIN') { this.greetingTimer -= deltaTime; if (this.greetingTimer <= 0) this.playAction(this.idleAction); return; }
       if (!['WALKING_FROM_BUS', 'WALKING_TO_RECEPTION', 'WALKING_TO_STATION', 'WALKING_TO_FACILITY', 'WALKING_TO_BIN', 'LEAVING'].includes(this.state)) return;
+      const approach = this.state === 'WALKING_TO_FACILITY' ? this.facility?.getApproachPosition()
+        : this.state === 'WALKING_TO_STATION' ? this.assignedStation?.getApproachWorldPosition() : undefined;
+      if (approach && this.routeLayout !== this.routeLayoutKey) {
+        this.targetPosition.copy(approach);
+        this.setRoute(this.pathTo(approach));
+      }
       this.journeyTime += deltaTime;
       let target = this.waypoints[this.currentWaypointIndex];
       if (target) {
@@ -296,10 +316,19 @@ export class Customer {
 
   private fitAvatar(): void {
     if (!this.avatar) return;
+    this.avatar.hideVRGear();
     if (this.state === 'USING_BIN') {
       this.avatar.fit(0); this.avatar.useControls(true,.66,.28,this.binTime+.2); return;
     }
     if (this.facility && this.state === 'USING_FACILITY') {
+      if (this.facility.type === 'vr') {
+        const sessionTime = this.facilityTime - this.facilityArrival;
+        const floorHeight = VR_BELT_HEIGHT * THREE.MathUtils.clamp(
+          Math.min(this.facilityTime, VR_SESSION_SECONDS + 2 * this.facilityArrival - this.facilityTime) / this.facilityArrival, 0, 1);
+        if (sessionTime >= 0 && sessionTime < VR_SESSION_SECONDS) this.avatar.useVR(sessionTime, floorHeight);
+        else this.avatar.fit(0, .4, .72, .28, .29, floorHeight);
+        return;
+      }
       const { seat, controls } = this.facility.layout;
       if (seat) {
         const [height, reach] = controls ?? [seat[1] + .14, .22];
@@ -333,9 +362,14 @@ export class Customer {
     } else if (this.state === 'WALKING_TO_FACILITY' && this.facility) {
       this.state = 'USING_FACILITY';
       this.facilityTime = this.facilityProgress = this.facilitySeatBlend = 0;
-      this.group.position.copy(this.facility.getApproachPosition());
+      const entry = this.facility.getApproachPosition();
+      const distance = entry.distanceTo(this.facility.getUsePosition());
+      this.facilityArrival = this.facility.layout.seat
+        ? Math.max(0, distance - .42) / this.walkSpeed + SIT_TRANSITION_SECONDS
+        : this.facility.type === 'vr' ? distance / this.walkSpeed : 0;
+      this.group.position.copy(entry);
       this.group.rotation.y = this.facility.group.rotation.y + (this.facility.type === 'sofa' ? 0 : Math.PI);
-      if (!this.facility.layout.seat) {
+      if (!this.facility.layout.seat && this.facility.type !== 'vr') {
         this.facility.inUse = true;
         this.playAction(this.idleAction);
       }
@@ -413,22 +447,32 @@ export class Customer {
     const time = this.facilityTime;
     const entry = facility.getApproachPosition(), anchor = facility.getUsePosition();
     const seated = !!facility.layout.seat;
-    const walk = seated ? Math.max(0, entry.distanceTo(anchor) - .42) / this.walkSpeed : 0;
-    const arrival = seated ? walk + SIT_TRANSITION_SECONDS : 0;
-    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : 3;
+    const arrival = this.facilityArrival;
+    const walk = Math.max(0, arrival - SIT_TRANSITION_SECONDS);
+    const vr = facility.type === 'vr';
+    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : vr ? VR_SESSION_SECONDS : 3;
     const finish = this.sofaDeparture !== undefined ? Math.max(arrival, this.sofaDeparture)
       : this.waitingForPc ? Infinity : arrival + duration;
     this.facilityProgress = THREE.MathUtils.clamp((time - arrival) / duration, 0, 1);
     if (seated) {
       // Reverse the same clear entry path when standing up from the cushion.
       const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
-      this.facilitySeatBlend = THREE.MathUtils.smoothstep(elapsed, walk, arrival);
-      this.group.position.lerpVectors(entry, anchor, elapsed / arrival);
+      this.facilitySeatBlend = arrival ? THREE.MathUtils.smoothstep(elapsed, walk, arrival) : Number(time < finish);
+      this.group.position.lerpVectors(entry, anchor, arrival ? elapsed / arrival : Number(time < finish));
       if (time < walk || time > finish + SIT_TRANSITION_SECONDS) this.playAction(this.walkAction);
       else if (time < arrival) this.playAction(this.sitDownAction);
       else if (time < finish) this.playAction(this.sitAction);
       else this.playAction(this.standUpAction);
       if (previous < arrival && time >= arrival) facility.inUse = true;
+    }
+    if (vr) {
+      const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
+      this.group.position.lerpVectors(entry, anchor, elapsed / arrival);
+      this.group.rotation.y = facility.group.rotation.y + (time < finish ? Math.PI : 0);
+      this.playAction(time < arrival || time >= finish ? this.walkAction : this.idleAction);
+      if (previous < arrival && time >= arrival) facility.inUse = true;
+      const runSeconds = THREE.MathUtils.clamp(time - arrival - VR_HEADSET_SECONDS, 0, VR_SESSION_SECONDS - VR_HEADSET_SECONDS - 1.2);
+      facility.animateVRTreadmill(runSeconds * 2.1);
     }
     if (previous < finish && time >= finish) {
       const payment = facility.completeUse(this.id);
@@ -469,6 +513,7 @@ export class Customer {
       if (!mesh.isMesh) return;
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+      if (mesh.userData.ownedVRGeometry) mesh.geometry.dispose();
     });
   }
 }

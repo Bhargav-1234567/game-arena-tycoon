@@ -2,6 +2,8 @@ import './style.css';
 import './workshop.css';
 import './puzzle.css';
 import './neighborhood.css';
+import './arcade-ui.css';
+import { installGameIcons } from './ui/GameIcons.ts';
 import { Game } from './game/Game.ts';
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -13,6 +15,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  installGameIcons(uiContainer);
   try {
     const game = new Game(canvas, uiContainer);
     await game.start();

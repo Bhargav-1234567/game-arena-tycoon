@@ -28,6 +28,7 @@ export class NeighborhoodScene {
   private bus?: THREE.Group;
   private busPhase: 'away' | 'arriving' | 'stopped' | 'leaving' = 'away';
   private busStopTime = 0;
+  public busPassengerCount = BUS_PASSENGERS;
   private passengersReleased = 0;
   private nextPassengerAt = 0;
   private passengerLoading = false;
@@ -127,12 +128,15 @@ export class NeighborhoodScene {
     }
   }
 
+  private plaza = new THREE.Group();
+
   private buildPlaza(): void {
-    this.box(this.group, 14, .18, 10, 12, .05, 25, 0x7b8fa1);
-    this.box(this.group, 9, .45, 3.5, 12, .35, 27, 0x344d6b);
-    this.box(this.group, 9.8, .2, .3, 12, 4.2, 28, 0x8b92cb);
-    for (const x of [7.3, 16.7]) this.box(this.group, .3, 4.2, .3, x, 2.1, 28, 0x3d526b);
-    for (let x = 7; x <= 17; x += 2) this.box(this.group, 1.3, .35, .8, x, .3, 23.2, 0xa5b1bf);
+    this.group.add(this.plaza);
+    this.box(this.plaza, 14, .18, 10, 12, .05, 25, 0x7b8fa1);
+    this.box(this.plaza, 9, .45, 3.5, 12, .35, 27, 0x344d6b);
+    this.box(this.plaza, 9.8, .2, .3, 12, 4.2, 28, 0x8b92cb);
+    for (const x of [7.3, 16.7]) this.box(this.plaza, .3, 4.2, .3, x, 2.1, 28, 0x3d526b);
+    for (let x = 7; x <= 17; x += 2) this.box(this.plaza, 1.3, .35, .8, x, .3, 23.2, 0xa5b1bf);
     this.box(this.group, 13, .1, 10, -20, .03, 25, 0x749b78);
     const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(.65, .8, .05), new THREE.MeshStandardMaterial({ color: 0xe9cda0, emissive: 0xa78453, emissiveIntensity: .3 }), 108);
     const transform = new THREE.Object3D(); let windowIndex = 0;
@@ -172,7 +176,7 @@ export class NeighborhoodScene {
     this.box(this.group, 5, .15, 1.8, -5, 2.8, 21.2, 0x527b91);
     for (const x of [-7.3, -2.7]) this.box(this.group, .12, 2.8, .12, x, 1.4, 21.2, 0x3d5967);
     this.box(this.group, 4.6, 1.8, .1, -5, 1.65, 21.6, 0x8bb6bc);
-    this.text(this.group, 'CIRCUIT LINE', 'BUS EVERY 60s • LOUNGE VISITORS', 4.6, -5, 2.65, 22, '#f2e3b7');
+    this.text(this.group, 'CIRCUIT LINE', 'SCHEDULED SERVICE • LOUNGE VISITORS', 4.6, -5, 2.65, 22, '#f2e3b7');
     for (const x of [-8, -7]) {
       const rack = new THREE.Mesh(new THREE.TorusGeometry(.45, .055, 5, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x546d74 }));
       rack.position.set(x, .08, 9.7); this.group.add(rack);
@@ -263,6 +267,8 @@ export class NeighborhoodScene {
   }
 
   updatePoster(state: NeighborhoodState): void {
+    this.plaza.visible = !state.arena;
+    if (state.arena) { if (this.poster) this.poster.visible = false; return; }
     const event = state.event, key = `${event?.status}:${event?.served}:${state.eventsWon}`;
     if (key === this.posterKey) return;
     this.posterKey = key;
@@ -300,7 +306,7 @@ export class NeighborhoodScene {
         }
       } else if (this.busPhase === 'stopped') {
         this.busStopTime += delta;
-        if (this.passengersReleased < BUS_PASSENGERS && !this.passengerLoading && this.busStopTime >= this.nextPassengerAt) {
+        if (this.passengersReleased < this.busPassengerCount && !this.passengerLoading && this.busStopTime >= this.nextPassengerAt) {
           const index = this.passengersReleased;
           this.nextPassengerAt = this.busStopTime + .48;
           if (this.onBusPassenger) {
@@ -309,7 +315,7 @@ export class NeighborhoodScene {
               .finally(() => { this.passengerLoading = false; });
           } else this.passengersReleased++;
         }
-        if (this.busStopTime >= 7 && this.passengersReleased === BUS_PASSENGERS && !this.passengerLoading) this.busPhase = 'leaving';
+        if (this.busStopTime >= 7 && this.passengersReleased === this.busPassengerCount && !this.passengerLoading) this.busPhase = 'leaving';
       }
       else if (this.busPhase === 'leaving') { this.bus.position.x -= 7 * delta; if (this.bus.position.x < -35) { this.bus.visible = false; this.busPhase = 'away'; } }
     }

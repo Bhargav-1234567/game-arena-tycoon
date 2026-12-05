@@ -102,7 +102,7 @@ export class ReceptionUI {
     const visible = new Set<string>();
     for (const row of system.activities()) {
       this.point.copy(row.position);
-      this.point.y += row.label.startsWith('Gaming') || row.label === 'Sofa' ? 1.45 : 1.85;
+      this.point.y += row.label === 'VR session' ? 2.13 : row.label.startsWith('Gaming') || row.label === 'Sofa' ? 1.45 : 1.85;
       this.point.project(camera);
       if (Math.abs(this.point.x)>1 || Math.abs(this.point.y)>1 || Math.abs(this.point.z)>1) continue;
       visible.add(row.id);
@@ -115,7 +115,8 @@ export class ReceptionUI {
       el.style.left = (this.point.x+1)*50+'%'; el.style.top = (1-this.point.y)*50+'%';
       const title = el.children[0] as HTMLElement, bar = el.children[1] as HTMLProgressElement, patience = el.children[2] as HTMLElement;
       const icon = icons[row.label.split(' ')[0]] ?? (row.label.includes('PC') ? '🖥' : '◷');
-      title.textContent = icon+' '+row.label;
+      const label = icon+' '+row.label;
+      if (title.dataset.label !== label) { title.dataset.label = label; title.textContent = label; }
       bar.hidden = row.progress === undefined;
       if (row.progress !== undefined) { bar.setAttribute('aria-label', row.label); bar.value = row.progress; }
       patience.hidden = row.patience === undefined;

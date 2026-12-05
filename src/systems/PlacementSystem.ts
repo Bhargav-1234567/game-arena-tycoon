@@ -1,3 +1,4 @@
+import { VR_UNLOCK_LEVEL } from '../data/VRRoom.ts';
 import * as THREE from 'three';
 import { GridSystem } from './GridSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
@@ -196,7 +197,6 @@ export class PlacementSystem {
   private configureStation(station: GamingStation): void {
     station.getTechnicianMultiplier = () => this.getTechnicianMultiplier();
     station.validateLayoutChange = (chairLevel, deskLevel) => {
-      if (station.isOccupied) throw new Error('Wait for this customer to leave before changing the desk or chair.');
       const error = this.validateGeometry(geometryFor(BUILDABLE_ITEMS.find((item) => item.category === 'station')!, station.gridX, station.gridZ, station.rotationIndex, station.id, chairLevel, deskLevel));
       if (error) throw new Error(error);
     };
@@ -447,16 +447,8 @@ export class PlacementSystem {
         const desk = new ReceptionDesk('ghost_reception', 0, 0, 0, 1);
         await desk.build();
         model = desk.group;
-      } else if (
-        this.activeItem.id.startsWith('sofa') ||
-        this.activeItem.id.startsWith('vending') ||
-        this.activeItem.id.startsWith('arcade')
-      ) {
-        const type: FacilityType = this.activeItem.id.startsWith('sofa')
-          ? 'sofa'
-          : this.activeItem.id.startsWith('vending')
-          ? 'vending'
-          : 'arcade';
+      } else if (this.activeItem.category === 'facility') {
+        const type = this.activeItem.id.split('_')[0] as FacilityType;
         const facility = new FacilityEntity('ghost_facility', type, 0, 0, 0, this.movingItemContext?.facility?.currentTier.level);
         await facility.build();
         model = facility.group;
@@ -526,6 +518,10 @@ export class PlacementSystem {
     this.updateGhostValidity();
     if (!this.activeItem || !this.isGhostValid) return false;
     const item = this.activeItem, x = this.currentGridPos.x, z = this.currentGridPos.z, rotation = this.rotationIndex;
+    if (item.id === 'vr_room' && this.economySystem.level < VR_UNLOCK_LEVEL && !this.movingItemContext) {
+      this.onValidationChanged?.('VR Room unlocks at level 8.');
+      return false;
+    }
     const geometry = this.candidate()!;
     const { center } = geometry;
     const ctx = this.movingItemContext;
@@ -562,8 +558,8 @@ export class PlacementSystem {
       } else if (item.id.startsWith('reception')) {
         desk = new ReceptionDesk(id, x, z, rotation);
         await desk.build(); group = desk.group;
-      } else if (['sofa', 'vending', 'arcade'].some((type) => item.id.startsWith(type))) {
-        const type = ['sofa', 'vending', 'arcade'].find((type) => item.id.startsWith(type)) as FacilityType;
+      } else if (['sofa', 'vending', 'arcade', 'vr'].some((type) => item.id.startsWith(type))) {
+        const type = ['sofa', 'vending', 'arcade', 'vr'].find((type) => item.id.startsWith(type)) as FacilityType;
         facility = new FacilityEntity(id, type, x, z, rotation);
         await facility.build(); group = facility.group;
       } else {
@@ -716,6 +712,7 @@ export class PlacementSystem {
     for (const entry of saved.facilities) {
       const type = entry.itemId as FacilityType;
       const facility = new FacilityEntity(entry.id, type, entry.gridX, entry.gridZ, entry.rotationIndex, entry.level ?? 1);
+      if (entry.vrEquipment) facility.vrEquipment = [...entry.vrEquipment];
       await facility.build();
       const item = BUILDABLE_ITEMS.find((candidate) => candidate.id.startsWith(type))!;
       place(facility.group, entry, item);

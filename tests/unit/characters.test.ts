@@ -171,7 +171,7 @@ test('original clips use normalized quaternions and seamless looping poses; sit 
   }
 });
 
-test('the authored walking stance plants a foot while the model advances at its declared stride speed', () => {
+test('the authored walking stance rolls from heel to toe without sliding', () => {
   for (const character of ALL_MODELS) {
     const { gltf, read } = asset(character.path), rig = gltf.skins[0], root = new Group();
     const nodes = gltf.nodes.map((node: any, index: number) => {
@@ -188,14 +188,23 @@ test('the authored walking stance plants a foot while the model advances at its 
     });
     const clip = new AnimationClip('Walk', -1, tracks), mixer = new AnimationMixer(root); mixer.clipAction(clip).play();
     const metadata = gltf.scenes[0].extras.customHuman;
+    const scale = metadata.height / 1.73;
     const foot = nodes[gltf.nodes.findIndex((node: any) => node.name === 'Foot.L')];
-    let anchor: Vector3 | undefined;
+    let heelLift = 0, toeLift = 0;
+    const heel = new Vector3(), toe = new Vector3();
     for (let frame = 0; frame <= 45; frame++) {
       const time = clip.duration * .60 * frame / 45; mixer.setTime(time); root.position.z = time * metadata.walkSpeed;
-      root.updateMatrixWorld(true); const position = foot.getWorldPosition(new Vector3());
-      anchor ??= position.clone();
-      assert.ok(Math.abs(position.y - metadata.ankleHeight) < .003, `${character.id} stance foot height ${position.y}, expected ${metadata.ankleHeight}, frame ${frame}`);
-      assert.ok(Math.abs(position.z - anchor.z) < .003, `${character.id} stance foot must not slide`);
+      root.updateMatrixWorld(true);
+      foot.localToWorld(heel.set(0, -.084 * scale, -.092 * scale));
+      foot.localToWorld(toe.set(0, -.084 * scale, .188 * scale));
+      const contact = heel.y <= toe.y ? heel : toe;
+      const edge = contact === heel ? -.092 : .188;
+      const expectedZ = (edge + .30) * scale;
+      assert.ok(Math.abs(contact.y - .006 * scale) < .003, `${character.id} stance contact height at frame ${frame}`);
+      assert.ok(Math.abs(contact.z - expectedZ) < .003, `${character.id} stance contact at frame ${frame} must not slide`);
+      heelLift = Math.max(heelLift, heel.y - toe.y);
+      toeLift = Math.max(toeLift, toe.y - heel.y);
     }
+    assert.ok(heelLift > .03 && toeLift > .03, `${character.id} must articulate heel strike and toe-off`);
   }
 });

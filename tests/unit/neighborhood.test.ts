@@ -45,7 +45,7 @@ test('expired tournaments grant no reward and their saved timer resumes', () => 
 test('bus arrives on schedule and caller-controlled pause does not advance time', () => {
   const { system } = setup(); let arrivals = 0; system.onBusArrival = () => { arrivals++; };
   system.update(23); assert.equal(arrivals, 0); system.update(1); assert.equal(arrivals, 1);
-  system.update(0); assert.equal(system.state.busIn, 60); system.update(60); assert.equal(arrivals, 2);
+  system.update(0); assert.equal(system.state.busIn, 45); system.update(45); assert.equal(arrivals, 2);
 });
 test('invalid names, insufficient cash and persistence failures cannot change upgrades', () => {
   const { system } = setup(); system.rename('Darshan & Friends'); assert.equal(system.state.shopName, 'Darshan & Friends');

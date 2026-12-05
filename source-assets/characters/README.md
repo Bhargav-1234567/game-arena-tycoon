@@ -67,7 +67,8 @@ The `customHuman` scene metadata supplies stride speed and furniture-fit dimensi
 
 The authored clips are `Idle`, `Walk`, `SitDown`, `Gaming`, `StandUp`, `Wave` and
 `CheckIn`. Idle, walking and gaming loops have matching start/end poses. Walking
-uses an explicit stance and swing curve, with cadence matched to movement speed.
+uses heel strike, a planted midstance and toe-off, with cadence matched to
+movement speed. Footwear shares an 8 mm sole profile at the reference rig scale.
 
 `OriginalCharacterMotion.ts` fits hands to the desk and feet to the floor across
 chair tiers. It restores authored joint rotations before each mixer update, then

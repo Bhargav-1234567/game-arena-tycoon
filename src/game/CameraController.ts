@@ -31,7 +31,8 @@ export class CameraController {
 
   // Isometric angle constants
   private readonly distance: number = 40;
-  private readonly isoAngleY: number = Math.PI / 4; // 45 deg
+  private isoAngleY = Math.PI / 4;
+  private targetAngleY = Math.PI / 4;
   private readonly isoAngleX: number = Math.atan(1 / Math.SQRT2); // ~35.264 deg
 
   constructor(domElement: HTMLElement) {
@@ -93,8 +94,8 @@ export class CameraController {
       const deltaY = (e.clientY - this.dragStart.y) * 0.015 * (this.zoomLevel / 8);
 
       // Convert screen delta to isometric ground plane motion
-      const right = new THREE.Vector3(1, 0, -1).normalize();
-      const forward = new THREE.Vector3(1, 0, 1).normalize();
+      const right = new THREE.Vector3(Math.cos(this.isoAngleY), 0, -Math.sin(this.isoAngleY));
+      const forward = new THREE.Vector3(Math.sin(this.isoAngleY), 0, Math.cos(this.isoAngleY));
 
       this.target.addScaledVector(right, -deltaX);
       this.target.addScaledVector(forward, -deltaY);
@@ -147,6 +148,13 @@ export class CameraController {
     this.camera.updateProjectionMatrix();
   }
 
+  public focusBounds(bounds: WorldBounds): void {
+    this.targetAngleY = Math.PI * .75;
+    this.setCenter(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2));
+    const size = bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ;
+    this.targetZoom = Math.max(size / Math.sqrt(6) + 3, size * Math.SQRT1_2 / this.aspect) * 1.06;
+  }
+
   public setCenter(pos: THREE.Vector3) {
     this.target.copy(pos);
     this.clampTarget();
@@ -155,6 +163,8 @@ export class CameraController {
   public get isTransitioning(): boolean { return this.currentTarget.distanceTo(this.target) > .02 || Math.abs(this.zoomLevel - this.targetZoom) > .02; }
 
   public setView(view: WorldView, room: WorldBounds, immediate = false): void {
+    this.targetAngleY = Math.PI / 4;
+    if (immediate) this.isoAngleY = this.targetAngleY;
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
     this.touches.clear(); this.pinchDistance = 0;
     if (view === 'lounge' && room.maxX - room.minX === 12 && room.maxZ - room.minZ === 10) {
@@ -193,6 +203,7 @@ export class CameraController {
     // Smooth dampening towards target
     const lerpSpeed = Math.min(1.0, deltaTime * 12);
     this.currentTarget.lerp(this.target, lerpSpeed);
+    this.isoAngleY = THREE.MathUtils.lerp(this.isoAngleY, this.targetAngleY, lerpSpeed);
 
     if (Math.abs(this.zoomLevel - this.targetZoom) > 0.001) {
       this.zoomLevel = THREE.MathUtils.lerp(this.zoomLevel, this.targetZoom, lerpSpeed);

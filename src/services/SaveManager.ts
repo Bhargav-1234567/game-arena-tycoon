@@ -1,3 +1,6 @@
+import { VR_EQUIPMENT } from '../data/VRRoom.ts';
+import { validateBusiness } from '../systems/EconomySystem.ts';
+import type { BusinessState } from '../systems/EconomySystem.ts';
 import { STAFF_ROLES, validateWorkforce } from '../data/employees.ts';
 import type { SavedWorkforce } from '../data/employees.ts';
 import type { ShiftResult } from '../systems/LoungeOperations.ts';
@@ -22,6 +25,7 @@ export interface SavedStationData {
 }
 
 export interface SavedFacilityData {
+  vrEquipment?: number[];
   salesSinceRefill?: number;
   playsSinceService?: number;
   id: string;
@@ -54,6 +58,7 @@ export interface SavedObjectData {
 }
 
 export interface GameSaveState {
+  business?: BusinessState;
   workforce?: SavedWorkforce;
   receptionist?: { x: number; z: number };
   shift?: ShiftResult;
@@ -156,7 +161,7 @@ function validateSave(state: GameSaveState): void {
     if (result !== undefined && (!result || !whole(result.day, 1, state.economy.day) ||
       !finite(result.waitSeconds, 0, Number.MAX_SAFE_INTEGER) ||
       !finite(result.downtime ?? 0, 0, Number.MAX_SAFE_INTEGER) ||
-      [result.wages ?? 0,result.jobs ?? 0,result.served,result.lost,result.waitSamples,result.pc,result.vending,result.arcade].some(v => !whole(v,0,Number.MAX_SAFE_INTEGER)))) throw new Error('Invalid shift totals.');
+      [result.wages ?? 0,result.jobs ?? 0,result.served,result.lost,result.waitSamples,result.pc,result.vending,result.arcade,result.vr ?? 0].some(v => !whole(v,0,Number.MAX_SAFE_INTEGER)))) throw new Error('Invalid shift totals.');
   }
   if (state.receptionist !== undefined && (!state.receptionist || !finite(state.receptionist.x,-100,100) ||
     !finite(state.receptionist.z,-100,100))) throw new Error('Invalid receptionist position.');
@@ -174,9 +179,11 @@ function validateSave(state: GameSaveState): void {
   }
   for (const facility of state.facilities) {
     placement(facility);
+    if (facility.vrEquipment !== undefined && (facility.itemId !== "vr" || !Array.isArray(facility.vrEquipment) ||
+      facility.vrEquipment.length !== VR_EQUIPMENT.length || Array.from(facility.vrEquipment).some(level => !whole(level, 1, 5)))) throw new Error("Invalid VR equipment.");
     if (!whole(facility.salesSinceRefill ?? 0,0,2+2*(facility.level ?? 1)) ||
       !whole(facility.playsSinceService ?? 0,0,3)) throw new Error('Invalid facility condition.');
-    if (!['sofa', 'vending', 'arcade'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, 4)) throw new Error('Invalid saved facility.');
+    if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'vr' ? 5 : 4)) throw new Error('Invalid saved facility.');
   }
   for (const desk of state.receptions ?? []) { placement(desk); if (!whole(desk.level, 1, 4)) throw new Error('Invalid saved reception tier.'); }
   for (const object of state.objects ?? []) { placement(object); if (!identifier(object.itemId)) throw new Error('Invalid saved object.'); }
@@ -187,6 +194,10 @@ function validateSave(state: GameSaveState): void {
     roleIds.add(role.id);
   }
   if (state.workforce !== undefined) validateWorkforce(state.workforce, state.staff);
+  if (state.business !== undefined) {
+    validateBusiness(state.business);
+    if (state.business.today.day !== state.economy.day) throw new Error('Financial day mismatch.');
+  }
   WorkshopSystem.validate(state.workshop);
   if (state.neighborhood !== undefined) NeighborhoodSystem.validate(state.neighborhood);
   const stationIds = new Set(state.stations.map((station) => station.id));

@@ -1,5 +1,14 @@
 # Asset Licenses & Attribution Log
 
+## Game-icons.net interface icons
+
+The icons in public/assets/icons/game-icons/ are adapted from the user-provided
+Game-icons.net archive. Icons made by **Delapouite** and **Lorc**, from
+[Game-icons.net](https://game-icons.net), licensed under
+[Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/).
+The original white backgrounds were removed and the foregrounds recolored.
+The archive's contributor and license notice is in game-icons.net.svg/icons/license.txt.
+
 ## Original characters
 
 The active customers, receptionist and street pedestrians use original project

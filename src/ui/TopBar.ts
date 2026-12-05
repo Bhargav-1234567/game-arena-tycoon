@@ -18,13 +18,52 @@ export class TopBar {
     this.element.className = 'topbar';
     this.render();
     parent.appendChild(this.element);
+    const rail = document.createElement('nav');
+    rail.className = 'hud-rail';
+    rail.setAttribute('aria-label', 'Game controls');
+    rail.innerHTML = `<button type="button" data-hud="district" aria-label="District and camera" title="District and camera" aria-expanded="false"><span class="hud-icon" aria-hidden="true">🗺️</span></button>
+      <button type="button" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span></button>
+      <button type="button" data-hud="build" aria-label="Build mode" title="Build mode"><span class="hud-icon" aria-hidden="true">🛠️</span></button>
+      <button type="button" data-hud="expand" aria-label="Expand room" title="Expand room"><span class="hud-icon" aria-hidden="true">🏗️</span></button>
+      <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span></button>
+      <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
+      <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
+      <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>
+      <div class="hud-status" hidden><div class="time-scene" data-period="morning"><span class="time-celestial"></span><span class="time-cloud time-cloud-one"></span><span class="time-cloud time-cloud-two"></span><span class="time-hills"></span></div><div class="time-copy"><strong class="hud-period"></strong><span class="hud-details-clock"></span><span class="hud-details-guests"></span></div></div>`;
+    parent.appendChild(rail);
+    rail.addEventListener('click', event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
+      if (!button) return;
+      const action = button.dataset.hud;
+      const district = parent.querySelector<HTMLElement>('.district-toolbar');
+      const status = rail.querySelector<HTMLElement>('.hud-status')!;
+      const isDistrict = action === 'district';
+      const isStatus = action === 'status';
+      const districtOpen = isDistrict && !!district?.hidden;
+      const statusOpen = isStatus && status.hidden;
+      if (district) district.hidden = !districtOpen;
+      status.hidden = !statusOpen;
+      rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', String(districtOpen));
+      rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', String(statusOpen));
+      const selectors: Record<string, string> = { build: '#btn-toggle-build', expand: '#btn-expand-room',
+        gamelab: '[data-open="gamelab"]', inventory: '[data-open="inventory"]',
+        management: '#btn-stats-modal', sound: '#btn-sound-toggle' };
+      if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const district = parent.querySelector<HTMLElement>('.district-toolbar');
+      if (district && !district.hidden) { district.hidden = true; rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', 'false'); }
+      rail.querySelector<HTMLElement>('.hud-status')!.hidden = true;
+      rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', 'false');
+    });
 
     this.economy.subscribe(() => this.updateValues());
   }
 
   private render() {
     this.element.innerHTML = `
-      <div class="brand">
+      <div class="brand" hidden>
         <span class="brand-badge">ZONE</span>
         <span class="brand-title">Gaming Zone Tycoon</span>
       </div>
@@ -35,12 +74,13 @@ export class TopBar {
         </div>
         <div class="stat-pill">
           <span class="stat-icon">⭐</span>
-          <span id="rep-value" class="stat-val">${this.economy.reputation}%</span>
+          <span id="rep-value" class="stat-val">${this.economy.reputation.toFixed(1)}%</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill visitors-stat">
           <span class="stat-icon">🎮</span>
           <span id="gamers-value" class="stat-val">0 Gamers</span>
         </div>
+        <div class="stat-pill level-pill" title="Experience toward your next level"><span id="level-value" class="stat-val"></span><span class="xp-track"><span id="xp-fill"></span></span></div>
         <div class="stat-pill time-pill">
           <span class="stat-icon">🕒</span>
           <span id="time-value" class="stat-val">${this.economy.getFormattedTime()}</span>
@@ -69,6 +109,8 @@ export class TopBar {
 
     this.soundBtn.addEventListener('click', () => {
       const isMuted = SoundManager.getInstance().toggleMute();
+      const railIcon = document.querySelector<HTMLElement>('[data-hud="sound"] .hud-icon');
+      if (railIcon) railIcon.textContent = isMuted ? '\u{1F507}' : '\u{1F50A}';
       const icon = this.element.querySelector('#sound-icon');
       if (icon) {
         icon.textContent = isMuted ? '🔇' : '🔊';
@@ -77,8 +119,31 @@ export class TopBar {
   }
 
   public updateValues(gamersCount: number = 0) {
-    this.cashDisplay.textContent = `$${this.economy.cash.toLocaleString()}`;
-    this.repDisplay.textContent = `${this.economy.reputation}%`;
+    const hour = this.economy.timeMinutes / 60;
+    const period = hour < 6 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+    const scene = document.querySelector<HTMLElement>('.time-scene');
+    if (scene) scene.dataset.period = period;
+    const periodName = period[0].toUpperCase() + period.slice(1);
+    const statusButton = document.querySelector<HTMLButtonElement>('[data-hud="status"]');
+    if (statusButton) {
+      statusButton.dataset.period = period;
+      statusButton.setAttribute('aria-label', periodName + ' - lounge status');
+      statusButton.title = periodName + ' - lounge status';
+      const icon = statusButton.querySelector<HTMLElement>('.hud-icon');
+      if (icon && icon.dataset.period !== period) {
+        icon.dataset.period = period;
+      if (icon) icon.textContent = period === 'night' ? '\u263e' : period === 'evening' ? '\u25d2' : '\u2600';
+      }
+    }
+    const periodLabel = document.querySelector<HTMLElement>('.hud-period');
+    if (periodLabel) periodLabel.textContent = periodName;
+    document.querySelector<HTMLElement>('.hud-details-clock')?.replaceChildren(document.createTextNode(this.economy.getFormattedTime()));
+    document.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
+    this.element.querySelector('#level-value')!.textContent = 'Lv ' + this.economy.level + ' - ' + this.economy.business.xp + '/' + this.economy.nextLevelXp + ' XP';
+    const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
+    this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
+    this.cashDisplay.textContent = '$' + Math.floor(this.economy.cash).toLocaleString();
+    this.repDisplay.textContent = `${this.economy.reputation.toFixed(1)}%`;
     this.gamersDisplay.textContent = `${gamersCount} Gamers`;
     this.timeDisplay.textContent = this.economy.getFormattedTime();
   }

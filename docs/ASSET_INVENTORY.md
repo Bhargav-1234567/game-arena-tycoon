@@ -62,3 +62,12 @@ motion/furniture contracts and validation commands.
 ## Lounge staff and cleaning equipment
 
 Employees reuse the project-authored modular human rigs with seeded uniforms and original task poses in `src/entities/EmployeeAvatar.ts`. The bin, litter, mop, tool case, crate, bag, scanner and vending access panel are project-authored Three.js geometry in `src/entities/StaffProps.ts`.
+
+## Interface icons
+
+Forty recolored Game-icons.net SVGs are stored in public/assets/icons/game-icons/. Creator credits and license information are in [Asset Licenses](ASSET_LICENSES.md).
+
+## VR booth
+
+The five VR booth tiers, treadmill, headset, controllers, and accessories are original procedural meshes built in src/data/VRRoom.ts. The headset fitting and running motion use the existing customer rig.
+The Tournament Arena uses original procedural architecture, seating, stations, and scoreboard art from src/systems/TournamentArenaScene.ts. Attendees reuse the original lounge character models and clips.
