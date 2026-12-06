@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('City Rush keeps a live street through ready, movement, and pause', async ({ page }, info) => {
+test('City Rush keeps a live street through ready, movement, and pause', async ({ page, context }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -17,7 +17,21 @@ test('City Rush keeps a live street through ready, movement, and pause', async (
   await expect(stage).toHaveAttribute('data-lane', '1');
   await stage.getByRole('button', { name: 'Move left' }).click();
   await expect(stage).toHaveAttribute('data-lane', '0');
-  await stage.getByRole('button', { name: 'Move right' }).click();
+  if (info.project.name === 'mobile') {
+    const bounds = (await canvas.boundingBox())!;
+    const x = bounds.x + bounds.width * .38;
+    const y = bounds.y + bounds.height * .55;
+    const input = await context.newCDPSession(page);
+    try {
+      await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 53, y }] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await input.detach();
+    }
+  } else {
+    await page.keyboard.press('ArrowRight');
+  }
   await expect(stage).toHaveAttribute('data-lane', '1');
   await stage.getByRole('button', { name: 'Jump', exact: true }).click();
   await expect(distance).not.toHaveText('0m');

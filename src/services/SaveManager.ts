@@ -1,4 +1,5 @@
 import { VR_EQUIPMENT } from '../data/VRRoom.ts';
+import { MAX_LOUNGE_EXPANSIONS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
 import type { BusinessState } from '../systems/EconomySystem.ts';
 import { STAFF_ROLES, validateWorkforce } from '../data/employees.ts';
@@ -58,6 +59,7 @@ export interface SavedObjectData {
 }
 
 export interface GameSaveState {
+  lobbyLayout?: 'zoned';
   business?: BusinessState;
   workforce?: SavedWorkforce;
   receptionist?: { x: number; z: number };
@@ -88,15 +90,18 @@ export class SaveManager {
   private static instance: SaveManager;
 
   private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  private readonly key: string;
   private knownRaw: string | null | undefined;
 
-  constructor(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage) {
+  constructor(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage, key = SAVE_KEY) {
     this.storage = storage;
+    this.key = key;
   }
 
   public static getInstance(): SaveManager {
     if (!SaveManager.instance) {
-      SaveManager.instance = new SaveManager();
+      const preview = import.meta.env?.DEV && new URLSearchParams(location.search).get('layout-preview') === '1';
+      SaveManager.instance = new SaveManager(localStorage, preview ? `${SAVE_KEY}_layout_preview` : SAVE_KEY);
     }
     return SaveManager.instance;
   }
@@ -104,12 +109,12 @@ export class SaveManager {
   public save(state: GameSaveState): boolean {
     try {
       validateSave(state);
-      const previous = this.storage.getItem(SAVE_KEY);
+      const previous = this.storage.getItem(this.key);
       if ((this.knownRaw !== undefined && previous !== this.knownRaw) || (this.knownRaw === undefined && previous !== null)) {
         throw new Error('Progress changed in another tab. Reload before saving.');
       }
       const serialized = JSON.stringify(state);
-      this.storage.setItem(SAVE_KEY, serialized);
+      this.storage.setItem(this.key, serialized);
       this.knownRaw = serialized;
       return true;
     } catch (e) {
@@ -119,7 +124,7 @@ export class SaveManager {
   }
 
   public load(): GameSaveState | null {
-    const raw = this.storage.getItem(SAVE_KEY);
+    const raw = this.storage.getItem(this.key);
     this.knownRaw = raw;
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameSaveState;
@@ -133,12 +138,12 @@ export class SaveManager {
   }
 
   public clear(): void {
-    this.storage.removeItem(SAVE_KEY);
+    this.storage.removeItem(this.key);
     this.knownRaw = null;
   }
 
   public hasSave(): boolean {
-    return this.storage.getItem(SAVE_KEY) !== null;
+    return this.storage.getItem(this.key) !== null;
   }
 }
 
@@ -149,12 +154,13 @@ function validateSave(state: GameSaveState): void {
     typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
   const identifier = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(value);
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
-  if (!state || state.version !== 2 || !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
+  if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
+    !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
     !finite(state.economy.cash, 0, Number.MAX_SAFE_INTEGER) || !finite(state.economy.reputation, 0, 100) ||
     !whole(state.economy.day, 1, Number.MAX_SAFE_INTEGER) || !finite(state.economy.timeMinutes, 0, 1440) ||
     !array(state.stations) || !array(state.facilities) || !array(state.staff) ||
     (state.receptions !== undefined && !array(state.receptions)) || (state.objects !== undefined && !array(state.objects)) ||
-    (state.expansionCount !== undefined && !whole(state.expansionCount, 0, 6))) {
+    (state.expansionCount !== undefined && !whole(state.expansionCount, 0, MAX_LOUNGE_EXPANSIONS))) {
     throw new Error('Invalid game save. Your existing save has been kept.');
   }
   for (const result of [state.shift, state.previousShift]) {

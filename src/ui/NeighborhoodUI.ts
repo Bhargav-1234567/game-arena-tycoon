@@ -1,7 +1,8 @@
+import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
-import { DISTRICT_PLACES } from '../data/world-layout.ts';
+import { DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS } from '../data/world-layout.ts';
 import type { WorldLocation } from '../data/world-layout.ts';
 import { CAFE_PRICE, EVENT_GOAL, FRONTAGE_NAMES, FRONTAGE_PRICES } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodSystem, WorldLighting, WorldView } from '../systems/NeighborhoodSystem.ts';
@@ -27,6 +28,7 @@ export class NeighborhoodUI {
   public onZoom?: (factor: number) => void;
   public onModalChange?: (open: boolean) => void;
   public canOpen: () => boolean = () => true;
+  public getLocationPoint?: (id: WorldLocation) => THREE.Vector3 | null;
   public getExpansion: () => { stage: number; price: number; name: string } = () => ({ stage: 0, price: 500, name: 'North VIP Wing' });
 
   constructor(parent: HTMLElement, system: NeighborhoodSystem) {
@@ -177,12 +179,18 @@ export class NeighborhoodUI {
     const state = this.system.state, expansion = this.getExpansion();
     const title = this.selected === 'guide' ? 'Welcome to Pixel District' : DISTRICT_PLACES.find((place) => place.id === this.selected)?.label ?? 'Your property';
     let content = '';
-    if (this.selected === 'expansion') content = `<p>Your gaming lounge has room for six wings. Neighboring businesses stay outside the reserved land.</p>
+    const finishes = this.selected === 'expansion' ? LOUNGE_FINISH_KEYS.map((key) => {
+      const item = LOUNGE_FINISHES[key];
+      const tier = state.loungeDesign?.[key] ?? 1;
+      return `<div class="district-card"><span>${item.label} · LEVEL ${tier}/5</span><h3>${item.tiers[tier - 1]}</h3>
+        ${tier < 5 ? `<button class="workshop-secondary" data-world-action="finish-${key}">Upgrade to ${item.tiers[tier]} · $${(item.price * tier).toLocaleString()}</button>` : '<p>Fully upgraded</p>'}</div>`;
+    }).join('') : '';
+    if (this.selected === 'expansion') content = `<p>Unlock up to ${MAX_LOUNGE_EXPANSIONS} wings on your reserved lot.</p>
       <label>Lounge name<input id="lounge-name" maxlength="28" value="${escapeHtml(state.shopName)}" autocomplete="off"></label><button data-world-action="rename" class="workshop-secondary">Save lounge name</button>
       <div class="district-card"><span>STOREFRONT · LEVEL ${state.frontageLevel}/3</span><h3>${FRONTAGE_NAMES[state.frontageLevel]}</h3><p>Neon signs, awnings, planters and entrance lights make your lounge a district landmark. Each upgrade adds +2 reputation and attracts visitors faster.</p>
       <button class="workshop-primary" data-world-action="frontage" ${state.frontageLevel >= 3 ? 'disabled' : ''}>${state.frontageLevel >= 3 ? 'Frontage complete' : `Upgrade frontage · $${FRONTAGE_PRICES[state.frontageLevel]}`}</button></div>
-      <div class="district-card"><span>BUILDING · ${expansion.stage}/6 WINGS</span><h3>${escapeHtml(expansion.name)}</h3><p>New floor space, a larger roof and a short construction animation. Existing PCs and attached parts stay in place.</p>
-      <button class="workshop-primary" data-world-action="expand" ${expansion.stage >= 6 ? 'disabled' : ''}>${expansion.stage >= 6 ? 'All six wings complete' : `Build next wing · $${expansion.price.toLocaleString()}`}</button></div>`;
+      <div class="district-card"><span>BUILDING · ${expansion.stage}/${MAX_LOUNGE_EXPANSIONS} WINGS</span><h3>${escapeHtml(expansion.name)}</h3><p>New floor space, a larger roof and a short construction animation. Existing PCs and attached parts stay in place.</p>
+      <button class="workshop-primary" data-world-action="expand" ${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'disabled' : ''}>${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'All wings complete' : `Build next wing · $${expansion.price.toLocaleString()}`}</button></div><h3>Lounge design</h3>${finishes}`;
     else if (this.selected === 'cafe') content = `<div class="district-hero">☕</div><h3>Good games. Great neighbors.</h3><p>Partner with Pixel Bites to offer snacks to your players. Every gaming customer receives +5 satisfaction while the partnership is active.</p>
       <button class="workshop-primary" data-world-action="cafe" ${state.cafePartner ? 'disabled' : ''}>${state.cafePartner ? 'Café partnership active · +5 satisfaction' : `Partner with the café · $${CAFE_PRICE}`}</button>`;
     else if (this.selected === 'plaza') content = `${this.arenaContent(state.arena)}<div class="district-hero">🏆</div><h3>Neighborhood Cup</h3><p>Serve ${EVENT_GOAL} paying gaming customers within 120 seconds to earn $500 and +5 reputation. Entry is free. Time pauses while you play puzzles or manage your parts.</p>
@@ -218,6 +226,10 @@ export class NeighborhoodUI {
     this.run(() => {
       if (action === 'rename') this.system.rename(this.dialog.querySelector<HTMLInputElement>('#lounge-name')!.value);
       else if (action === 'frontage') this.system.upgradeFrontage();
+      else if (action.startsWith('finish-')) {
+        const key = LOUNGE_FINISH_KEYS.find((finish) => action === `finish-${finish}`);
+        if (key) this.system.upgradeLoungeFinish(key);
+      }
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
       else if (action === 'arena-build') this.system.buildArena();
@@ -233,7 +245,8 @@ export class NeighborhoodUI {
     if (this.labels.hidden) return;
     for (const place of DISTRICT_PLACES) {
       const entrance = place.id === 'plaza' && state.arena;
-      const point = new THREE.Vector3(place.x, entrance ? 2.5 : place.y, entrance ? 20.1 : place.z).project(camera);
+      const point = (entrance ? new THREE.Vector3(place.x, 2.5, 20.1) :
+        this.getLocationPoint?.(place.id) ?? new THREE.Vector3(place.x, place.y, place.z)).project(camera);
       const button = this.labels.querySelector<HTMLElement>(`[data-place="${place.id}"]`)!;
       button.hidden = Math.abs(point.x) > .98 || Math.abs(point.y) > .95 || point.z < -1 || point.z > 1;
       button.style.left = `${(point.x + 1) / 2 * window.innerWidth}px`;

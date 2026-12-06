@@ -32,6 +32,16 @@ export class CustomerSystem {
   private economySystem: EconomySystem;
   public collisionSystem: CollisionSystem;
 
+  public isDoorwayBusy(x: number = NAVIGATION.doorX, z: number = NAVIGATION.doorZ): boolean {
+    const near = (position: THREE.Vector3) =>
+      Math.abs(position.x - x) < 1.35 && Math.abs(position.z - z) < 1.85;
+    if (this.player.enabled && near(this.player.group.position)) return true;
+    for (const customer of this.customers.values()) {
+      if (customer.state !== 'DESPAWNED' && near(customer.group.position)) return true;
+    }
+    return false;
+  }
+
   private customers: Map<string, Customer> = new Map();
   // Multi-desk queues (keyed by deskId)
   private deskQueues: Map<string, Customer[]> = new Map();

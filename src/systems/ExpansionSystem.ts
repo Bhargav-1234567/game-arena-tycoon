@@ -1,3 +1,5 @@
+import { LoungeFixtures } from './LoungeFixtures.ts';
+import type { LoungeDesign } from '../data/LoungeDesign.ts';
 import * as THREE from 'three';
 import { GridSystem } from './GridSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
@@ -6,7 +8,7 @@ import { SoundManager } from '../services/SoundManager.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { CollisionSystem } from './CollisionSystem.ts';
 import { SaveManager } from '../services/SaveManager.ts';
-import { ROOM_FOOTPRINTS } from '../data/world-layout.ts';
+import { MAX_LOUNGE_EXPANSIONS, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../data/world-layout.ts';
 
 export interface ExpansionStageDef {
   stage: number;
@@ -26,7 +28,7 @@ export class ExpansionSystem {
   public collisionSystem?: CollisionSystem;
 
   public currentStage: number = 0;
-  public maxStage: number = 6;
+  public maxStage: number = MAX_LOUNGE_EXPANSIONS;
 
   // Expansion Stages (Initial $500, +$500 per upgrade)
   public stages: ExpansionStageDef[] = [
@@ -88,10 +90,8 @@ export class ExpansionSystem {
   // Building Kit Models Cache
   private wallSolidModel?: THREE.Group;
   private wallWindowModel?: THREE.Group;
-  private wallHalfModel?: THREE.Group;
-  private wallDoorwayModel?: THREE.Group;
-  private doorModel?: THREE.Group;
-  private neonSignModel?: THREE.Group;
+  private readonly fixtures = new LoungeFixtures();
+  private loungeDesign: LoungeDesign = {};
 
   // Scene Groups
   public wallsGroup: THREE.Group = new THREE.Group();
@@ -117,18 +117,50 @@ export class ExpansionSystem {
     scene: THREE.Scene,
     gridSystem: GridSystem,
     economySystem: EconomySystem,
-    particleSystem: ParticleSystem
+    particleSystem: ParticleSystem,
+    zoned = false
   ) {
     this.scene = scene;
     this.gridSystem = gridSystem;
     this.economySystem = economySystem;
     this.particleSystem = particleSystem;
+    const laterWings = ['Creator Studios', 'West Social Lounge', 'League Practice Hall', 'East Broadcast Wing', 'Championship Hall', 'Grand Gaming Arena'];
+    for (let stage = 7; stage <= this.maxStage; stage++) {
+      const before = ROOM_FOOTPRINTS[stage - 1], bounds = ROOM_FOOTPRINTS[stage];
+      const previewBounds = { ...bounds };
+      const markerPos = new THREE.Vector3((before.minX + before.maxX) / 2, .04, (before.minZ + before.maxZ) / 2);
+      if (bounds.minZ < before.minZ) {
+        previewBounds.maxZ = before.minZ;
+        markerPos.z = before.minZ + 1.2;
+      } else if (bounds.minX < before.minX) {
+        previewBounds.maxX = before.minX;
+        markerPos.x = before.minX + 1.2;
+      } else {
+        previewBounds.minX = before.maxX;
+        markerPos.x = before.maxX - 1.2;
+      }
+      this.stages.push({ stage, price: stage * 500, bounds, previewBounds, markerPos, name: laterWings[stage - 7] });
+    }
+    if (zoned) {
+      this.currentBounds = { ...ZONED_ROOM_FOOTPRINTS[0] };
+      this.stages = this.stages.map((stage) => ({ ...stage, bounds: ZONED_ROOM_FOOTPRINTS[stage.stage] }));
+      Object.assign(this.stages[0], {
+        previewBounds: { minX: -6, maxX: 8, minZ: -6, maxZ: -4 },
+        markerPos: new THREE.Vector3(1, .04, -3),
+        name: 'North VIP Wing (+2m Depth)'
+      });
+      Object.assign(this.stages[1], {
+        previewBounds: { minX: 8, maxX: 10, minZ: -6, maxZ: 8 },
+        markerPos: new THREE.Vector3(7, .04, -1.2),
+        name: 'East Arcade Hall (+2m Width)'
+      });
+    }
 
     this.wallsGroup.name = 'BuildingKit_Walls';
     this.markerGroup.name = 'FloorExpansion_Marker';
     this.previewGroup.name = 'FloorExpansion_Preview';
 
-    this.scene.add(this.wallsGroup);
+    this.scene.add(this.wallsGroup, this.fixtures.frontage, this.fixtures.interior);
     this.scene.add(this.markerGroup);
     this.scene.add(this.previewGroup);
 
@@ -145,14 +177,9 @@ export class ExpansionSystem {
   public async setup() {
     const assetMgr = AssetManager.getInstance();
 
-    // Load Building Kit models with vibrant Red Door
-    const [wallSolid, wallWindow, wallHalf, wallDoorway, door, neon] = await Promise.all([
+    const [wallSolid, wallWindow] = await Promise.all([
       assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall.glb'),
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall Window Square.glb'),
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall Half.glb'),
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall Doorway Square.glb'),
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Red Door.glb'),
-      assetMgr.loadModel('/assets/models/decorations/neon_sign_game.glb')
+      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall Window Square.glb')
     ]);
 
     // Make window glass transparent
@@ -172,10 +199,6 @@ export class ExpansionSystem {
 
     this.wallSolidModel = wallSolid;
     this.wallWindowModel = wallWindow;
-    this.wallHalfModel = wallHalf;
-    this.wallDoorwayModel = wallDoorway;
-    this.doorModel = door;
-    this.neonSignModel = neon;
 
     // Restore save if available
     const save = SaveManager.getInstance().load();
@@ -227,7 +250,7 @@ export class ExpansionSystem {
    * All 4 walls seamlessly enclose the room with clean 90-degree corners.
    */
   public rebuildWalls() {
-    if (!this.wallSolidModel || !this.wallHalfModel || !this.wallDoorwayModel) return;
+    if (!this.wallSolidModel) return;
 
     // Clear existing walls
     while (this.wallsGroup.children.length > 0) {
@@ -265,65 +288,27 @@ export class ExpansionSystem {
       this.wallsGroup.add(model);
     }
 
-    // 4. Front Wall & Red Doorway (along Z = maxZ, from minX to maxX)
-    // Left of Doorway: from minX to -1 (All clean solid walls, no window clutter!)
-    for (let x = minX; x < -2; x += 2) {
-      const model = this.wallSolidModel.clone();
-      model.position.set(x + 1.0, 0, maxZ);
-      model.rotation.y = -Math.PI / 2;
-      this.wallsGroup.add(model);
-    }
-    // 1m Wall Half connecting to left of doorway (from X = -2 to -1)
-    const leftHalfWall = this.wallHalfModel.clone();
-    leftHalfWall.position.set(-1.5, 0, maxZ);
-    leftHalfWall.rotation.y = -Math.PI / 2;
-    this.wallsGroup.add(leftHalfWall);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
 
-    // Doorway & Red Door (from X = -1 to +1)
-    const doorway = this.wallDoorwayModel.clone();
-    doorway.position.set(0, 0, maxZ);
-    doorway.rotation.y = -Math.PI / 2;
-    this.wallsGroup.add(doorway);
-
-    if (this.doorModel) {
-      const door = this.doorModel.clone();
-      // Doorway frame opening is between local Z = -0.45 and +0.45
-      // Red Door hinge is at Z = 0 and leaf reaches 0.90m.
-      // Seating hinge at Z = -0.45 makes door fit exactly within the doorway frame!
-      door.position.set(0, 0, -0.45);
-      // Propped open welcomingly inward into the lounge (approx 65 deg)
-      door.rotation.y = -Math.PI * 0.38;
-      doorway.add(door);
-    }
-
-    // 1m Wall Half connecting to right of doorway (from X = +1 to +2)
-    const rightHalfWall = this.wallHalfModel.clone();
-    rightHalfWall.position.set(1.5, 0, maxZ);
-    rightHalfWall.rotation.y = -Math.PI / 2;
-    this.wallsGroup.add(rightHalfWall);
-
-    // Right of Doorway: from +2 to maxX (All clean solid walls, no window clutter!)
-    for (let x = 2; x < maxX; x += 2) {
-      const model = this.wallSolidModel.clone();
-      model.position.set(x + 1.0, 0, maxZ);
-      model.rotation.y = -Math.PI / 2;
-      this.wallsGroup.add(model);
-    }
-
-    // 5. Glowing "GAME ON" Neon Sign (centered on back wall)
-    if (this.neonSignModel) {
-      const neon = this.neonSignModel.clone();
-      const centerX = (minX + maxX) / 2;
-      neon.position.set(centerX, 1.85, minZ + 0.15);
-      this.wallsGroup.add(neon);
-    }
     this.setCutaway(this.cutaway);
+  }
+
+  public setLoungeDesign(design: LoungeDesign): void {
+    if (JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+    this.loungeDesign = { ...design };
+    if (!this.wallSolidModel) return;
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
+  }
+
+  public updateEntrance(dt: number, occupied: boolean): void {
+    this.fixtures.updateDoor(dt, occupied);
   }
 
   public setCutaway(cutaway: boolean): void {
     this.cutaway = cutaway;
     for (const child of this.wallsGroup.children) {
-      child.visible = !cutaway || !(child.position.z >= this.currentBounds.maxZ - .15 || child.position.x >= this.currentBounds.maxX - .15);
+      // Keep the foreground wall visible as a low boundary in the playable view.
+      if (child.position.x >= this.currentBounds.maxX - .15) child.scale.y = cutaway ? .22 : 1;
     }
     this.markerGroup.visible = cutaway && this.currentStage < this.maxStage;
     this.previewGroup.visible = cutaway && this.currentStage < this.maxStage;

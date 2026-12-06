@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildVRRoom, VR_BELT_CENTER_Z, VR_EQUIPMENT, VR_ROOM_PRICES, VR_SESSION_PRICES } from '../data/VRRoom.ts';
 import { AssetManager } from '../services/AssetManager.ts';
+import { loungeArtwork } from '../services/LoungeArtwork.ts';
 
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
 export type { FacilityType } from '../data/facility-layout.ts';
@@ -289,6 +290,32 @@ export class FacilityEntity {
   public async build() {
     await this.applyTierModel(this.currentTier);
 
+    if (this.type === 'sofa') {
+      const rug = loungeArtwork(2.85, 2.15, (ctx) => {
+        ctx.fillStyle = '#49404a';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#a38679';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(16, 16, 480, 480);
+        ctx.strokeRect(26, 26, 460, 460);
+        for (let y = 68; y <= 444; y += 47) {
+          for (let x = 68; x <= 444; x += 47) {
+            ctx.beginPath();
+            ctx.moveTo(x - 20, y);
+            ctx.lineTo(x, y - 20);
+            ctx.lineTo(x + 20, y);
+            ctx.lineTo(x, y + 20);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        }
+      });
+      rug.name = 'Waiting area rug';
+      rug.rotation.x = -Math.PI / 2;
+      rug.position.set(0, .028, .2);
+      this.group.add(rug);
+    }
+
     // Selection ring
     const radius = this.type === 'sofa' ? 1.35 : 0.85;
     const ringGeo = new THREE.RingGeometry(radius, radius + 0.12, 32);
@@ -300,7 +327,7 @@ export class FacilityEntity {
       opacity: 0.0
     });
     this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
-    this.selectionRing.position.y = 0.02;
+    this.selectionRing.position.y = this.type === 'sofa' ? .035 : .02;
     this.group.add(this.selectionRing);
   }
 

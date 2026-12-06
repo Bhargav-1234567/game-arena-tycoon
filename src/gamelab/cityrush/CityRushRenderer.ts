@@ -247,6 +247,9 @@ export class CityRushRenderer {
     const buildingMat = new THREE.MeshLambertMaterial();
     const windowMat = new THREE.MeshBasicMaterial();
     const windowGeo = new THREE.BoxGeometry(1, 1, 1);
+    const lampMat = new THREE.MeshLambertMaterial({ color: 0x323442 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd593 });
+    const crossingMat = new THREE.MeshBasicMaterial({ color: 0xaeb5c3 });
     const frame = new THREE.Object3D();
     const paint = new THREE.Color();
     const facade = [0x5e6f88, 0x625a75, 0x6d5363, 0x475c75, 0x83686b];
@@ -299,6 +302,36 @@ export class CityRushRenderer {
       blocks.count = blockIndex;
       windows.count = windowIndex;
       chunk.add(blocks, windows);
+      const lampFrames = new THREE.InstancedMesh(buildingGeo, lampMat, 8);
+      const lampGlows = new THREE.InstancedMesh(windowGeo, lampGlowMat, 4);
+      let lampIndex = 0;
+      for (const side of [-1, 1]) for (const z of [-9.5, 3.5]) {
+        const x = side * 5.05;
+        frame.position.set(x, 1.55, z);
+        frame.scale.set(.105, 3.1, .105);
+        frame.updateMatrix();
+        lampFrames.setMatrixAt(lampIndex * 2, frame.matrix);
+        frame.position.set(x - side * .27, 3.08, z);
+        frame.scale.set(.65, .15, .25);
+        frame.updateMatrix();
+        lampFrames.setMatrixAt(lampIndex * 2 + 1, frame.matrix);
+        frame.position.set(x - side * .44, 3.0, z);
+        frame.scale.set(.31, .045, .16);
+        frame.updateMatrix();
+        lampGlows.setMatrixAt(lampIndex++, frame.matrix);
+      }
+      chunk.add(lampFrames, lampGlows);
+      if (i % 3 === 2) {
+        const crossing = new THREE.InstancedMesh(windowGeo, crossingMat, 7);
+        for (let stripe = 0; stripe < crossing.count; stripe++) {
+          frame.position.set((stripe - 3) * .97, .023, -9.15);
+          frame.scale.set(.52, .017, 1.65);
+          frame.updateMatrix();
+          crossing.setMatrixAt(stripe, frame.matrix);
+        }
+        chunk.add(crossing);
+      }
+
       for (const sx of [-4.6, 4.6]) {
         const curb = new THREE.Mesh(curbGeo, curbMat);
         curb.position.set(sx, 0.05, 0);

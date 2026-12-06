@@ -10,16 +10,71 @@ export const ROOM_FOOTPRINTS: WorldBounds[] = [
   { minX: -6, maxX: 10, minZ: -10, maxZ: 8 },
   { minX: -6, maxX: 14, minZ: -10, maxZ: 8 },
   { minX: -10, maxX: 14, minZ: -10, maxZ: 8 },
-  { minX: -10, maxX: 14, minZ: -14, maxZ: 8 }
+  { minX: -10, maxX: 14, minZ: -14, maxZ: 8 },
+  { minX: -10, maxX: 14, minZ: -18, maxZ: 8 },
+  { minX: -12, maxX: 14, minZ: -18, maxZ: 8 },
+  { minX: -12, maxX: 14, minZ: -22, maxZ: 8 },
+  { minX: -12, maxX: 16, minZ: -22, maxZ: 8 },
+  { minX: -12, maxX: 16, minZ: -28, maxZ: 8 },
+  { minX: -12, maxX: 16, minZ: -36, maxZ: 8 }
 ];
-export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[6];
-export const DISTRICT_BOUNDS: WorldBounds = { minX: -30, maxX: 30, minZ: -22, maxZ: 32 };
+export const MAX_LOUNGE_EXPANSIONS = ROOM_FOOTPRINTS.length - 1;
+export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[MAX_LOUNGE_EXPANSIONS];
+export const ZONED_ROOM_FOOTPRINTS = ROOM_FOOTPRINTS.map((bounds) => ({
+  ...bounds,
+  maxX: Math.max(bounds.maxX, 8),
+  minZ: Math.min(bounds.minZ, -4)
+}));
+export const DISTRICT_BOUNDS: WorldBounds = { minX: -40, maxX: 40, minZ: -48, maxZ: 36 };
+
+export function districtLayout(room: WorldBounds) {
+  const workshopX = room.minX - 7.5;
+  const cafeX = room.maxX + 7.5;
+  const parkingX = workshopX - 7.5;
+  return {
+    workshopX, cafeX, parkingX,
+    rearZ: room.minZ - 8,
+    bounds: {
+      minX: Math.min(-29, parkingX - 6),
+      maxX: Math.max(29, cafeX + 9),
+      minZ: room.minZ - 12,
+      maxZ: 34
+    }
+  };
+}
 export const BUS_PASSENGERS = 12;
 export const NAVIGATION = {
   doorX: 0, doorZ: 8, insideZ: 7, sidewalkZ: 10.5,
   spawnLeft: -13, spawnRight: 13, exitLeft: -15, exitRight: 15,
   busX: -5, busStopZ: 20, roadCenterZ: 15.75, busLaneZ: 16.9
 } as const;
+
+export const LOBBY_PARTITIONS = [
+  { axis: 'x', fixed: -4.05, start: .95, end: 8 },
+  { axis: 'z', fixed: .95, start: -4.05, end: -1.05 },
+  { axis: 'z', fixed: .95, start: 1.05, end: 2.55 },
+  { axis: 'z', fixed: 2.9, start: 2.55, end: 8 },
+  { axis: 'x', fixed: 2.55, start: .95, end: 5.6 },
+  { axis: 'x', fixed: 2.55, start: 7.2, end: 8 },
+  { axis: 'x', fixed: 8, start: 2.9, end: 8 },
+] as const;
+
+export const LOBBY_PORTALS = [
+  { x: 0, z: .95, axis: 'z', width: 2.1, label: 'GAME ZONE' },
+  { x: 2.55, z: 6.4, axis: 'x', width: 1.6, label: 'WAITING LOUNGE' },
+] as const;
+
+export const WAITING_FIXTURES = {
+  table: { minX: 4.1, maxX: 5.55, minZ: 3.7, maxZ: 4.42 },
+  lamp: { minX: 6.81, maxX: 7.21, minZ: 3.55, maxZ: 3.95 },
+  planters: [
+    { minX: 2.74, maxX: 3.2, minZ: 3.22, maxZ: 3.68 },
+    { minX: 7.25, maxX: 7.71, minZ: 7.22, maxZ: 7.68 },
+    { minX: -2.05, maxX: -1.59, minZ: 7.3, maxZ: 7.76 },
+  ]
+} as const;
+
+export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 2, rotationIndex: 1 } as const;
 
 export interface DistrictPlace {
   id: WorldLocation;

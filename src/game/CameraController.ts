@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DISTRICT_BOUNDS } from '../data/world-layout.ts';
+import { districtLayout } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { WorldView } from '../systems/NeighborhoodSystem.ts';
 
@@ -162,23 +162,26 @@ export class CameraController {
 
   public get isTransitioning(): boolean { return this.currentTarget.distanceTo(this.target) > .02 || Math.abs(this.zoomLevel - this.targetZoom) > .02; }
 
+  public fitStarterLounge = false;
+
   public setView(view: WorldView, room: WorldBounds, immediate = false): void {
     this.targetAngleY = Math.PI / 4;
     if (immediate) this.isoAngleY = this.targetAngleY;
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
     this.touches.clear(); this.pinchDistance = 0;
-    if (view === 'lounge' && room.maxX - room.minX === 12 && room.maxZ - room.minZ === 10) {
+    if (view === 'lounge' && !this.fitStarterLounge && room.maxX - room.minX === 12 && room.maxZ - room.minZ === 10) {
       this.target.set(0, 0, 0);
       this.targetZoom = this.aspect < 1 ? Math.max(8, 14 / this.aspect) : 8;
     } else {
-      const bounds = view === 'neighborhood' ? DISTRICT_BOUNDS : room;
+      const bounds = view === 'neighborhood' ? districtLayout(room).bounds : room;
       this.target.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
       const width = bounds.maxX - bounds.minX, depth = bounds.maxZ - bounds.minZ;
       const screenWidth = (width + depth) * Math.SQRT1_2;
       const screenHeight = (width + depth) / Math.sqrt(6) + (view === 'neighborhood' ? 5 : 2);
       this.targetZoom = Math.max(screenHeight, screenWidth / this.aspect) * 1.06;
     }
-    this.setPanBounds(-27, 27, -20, 29);
+    const district = districtLayout(room).bounds;
+    this.setPanBounds(district.minX + 2, district.maxX - 2, district.minZ + 2, district.maxZ - 2);
     if (immediate) { this.currentTarget.copy(this.target); this.zoomLevel = this.targetZoom; this.updateProjection(); this.updateCameraPosition(); }
   }
 

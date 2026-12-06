@@ -1,3 +1,5 @@
+import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
+import type { LoungeDesign, LoungeFinish } from '../data/LoungeDesign.ts';
 import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import { lightPeriod } from '../data/world-layout.ts';
@@ -20,6 +22,7 @@ export interface NeighborhoodState {
   eventsWon: number;
   busIn: number;
   arena?: ArenaState;
+  loungeDesign?: LoungeDesign;
 }
 export const FRONTAGE_PRICES = [500, 1200, 2500];
 export const FRONTAGE_NAMES = ['Local Gaming Corner', 'Neon Street Lounge', 'Esports Destination', 'District Flagship'];
@@ -61,6 +64,11 @@ export class NeighborhoodSystem {
       !whole(state.eventsWon, Number.MAX_SAFE_INTEGER) || !Number.isFinite(state.busIn) || state.busIn < 0 || state.busIn > 60) {
       throw new Error('The saved neighborhood is invalid.');
     }
+    if (state.loungeDesign !== undefined && (!state.loungeDesign || typeof state.loungeDesign !== 'object' ||
+      Array.isArray(state.loungeDesign) || Object.entries(state.loungeDesign).some(([key, level]) =>
+        !LOUNGE_FINISH_KEYS.includes(key as LoungeFinish) || !whole(level, 5) || level < 1))) {
+      throw new Error('The saved lounge design is invalid.');
+    }
     if (state.arena !== undefined) validateArena(state.arena);
     const event = state.event;
     if (event !== null && (!event || typeof event.id !== 'string' || !event.id ||
@@ -83,6 +91,12 @@ export class NeighborhoodSystem {
   }
   setView(view: WorldView): void { this.transact((state) => { state.view = view; }); }
   setLighting(lighting: WorldLighting): void { this.transact((state) => { state.lighting = lighting; }); }
+  upgradeLoungeFinish(key: LoungeFinish): void {
+    if (!LOUNGE_FINISH_KEYS.includes(key)) throw new Error('Unknown lounge finish.');
+    const tier = this.value.loungeDesign?.[key] ?? 1;
+    if (tier >= 5) throw new Error('This finish is fully upgraded.');
+    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier);
+  }
   upgradeFrontage(): void {
     const cost = FRONTAGE_PRICES[this.value.frontageLevel];
     if (cost === undefined) throw new Error('Your frontage is fully upgraded.');

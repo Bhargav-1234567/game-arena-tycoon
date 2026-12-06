@@ -14,7 +14,7 @@ import { CollisionSystem } from './CollisionSystem.ts';
 import { circleOverlaps, geometryFor, overlaps, wallOffset } from './LayoutGeometry.ts';
 import type { PlacementGeometry } from './LayoutGeometry.ts';
 import { CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
-import { NAVIGATION } from '../data/world-layout.ts';
+import { NAVIGATION, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 export interface MovingItemContext {
   type: 'station' | 'reception' | 'facility' | 'object';
@@ -152,7 +152,8 @@ export class PlacementSystem {
     if (overlaps(area, { minX: -1.1, maxX: 1.1, minZ: 6.65, maxZ: NAVIGATION.doorZ + .2 })) return 'Keep the entrance clear for arriving and departing customers.';
     const existing = this.getPlacedGeometries().filter((entry) => entry.id !== candidate.id);
     if (existing.some((entry) => entry.solids.length && overlaps(area, entry.reserved))) return 'Leave the highlighted chair and staff access areas clear.';
-    if (candidate.solids.some((box) => existing.some((entry) => entry.solids.some((other) => overlaps(box, other))))) return 'Furniture bodies cannot overlap.';
+    if (candidate.solids.some((box) => this.collisionSystem.fixedObstacles.some((wall) => overlaps(box, wall)) ||
+      existing.some((entry) => entry.solids.some((other) => overlaps(box, other))))) return 'Furniture cannot overlap walls or fixtures.';
     if (this.getCustomerBodies().some((person) => person.stationId !== candidate.id && candidate.solids.some((box) => circleOverlaps(person, CUSTOMER_RADIUS, box)))) return 'A customer is in the way. Wait for them to pass.';
     const proposed = [...existing, candidate];
     if (candidate.entryPoints) {
@@ -741,6 +742,22 @@ export class PlacementSystem {
         halfD: wall ? (entry.rotationIndex % 2 === 0 ? h * 0.48 : 0.15) : h * 0.48 };
       (building ? this.buildingObjects : this.decorObjects).push(model);
     }
+    this.refreshLayout();
+  }
+
+  public rotateOriginalLobbyCounter(): void {
+    const desk = [...this.receptionDesks.values()].find((entry) =>
+      entry.gridX === -2 && entry.gridZ === 2 && entry.rotationIndex === 0);
+    if (!desk) return;
+    const item = BUILDABLE_ITEMS.find((entry) => entry.id === 'reception_counter')!;
+    const { gridX, gridZ, rotationIndex } = ZONED_STARTER_RECEPTION;
+    const target = geometryFor(item, gridX, gridZ, rotationIndex, desk.id);
+    if (this.validateGeometry(target)) return;
+    this.gridSystem.releaseOwner(desk.id);
+    this.reserve(item, gridX, gridZ, rotationIndex, desk.id);
+    Object.assign(desk, ZONED_STARTER_RECEPTION);
+    desk.group.position.set(target.center.x, 0, target.center.z);
+    desk.group.rotation.y = rotationIndex * Math.PI / 2;
     this.refreshLayout();
   }
 

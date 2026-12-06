@@ -10,10 +10,11 @@ import { CustomerSystem } from '../../src/systems/CustomerSystem.ts';
 import { GamingStation } from '../../src/entities/GamingStation.ts';
 import { Customer } from '../../src/entities/Customer.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../../src/entities/ReceptionDesk.ts';
-import { FacilityEntity, VENDING_TIERS } from '../../src/entities/FacilityEntity.ts';
+import { FacilityEntity, SOFA_TIERS, VENDING_TIERS } from '../../src/entities/FacilityEntity.ts';
 import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
-import { BUS_PASSENGERS, NAVIGATION, ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { BUS_PASSENGERS, NAVIGATION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { NeighborhoodScene } from '../../src/systems/NeighborhoodScene.ts';
 import { pcUpgrades } from '../../src/data/pc-upgrades.ts';
 import { AssetManager } from '../../src/services/AssetManager.ts';
@@ -48,6 +49,37 @@ test('L01/L02: every rotated PC reserves its chair and rejects off-floor access'
     assert.ok(approach.x >= geometry.reserved.minX && approach.x <= geometry.reserved.maxX);
     assert.ok(approach.z >= geometry.reserved.minZ && approach.z <= geometry.reserved.maxZ);
   }
+});
+
+test('both saved and new starter sofas can upgrade through tier four', async () => {
+  const { placement, grid, collision, economy } = setup();
+  const { minX, maxX, minZ, maxZ } = ZONED_ROOM_FOOTPRINTS[0];
+  grid.setZoneUnlocked(minX, maxX - 1, minZ, maxZ - 1, true);
+  collision.setRoomBounds(minX + .2, maxX - .2, minZ + .2, maxZ - .2);
+  collision.fixedObstacles = new ZonedLobby().obstacles;
+  const reception = new ReceptionDesk('check-in', -2, 2);
+  reception.group.position.set(0, 0, 3.5);
+  placement.receptionDesks.set(reception.id, reception);
+  placement.rotateOriginalLobbyCounter();
+  assert.equal(reception.rotationIndex, 1);
+  assert.equal(reception.id, 'check-in');
+  const manager = AssetManager.getInstance(), original = manager.loadModel;
+  manager.loadModel = async () => new Group();
+  try {
+    for (const x of [5, 6]) {
+      const sofa = new FacilityEntity('starter-sofa', 'sofa', x, 5, 3, x === 5 ? 2 : 1);
+      sofa.group.position.set(x + .5, 0, 6);
+      (placement as any).registerFacility(sofa, item('sofa_lvl1'));
+      const nextTiers = SOFA_TIERS.slice(sofa.currentTier.level);
+      const cash = economy.cash;
+      for (const tier of nextTiers) {
+        await sofa.upgrade(tier, () => economy.spend(tier.price));
+      }
+      assert.equal(sofa.currentTier.level, 4);
+      assert.equal(economy.cash, cash - nextTiers.reduce((total, tier) => total + tier.price, 0));
+      placement.facilities.delete(sofa.id);
+    }
+  } finally { manager.loadModel = original; }
 });
 
 test('L03: the entrance and existing service routes stay connected', () => {
@@ -176,7 +208,7 @@ test('failed station, reception and facility upgrades keep cash and current tier
   const station = new GamingStation('pc', 0, 0), desk = new ReceptionDesk('desk', 0, 0), facility = new FacilityEntity('vendor', 'vending', 0, 0);
   try {
     await assert.rejects(station.upgradePC(pcUpgrades[1], commit));
-    await assert.rejects(desk.upgrade(RECEPTION_TIERS[1], commit));
+    await assert.rejects(desk.upgrade(RECEPTION_TIERS[1], () => false), /Not enough cash/);
     await assert.rejects(facility.upgrade(VENDING_TIERS[1], commit));
     assert.equal(charges, 0); assert.equal(station.currentPC.level, 1); assert.equal(desk.currentTier.level, 1); assert.equal(facility.currentTier.level, 1);
   } finally { manager.loadModel = original; }

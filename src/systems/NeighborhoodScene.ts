@@ -2,7 +2,7 @@ import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
 import * as THREE from 'three';
 import { AssetManager } from '../services/AssetManager.ts';
-import { BUS_PASSENGERS, DISTRICT_PLACES, NAVIGATION, RESERVED_PROPERTY } from '../data/world-layout.ts';
+import { BUS_PASSENGERS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { NeighborhoodState, WorldView } from './NeighborhoodSystem.ts';
 import { FRONTAGE_NAMES } from './NeighborhoodSystem.ts';
@@ -15,6 +15,13 @@ export class NeighborhoodScene {
   private property = new THREE.Group();
   private roof = new THREE.Group();
   private construction = new THREE.Group();
+  private cityGround = new THREE.Group();
+  private workshop = new THREE.Group();
+  private cafe = new THREE.Group();
+  private parking = new THREE.Group();
+  private rearBlock = new THREE.Group();
+  private neighbors: THREE.Group[] = [];
+  private room?: WorldBounds;
   private vehicles: Vehicle[] = [];
   private walkers: Walker[] = [];
   private lamps: THREE.Mesh[] = [];
@@ -38,12 +45,13 @@ export class NeighborhoodScene {
   constructor(scene: THREE.Scene) {
     this.group.name = 'PixelDistrict';
     this.property.name = 'LoungeFrontage'; this.roof.name = 'LoungeRoof';
-    this.group.add(this.property, this.roof, this.construction);
+    this.group.add(this.property, this.roof, this.construction, this.cityGround, this.workshop,
+      this.cafe, this.parking, this.rearBlock);
     scene.add(this.group);
   }
 
   async init(): Promise<void> {
-    this.ground(); this.buildWorkshop(); this.buildCafe(); this.buildPlaza(); this.streetFurniture();
+    this.buildWorkshop(); this.buildCafe(); this.buildPlaza(); this.buildRearBlock(); this.streetFurniture();
     await this.buildNeighbors(); await this.initTraffic(); await this.initWalkers();
   }
 
@@ -80,51 +88,66 @@ export class NeighborhoodScene {
     }
   }
 
-  private ground(): void {
-    this.box(this.group, 66, .7, 60, 0, -.5, 5, 0x3d625a);
-    this.box(this.group, 58, .14, 46, 0, -.1, 5, 0x76887c);
-    this.box(this.group, 62, .12, 5.6, 0, -.01, NAVIGATION.roadCenterZ, 0x283d4b);
-    this.box(this.group, 60, .15, 5, 0, -.04, NAVIGATION.sidewalkZ, 0xb6b9a8);
-    this.box(this.group, 60, .15, 12, 0, -.04, 25, 0xb0b5a3);
-    this.box(this.group, 8, .12, 22, -18, -.06, -3, 0xa4aea0);
-    this.box(this.group, 10, .12, 22, 21, -.06, -3, 0xa4aea0);
-    this.box(this.group, 26, .04, 24, 2, -.07, -3, 0x788b76);
-    const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, .02, .12), new THREE.MeshBasicMaterial({ color: 0xf2d38c }), 18);
+  private ground(room: WorldBounds): void {
+    this.disposeGroup(this.cityGround);
+    const ground = this.cityGround;
+    const { bounds: { minX, maxX, minZ, maxZ }, workshopX, cafeX, parkingX, rearZ } = districtLayout(room);
+    const width = maxX - minX, depth = maxZ - minZ, centerZ = (minZ + maxZ) / 2;
+    const centerX = (minX + maxX) / 2;
+    this.box(ground, width + 3, .7, depth + 3, centerX, -.5, centerZ, 0x3d625a);
+    this.box(ground, width, .14, depth, centerX, -.1, centerZ, 0x76887c);
+    this.box(ground, width, .12, 5.6, centerX, -.01, NAVIGATION.roadCenterZ, 0x283d4b);
+    this.box(ground, width, .15, 5, centerX, -.04, NAVIGATION.sidewalkZ, 0xb6b9a8);
+    this.box(ground, width, .15, 12, centerX, -.04, 25, 0xb0b5a3);
+    this.box(ground, 8.8, .12, 14, workshopX, -.06, 3, 0xa4aea0);
+    this.box(ground, 9.4, .12, 14, cafeX, -.06, 3, 0xa4aea0);
+    this.box(ground, width - 4, .08, 2.1, centerX, -.06, rearZ + 2.9, 0xa4aea0);
+    const stripeCount = Math.floor(width / 3.3);
+    const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, .02, .12), new THREE.MeshBasicMaterial({ color: 0xf2d38c }), stripeCount);
     const transform = new THREE.Object3D();
-    for (let i = 0; i < 18; i++) { transform.position.set(-28 + i * 3.3, .065, 15.75); transform.updateMatrix(); stripes.setMatrixAt(i, transform.matrix); }
-    this.group.add(stripes);
-    for (let x = -1.6; x < 1.8; x += .7) this.box(this.group, .4, .025, 5, x, .07, 15.75, 0xe9e6d8);
-    for (const z of [12.9, 18.6]) this.box(this.group, 60, .18, .2, 0, .04, z, 0xd8dacb);
-    this.box(this.group, 6.5, .08, 11, -25.5, -.01, 4, 0x52646a);
-    for (let z = 0; z <= 9; z += 3) this.box(this.group, 5.4, .02, .09, -25.5, .05, z, 0xe9e6d8);
-    const reserve = RESERVED_PROPERTY;
-    for (let z = reserve.minZ; z < reserve.maxZ; z += 2) this.box(this.group, .1, .05, 1, reserve.minX - .3, .04, z, 0xd7cb95);
-    for (let x = reserve.minX; x < reserve.maxX; x += 2) this.box(this.group, 1, .05, .1, x, .04, reserve.minZ - .3, 0xd7cb95);
-    this.text(this.group, 'ROOM TO GROW', 'Six unlockable lounge wings', 7, 2, .9, -14.3, '#f1d699');
+    for (let i = 0; i < stripeCount; i++) { transform.position.set(minX + 2 + i * 3.3, .065, 15.75); transform.updateMatrix(); stripes.setMatrixAt(i, transform.matrix); }
+    ground.add(stripes);
+    for (let x = -1.6; x < 1.8; x += .7) this.box(ground, .4, .025, 5, x, .07, 15.75, 0xe9e6d8);
+    for (const z of [12.9, 18.6]) this.box(ground, width, .18, .2, centerX, .04, z, 0xd8dacb);
+    this.box(ground, 6.5, .08, 11, parkingX, -.01, 4, 0x52646a);
+    for (let z = 0; z <= 9; z += 3) this.box(ground, 5.4, .02, .09, parkingX, .05, z, 0xe9e6d8);
+    for (const x of [room.minX - 2.25, room.maxX + 2.25]) {
+      const walkStart = rearZ + 2.9;
+      this.box(ground, 1.6, .08, 9 - walkStart, x, -.06, (9 + walkStart) / 2, 0xaeb5a1);
+      for (let z = walkStart + 2.5; z < -2; z += 4.5) {
+        const outward = x < 0 ? -1 : 1;
+        this.box(ground, 1.05, .15, 1.05, x + outward * 1.4, .075, z, 0x9ca38b);
+        this.box(ground, .15, 1.25, .15, x + outward * 1.4, .67, z, 0x745740);
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(.85, 0), new THREE.MeshStandardMaterial({ color: 0x568460, roughness: .95 }));
+        crown.position.set(x + outward * 1.4, 1.64, z);
+        ground.add(crown);
+      }
+    }
+    this.text(ground, 'FUTURE WINGS', `${MAX_LOUNGE_EXPANSIONS} stages of growth`, 4, (room.minX + room.maxX) / 2, .65, room.minZ - 1.6, '#f1d699');
   }
 
   private buildWorkshop(): void {
-    const x = -18, z = 2;
-    this.box(this.group, 8, 3.8, 7, x, 1.9, z, 0x335a67);
-    this.box(this.group, 8.6, .38, 7.6, x, 3.9, z, 0x233d51);
-    for (const offset of [-2.6, 2.6]) this.box(this.group, 1.8, 1.7, .08, x + offset, 1.8, z + 3.55, 0x8cc4ce, true);
-    this.box(this.group, 1.4, 2.5, .1, x, 1.25, z + 3.56, 0x183b49);
-    this.text(this.group, 'BUILD & BOOT', 'GAME LAB • HARDWARE WORKSHOP', 7.3, x, 3.05, z + 3.64);
-    this.box(this.group, 8.5, .16, 1.3, x, 2.55, z + 4, 0x56c4a6);
-    this.text(this.group, 'MATCH • EARN • CONNECT', 'Collect your next PC upgrade', 6.2, x, 1.1, z + 3.72);
+    const z = 2;
+    this.box(this.workshop, 8, 3.8, 7, 0, 1.9, z, 0x335a67);
+    this.box(this.workshop, 8.6, .38, 7.6, 0, 3.9, z, 0x233d51);
+    for (const offset of [-2.6, 2.6]) this.box(this.workshop, 1.8, 1.7, .08, offset, 1.8, z + 3.55, 0x8cc4ce, true);
+    this.box(this.workshop, 1.4, 2.5, .1, 0, 1.25, z + 3.56, 0x183b49);
+    this.text(this.workshop, 'BUILD & BOOT', 'GAME LAB • HARDWARE WORKSHOP', 7.3, 0, 3.05, z + 3.64);
+    this.box(this.workshop, 8.5, .16, 1.3, 0, 2.55, z + 4, 0x56c4a6);
+    this.text(this.workshop, 'MATCH • EARN • CONNECT', 'Collect your next PC upgrade', 6.2, 0, 1.1, z + 3.72);
   }
 
   private buildCafe(): void {
-    const x = 21, z = 2;
-    this.box(this.group, 8, 4.1, 7, x, 2.05, z, 0xb7795f);
-    this.box(this.group, 8.7, .4, 7.5, x, 4.2, z, 0x714c46);
-    this.box(this.group, 6.2, 1.7, .08, x, 1.8, z + 3.56, 0xe8be8a, true);
-    this.text(this.group, 'PIXEL BITES', 'COFFEE • SNACKS • GOOD COMPANY', 7.3, x, 3.3, z + 3.65, '#ffe4ae', '#5c3d38');
-    for (let i = 0; i < 8; i++) this.box(this.group, 1, .15, 1.5, x - 3.5 + i, 2.6, z + 4, i % 2 ? 0xf0d6aa : 0xc8785f);
+    const z = 2;
+    this.box(this.cafe, 8, 4.1, 7, 0, 2.05, z, 0xb7795f);
+    this.box(this.cafe, 8.7, .4, 7.5, 0, 4.2, z, 0x714c46);
+    this.box(this.cafe, 6.2, 1.7, .08, 0, 1.8, z + 3.56, 0xe8be8a, true);
+    this.text(this.cafe, 'PIXEL BITES', 'COFFEE • SNACKS • GOOD COMPANY', 7.3, 0, 3.3, z + 3.65, '#ffe4ae', '#5c3d38');
+    for (let i = 0; i < 8; i++) this.box(this.cafe, 1, .15, 1.5, -3.5 + i, 2.6, z + 4, i % 2 ? 0xf0d6aa : 0xc8785f);
     for (const offset of [-2.5, 2.5]) {
-      this.box(this.group, 1.3, .12, 1.3, x + offset, .85, 8.6, 0xdec49a);
-      this.box(this.group, .15, .8, .15, x + offset, .4, 8.6, 0x535452);
-      for (const side of [-.9, .9]) this.box(this.group, .6, .5, .6, x + offset + side, .25, 8.6, 0x3e756a);
+      this.box(this.cafe, 1.3, .12, 1.3, offset, .85, 8.6, 0xdec49a);
+      this.box(this.cafe, .15, .8, .15, offset, .4, 8.6, 0x535452);
+      for (const side of [-.9, .9]) this.box(this.cafe, .6, .5, .6, offset + side, .25, 8.6, 0x3e756a);
     }
   }
 
@@ -138,18 +161,22 @@ export class NeighborhoodScene {
     for (const x of [7.3, 16.7]) this.box(this.plaza, .3, 4.2, .3, x, 2.1, 28, 0x3d526b);
     for (let x = 7; x <= 17; x += 2) this.box(this.plaza, 1.3, .35, .8, x, .3, 23.2, 0xa5b1bf);
     this.box(this.group, 13, .1, 10, -20, .03, 25, 0x749b78);
+  }
+
+  private buildRearBlock(): void {
     const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(.65, .8, .05), new THREE.MeshStandardMaterial({ color: 0xe9cda0, emissive: 0xa78453, emissiveIntensity: .3 }), 108);
     const transform = new THREE.Object3D(); let windowIndex = 0;
     for (let i = 0; i < 9; i++) {
       const height = 4 + (i % 3) * 1.5, x = -27 + i * 6.5;
-      this.box(this.group, 4.2, height, 4, x, height / 2, -20, [0x8a9a91, 0x8b8d83, 0x83959b][i % 3]);
-      this.box(this.group, 4.5, .18, 4.4, x, height + .1, -20, 0x536a6c);
+      const z = 0;
+      this.box(this.rearBlock, 4.2, height, 4, x, height / 2, z, [0x8a9a91, 0x8b8d83, 0x83959b][i % 3]);
+      this.box(this.rearBlock, 4.5, .18, 4.4, x, height + .1, z, 0x536a6c);
       for (let row = 0; row < 4; row++) for (let column = 0; column < 3; column++) {
-        transform.position.set(x - 1.2 + column * 1.2, .65 + row * (height - 1) / 4, -17.97);
+        transform.position.set(x - 1.2 + column * 1.2, .65 + row * (height - 1) / 4, z + 2.03);
         transform.updateMatrix(); windows.setMatrixAt(windowIndex++, transform.matrix);
       }
     }
-    this.group.add(windows);
+    this.rearBlock.add(windows);
   }
 
   private streetFurniture(): void {
@@ -194,14 +221,16 @@ export class NeighborhoodScene {
   }
 
   private async buildNeighbors(): Promise<void> {
-    for (const [name, x, z] of [['Building Green', -5, -18], ['Brown Building', -15, -18], ['Building Red', 16, -18]] as const) {
+    for (const name of ['Building Green', 'Brown Building', 'Building Red']) {
       const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 7, 5.5, 5);
-      model.position.set(x, 0, z); this.group.add(model);
+      this.neighbors.push(model); this.group.add(model);
     }
-    for (const [name, x, z] of [['Bicycle', -7.6, 9.5], ['Car', -25.5, 1.5], ['Sports Car', -25.5, 7.5]] as const) {
+    for (const [name, z] of [['Car', 1.5], ['Sports Car', 7.5]] as const) {
       const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 2, 1.5, 3.7);
-      model.position.set(x, 0, z); this.group.add(model);
+      model.position.z = z; this.parking.add(model);
     }
+    const bicycle = await this.fitModel('/assets/models/environment/city/Bicycle.glb', 2, 1.5, 3.7);
+    bicycle.position.set(-7.6, 0, 9.5); this.group.add(bicycle);
   }
 
   private async initTraffic(): Promise<void> {
@@ -232,6 +261,20 @@ export class NeighborhoodScene {
   }
 
   setProperty(bounds: WorldBounds, state: NeighborhoodState, construction = false): void {
+    if (!this.room || this.room.minX !== bounds.minX || this.room.maxX !== bounds.maxX ||
+      this.room.minZ !== bounds.minZ || this.room.maxZ !== bounds.maxZ) {
+      this.room = { ...bounds };
+      const { workshopX, cafeX, parkingX, rearZ } = districtLayout(bounds);
+      this.workshop.position.x = workshopX;
+      this.cafe.position.x = cafeX;
+      this.parking.position.x = parkingX;
+      this.rearBlock.position.z = rearZ;
+      const centerX = (bounds.minX + bounds.maxX) / 2;
+      this.neighbors.forEach((building, index) => {
+        building.position.set(centerX + (index - 1) * Math.max(7.5, (bounds.maxX - bounds.minX) / 3), 0, bounds.minZ - 3.4);
+      });
+      this.ground(bounds);
+    }
     const key = `${JSON.stringify(bounds)}:${state.shopName}:${state.frontageLevel}`;
     if (key === this.shopKey) return;
     this.shopKey = key; this.disposeGroup(this.property); this.disposeGroup(this.roof);
@@ -239,11 +282,6 @@ export class NeighborhoodScene {
     this.box(this.roof, width + .35, .4, depth + .35, centerX, 3, centerZ, 0x2e5060);
     for (const z of [bounds.minZ, bounds.maxZ]) this.box(this.roof, width + .5, .18, .18, centerX, 3.25, z, 0x78bdb1, true);
     for (const x of [bounds.minX, bounds.maxX]) this.box(this.roof, .18, .18, depth, x, 3.25, centerZ, 0x78bdb1, true);
-    for (const [start, end] of [[bounds.minX, -1.1], [1.1, bounds.maxX]]) {
-      const glass = this.box(this.property, end - start, 2.4, .1, (start + end) / 2, 1.3, 8.05, 0x7cafba);
-      const material = glass.material as THREE.MeshStandardMaterial; material.transparent = true; material.opacity = .6;
-      for (let x = start; x < end; x += 1.5) this.box(this.property, .08, 2.8, .13, x, 1.4, 8.13, 0x315462);
-    }
     this.text(this.property, state.shopName.toUpperCase(), FRONTAGE_NAMES[state.frontageLevel].toUpperCase(), Math.min(width - .5, 11), centerX, 3, 8.27);
     this.text(this.property, 'OPEN 24 / 7', 'PLAY • BUILD • BELONG', 2.2, 3.5, 1.25, 8.3, '#ffe6b3');
     this.text(this.property, 'NEIGHBORHOOD CUP', 'COMPETE AT TOURNAMENT PLAZA', 2.1, -3.5, 1.3, 8.3, '#ded0ff');
@@ -322,6 +360,13 @@ export class NeighborhoodScene {
   }
   getLocationPoint(id: string): THREE.Vector3 | null {
     const place = DISTRICT_PLACES.find((entry) => entry.id === id);
-    return place ? new THREE.Vector3(place.x, place.y, place.z) : null;
+    if (!place) return null;
+    const point = new THREE.Vector3(place.x, place.y, place.z);
+    if (!this.room) return point;
+    if (id === 'workshop') point.x = this.workshop.position.x;
+    if (id === 'cafe') point.x = this.cafe.position.x;
+    if (id === 'parking') point.x = this.parking.position.x;
+    if (id === 'expansion') point.set((this.room.minX + this.room.maxX) / 2, 1.8, this.room.minZ - 1.6);
+    return point;
   }
 }

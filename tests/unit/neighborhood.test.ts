@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NeighborhoodSystem, newNeighborhoodState, FRONTAGE_PRICES } from '../../src/systems/NeighborhoodSystem.ts';
-import { DISTRICT_PLACES, RESERVED_PROPERTY, ROOM_FOOTPRINTS, overlaps, lightPeriod } from '../../src/data/world-layout.ts';
+import { DISTRICT_BOUNDS, DISTRICT_PLACES, RESERVED_PROPERTY, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS, districtLayout,
+  overlaps, lightPeriod } from '../../src/data/world-layout.ts';
 
 function setup() {
   const system = new NeighborhoodSystem(); let cash = 10000, reputation = 0;
@@ -16,6 +17,23 @@ test('every expansion fits reserved land and all neighboring buildings stay outs
     assert.ok(bounds.minZ >= RESERVED_PROPERTY.minZ && bounds.maxZ <= RESERVED_PROPERTY.maxZ);
   }
   for (const place of DISTRICT_PLACES) if (place.footprint) assert.equal(overlaps(place.footprint, RESERVED_PROPERTY), false, place.id);
+});
+
+test('neighborhood blocks move out with the lounge without placing buildings inside its walls', () => {
+  for (const footprints of [ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS]) {
+    const first = districtLayout(footprints[0]), last = districtLayout(footprints.at(-1)!);
+    assert.ok(last.workshopX < first.workshopX && last.parkingX < first.parkingX);
+    assert.ok(last.cafeX > first.cafeX && last.rearZ < first.rearZ);
+    for (const room of footprints) {
+      const district = districtLayout(room);
+      assert.ok(district.workshopX + 4.3 < room.minX);
+      assert.ok(district.cafeX - 4.35 > room.maxX);
+      assert.ok(district.rearZ + 2.2 < room.minZ);
+      assert.ok(district.bounds.minZ >= DISTRICT_BOUNDS.minZ);
+      assert.ok(district.bounds.minX <= district.parkingX - 3.25);
+      assert.ok(district.bounds.maxX >= district.cafeX + 4.35);
+    }
+  }
 });
 test('storefront has three paid visual tiers, reputation increases and a hard cap', () => {
   const { system, cash, reputation } = setup();

@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { STORE_GAMES } from '../data/GameStore.ts';
+import { RESERVED_PROPERTY, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
@@ -20,6 +21,7 @@ import { StaffSystem } from '../systems/StaffSystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { ExpansionSystem } from '../systems/ExpansionSystem.ts';
+import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { TopBar } from '../ui/TopBar.ts';
 import { BuildMenu } from '../ui/BuildMenu.ts';
@@ -44,6 +46,8 @@ export class Game {
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
   private restored = SaveManager.getInstance().load();
+  private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
+  private zonedLobby?: ZonedLobby;
   private ready = false;
   private autoSaveTimer = 0;
   private pausedBackgroundDirty = true;
@@ -74,8 +78,10 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, uiContainer: HTMLElement) {
     this.sceneManager = new SceneManager(canvas);
     this.cameraController = new CameraController(canvas);
+    this.cameraController.fitStarterLounge = this.lobbyLayout === 'zoned';
     this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
-    this.gridSystem = new GridSystem(24, 24);
+    this.gridSystem = new GridSystem(2 * Math.max(-RESERVED_PROPERTY.minX, RESERVED_PROPERTY.maxX),
+      2 * Math.max(-RESERVED_PROPERTY.minZ, RESERVED_PROPERTY.maxZ));
     this.economySystem = new EconomySystem(import.meta.env.DEV ? 100 : undefined);
     this.staffSystem = new StaffSystem(this.economySystem);
     this.particleSystem = new ParticleSystem(this.sceneManager.scene);
@@ -106,7 +112,8 @@ export class Game {
       this.sceneManager.scene,
       this.gridSystem,
       this.economySystem,
-      this.particleSystem
+      this.particleSystem,
+      this.lobbyLayout === 'zoned'
     );
     this.expansionSystem.collisionSystem = this.customerSystem.collisionSystem;
     this.exteriorEnvironmentSystem = new ExteriorEnvironmentSystem(this.sceneManager.scene);
@@ -162,6 +169,7 @@ export class Game {
     this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
     this.neighborhoodUI.onExpand = () => this.expansionSystem.tryExpand();
+    this.neighborhoodUI.getLocationPoint = (id) => this.exteriorEnvironmentSystem.getLocationPoint(id);
     this.neighborhoodUI.getExpansion = () => ({ stage: this.expansionSystem.currentStage,
       price: this.expansionSystem.getCurrentPrice(), name: this.expansionSystem.getCurrentStageDef()?.name ?? 'District flagship complete' });
     this.neighborhoodUI.onModalChange = (open) => { this.cameraController.enabled = !open && !this.workshopUI.isOpen; this.statsModal.close(); };
@@ -322,7 +330,6 @@ export class Game {
       '/assets/models/game creation/Building Kit/Wall Doorway Square.glb',
       '/assets/models/game creation/Building Kit/Modern door.glb',
       '/assets/models/game creation/Building Kit/Wall Corner Column.glb',
-      '/assets/models/decorations/neon_sign_game.glb',
       // Equipment & Peripherals (Lvl 1)
       '/assets/models/furniture/desks/desk_lvl1.glb',
       '/assets/models/equipment/chairs/chair_lvl1.glb',
@@ -367,6 +374,11 @@ export class Game {
 
     // 3. Build Perimeter Walls & Doorway from Building Kit
     await this.expansionSystem.setup();
+    if (this.lobbyLayout === 'zoned') {
+      this.zonedLobby = new ZonedLobby();
+      this.sceneManager.scene.add(this.zonedLobby.group);
+      this.placementSystem.collisionSystem.fixedObstacles = this.zonedLobby.obstacles;
+    }
     this.buildMenu.updateExpandButton(this.expansionSystem.getCurrentPrice());
 
     // 4. Initialize Exterior City Environment & Camera Borders
@@ -376,6 +388,7 @@ export class Game {
     // 5. Place Initial Starting Assets (Reception Counter + Receptionist + 2 Gaming Stations + Facilities)
     if (this.restored) {
       await this.placementSystem.restore(this.restored);
+      if (this.lobbyLayout === 'zoned') this.placementSystem.rotateOriginalLobbyCounter();
       const economy = this.restored.economy;
       if (this.restored.business) this.economySystem.business = structuredClone(this.restored.business);
       else this.economySystem.business.today.day = economy.day;
@@ -399,7 +412,9 @@ export class Game {
       await this.setupInitialGamingRoom();
     }
 
-    await this.customerSystem.setupReceptionist(this.restored?.receptionist);
+    const savedPlayer = this.restored?.receptionist;
+    await this.customerSystem.setupReceptionist(savedPlayer &&
+      !this.placementSystem.collisionSystem.isPointBlocked(savedPlayer.x, savedPlayer.z) ? savedPlayer : undefined);
     // 6. Spawn starting customer immediately
     await this.customerSystem.spawnInitialCustomer();
     this.ready = true;
@@ -418,41 +433,23 @@ export class Game {
   }
 
   private async setupInitialGamingRoom() {
-    // 1. Reception Counter at lobby entrance (centered at X = 0, Z = 3.5)
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'reception_counter'));
-    this.placementSystem.updateHover(new THREE.Vector3(-1.5, 0, 2.5));
-    await this.placementSystem.tryPlace();
-
-
-    // 3. Station 1 on the left side (centered at X = -3.0, Z = 0.5)
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'station_bundle'));
-    this.placementSystem.updateHover(new THREE.Vector3(-3.5, 0, 0));
-    await this.placementSystem.tryPlace();
-
-    // 4. Station 2 on the right side (centered at X = +3.0, Z = 0.5)
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'station_bundle'));
-    this.placementSystem.updateHover(new THREE.Vector3(2.5, 0, 0));
-    await this.placementSystem.tryPlace();
-
-    // 5. Indoor Plant for ambiance
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'plant_indoor'));
-    this.placementSystem.updateHover(new THREE.Vector3(-5, 0, 5));
-    await this.placementSystem.tryPlace();
-
-    // 6. Vending Machine (Lvl 1) along right wall
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'vending_lvl1'));
-    this.placementSystem.updateHover(new THREE.Vector3(4.5, 0, 5));
-    await this.placementSystem.tryPlace();
-
-    // 7. Retro Arcade Cabinet (Lvl 1) along right wall
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'arcade_lvl1'));
-    this.placementSystem.updateHover(new THREE.Vector3(4.5, 0, 3));
-    await this.placementSystem.tryPlace();
-
-    // 8. Lounge Sofa (Lvl 1) along left wall
-    this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((i) => i.id === 'sofa_lvl1'));
-    this.placementSystem.updateHover(new THREE.Vector3(-5, 0, 3));
-    await this.placementSystem.tryPlace();
+    const layout = [
+      ['reception_counter', ZONED_STARTER_RECEPTION.gridX, ZONED_STARTER_RECEPTION.gridZ, ZONED_STARTER_RECEPTION.rotationIndex],
+      ['station_bundle', -4, -2, 0],
+      ['station_bundle', 2, -2, 0],
+      ['vending_lvl1', -6, 0, 1],
+      ['vending_lvl1', -6, 2, 1],
+      ['arcade_lvl1', -6, 4, 1],
+      ['sofa_lvl1', 6, 5, 3],
+    ] as const;
+    for (const [id, x, z, rotation] of layout) {
+      this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((item) => item.id === id));
+      for (let turn = 0; turn < rotation; turn++) this.placementSystem.rotate();
+      this.placementSystem.updateHover(new THREE.Vector3(x, 0, z));
+      if (!await this.placementSystem.tryPlace()) {
+        console.warn('Starter furniture could not be placed:', id, x, z, this.placementSystem.validationMessage);
+      }
+    }
 
     // Clear active build item
     this.placementSystem.setBuildItem(undefined);
@@ -556,6 +553,8 @@ export class Game {
     const elapsedTime = this.clock.getElapsedTime();
     this.receptionUI.readInput();
     this.cameraController.update(deltaTime);
+    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
+    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
     this.neighborhoodUI.update(this.cameraController.camera);
     document.body.dataset.cameraMoving = String(this.cameraController.isTransitioning);
     document.body.dataset.streetCustomers = String(this.customerSystem.getStreetCount());
@@ -633,6 +632,7 @@ export class Game {
 
   private updateNeighborhood(): void {
     const state = this.neighborhood.state;
+    this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {});
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
     this.tournamentArena.sync(state.arena);
     this.exteriorEnvironmentSystem.updatePoster(state);
@@ -658,6 +658,7 @@ export class Game {
     vrCouponUpgrade?: { facilityId: string; componentIndex: number }): boolean {
     if (!this.ready || this.placementSystem.busy || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
+      lobbyLayout: this.lobbyLayout,
       business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,

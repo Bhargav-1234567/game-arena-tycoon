@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
 import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
+import { MAX_LOUNGE_EXPANSIONS } from '../../src/data/world-layout.ts';
 
 const KEY = 'gaming_zone_tycoon_save_v1';
 function storage() {
@@ -23,6 +24,16 @@ test('full state round-trips through browser storage including assignments and d
   state.workshop.parts = [{ id: 'part_a', partId: 'gpu_t4', stationId: 'pc_a' }];
   state.workshop.diamonds = 42;
   assert.equal(save.save(state), true); assert.deepEqual(save.load(), state);
+});
+
+test('all twelve expansion stages can be persisted', () => {
+  const save = new SaveManager(storage()), state = snapshot();
+  assert.equal(MAX_LOUNGE_EXPANSIONS, 12);
+  for (let stage = 6; stage <= MAX_LOUNGE_EXPANSIONS; stage++) {
+    state.expansionCount = stage;
+    assert.equal(save.save(state), true);
+    assert.equal(save.load()!.expansionCount, stage);
+  }
 });
 
 test('version 1 migrates without changing PC IDs, tiers or cash', () => {

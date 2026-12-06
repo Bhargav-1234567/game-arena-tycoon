@@ -4150,3 +4150,21 @@
   .arcade-city-shell .city-stage { height: clamp(300px, 57dvh, 540px); }
   .city-control-pad { inset: auto .36rem .42rem; }
 }
+
+.arcade-city-shell {
+  --game-accent: #ffd98a;
+  --game-accent-2: #ffb367;
+}
+.arcade-city-shell .snake-overlay-card {
+  border-color: #b1846d;
+  background: linear-gradient(160deg, #32263e, #171f32 69%);
+}
+.arcade-city-shell .snake-overlay-card .arcade-tile-btn {
+  box-shadow: 0 4px #8e4d42;
+  color: #2d1e2b;
+}
+@media (max-width: 600px) {
+  .arcade-city-shell .arcade-header { position: relative; }
+  .arcade-city-shell .arcade-header > div:first-child { padding-right: 2.6rem; }
+  .arcade-city-shell .arcade-close-btn { position: absolute; top: .2rem; right: 0; }
+}
