@@ -217,9 +217,7 @@ export class Workforce {
       const label='Counter '+(++counter); this.siteNames.set(d.id,label);
       if (!d.group.visible || d.isUpgrading || !this.receptionists.some(e => e.priority === d.id)) continue;
       const marker = d.getStaffPosition();
-      const side = d.group.localToWorld(point(.92,-2.08));
-      const stop = this.placement.collisionSystem.isSegmentBlocked(marker,side) ? marker : side;
-      sites.push({id:d.id,label,kind:'assist',point:stop,facing:d.group.position});
+      sites.push({id:d.id,label,kind:'assist',point:marker,facing:d.group.position});
     }
     for (const dirt of this.litter) if (dirt.delay===0) {
       const facing=point(dirt.x,dirt.z), stop=point(dirt.x,dirt.z-.22);

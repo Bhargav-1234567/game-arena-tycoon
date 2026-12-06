@@ -62,7 +62,7 @@ export const VENDING_TIERS: FacilityTier[] = [
     level: 1,
     name: 'Soda Vending Machine',
     price: 350,
-    model: '/assets/models/business/vending/vending_lvl1.glb',
+    model: 'builtin:facility-vending-1',
     perkDescription: 'Cold sodas and water bottles for thirsty players.',
     pricePerUse: 15,
     reputationBonus: 5,
@@ -72,7 +72,7 @@ export const VENDING_TIERS: FacilityTier[] = [
     level: 2,
     name: 'Snack & Energy Drink Vendor',
     price: 750,
-    model: '/assets/models/business/vending/vending_lvl2.glb',
+    model: 'builtin:facility-vending-2',
     perkDescription: 'Energy drinks and chips fuel late-night gaming sessions.',
     pricePerUse: 35,
     reputationBonus: 15,
@@ -82,7 +82,7 @@ export const VENDING_TIERS: FacilityTier[] = [
     level: 3,
     name: 'Hot Coffee & Meal Vendor',
     price: 1500,
-    model: '/assets/models/business/vending/vending_lvl3.glb',
+    model: 'builtin:facility-vending-3',
     perkDescription: 'Fresh espresso and noodle bowls for marathon gamers.',
     pricePerUse: 70,
     reputationBonus: 30,
@@ -92,11 +92,20 @@ export const VENDING_TIERS: FacilityTier[] = [
     level: 4,
     name: 'Gamer Fuel Smart Mart',
     price: 2800,
-    model: '/assets/models/business/vending/vending_lvl4.glb',
+    model: 'builtin:facility-vending-4',
     perkDescription: 'Robotic automated snack vendor with touch-screen ordering.',
     pricePerUse: 130,
     reputationBonus: 55,
     rotationOffset: 0
+  },
+  {
+    level: 5,
+    name: 'Fusion Market Kiosk',
+    price: 5200,
+    model: 'builtin:facility-vending-5',
+    perkDescription: 'A flagship market with chilled drinks, warm food and contactless ordering.',
+    pricePerUse: 210,
+    reputationBonus: 85
   }
 ];
 
@@ -105,7 +114,7 @@ export const ARCADE_TIERS: FacilityTier[] = [
     level: 1,
     name: 'Classic Retro Arcade',
     price: 450,
-    model: '/assets/models/business/arcade/arcade_lvl1.glb',
+    model: 'builtin:facility-arcade-1',
     perkDescription: '8-bit retro gaming cabinet with joystick controls.',
     pricePerUse: 20,
     reputationBonus: 12,
@@ -115,7 +124,7 @@ export const ARCADE_TIERS: FacilityTier[] = [
     level: 2,
     name: 'Deluxe Fighting Arcade',
     price: 900,
-    model: '/assets/models/business/arcade/arcade_lvl2.glb',
+    model: 'builtin:facility-arcade-2',
     perkDescription: 'Dual-player fighting cabinet with high-def CRT and stereo sound.',
     pricePerUse: 45,
     reputationBonus: 25,
@@ -125,7 +134,7 @@ export const ARCADE_TIERS: FacilityTier[] = [
     level: 3,
     name: 'Neon Arcade Cabinet',
     price: 1800,
-    model: '/assets/models/business/arcade/arcade_lvl3.glb',
+    model: 'builtin:facility-arcade-3',
     perkDescription: 'Low joystick and button deck beneath a neon marquee.',
     pricePerUse: 85,
     reputationBonus: 45,
@@ -135,11 +144,20 @@ export const ARCADE_TIERS: FacilityTier[] = [
     level: 4,
     name: 'Seated Racing Simulator',
     price: 3600,
-    model: '/assets/models/business/arcade/arcade_lvl4.glb',
+    model: 'builtin:facility-arcade-4',
     perkDescription: 'Take the racing seat and steer on the widescreen racing simulator.',
     pricePerUse: 180,
     reputationBonus: 80,
     rotationOffset: 0
+  },
+  {
+    level: 5,
+    name: 'Velocity Racing Cockpit',
+    price: 6750,
+    model: 'builtin:facility-arcade-5',
+    perkDescription: 'A premium bucket-seat simulator with a wraparound display and illuminated controls.',
+    pricePerUse: 285,
+    reputationBonus: 115
   }
 ];
 
@@ -196,12 +214,16 @@ export class FacilityEntity {
   public get needsService() { return this.type === 'arcade' && this.playsSinceService >= 3; }
   public validateUpgrade?: (tier: FacilityTier) => void;
   public onLayoutChanged?: () => void;
+  public pickApproach?: (options: THREE.Vector3[]) => THREE.Vector3 | undefined;
 
   public get layout() { return FACILITY_LAYOUTS[this.type][this.currentTier.level - 1]; }
 
   public getApproachPosition(): THREE.Vector3 {
     const [x, z] = this.layout.entry;
-    return this.group.localToWorld(new THREE.Vector3(x, 0, z));
+    const primary = this.group.localToWorld(new THREE.Vector3(x, 0, z));
+    if (!this.layout.oppositeEntry || !this.pickApproach) return primary;
+    const opposite = this.group.localToWorld(new THREE.Vector3(-x, 0, z));
+    return this.pickApproach([primary, opposite]) ?? primary;
   }
 
   public getUsePosition(): THREE.Vector3 {

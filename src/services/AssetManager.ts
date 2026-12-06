@@ -1,4 +1,6 @@
 import { makeBin } from '../entities/StaffProps.ts';
+import { buildStationModel } from '../entities/StationModels.ts';
+import { buildFacilityModel } from '../entities/FacilityModels.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -94,6 +96,14 @@ export class AssetManager {
 
   public async loadModel(url: string): Promise<THREE.Group> {
     if (url === 'builtin:lounge-bin') return makeBin();
+    if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-')) {
+      let model = this.cache.get(url);
+      if (!model) {
+        model = url.startsWith('builtin:station-') ? buildStationModel(url) : buildFacilityModel(url);
+        this.cache.set(url, model);
+      }
+      return model.clone(true);
+    }
     if (this.cache.has(url)) {
       return this.cloneModel(this.cache.get(url)!);
     }

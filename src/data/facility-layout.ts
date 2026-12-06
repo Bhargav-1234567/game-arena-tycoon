@@ -4,12 +4,12 @@ export interface FacilityLayout {
   halfWidth: number;
   halfDepth: number;
   entry: [number, number]; // Local X/Z on the walkable floor
+  oppositeEntry?: boolean; // Racing seats can be entered from either side.
   seat?: [number, number, number]; // Local X, cushion height, Z
   controls?: [number, number]; // Wrist height and forward reach from the visitor
 }
 
-// Measured on the shipped GLBs. The sectional's ottoman and the racing seat
-// require different entry paths. Arcade 2's cabinet is offset by its power cord.
+// Sofa measurements match the imported meshes. Machine dimensions also drive the built-in model geometry.
 export const FACILITY_LAYOUTS: Record<FacilityType, FacilityLayout[]> = {
   sofa: [
     { halfWidth: .750, halfDepth: .284, entry: [0, .66], seat: [0, .246, .05] },
@@ -18,16 +18,18 @@ export const FACILITY_LAYOUTS: Record<FacilityType, FacilityLayout[]> = {
     { halfWidth: 1.175, halfDepth: .865, entry: [.84, 1.22], seat: [.84, .391, -.03] }
   ],
   vending: [
-    { halfWidth: .626, halfDepth: .313, entry: [.24, .66], controls: [1.13, .32] },
-    { halfWidth: .597, halfDepth: .308, entry: [.22, .66], controls: [.98, .37] },
-    { halfWidth: .460, halfDepth: .386, entry: [.17, .73], controls: [1.09, .40] },
-    { halfWidth: .540, halfDepth: .563, entry: [.24, .91], controls: [1.15, .41] }
+    { halfWidth: .42, halfDepth: .30, entry: [.19, .65], controls: [1.12, .34] },
+    { halfWidth: .44, halfDepth: .32, entry: [.19, .67], controls: [1.14, .34] },
+    { halfWidth: .45, halfDepth: .34, entry: [.19, .69], controls: [1.16, .34] },
+    { halfWidth: .46, halfDepth: .35, entry: [.19, .70], controls: [1.18, .34] },
+    { halfWidth: .485, halfDepth: .37, entry: [.19, .72], controls: [1.20, .34] }
   ],
   vr: Array.from({ length: 5 }, () => ({ halfWidth: 1.4, halfDepth: 1.18, entry: [0, 1.54] })),
   arcade: [
-    { halfWidth: .314, halfDepth: .419, entry: [0, .76], controls: [1.04, .38] },
-    { halfWidth: .805, halfDepth: .925, entry: [.44, 1.27], controls: [1.07, .39] },
-    { halfWidth: .533, halfDepth: .553, entry: [.04, .90], controls: [.76, .43] },
-    { halfWidth: .832, halfDepth: 1.259, entry: [-1.19, .59], seat: [0, .46, .59], controls: [.91, .42] }
+    { halfWidth: .335, halfDepth: .34, entry: [0, .69], controls: [1.04, .37] },
+    { halfWidth: .43, halfDepth: .36, entry: [0, .71], controls: [1.07, .37] },
+    { halfWidth: .46, halfDepth: .38, entry: [0, .73], controls: [.92, .37] },
+    { halfWidth: .42, halfDepth: .49, entry: [-.79, .24], oppositeEntry: true, seat: [0, .46, .24], controls: [.86, .38] },
+    { halfWidth: .48, halfDepth: .49, entry: [-.84, .24], oppositeEntry: true, seat: [0, .47, .24], controls: [.89, .38] }
   ]
 };

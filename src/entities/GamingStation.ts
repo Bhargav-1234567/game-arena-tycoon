@@ -9,73 +9,12 @@ import {
   keyboardUpgrades,
   mouseUpgrades,
   speakerUpgrades,
+  headphoneUpgrades,
   type PeripheralUpgrade
 } from '../data/peripheral-upgrades.ts';
 
-export interface ComponentDimensions {
-  w: number;
-  d: number;
-  h: number;
-}
-
-export interface DeskSurfaceBounds {
-  frontZ: number;    // Usable front edge of tabletop surface where keyboard & mouse sit
-  backZ: number;     // Usable rear edge where monitor stand sits
-  rightX: number;    // Right-side anchor position for PC tower
-  maxRightX: number; // Absolute perimeter bound on the right so PC never hangs off
-  surfaceY: number;  // Tabletop height (0.720m)
-}
-
-// Measured usable desktop surface zones (accounting for oval curvature and bevels)
-export const DESK_SURFACES: Record<number, DeskSurfaceBounds> = {
-  1: { frontZ: 0.32, backZ: -0.30, rightX: 0.46, maxRightX: 0.65, surfaceY: 0.720 },
-  2: { frontZ: 0.38, backZ: -0.32, rightX: 0.50, maxRightX: 0.72, surfaceY: 0.720 },
-  3: { frontZ: 0.35, backZ: -0.32, rightX: 0.54, maxRightX: 0.78, surfaceY: 0.720 },
-  4: { frontZ: 0.28, backZ: -0.36, rightX: 0.55, maxRightX: 0.78, surfaceY: 0.720 }
-};
-
-export const CHAIR_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.544, d: 0.609, h: 0.850 },
-  2: { w: 0.539, d: 0.631, h: 0.950 },
-  3: { w: 0.584, d: 0.548, h: 1.060 },
-  4: { w: 0.844, d: 0.747, h: 1.180 }
-};
-
-export const MONITOR_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.480, d: 0.147, h: 0.363 },
-  2: { w: 0.580, d: 0.198, h: 0.525 },
-  3: { w: 0.700, d: 0.182, h: 0.609 },
-  4: { w: 0.880, d: 0.748, h: 0.645 }
-};
-
-export const KEYBOARD_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.400, d: 0.141, h: 0.023 },
-  2: { w: 0.460, d: 0.165, h: 0.023 },
-  3: { w: 0.520, d: 0.195, h: 0.020 },
-  4: { w: 0.580, d: 0.214, h: 0.030 }
-};
-
-export const MOUSE_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.065, d: 0.110, h: 0.027 },
-  2: { w: 0.072, d: 0.125, h: 0.044 },
-  3: { w: 0.084, d: 0.140, h: 0.094 },
-  4: { w: 0.101, d: 0.155, h: 0.133 }
-};
-
-// Level 4 CPU rotated facing front (W: 0.365m, D: 0.195m, H: 0.550m)
-export const PC_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.202, d: 0.422, h: 0.420 },
-  2: { w: 0.179, d: 0.433, h: 0.460 },
-  3: { w: 0.230, d: 0.539, h: 0.500 },
-  4: { w: 0.365, d: 0.195, h: 0.550 }
-};
-
-export const SPEAKER_DIMS: Record<number, ComponentDimensions> = {
-  1: { w: 0.123, d: 0.087, h: 0.160 },
-  2: { w: 0.096, d: 0.069, h: 0.200 },
-  3: { w: 0.106, d: 0.081, h: 0.240 },
-  4: { w: 0.156, d: 0.123, h: 0.280 }
-};
+import { DESK_SURFACES, CHAIR_DIMS, MONITOR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS, PC_DIMS, SPEAKER_DIMS } from '../data/station-dimensions.ts';
+export { DESK_SURFACES, CHAIR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS } from '../data/station-dimensions.ts';
 
 export class GamingStation {
   public neighborhoodSatisfactionBonus = 0;
@@ -99,6 +38,7 @@ export class GamingStation {
   public currentKeyboard: PeripheralUpgrade = keyboardUpgrades[0];
   public currentMouse: PeripheralUpgrade = mouseUpgrades[0];
   public currentSpeaker: PeripheralUpgrade = speakerUpgrades[0];
+  public currentHeadphones: PeripheralUpgrade = headphoneUpgrades[0];
 
   // Component Model References
   private deskMesh?: THREE.Group;
@@ -108,6 +48,7 @@ export class GamingStation {
   private keyboardMesh?: THREE.Group;
   private mouseMesh?: THREE.Group;
   private speakerMesh?: THREE.Group;
+  private headphonesMesh?: THREE.Group;
 
   // Dynamically computed physical layout state
   public computedChairZ: number = 0.66;
@@ -139,7 +80,8 @@ export class GamingStation {
     deskLvl: number,
     kbLvl: number,
     mouseLvl: number,
-    speakerLvl: number
+    speakerLvl: number,
+    headphoneLvl = 1
   ) {
     this.currentPC = pcUpgrades.find((u) => u.level === pcLvl) || pcUpgrades[0];
     this.currentChair = chairUpgrades.find((u) => u.level === chairLvl) || chairUpgrades[0];
@@ -148,6 +90,7 @@ export class GamingStation {
     this.currentKeyboard = keyboardUpgrades.find((u) => u.level === kbLvl) || keyboardUpgrades[0];
     this.currentMouse = mouseUpgrades.find((u) => u.level === mouseLvl) || mouseUpgrades[0];
     this.currentSpeaker = speakerUpgrades.find((u) => u.level === speakerLvl) || speakerUpgrades[0];
+    this.currentHeadphones = headphoneUpgrades.find((u) => u.level === headphoneLvl) || headphoneUpgrades[0];
     await this.build();
   }
 
@@ -198,7 +141,7 @@ export class GamingStation {
     if (pcX + pc.w / 2 > desk.maxRightX) {
       pcX = desk.maxRightX - pc.w / 2;
     }
-    const pcZ = -0.08;
+    const pcZ = desk.backZ + pc.d / 2 + .015;
     if (this.pcMesh) {
       this.pcMesh.position.set(pcX, deskTopY, pcZ);
     }
@@ -210,11 +153,9 @@ export class GamingStation {
     if (pcX - pc.w / 2 < monitor.w / 2 + 0.03) {
       monX = Math.min(0, pcX - pc.w / 2 - monitor.w / 2 - 0.03);
     }
-    const monZ = Math.min(desk.backZ + monitor.d / 2, kbZ - kb.d / 2 - 0.08 - monitor.d / 2);
-    // Move level 4 monitor on the Y axis so the display stand sits firmly on the desk
-    const monY = this.currentMonitor.level === 4 ? deskTopY - 0.20 : deskTopY;
+    const monZ = desk.backZ + monitor.d / 2 + .02;
     if (this.monitorMesh) {
-      this.monitorMesh.position.set(monX, monY, monZ);
+      this.monitorMesh.position.set(monX, deskTopY, monZ);
     }
 
     // 6. Speaker:
@@ -223,9 +164,12 @@ export class GamingStation {
     const minSpkX = -desk.maxRightX + spk.w / 2 + 0.03;
     spkX = Math.max(spkX, minSpkX);
     // Move speaker forward (+Z direction) so it never hangs off the curved rear edge
-    const spkZ = Math.max(0.04, monZ + 0.22);
+    const spkZ = .015;
     if (this.speakerMesh) {
       this.speakerMesh.position.set(spkX, deskTopY, spkZ);
+    }
+    if (this.headphonesMesh) {
+      this.headphonesMesh.position.set(-desk.maxRightX + .13, deskTopY, desk.frontZ - .105);
     }
 
     // 7. Chair:
@@ -246,6 +190,7 @@ export class GamingStation {
     if (this.selectionRing) {
       this.group.remove(this.selectionRing);
       this.selectionRing.geometry.dispose();
+      (this.selectionRing.material as THREE.Material).dispose();
     }
     const stationRadius = Math.max(deskW / 2 + 0.15, (chairZ + chairD / 2) * 0.72);
     const ringGeo = new THREE.RingGeometry(stationRadius, stationRadius + 0.08, 32);
@@ -284,6 +229,8 @@ export class GamingStation {
 
     this.speakerMesh = await assetMgr.loadRequiredModel(this.currentSpeaker.model);
     this.group.add(this.speakerMesh);
+    this.headphonesMesh = await assetMgr.loadRequiredModel(this.currentHeadphones.model);
+    this.group.add(this.headphonesMesh);
 
     this.updateLayout();
   }
@@ -351,6 +298,11 @@ export class GamingStation {
       (next, model) => { this.currentSpeaker = next; this.speakerMesh = model; }, beforeCommit);
   }
 
+  public async upgradeHeadphones(tier: PeripheralUpgrade, beforeCommit: () => boolean = () => true): Promise<void> {
+    await this.swapComponent(tier, () => this.currentHeadphones, () => this.headphonesMesh,
+      (next, model) => { this.currentHeadphones = next; this.headphonesMesh = model; }, beforeCommit);
+  }
+
   public getHourlyRevenue(): number {
     return (
       this.currentPC.hourlyRevenue +
@@ -368,7 +320,8 @@ export class GamingStation {
       this.currentMonitor.satisfactionBonus +
       this.currentKeyboard.bonus +
       this.currentMouse.bonus +
-      this.currentSpeaker.bonus
+      this.currentSpeaker.bonus +
+      this.currentHeadphones.bonus
     ));
   }
 

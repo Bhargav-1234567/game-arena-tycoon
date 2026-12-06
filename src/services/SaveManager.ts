@@ -1,5 +1,5 @@
 import { VR_EQUIPMENT } from '../data/VRRoom.ts';
-import { MAX_LOUNGE_EXPANSIONS } from '../data/world-layout.ts';
+import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
 import type { BusinessState } from '../systems/EconomySystem.ts';
 import { STAFF_ROLES, validateWorkforce } from '../data/employees.ts';
@@ -23,6 +23,7 @@ export interface SavedStationData {
   keyboardLevel: number;
   mouseLevel: number;
   speakerLevel: number;
+  headphoneLevel?: number;
 }
 
 export interface SavedFacilityData {
@@ -60,6 +61,7 @@ export interface SavedObjectData {
 
 export interface GameSaveState {
   lobbyLayout?: 'zoned';
+  receptionWingSize?: number;
   business?: BusinessState;
   workforce?: SavedWorkforce;
   receptionist?: { x: number; z: number };
@@ -155,6 +157,7 @@ function validateSave(state: GameSaveState): void {
   const identifier = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(value);
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
+    (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
     !finite(state.economy.cash, 0, Number.MAX_SAFE_INTEGER) || !finite(state.economy.reputation, 0, 100) ||
     !whole(state.economy.day, 1, Number.MAX_SAFE_INTEGER) || !finite(state.economy.timeMinutes, 0, 1440) ||
@@ -181,7 +184,8 @@ function validateSave(state: GameSaveState): void {
     placement(station);
     if (!whole(station.sessionsSinceService ?? 0,0,4)) throw new Error('Invalid PC condition.');
     if ([station.pcLevel, station.chairLevel, station.monitorLevel, station.deskLevel,
-      station.keyboardLevel, station.mouseLevel, station.speakerLevel].some((level) => !whole(level, 1, 4))) throw new Error('Invalid saved PC tier.');
+      station.keyboardLevel, station.mouseLevel, station.speakerLevel].some((level) => !whole(level, 1, 4)) ||
+      (station.headphoneLevel !== undefined && !whole(station.headphoneLevel, 1, 4))) throw new Error('Invalid saved PC tier.');
   }
   for (const facility of state.facilities) {
     placement(facility);
@@ -189,7 +193,7 @@ function validateSave(state: GameSaveState): void {
       facility.vrEquipment.length !== VR_EQUIPMENT.length || Array.from(facility.vrEquipment).some(level => !whole(level, 1, 5)))) throw new Error("Invalid VR equipment.");
     if (!whole(facility.salesSinceRefill ?? 0,0,2+2*(facility.level ?? 1)) ||
       !whole(facility.playsSinceService ?? 0,0,3)) throw new Error('Invalid facility condition.');
-    if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'vr' ? 5 : 4)) throw new Error('Invalid saved facility.');
+    if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5)) throw new Error('Invalid saved facility.');
   }
   for (const desk of state.receptions ?? []) { placement(desk); if (!whole(desk.level, 1, 4)) throw new Error('Invalid saved reception tier.'); }
   for (const object of state.objects ?? []) { placement(object); if (!identifier(object.itemId)) throw new Error('Invalid saved object.'); }

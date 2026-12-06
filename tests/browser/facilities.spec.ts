@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 
-test('walk-in visitors use all twelve facility models and pay only on completion', async ({ page }, info) => {
+test('walk-in visitors use all fourteen sofa and machine models and pay only on completion', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -15,9 +15,10 @@ test('walk-in visitors use all twelve facility models and pay only on completion
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
   const key = 'gaming_zone_tycoon_save_v1';
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
-  expect(saved.facilities).toHaveLength(3);
+  expect(saved.facilities).toHaveLength(4);
   // A saved lounge with just these facilities isolates their actual revenue from PC payments.
   saved.stations = []; saved.receptions = []; saved.objects = [];
+  delete saved.lobbyLayout;
   saved.neighborhood.view = 'lounge';
   saved.facilities = [
     { id: 'sofa', itemId: 'sofa', gridX: -4, gridZ: 1, rotationIndex: 1, level: 1 },
@@ -39,17 +40,23 @@ test('walk-in visitors use all twelve facility models and pay only on completion
     game.customerSystem.getSpawnInterval = () => Infinity;
   });
 
-  for (let level = 1; level <= 4; level++) {
+  for (let level = 1; level <= 5; level++) {
     for (const type of ['sofa', 'vending', 'arcade']) {
+      const max = type === 'sofa' ? 4 : 5;
+      if (level > max) continue;
       await page.evaluate((type) => {
         const game = (window as any).facilityGame;
         game.stationInspector.inspectFacility(game.placementSystem.facilities.get(type));
       }, type);
       if (level > 1) await page.locator('#upgrade-facility-btn').click();
-      await expect(page.locator('.inspector-header h3')).toHaveText(`LEVEL ${level}/4`);
+      await expect(page.locator('.inspector-header h3')).toHaveText(`LEVEL ${level}/${max}`);
       const visit = await page.evaluate(async (type) => {
         const game = (window as any).facilityGame, system = game.customerSystem;
-        if (!system.customers.size) await system.spawnInitialCustomer();
+        if (!system.customers.size) {
+          // Select the fixture's next machine independently of the normal round-robin order.
+          system.nextFacility = [...game.placementSystem.facilities.values()].findIndex((f: any) => f.type === type);
+          await system.spawnInitialCustomer();
+        }
         const customer = [...system.customers.values()][0] as any;
         const facility = customer.facility;
         if (facility?.type !== type) throw new Error('Unexpected visit: ' + facility?.type);
@@ -74,9 +81,9 @@ test('walk-in visitors use all twelve facility models and pay only on completion
       expect(await progress.evaluate((bar: HTMLProgressElement) => bar.value)).toBeGreaterThan(initialProgress);
       expect(visit.during).toBe(visit.before);
       expect(visit.error).toBeLessThan(.002);
-      expect(visit.pose).toBe(type === 'sofa' || (type === 'arcade' && level === 4) ? 'Gaming' : 'Idle');
+      expect(visit.pose).toBe(type === 'sofa' || (type === 'arcade' && level >= 4) ? 'Gaming' : 'Idle');
       await expect(page.locator('#move-item-btn')).toBeDisabled();
-      if (level < 4) await expect(page.locator('#upgrade-facility-btn')).toBeDisabled();
+      if (level < max) await expect(page.locator('#upgrade-facility-btn')).toBeVisible();
 
       // Capture the actual animated/sized meshes from the running scene in a close-up.
       const captured = await page.evaluate(async (type) => {
@@ -125,8 +132,8 @@ test('walk-in visitors use all twelve facility models and pay only on completion
         return { cash: game.economySystem.cash, count: system.customers.size, owner: facility.reservedBy ?? null,
           exit: Math.abs(customer.group.position.x) };
       });
-      const price = type === 'sofa' ? 0 : (type === 'arcade' ? [20, 45, 85, 180] : [15, 35, 70, 130])[level - 1];
-      expect(result.cash - visit.before).toBe(price);
+      const price = type === 'sofa' ? 0 : (type === 'arcade' ? [20, 45, 85, 180, 285] : [15, 35, 70, 130, 210])[level - 1];
+      expect(result.cash - visit.before).toBe(price - (type === 'vending' ? Math.round(price * .3) : 0));
       expect(result.count).toBe(0); expect(result.owner).toBeNull(); expect(result.exit).toBeGreaterThan(13);
     }
   }
@@ -157,6 +164,70 @@ test('walk-in visitors use all twelve facility models and pay only on completion
   expect(await page.evaluate(() => {
     const game = (window as any).facilityGame;
     return { cash: game.economySystem.cash, levels: [...game.placementSystem.facilities.values()].map((f: any) => f.currentTier.level) };
-  })).toEqual({ cash: finalCash, levels: [4, 4, 4] });
+  })).toEqual({ cash: finalCash, levels: [4, 5, 5] });
+  expect(errors).toEqual([]);
+});
+
+test('PC move marks one tile and both starter machines upgrade and reload at tier five', async ({ page }, info) => {
+  const errors: string[] = [];
+  const oldRequests: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (request) => {
+    if (/\/models\/business\/(vending|arcade)\//.test(request.url())) oldRequests.push(request.url());
+  });
+  await page.route(/\/src\/main\.ts(?:\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('const game = new Game(canvas, uiContainer);',
+      'const game = new Game(canvas, uiContainer); window.facilityGame = game;') });
+  });
+  await page.goto('/');
+  const ready = () => expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await ready();
+  await page.locator('.world-hotspot[data-place="lounge"]').click();
+  await page.evaluate(() => {
+    const game = (window as any).facilityGame;
+    game.stationInspector.inspectStation([...game.placementSystem.stations.values()][0]);
+  });
+  await page.locator('#move-item-btn').click();
+  const preview = async () => page.evaluate(() => {
+    const placement = (window as any).facilityGame.placementSystem;
+    return { visible: placement.footprintGroup.visible, size: placement.footprintGroup.userData.size };
+  });
+  await expect.poll(preview).toEqual({ visible: true, size: '1:1' });
+  await page.evaluate(() => {
+    const placement = (window as any).facilityGame.placementSystem;
+    placement.rotate();
+  });
+  await expect.poll(preview).toEqual({ visible: true, size: '1:1' });
+  await page.evaluate(() => (window as any).facilityGame.placementSystem.cancelMove());
+  const ids = await page.evaluate(() => {
+    const game = (window as any).facilityGame;
+    return [...game.placementSystem.facilities.values()].filter((f: any) => f.type === 'arcade' || f.type === 'vending')
+      .map((f: any) => ({ id: f.id, type: f.type }));
+  });
+  for (const type of ['arcade', 'vending']) {
+    const id: string = ids.find((entry: { type: string }) => entry.type === type).id;
+    await page.evaluate((id) => {
+      const game = (window as any).facilityGame;
+      game.stationInspector.inspectFacility(game.placementSystem.facilities.get(id));
+    }, id);
+    for (let level = 2; level <= 5; level++) {
+      await page.locator('#upgrade-facility-btn').click();
+      await expect(page.locator('.inspector-header h3')).toHaveText(`LEVEL ${level}/5`);
+    }
+    await page.locator('#close-inspector-btn').click();
+  }
+  await page.screenshot({ path: info.outputPath('upgraded-machines.png') });
+  await page.reload();
+  await ready();
+  const restored = await page.evaluate(() => {
+    const game = (window as any).facilityGame;
+    return [...game.placementSystem.facilities.values()].map((f: any) => [f.type, f.currentTier.level, f.mesh.name]);
+  });
+  expect(restored).toEqual(expect.arrayContaining([
+    ['vending', 5, 'builtin:facility-vending-5'],
+    ['arcade', 5, 'builtin:facility-arcade-5']
+  ]));
+  expect(oldRequests).toEqual([]);
   expect(errors).toEqual([]);
 });

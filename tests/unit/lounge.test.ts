@@ -139,12 +139,12 @@ test('L09/L10: assigned PCs cannot move; hidden moving PCs neither collide nor a
 
 test('L11: reception validates staff space and releasing overlapping legacy owners preserves other furniture', () => {
   const { placement, grid } = setup();
-  grid.setOccupied(-2, -1, 1, 1, true, 'plant');
+  grid.setOccupied(0, -1, 1, 1, true, 'plant');
   assert.match(placement.validateGeometry(geometryFor(item('reception_counter'), -2, 0, 0)), /reserved/);
   grid.setOccupied(-2, -1, 4, 4, true, 'legacy_counter');
   grid.releaseOwner('legacy_counter');
-  assert.equal(grid.getCell(-2, -1)?.occupied, true); assert.equal(grid.getCell(-2, -1)?.occupantId, 'plant');
-  assert.equal(grid.canOccupy(-2, -1), false);
+  assert.equal(grid.getCell(0, -1)?.occupied, true); assert.equal(grid.getCell(0, -1)?.occupantId, 'plant');
+  assert.equal(grid.canOccupy(0, -1), false);
 });
 
 test('L12: all reception queue points must be inside and reachable', () => {
@@ -301,8 +301,8 @@ test('chair entry and exit choose a clear side and keep the customer inside peri
   }
 });
 
-test('all 12 facility designs have reachable rotated anchors and pay once after completed use', () => {
-  for (const type of ['sofa', 'vending', 'arcade'] as const) for (let level = 1; level <= 4; level++) {
+test('all 14 sofa, vending and arcade tiers have reachable rotated anchors and pay once after completed use', () => {
+  for (const type of ['sofa', 'vending', 'arcade'] as const) for (let level = 1; level <= (type === 'sofa' ? 4 : 5); level++) {
     for (let rotation = 0; rotation < 4; rotation++) {
       const { placement, grid, collision } = setup();
       const facility = new FacilityEntity('fixture', type, 0, 2, rotation, level);
@@ -336,6 +336,93 @@ test('all 12 facility designs have reachable rotated anchors and pay once after 
       assert.deepEqual(payments, type === 'sofa' ? [] : [facility.currentTier.pricePerUse]);
       assert.ok(customer.group.position.distanceTo(approach) < .002);
     }
+  }
+});
+
+test('a racing arcade upgrades and accepts visitors when only the opposite side is clear', async () => {
+  const manager = AssetManager.getInstance(), original = manager.loadModel;
+  manager.loadModel = async () => new Group();
+  try {
+    for (let rotation = 0; rotation < 4; rotation++) {
+      const { placement, collision, grid, economy } = setup();
+      const arcade = new FacilityEntity('racing', 'arcade', 0, 2, rotation, 3);
+      const [tier] = arcade.getTiers().slice(3);
+      const catalogItem = item('arcade_lvl1');
+      const geometry = geometryFor(catalogItem, 0, 2, rotation, arcade.id, 1, 1, tier.level);
+      arcade.group.position.set(geometry.center.x, 0, geometry.center.z);
+      (placement as any).registerFacility(arcade, catalogItem);
+      const block = ({ x, z }: { x: number; z: number }, id: string) => ({
+        id, type: 'wall' as const, minX: x - .03, maxX: x + .03, minZ: z - .03, maxZ: z + .03
+      });
+      const [left, right] = geometry.access;
+      collision.fixedObstacles.push(block(left, 'left-wall'));
+      await arcade.upgrade(tier, () => economy.spend(tier.price));
+      const approach = arcade.getApproachPosition();
+      assert.ok(approach.distanceTo(new Vector3(right.x, 0, right.z)) < .001);
+      const visitor = new Customer('arcade-visitor');
+      visitor.collisionSystem = collision;
+      visitor.gridSystem = grid;
+      visitor.group.position.set(0, 0, 7);
+      assert.ok(visitor.visitFacility(arcade));
+      collision.fixedObstacles.push(block(right, 'right-wall'));
+      assert.match(placement.validateGeometry(geometry), /Leave a clear route/);
+    }
+  } finally { manager.loadModel = original; }
+});
+
+test('new reception guests choose the shortest reachable queue, with distance breaking ties', () => {
+  const { placement, scene, economy } = setup();
+  stationAt(placement);
+  const system = new CustomerSystem(scene, placement, economy);
+  const nearer = new ReceptionDesk('nearer', -2, 2);
+  const farther = new ReceptionDesk('farther', -2, -1);
+  nearer.group.position.set(0, 0, 3.5);
+  farther.group.position.set(0, 0, .5);
+  placement.receptionDesks.set(nearer.id, nearer);
+  placement.receptionDesks.set(farther.id, farther);
+  const visitor = (id: string) => {
+    const guest = new Customer(id);
+    guest.group.position.set(0, 0, 7);
+    guest.pathTo = (destination) => [destination.clone()];
+    return guest;
+  };
+  const first = visitor('first');
+  assert.ok((system as any).assignVisit(first));
+  assert.equal(first.targetDesk?.id, nearer.id);
+  const second = visitor('second');
+  assert.ok((system as any).assignVisit(second));
+  assert.equal(second.targetDesk?.id, farther.id);
+  assert.equal(first.targetDesk?.id, nearer.id);
+  const third = visitor('third');
+  third.pathTo = (destination) => destination.z > 5 ? [] : [destination.clone()];
+  assert.ok((system as any).assignVisit(third));
+  assert.equal(third.targetDesk?.id, farther.id);
+});
+
+test('a failed reception counter save keeps the original counter, walls and cash', () => {
+  const { placement, grid, collision, economy } = setup();
+  grid.setZoneUnlocked(-6, 7, -4, 7);
+  collision.setRoomBounds(-5.8, 7.8, -3.8, 7.8);
+  const original = new ZonedLobby();
+  const extended = new ZonedLobby(2);
+  collision.fixedObstacles = original.obstacles;
+  const desk = new ReceptionDesk('starter', -3, 2, 1);
+  desk.group.position.set(-1.5, 0, 4);
+  placement.receptionDesks.set(desk.id, desk);
+  const cash = economy.cash;
+  let attempts = 0;
+  try {
+    assert.throws(() => placement.addReceptionCounter(extended.obstacles, () => {
+      attempts++;
+      return false;
+    }), /Could not save/);
+    assert.equal(attempts, 1);
+    assert.equal(placement.receptionDesks.size, 1);
+    assert.equal(economy.cash, cash);
+    assert.equal(collision.fixedObstacles, original.obstacles);
+  } finally {
+    original.dispose();
+    extended.dispose();
   }
 });
 

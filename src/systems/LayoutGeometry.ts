@@ -1,7 +1,8 @@
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
 import { CHAIR_DIMS, DESK_SURFACES } from '../entities/GamingStation.ts';
 import type { BuildableItem } from '../data/assets.ts';
-import type { WorldBounds } from '../data/world-layout.ts';
+import { RECEPTION_COUNTER_SPACING, RECEPTION_GUEST_Z, RECEPTION_HALF_DEPTH, RECEPTION_QUEUE_SPACING,
+  RECEPTION_STAFF_Z, type WorldBounds } from '../data/world-layout.ts';
 import { NAVIGATION_RADIUS, CHAIR_ENTRY_SIDE, CHAIR_ENTRY_FORWARD } from '../data/simulation.ts';
 
 export interface LayoutPoint { x: number; z: number; }
@@ -12,6 +13,7 @@ export interface PlacementGeometry {
   reserved: WorldBounds;
   solids: LayoutObstacle[];
   access: LayoutPoint[];
+  alternativeAccess?: boolean;
   seat?: LayoutPoint;
   entryPoints?: LayoutPoint[];
   center: LayoutPoint;
@@ -36,7 +38,8 @@ export function wallOffset(item: BuildableItem, rotation: number): LayoutPoint {
 }
 export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, rotation: number, id = 'candidate', chairLevel = 1, deskLevel = 1, facilityLevel = 1): PlacementGeometry {
   const w = rotation % 2 ? item.height : item.width, h = rotation % 2 ? item.width : item.height;
-  const center = { x: gridX + w / 2, z: gridZ + h / 2 };
+  const anchor = { x: gridX + w / 2, z: gridZ + h / 2 };
+  const center = item.id === 'reception_counter' ? rotatedPoint(anchor, .5, 0, rotation) : anchor;
   const result: PlacementGeometry = { id, item, center, reserved: { minX: gridX, maxX: gridX + w, minZ: gridZ, maxZ: gridZ + h }, solids: [], access: [] };
   const box = (bounds: WorldBounds, type: LayoutObstacle['type'], suffix = '') => result.solids.push({ ...rotatedBox(center, bounds, rotation), id: id + suffix, type });
   if (item.category === 'station') {
@@ -49,15 +52,20 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
     result.entryPoints = [-1, 1].map((side) => rotatedPoint(center, side * CHAIR_ENTRY_SIDE, chairZ + CHAIR_ENTRY_FORWARD, rotation));
     result.access = [rotatedPoint(center, 0, chairZ + chair.d / 2 + NAVIGATION_RADIUS + .10, rotation)];
   } else if (item.id.startsWith('reception')) {
-    result.reserved = rotatedBox(center, { minX: -2, maxX: 2, minZ: -2.5, maxZ: 1.5 }, rotation);
-    box({ minX: -1.26, maxX: 1.26, minZ: -1.55, maxZ: .88 }, 'reception');
-    result.access = [0, 1, 2].map((index) => rotatedPoint(center, 0, 1.85 + index * .85, rotation));
-    result.access.push(rotatedPoint(center, 0, -2.08, rotation));
+    const half = RECEPTION_COUNTER_SPACING / 2;
+    result.reserved = rotatedBox(center, { minX: -half, maxX: half, minZ: -2.5, maxZ: 1.5 }, rotation);
+    box({ minX: -half, maxX: half, minZ: -RECEPTION_HALF_DEPTH, maxZ: RECEPTION_HALF_DEPTH }, 'reception');
+    result.access = [0, 1, 2].map((index) => rotatedPoint(center, 0, RECEPTION_GUEST_Z + index * RECEPTION_QUEUE_SPACING, rotation));
+    result.access.push(rotatedPoint(center, 0, RECEPTION_STAFF_Z, rotation));
   } else if (item.category === 'facility') {
     const type = item.id.split('_')[0] as FacilityType;
     const layout = FACILITY_LAYOUTS[type][facilityLevel - 1];
     box({ minX: -layout.halfWidth, maxX: layout.halfWidth, minZ: -layout.halfDepth, maxZ: layout.halfDepth }, 'facility');
     result.access = [rotatedPoint(center, layout.entry[0], layout.entry[1], rotation)];
+    if (layout.oppositeEntry) {
+      result.access.push(rotatedPoint(center, -layout.entry[0], layout.entry[1], rotation));
+      result.alternativeAccess = true;
+    }
   } else if (item.id === 'waste_bin') {
     box({ minX: -.24, maxX: .24, minZ: -.21, maxZ: .21 }, 'decor');
     result.access = [rotatedPoint(center,0,.94,rotation)];

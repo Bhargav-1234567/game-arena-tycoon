@@ -10,16 +10,15 @@ import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import { FacilityEntity, type FacilityType } from '../entities/FacilityEntity.ts';
 import type { GameSaveState } from '../services/SaveManager.ts';
-import { CollisionSystem } from './CollisionSystem.ts';
-import { circleOverlaps, geometryFor, overlaps, wallOffset } from './LayoutGeometry.ts';
+import { CollisionSystem, type SolidObstacle } from './CollisionSystem.ts';
+import { circleOverlaps, geometryFor, overlaps, rotatedPoint, wallOffset } from './LayoutGeometry.ts';
 import type { PlacementGeometry } from './LayoutGeometry.ts';
 import { CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
-import { NAVIGATION, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+import { MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 export interface MovingItemContext {
-  type: 'station' | 'reception' | 'facility' | 'object';
+  type: 'station' | 'facility' | 'object';
   station?: GamingStation;
-  reception?: ReceptionDesk;
   facility?: FacilityEntity;
   object?: THREE.Object3D;
   item: BuildableItem;
@@ -73,7 +72,6 @@ export class PlacementSystem {
   public onFacilitySelected?: (facility: FacilityEntity | null) => void;
   public onObjectSelected?: (object: THREE.Object3D | null) => void;
   public onReceptionPlaced?: (desk: ReceptionDesk) => void;
-  public onReceptionMoved?: (desk: ReceptionDesk) => void;
   public onMoveModeChanged?: (inMoveMode: boolean) => void;
 
   public selectedStation: GamingStation | null = null;
@@ -122,7 +120,7 @@ export class PlacementSystem {
 
   private movingId(): string | undefined {
     const ctx = this.movingItemContext;
-    return ctx?.station?.id ?? ctx?.reception?.id ?? ctx?.facility?.id ?? ctx?.object?.userData.persistentId ?? ctx?.object?.uuid;
+    return ctx?.station?.id ?? ctx?.facility?.id ?? ctx?.object?.userData.persistentId ?? ctx?.object?.uuid;
   }
 
   private candidate(): PlacementGeometry | undefined {
@@ -161,15 +159,23 @@ export class PlacementSystem {
         proposed.flatMap((entry) => entry.solids).filter((box) => box.id !== `${candidate.id}_chair`));
       if (!candidate.entryPoints.some((point) => !query(new THREE.Vector3(point.x, 0, point.z), new THREE.Vector3(point.x, 0, point.z)))) return 'Keep one side of the chair clear for sitting and standing.';
     }
-    if (candidate.access.some((point) => !this.routeTo(point, proposed).length)) return 'Leave a clear route to the chair, service point or reception queue.';
+    if (!this.hasRequiredAccess(candidate, proposed)) return 'Leave a clear route to the chair, service point or reception queue.';
     if (candidate.seat && existing.some((entry) => entry.solids.some((box) => circleOverlaps(candidate.seat!, CUSTOMER_RADIUS, box)))) return 'Another object blocks this chair.';
-    for (const entry of existing) for (const point of entry.access) {
-      if (this.routeTo(point, existing).length && !this.routeTo(point, proposed).length) return 'This would block access to an existing chair, service point or reception queue.';
+    for (const entry of existing) {
+      const blocksAccess = entry.alternativeAccess
+        ? this.hasRequiredAccess(entry, existing) && !this.hasRequiredAccess(entry, proposed)
+        : entry.access.some((point) => this.routeTo(point, existing).length && !this.routeTo(point, proposed).length);
+      if (blocksAccess) return 'This would block access to an existing chair, service point or reception queue.';
     }
     for (const person of this.getCustomerBodies()) {
       if (this.routeTo(person, existing).length && !this.routeTo(person, proposed).length) return 'This would trap a customer. Keep a route to the exit open.';
     }
     return '';
+  }
+
+  private hasRequiredAccess(entry: PlacementGeometry, layout: PlacementGeometry[]): boolean {
+    const reachable = (point: { x: number; z: number }) => this.routeTo(point, layout).length > 0;
+    return entry.alternativeAccess ? entry.access.some(reachable) : entry.access.every(reachable);
   }
 
   public refreshLayout(): void {
@@ -186,6 +192,15 @@ export class PlacementSystem {
   }
 
   private registerFacility(facility: FacilityEntity, item: BuildableItem): void {
+    let approachRevision = -1;
+    let approachIndex = -1;
+    facility.pickApproach = (options) => {
+      if (approachRevision !== this.layoutRevision) {
+        approachIndex = options.findIndex((option) => this.routeTo(option).length > 0);
+        approachRevision = this.layoutRevision;
+      }
+      return options[approachIndex];
+    };
     facility.validateUpgrade = (tier) => {
       const error = this.validateGeometry(geometryFor(item, facility.gridX, facility.gridZ, facility.rotationIndex,
         facility.id, undefined, undefined, tier.level));
@@ -302,7 +317,10 @@ export class PlacementSystem {
     if (!this.activeItem) return;
 
     const candidate = this.candidate()!;
-    const area = candidate.reserved;
+    const { x, z } = this.currentGridPos;
+    const area = this.isMovingItem && this.activeItem.category === 'station'
+      ? { minX: x, maxX: x + 1, minZ: z, maxZ: z + 1 }
+      : candidate.reserved;
     const width = area.maxX - area.minX, depth = area.maxZ - area.minZ;
     const previous = this.footprintGroup.userData.size;
     if (previous !== `${width}:${depth}`) {
@@ -527,7 +545,7 @@ export class PlacementSystem {
     const { center } = geometry;
     const ctx = this.movingItemContext;
     if (ctx) {
-      const entity = ctx.station ?? ctx.reception ?? ctx.facility;
+      const entity = ctx.station ?? ctx.facility;
       const group = entity?.group ?? ctx.object!;
       if (entity) { entity.gridX = x; entity.gridZ = z; entity.rotationIndex = rotation; }
       else {
@@ -546,7 +564,6 @@ export class PlacementSystem {
       this.clearGhostModel();
       this.ghostGroup.visible = this.footprintGroup.visible = false;
       this.refreshLayout();
-      if (ctx.reception) this.onReceptionMoved?.(ctx.reception);
       this.onMoveModeChanged?.(false);
     } else {
       const id = `item_${crypto.randomUUID()}`;
@@ -695,7 +712,7 @@ export class PlacementSystem {
     for (const entry of saved.stations) {
       const station = new GamingStation(entry.id, entry.gridX, entry.gridZ, entry.rotationIndex);
       await station.loadTiers(entry.pcLevel, entry.chairLevel, entry.monitorLevel, entry.deskLevel,
-        entry.keyboardLevel, entry.mouseLevel, entry.speakerLevel);
+        entry.keyboardLevel, entry.mouseLevel, entry.speakerLevel, entry.headphoneLevel);
       place(station.group, entry, stationItem);
       this.configureStation(station);
       this.stations.set(entry.id, station);
@@ -703,12 +720,21 @@ export class PlacementSystem {
     // Version 1 did not serialize reception desks; preserve the original starter counter.
     const desks = saved.receptions ?? [{ id: 'legacy_reception', gridX: -2, gridZ: 2, rotationIndex: 0, level: saved.receptionLevel ?? 1 }];
     const receptionItem = BUILDABLE_ITEMS.find((item) => item.id === 'reception_counter')!;
-    for (const entry of desks) {
-      const desk = new ReceptionDesk(entry.id, entry.gridX, entry.gridZ, entry.rotationIndex, entry.level);
-      await desk.build();
-      place(desk.group, entry, receptionItem);
+    const firstDesk = desks[0];
+    for (const [index, entry] of desks.entries()) {
+      const first = { x: firstDesk.gridX, z: firstDesk.gridZ };
+      const oldSlot = rotatedPoint(first, index * 4, 0, firstDesk.rotationIndex);
+      const wasSpaced = entry.id.startsWith('counter_') && entry.rotationIndex === firstDesk.rotationIndex &&
+        entry.gridX === oldSlot.x && entry.gridZ === oldSlot.z;
+      const slot = wasSpaced ? rotatedPoint(first, index * RECEPTION_COUNTER_SPACING, 0, entry.rotationIndex) :
+        { x: entry.gridX, z: entry.gridZ };
+      const desk = new ReceptionDesk(entry.id, slot.x, slot.z, entry.rotationIndex, entry.level);
+      const { center } = geometryFor(receptionItem, slot.x, slot.z, entry.rotationIndex, entry.id);
+      desk.build();
+      desk.group.position.set(center.x, 0, center.z);
+      this.scene.add(desk.group);
+      this.reserve(receptionItem, slot.x, slot.z, entry.rotationIndex, entry.id);
       this.receptionDesks.set(entry.id, desk);
-
     }
     for (const entry of saved.facilities) {
       const type = entry.itemId as FacilityType;
@@ -761,6 +787,63 @@ export class PlacementSystem {
     this.refreshLayout();
   }
 
+  public addReceptionCounter(obstacles: SolidObstacle[] | undefined,
+    persist: (desk: ReceptionDesk, price: number, reputation: number) => boolean): ReceptionDesk {
+    if (this.busy || this.isMovingItem || this.activeItem) throw new Error('Finish the current placement first.');
+    const count = this.receptionDesks.size;
+    if (count >= MAX_RECEPTION_COUNTERS) throw new Error('Reception already has four counters.');
+    const first = this.receptionDesk;
+    if (!first) throw new Error('A starter counter is required.');
+    const item = BUILDABLE_ITEMS.find((entry) => entry.id === 'reception_counter')!;
+    if (!this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
+    const rotation = first.rotationIndex;
+    const slot = rotatedPoint({ x: first.gridX, z: first.gridZ }, count * RECEPTION_COUNTER_SPACING, 0, rotation);
+    const desk = new ReceptionDesk(`counter_${crypto.randomUUID()}`, slot.x, slot.z, rotation);
+    const candidate = geometryFor(item, slot.x, slot.z, rotation, desk.id);
+    const collision = this.collisionSystem;
+    const previous = collision.fixedObstacles;
+    const existing = this.getPlacedGeometries();
+    const reachable = obstacles ? existing.filter((entry) => this.hasRequiredAccess(entry, existing)) : [];
+    try {
+      if (obstacles) {
+        const walls = obstacles.filter((obstacle) => obstacle.type === 'wall');
+        if (existing.some((entry) => entry.solids.some((solid) => walls.some((wall) => overlaps(solid, wall)))) ||
+          this.getCustomerBodies().some((person) => walls.some((wall) => circleOverlaps(person, CUSTOMER_RADIUS, wall)))) {
+          throw new Error('Clear the area where the reception walls will extend.');
+        }
+        collision.fixedObstacles = obstacles;
+      }
+      const error = this.validateGeometry(candidate);
+      if (error) throw new Error(error);
+      if (reachable.some((entry) => !this.hasRequiredAccess(entry, [...existing, candidate]))) {
+        throw new Error('Clear a walkway to the existing furniture before extending reception.');
+      }
+    } finally {
+      collision.fixedObstacles = previous;
+    }
+    desk.build();
+    desk.group.position.set(candidate.center.x, 0, candidate.center.z);
+    if (!persist(desk, item.price, item.reputationBonus ?? 0)) {
+      desk.group.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const material = object.material as THREE.MeshStandardMaterial;
+        material.map?.dispose();
+        material.dispose();
+      });
+      throw new Error('Could not save the new counter. Your cash has been kept.');
+    }
+    this.scene.add(desk.group);
+    this.receptionDesks.set(desk.id, desk);
+    this.reserve(item, slot.x, slot.z, rotation, desk.id);
+    if (obstacles) collision.fixedObstacles = obstacles;
+    this.economySystem.spend(item.price);
+    this.economySystem.addReputation(item.reputationBonus ?? 0);
+    this.refreshLayout();
+    this.onReceptionPlaced?.(desk);
+    return desk;
+  }
+
   public deselectAll() {
     if (this.selectedStation) {
       this.selectedStation.setSelected(false);
@@ -795,12 +878,6 @@ export class PlacementSystem {
       this.startMoveStation(station);
       return true;
     }
-    if (this.selectedReception) {
-      const desk = this.selectedReception;
-      if (desk.isUpgrading) return false;
-      this.startMoveReception(desk);
-      return true;
-    }
     if (this.selectedFacility) {
       const facility = this.selectedFacility;
       if (facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return false;
@@ -821,12 +898,6 @@ export class PlacementSystem {
       originalGridX: station.gridX, originalGridZ: station.gridZ, originalRotationIndex: station.rotationIndex });
   }
 
-  public async startMoveReception(desk: ReceptionDesk): Promise<void> {
-    if (desk.isUpgrading) return;
-    await this.startMove({ type: 'reception', reception: desk, item: BUILDABLE_ITEMS.find((item) => item.id.startsWith('reception'))!,
-      originalGridX: desk.gridX, originalGridZ: desk.gridZ, originalRotationIndex: desk.rotationIndex });
-  }
-
   public async startMoveFacility(facility: FacilityEntity): Promise<void> {
     if (facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return;
     await this.startMove({ type: 'facility', facility, item: BUILDABLE_ITEMS.find((item) => item.id.startsWith(facility.type))!,
@@ -845,7 +916,7 @@ export class PlacementSystem {
     this.movingItemContext = context;
     this.gridSystem.releaseOwner(this.movingId()!);
     this.isMovingItem = true;
-    (context.station?.group ?? context.reception?.group ?? context.facility?.group ?? context.object!).visible = false;
+    (context.station?.group ?? context.facility?.group ?? context.object!).visible = false;
     this.activeItem = context.item;
     this.rotationIndex = context.originalRotationIndex;
     this.currentGridPos = { x: context.originalGridX, z: context.originalGridZ };
@@ -862,7 +933,7 @@ export class PlacementSystem {
   public cancelMove(): void {
     if (this.busy || !this.movingItemContext) return;
     const ctx = this.movingItemContext;
-    const group = ctx.station?.group ?? ctx.reception?.group ?? ctx.facility?.group ?? ctx.object!;
+    const group = ctx.station?.group ?? ctx.facility?.group ?? ctx.object!;
     group.visible = true;
     this.reserve(ctx.item, ctx.originalGridX, ctx.originalGridZ, ctx.originalRotationIndex, this.movingId()!);
     this.isMovingItem = false;
@@ -871,7 +942,6 @@ export class PlacementSystem {
     this.clearGhostModel();
     this.ghostGroup.visible = this.footprintGroup.visible = false;
     this.refreshLayout();
-    if (ctx.reception) this.onReceptionMoved?.(ctx.reception);
     this.onMoveModeChanged?.(false);
   }
 

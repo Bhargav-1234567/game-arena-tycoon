@@ -71,7 +71,7 @@ export class BuildMenu {
     grid.innerHTML = '';
 
     const filtered = BUILDABLE_ITEMS.filter(
-      (item) => this.activeCategory === 'all' || item.category === this.activeCategory
+      (item) => item.id !== 'reception_counter' && (this.activeCategory === 'all' || item.category === this.activeCategory)
     );
 
     filtered.forEach((item) => {

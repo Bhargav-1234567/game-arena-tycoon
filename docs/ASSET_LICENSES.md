@@ -24,6 +24,14 @@ and random wardrobe selection use original project code in `CharacterAppearance.
 
 ## Earlier assets and imported environment
 
+The eight PC station components, from towers and monitors to chairs and headsets,
+use four original procedural Three.js variants each in `src/entities/StationModels.ts`.
+The active station catalogs use these 32 built-in models and do not load the earlier
+downloaded station meshes.
+
+The five vending machines and five arcade cabinets are original procedural models
+with original screen and marquee artwork in `src/entities/FacilityModels.ts`.
+
 The interface favicon at `public/favicon.svg` is original SVG artwork created for this repository. It uses no third-party images, fonts, or asset packs.
 
 Puzzle component silhouettes and hazard styling in `src/puzzle/presentation.ts` and `src/puzzle.css` are adapted from the user-provided local Build & Boot project's `Home.razor.cs` and `wwwroot/css/app.css`. Level/build descriptions and tips are synchronized from its `GameCatalog.cs`. These are local project sources; no external image, font or asset pack was downloaded for the puzzle artwork.

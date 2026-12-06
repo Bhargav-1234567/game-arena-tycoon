@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { RESERVED_PROPERTY, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+import { MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, receptionRearZ } from '../data/world-layout.ts';
+import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 
 import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
@@ -47,6 +48,7 @@ export class Game {
   public workshopUI: WorkshopUI;
   private restored = SaveManager.getInstance().load();
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
+  private receptionWingSize = this.restored?.receptionWingSize ?? 1;
   private zonedLobby?: ZonedLobby;
   private ready = false;
   private autoSaveTimer = 0;
@@ -205,6 +207,9 @@ export class Game {
       }
     };
     this.stationInspector.setWorkshop(this.workshop);
+    this.stationInspector.onUpgradeComplete = () => { this.save(); };
+    this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
+    this.stationInspector.onAddReceptionCounter = () => this.addReceptionCounter();
     this.stationInspector.useVRRoomCoupon = (facilityId, componentIndex) => {
       this.workshop.useCoupon('vr', undefined, (workshop) =>
         this.save(workshop, this.neighborhood.state, 0, 0, this.businessSnapshot(0), { facilityId, componentIndex }));
@@ -296,12 +301,10 @@ export class Game {
         return;
       }
       if (target.type === 'facility' && target.entity.reservedBy) return;
-      if ((target.type === 'reception' || target.type === 'facility') && target.entity.isUpgrading) return;
+      if (target.type === 'facility' && target.entity.isUpgrading) return;
       this.stationInspector.closeAll();
       if (target.type === 'station') {
         this.placementSystem.startMoveStation(target.entity);
-      } else if (target.type === 'reception') {
-        this.placementSystem.startMoveReception(target.entity);
       } else if (target.type === 'facility') {
         this.placementSystem.startMoveFacility(target.entity);
       } else if (target.type === 'object') {
@@ -331,26 +334,21 @@ export class Game {
       '/assets/models/game creation/Building Kit/Modern door.glb',
       '/assets/models/game creation/Building Kit/Wall Corner Column.glb',
       // Equipment & Peripherals (Lvl 1)
-      '/assets/models/furniture/desks/desk_lvl1.glb',
-      '/assets/models/equipment/chairs/chair_lvl1.glb',
-      '/assets/models/equipment/pcs/pc_lvl1.glb',
-      '/assets/models/equipment/monitors/monitor_lvl1.glb',
-      '/assets/models/equipment/keyboards/keyboard_lvl1.glb',
-      '/assets/models/equipment/mice/mouse_lvl1.glb',
-      '/assets/models/equipment/speakers/speaker_lvl1.glb',
+      'builtin:station-desk-1',
+      'builtin:station-chair-1',
+      'builtin:station-pc-1',
+      'builtin:station-monitor-1',
+      'builtin:station-keyboard-1',
+      'builtin:station-mouse-1',
+      'builtin:station-speaker-1',
+      'builtin:station-headphones-1',
       // Facilities (Lvl 1 - 4)
       '/assets/models/furniture/counters/reception_lvl1.glb',
       '/assets/models/furniture/counters/reception_lvl2.glb',
       '/assets/models/furniture/counters/reception_lvl3.glb',
       '/assets/models/furniture/counters/reception_lvl4.glb',
-      '/assets/models/business/arcade/arcade_lvl1.glb',
-      '/assets/models/business/arcade/arcade_lvl2.glb',
-      '/assets/models/business/arcade/arcade_lvl3.glb',
-      '/assets/models/business/arcade/arcade_lvl4.glb',
-      '/assets/models/business/vending/vending_lvl1.glb',
-      '/assets/models/business/vending/vending_lvl2.glb',
-      '/assets/models/business/vending/vending_lvl3.glb',
-      '/assets/models/business/vending/vending_lvl4.glb',
+      'builtin:facility-arcade-1',
+      'builtin:facility-vending-1',
       '/assets/models/furniture/sofas/sofa_lvl1.glb',
       '/assets/models/furniture/sofas/sofa_lvl2.glb',
       '/assets/models/furniture/sofas/sofa_lvl3.glb',
@@ -375,7 +373,7 @@ export class Game {
     // 3. Build Perimeter Walls & Doorway from Building Kit
     await this.expansionSystem.setup();
     if (this.lobbyLayout === 'zoned') {
-      this.zonedLobby = new ZonedLobby();
+      this.zonedLobby = new ZonedLobby(this.receptionWingSize);
       this.sceneManager.scene.add(this.zonedLobby.group);
       this.placementSystem.collisionSystem.fixedObstacles = this.zonedLobby.obstacles;
     }
@@ -435,8 +433,8 @@ export class Game {
   private async setupInitialGamingRoom() {
     const layout = [
       ['reception_counter', ZONED_STARTER_RECEPTION.gridX, ZONED_STARTER_RECEPTION.gridZ, ZONED_STARTER_RECEPTION.rotationIndex],
-      ['station_bundle', -4, -2, 0],
-      ['station_bundle', 2, -2, 0],
+      ['station_bundle', 3, -1, 2],
+      ['station_bundle', 5, -1, 2],
       ['vending_lvl1', -6, 0, 1],
       ['vending_lvl1', -6, 2, 1],
       ['arcade_lvl1', -6, 4, 1],
@@ -655,10 +653,13 @@ export class Game {
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
-    vrCouponUpgrade?: { facilityId: string; componentIndex: number }): boolean {
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk): boolean {
     if (!this.ready || this.placementSystem.busy || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       lobbyLayout: this.lobbyLayout,
+      receptionWingSize: this.zonedLobby
+        ? newCounter ? this.placementSystem.receptionDesks.size + 1 : this.receptionWingSize
+        : undefined,
       business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,
@@ -671,9 +672,10 @@ export class Game {
         id: station.id, gridX: station.gridX, gridZ: station.gridZ, rotationIndex: station.rotationIndex,
         sessionsSinceService: station.sessionsSinceService, pcLevel: station.currentPC.level, chairLevel: station.currentChair.level, monitorLevel: station.currentMonitor.level,
         deskLevel: station.currentDesk.level, keyboardLevel: station.currentKeyboard.level,
-        mouseLevel: station.currentMouse.level, speakerLevel: station.currentSpeaker.level
+        mouseLevel: station.currentMouse.level, speakerLevel: station.currentSpeaker.level,
+        headphoneLevel: station.currentHeadphones.level
       })),
-      receptions: [...this.placementSystem.receptionDesks.values()].map((desk) => ({
+      receptions: [...this.placementSystem.receptionDesks.values(), ...(newCounter ? [newCounter] : [])].map((desk) => ({
         id: desk.id, gridX: desk.gridX, gridZ: desk.gridZ, rotationIndex: desk.rotationIndex, level: desk.currentTier.level
       })),
       facilities: [...this.placementSystem.facilities.values()].map((facility) => ({
@@ -689,5 +691,27 @@ export class Game {
       staff: this.staffSystem.roles.map((role) => ({ id: role.id, hiredCount: role.hiredCount }))
     };
     return SaveManager.getInstance().save(snapshot);
+  }
+
+  private addReceptionCounter(): void {
+    const count = this.placementSystem.receptionDesks.size;
+    if (count >= MAX_RECEPTION_COUNTERS) throw new Error('Reception already has four counters.');
+    if (this.zonedLobby && receptionRearZ(count + 1) - this.expansionSystem.currentBounds.minZ < .9) {
+      throw new Error('Expand the lounge north to make room for the next counter and its game-zone doorway.');
+    }
+    const lobby = this.zonedLobby ? new ZonedLobby(count + 1) : undefined;
+    try {
+      this.placementSystem.addReceptionCounter(lobby?.obstacles, (desk, price, reputation) =>
+        this.save(undefined, undefined, -price, reputation, undefined, undefined, desk));
+    } catch (error) {
+      lobby?.dispose();
+      throw error;
+    }
+    if (lobby) {
+      this.zonedLobby?.dispose();
+      this.zonedLobby = lobby;
+      this.receptionWingSize = count + 1;
+      this.sceneManager.scene.add(lobby.group);
+    }
   }
 }

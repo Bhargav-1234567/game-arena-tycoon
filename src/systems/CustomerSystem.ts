@@ -88,10 +88,18 @@ export class CustomerSystem {
     await this.player.build(this.scene);
     const desk = this.placementSystem.receptionDesks.values().next().value;
     const marker = desk?.getStaffPosition() ?? new THREE.Vector3(0, 0, NAVIGATION.insideZ);
-    const candidates = [marker.clone().add(new THREE.Vector3(.72, 0, -.72)), marker, new THREE.Vector3(0, 0, NAVIGATION.insideZ)];
-    if (saved) candidates.unshift(new THREE.Vector3(saved.x, 0, saved.z));
+    const candidates = [marker, new THREE.Vector3(0, 0, NAVIGATION.insideZ)];
+    if (saved) {
+      const position = new THREE.Vector3(saved.x, 0, saved.z);
+      const oldCounter = [...this.placementSystem.receptionDesks.values()].find((entry) => {
+        const local = entry.group.worldToLocal(position.clone());
+        return Math.abs(local.x) <= .48 && Math.abs(local.z + 2.08) <= .45;
+      });
+      candidates.unshift(oldCounter?.getStaffPosition() ?? position);
+    }
     const spawn = candidates.find(p => p.z <= this.collisionSystem.roomBounds.maxZ - .23 && !this.collisionSystem.isPointBlocked(p.x,p.z,.23));
     this.player.group.position.copy(spawn ?? marker);
+    if (desk && !saved) this.player.group.rotation.y = desk.group.rotation.y;
   }
 
   public get activeDesk() {
@@ -351,17 +359,18 @@ export class CustomerSystem {
   private assignVisit(customer: Customer): boolean {
     let bestDesk: ReceptionDesk | undefined;
     let deskRoute: THREE.Vector3[] = [];
-    let bestScore = Infinity;
-    const playerDesk = this.activeDesk;
+    let shortestQueue = Infinity, shortestWalk = Infinity;
     if (this.placementSystem.stations.size) {
       for (const desk of this.placementSystem.receptionDesks.values()) {
         const length = this.deskQueues.get(desk.id)?.length ?? 0;
         if (!desk.group.visible || desk.isUpgrading || length >= 3) continue;
-        const score = length + (desk === playerDesk || this.workforce?.receptionistAt(desk) ? 0 : 3);
-        if (score >= bestScore) continue;
+        if (length > shortestQueue) continue;
         const route = customer.pathTo(desk.getCustomerQueuePosition(length));
         if (!route.length) continue;
-        bestDesk = desk; bestScore = score; deskRoute = route;
+        const distance = route.reduce((total, point, index) =>
+          total + point.distanceTo(route[index - 1] ?? customer.group.position), 0);
+        if (length === shortestQueue && distance >= shortestWalk) continue;
+        bestDesk = desk; shortestQueue = length; shortestWalk = distance; deskRoute = route;
       }
     }
     if (this.preferFacility || !bestDesk) {

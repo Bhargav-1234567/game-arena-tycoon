@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LOBBY_PARTITIONS, LOBBY_PORTALS, WAITING_FIXTURES } from '../data/world-layout.ts';
+import { LOBBY_PARTITIONS, LOBBY_PORTALS, WAITING_FIXTURES, receptionRearZ } from '../data/world-layout.ts';
 import { loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -8,8 +8,9 @@ export class ZonedLobby {
   readonly group = new THREE.Group();
   readonly obstacles: SolidObstacle[] = [];
   private readonly doors: THREE.Group[][] = [];
+  private readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
-  constructor() {
+  constructor(counters = 1) {
     this.group.name = 'Reception and waiting lounge';
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
@@ -23,7 +24,12 @@ export class ZonedLobby {
       mesh.position.set(x, y, z);
       parent.add(mesh);
     };
-    for (const [index, panel] of LOBBY_PARTITIONS.entries()) {
+    const rear = receptionRearZ(counters);
+    const partitions = LOBBY_PARTITIONS.map((wall) => wall.axis === 'z' && wall.fixed === .95
+      ? { ...wall, fixed: rear }
+      : wall.axis === 'x' && wall.start === .95 ? { ...wall, start: rear } : wall);
+    this.portals = LOBBY_PORTALS.map((portal) => portal.label === 'GAME ZONE' ? { ...portal, z: rear } : portal);
+    for (const [index, panel] of partitions.entries()) {
       const alongX = panel.axis === 'z';
       const length = panel.end - panel.start;
       const center = (panel.start + panel.end) / 2;
@@ -38,7 +44,7 @@ export class ZonedLobby {
         minX: alongX ? panel.start : x - .06, maxX: alongX ? panel.end : x + .06,
         minZ: alongX ? z - .06 : panel.start, maxZ: alongX ? z + .06 : panel.end });
     }
-    for (const { x, z, width, axis, label } of LOBBY_PORTALS) {
+    for (const { x, z, width, axis, label } of this.portals) {
       const alongX = axis === 'z';
       box(frame, alongX ? width : .15, .26, alongX ? .15 : width, x, 2.42, z);
       for (const side of [-1, 1]) {
@@ -125,7 +131,7 @@ export class ZonedLobby {
   }
 
   updateDoors(dt: number, customers: CustomerSystem): void {
-    for (const [index, { x, z, axis, width }] of LOBBY_PORTALS.entries()) {
+    for (const [index, { x, z, axis, width }] of this.portals.entries()) {
       const open = customers.isDoorwayBusy(x, z);
       const coordinate = axis === 'z' ? 'x' : 'z';
       const center = axis === 'z' ? x : z;
@@ -134,5 +140,19 @@ export class ZonedLobby {
         leaf.position[coordinate] = THREE.MathUtils.lerp(leaf.position[coordinate], target, Math.min(1, dt * 12));
       });
     }
+  }
+
+  dispose(): void {
+    const materials = new Set<THREE.Material>();
+    this.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      materials.add(object.material);
+    });
+    for (const material of materials) {
+      if ('map' in material && material.map instanceof THREE.Texture) material.map.dispose();
+      material.dispose();
+    }
+    this.group.removeFromParent();
   }
 }

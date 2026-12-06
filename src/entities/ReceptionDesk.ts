@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
+import { RECEPTION_COUNTER_SPACING, RECEPTION_GUEST_Z, RECEPTION_QUEUE_SPACING, RECEPTION_STAFF_Z } from '../data/world-layout.ts';
 
 export interface ReceptionTier {
   level: number;
@@ -89,6 +90,7 @@ export class ReceptionDesk {
 
   private createCounter(level: number): THREE.Group {
     const counter = new THREE.Group();
+    counter.scale.x = RECEPTION_COUNTER_SPACING / 2.3;
     const box = (color: number, w: number, h: number, d: number, x: number, y: number, z: number, lit = false) => {
       const material = lit ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: .65 });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -99,8 +101,8 @@ export class ReceptionDesk {
       return mesh;
     };
     const neon = [0xd49bff, 0x78ddff, 0xfda2e5, 0x9c8aff][level - 1];
-    box(0x171725, 2.02, .12, .79, 0, .06, 0);
-    box(0x292435, 2.14, .86, .96, 0, .5, 0);
+    box(0x171725, 2.3, .12, .79, 0, .06, 0);
+    box(0x292435, 2.3, .86, .96, 0, .5, 0);
     box([0xd2a36e, 0xe0bd93, 0xb6b6cd, 0x49526a][level - 1], 2.3, .12, 1.11, 0, .97, 0);
     for (const z of [-.49, .49]) {
       box(0x433349, 1.83, .59, .035, 0, .51, z);
@@ -153,19 +155,19 @@ export class ReceptionDesk {
     return counter;
   }
 
-  public async build() {
+  public build(): void {
     this.mesh = this.createCounter(this.currentTier.level);
     this.group.add(this.mesh);
     this.addQueueMarkings();
 
-    const marker = new THREE.Mesh(new THREE.RingGeometry(.39, .51, 48),
+    const marker = new THREE.Mesh(new THREE.RingGeometry(.21, .28, 48),
       new THREE.MeshBasicMaterial({ color: 0x50f2cf, side: THREE.DoubleSide }));
     marker.rotation.x = -Math.PI / 2;
-    marker.position.set(0, .035, -2.08);
+    marker.position.set(0, .035, RECEPTION_STAFF_Z);
     this.group.add(marker);
 
     // Selection highlight ring around reception table
-    const ringGeo = new THREE.RingGeometry(1.45, 1.6, 32);
+    const ringGeo = new THREE.RingGeometry(.76, .85, 32);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
@@ -192,11 +194,11 @@ export class ReceptionDesk {
     marks.name = 'Reception queue markings';
     this.queueMarkings = marks;
     const level = this.currentTier.level;
-    for (let index = 0; index < 2; index++) {
+    for (let index = 0; index < 3; index++) {
       const mark = new THREE.Mesh(new THREE.RingGeometry(.21, .23 + level * .012, 28),
         new THREE.MeshBasicMaterial({ color: [0xc3be9b, 0x81d0d1, 0x68efbd, 0xdf9cff][level - 1],
           transparent: true, opacity: .68, depthWrite: false }));
-      mark.position.set(0, .022, 1.85 + index * .85);
+      mark.position.set(0, .022, RECEPTION_GUEST_Z + index * RECEPTION_QUEUE_SPACING);
       mark.rotation.x = -Math.PI / 2;
       marks.add(mark);
     }
@@ -242,16 +244,13 @@ export class ReceptionDesk {
   }
 
   public getStaffPosition(): THREE.Vector3 {
-    // Receptionist position behind desk (clear of counter edge so employee never clips table)
-    const local = new THREE.Vector3(0, 0, -2.08);
+    const local = new THREE.Vector3(0, 0, RECEPTION_STAFF_Z);
     local.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y);
     return this.group.position.clone().add(local);
   }
 
   public getCustomerQueuePosition(queueIndex: number = 0): THREE.Vector3 {
-    // Customer waiting spot in front of desk counter.
-    // Index 0 is served at counter front (1.85m), index 1, 2, ... queue behind (0.85m apart).
-    const local = new THREE.Vector3(0, 0, 1.85 + queueIndex * 0.85);
+    const local = new THREE.Vector3(0, 0, RECEPTION_GUEST_Z + queueIndex * RECEPTION_QUEUE_SPACING);
     local.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y);
     return this.group.position.clone().add(local);
   }

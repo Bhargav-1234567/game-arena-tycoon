@@ -75,6 +75,16 @@ export const WAITING_FIXTURES = {
 } as const;
 
 export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 2, rotationIndex: 1 } as const;
+export const MAX_RECEPTION_COUNTERS = 4;
+export const RECEPTION_COUNTER_SPACING = 1;
+export const RECEPTION_HALF_DEPTH = .56;
+export const RECEPTION_STAFF_Z = -.94;
+export const RECEPTION_GUEST_Z = .94;
+export const RECEPTION_QUEUE_SPACING = .68;
+export function receptionRearZ(count: number): number {
+  const additions = Math.max(0, Math.min(count, MAX_RECEPTION_COUNTERS) - 1);
+  return .95 - RECEPTION_COUNTER_SPACING * additions;
+}
 
 export interface DistrictPlace {
   id: WorldLocation;

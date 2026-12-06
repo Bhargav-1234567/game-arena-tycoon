@@ -16,10 +16,12 @@ import { getPart, PART_SLOTS, SLOT_LABELS } from '../data/parts.ts';
 import type { PartSlot } from '../data/parts.ts';
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import { escapeHtml } from './html.ts';
+import { MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import {
   keyboardUpgrades,
   mouseUpgrades,
-  speakerUpgrades
+  speakerUpgrades,
+  headphoneUpgrades
 } from '../data/peripheral-upgrades.ts';
 
 export class StationInspector {
@@ -46,8 +48,11 @@ export class StationInspector {
   private isUpgrading: boolean = false;
 
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
+  public onUpgradeComplete?: () => void;
+  public getReceptionCount = () => 1;
+  public onAddReceptionCounter?: () => void;
   public onMoveRequested?: (target:
-    { type: 'station'; entity: GamingStation } | { type: 'reception'; entity: ReceptionDesk } |
+    { type: 'station'; entity: GamingStation } |
     { type: 'facility'; entity: FacilityEntity } | { type: 'object'; entity: THREE.Object3D }
   ) => void;
 
@@ -198,6 +203,7 @@ export class StationInspector {
     if (!this.currentReception) return;
     const r = this.currentReception;
     const nextTier = RECEPTION_TIERS.find((t) => t.level === r.currentTier.level + 1);
+    const counterCount = this.getReceptionCount();
 
     this.element.innerHTML = `
       <div class="inspector-header">
@@ -206,9 +212,6 @@ export class StationInspector {
           <h3>LEVEL ${r.currentTier.level}/4</h3>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <button id="move-item-btn" class="move-item-btn" title="Reposition this reception counter (M)">
-            <span>📦 Move (M)</span>
-          </button>
           <button id="close-inspector-btn" class="close-btn">✕</button>
         </div>
       </div>
@@ -259,6 +262,17 @@ export class StationInspector {
           }
         </div>
       </div>
+      <div class="upgrade-list">
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <span class="component-tag">Reception capacity</span>
+            <span class="component-name">${counterCount} / ${MAX_RECEPTION_COUNTERS} counters</span>
+          </div>
+          ${counterCount < MAX_RECEPTION_COUNTERS
+            ? `<button id="add-reception-counter" class="upgrade-action-btn">Add Counter ($${RECEPTION_TIERS[0].price})</button>`
+            : '<span class="max-badge">MAX</span>'}
+        </div>
+      </div>
     `;
 
     const assignment = this.element.querySelector<HTMLSelectElement>('#counter-employee')!;
@@ -268,10 +282,12 @@ export class StationInspector {
       this.inspectReception(null);
     });
 
-    this.element.querySelector('#move-item-btn')?.addEventListener('click', () => {
-      if (!this.isUpgrading && this.onMoveRequested) {
-        this.onMoveRequested({ type: 'reception', entity: r });
-      }
+    this.element.querySelector('#add-reception-counter')?.addEventListener('click', () => {
+      if (this.isUpgrading) return;
+      this.upgradeError = '';
+      try { this.onAddReceptionCounter?.(); }
+      catch (error) { this.upgradeError = error instanceof Error ? error.message : 'Could not add the counter.'; }
+      this.renderReception();
     });
 
     if (nextTier) this.bindUpgrade('#upgrade-reception-btn', async (commit) => {
@@ -442,6 +458,7 @@ export class StationInspector {
     const nextKB = keyboardUpgrades.find((u) => u.level === s.currentKeyboard.level + 1);
     const nextMouse = mouseUpgrades.find((u) => u.level === s.currentMouse.level + 1);
     const nextSpeaker = speakerUpgrades.find((u) => u.level === s.currentSpeaker.level + 1);
+    const nextHeadphones = headphoneUpgrades.find((u) => u.level === s.currentHeadphones.level + 1);
 
     this.element.classList.add('pc-details');
     const tabScroll = this.element.querySelector('.pc-tab-content')?.scrollTop ?? 0;
@@ -587,6 +604,17 @@ export class StationInspector {
               : `<span class="max-badge">★ MAX</span>`
           }
         </div>
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-tag-row"><span class="component-tag">Headphones</span>${this.renderTierPips(s.currentHeadphones.level)}</div>
+            <span class="component-name">${s.currentHeadphones.name}</span>
+          </div>
+          ${nextHeadphones
+            ? `<button id="upgrade-headphones-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextHeadphones.price) ? 'disabled' : ''}>
+                Upgrade $${nextHeadphones.price}
+              </button>`
+            : '<span class="max-badge">MAX</span>'}
+        </div>
       </div>
       `}
       </div>
@@ -666,6 +694,10 @@ export class StationInspector {
       await s.upgradeSpeaker(nextSpeaker, () => commit(nextSpeaker.price));
       this.celebrateUpgrade(s.group.position);
     });
+    if (nextHeadphones) this.bindUpgrade('#upgrade-headphones-btn', async (commit) => {
+      await s.upgradeHeadphones(nextHeadphones, () => commit(nextHeadphones.price));
+      this.celebrateUpgrade(s.group.position);
+    });
     const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn')!;
     move.disabled = !!s.serviceOwner || s.isOccupied || !!s.currentGamerId || s.isUpgrading;
     if (move.disabled) move.title = 'Wait for the customer or upgrade to finish before moving this PC.';
@@ -689,7 +721,10 @@ export class StationInspector {
       if (this.isUpgrading) return;
       this.isUpgrading = true; this.upgradeError = '';
       this.renderUpgradeState();
-      try { await action((price) => this.economySystem.spend(price)); }
+      try {
+        await action((price) => this.economySystem.spend(price));
+        this.onUpgradeComplete?.();
+      }
       catch (error) { this.upgradeError = error instanceof Error ? error.message : 'The upgrade could not be loaded. Please try again.'; }
       finally {
         this.isUpgrading = false;

@@ -13,7 +13,7 @@ export const deskUpgrades: DeskUpgrade[] = [
     level: 1,
     id: 'desk_lvl1',
     name: 'Minimalist Wood Desk (Lvl 1)',
-    model: '/assets/models/furniture/desks/desk_lvl1.glb',
+    model: 'builtin:station-desk-1',
     price: 150,
     styleBonus: 10,
     description: 'Clean compact desk with solid legs.'
@@ -22,7 +22,7 @@ export const deskUpgrades: DeskUpgrade[] = [
     level: 2,
     id: 'desk_lvl2',
     name: 'Gamer Steel Desk (Lvl 2)',
-    model: '/assets/models/furniture/desks/desk_lvl2.glb',
+    model: 'builtin:station-desk-2',
     price: 380,
     styleBonus: 30,
     description: 'Steel reinforcement with headphone hook and cable manager.'
@@ -31,7 +31,7 @@ export const deskUpgrades: DeskUpgrade[] = [
     level: 3,
     id: 'desk_lvl3',
     name: 'Carbon Corner BattleDesk (Lvl 3)',
-    model: '/assets/models/furniture/desks/desk_lvl3.glb',
+    model: 'builtin:station-desk-3',
     price: 750,
     styleBonus: 60,
     description: 'Textured carbon desktop with integrated power strip.'
@@ -40,7 +40,7 @@ export const deskUpgrades: DeskUpgrade[] = [
     level: 4,
     id: 'desk_lvl4',
     name: 'Cyberpunk Motorized Desk (Lvl 4)',
-    model: '/assets/models/furniture/desks/desk_lvl4.glb',
+    model: 'builtin:station-desk-4',
     price: 1600,
     styleBonus: 100,
     description: 'Electric sit-stand dual-motor carbon desk with RGB channels.'

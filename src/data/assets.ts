@@ -20,7 +20,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 640,
     width: 2,
     height: 1,
-    modelPath: '/assets/models/furniture/desks/desk_lvl1.glb',
+    modelPath: 'builtin:station-desk-1',
     description: 'Complete station with desk, chair, PC rig, monitor & peripherals.',
     hourlyRevenueBonus: 25,
     reputationBonus: 5
@@ -53,7 +53,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 450,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/business/arcade/arcade_lvl1.glb',
+    modelPath: 'builtin:facility-arcade-1',
     description: 'Visitors pay $20 per completed game.',
     reputationBonus: 12
   },
@@ -66,7 +66,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 350,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/business/vending/vending_lvl1.glb',
+    modelPath: 'builtin:facility-vending-1',
     description: 'Visitors pay $15 per completed purchase.',
     reputationBonus: 5
   },
