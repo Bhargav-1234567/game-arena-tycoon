@@ -71,3 +71,7 @@ Forty recolored Game-icons.net SVGs are stored in public/assets/icons/game-icons
 
 The five VR booth tiers, treadmill, headset, controllers, and accessories are original procedural meshes built in src/data/VRRoom.ts. The headset fitting and running motion use the existing customer rig.
 The Tournament Arena uses original procedural architecture, seating, stations, and scoreboard art from src/systems/TournamentArenaScene.ts. Attendees reuse the original lounge character models and clips.
+
+- UI storefront icon — public/assets/icons/game-icons/store.svg (original SVG).
+
+- Cooking Rush food sprites — `public/assets/cooking/food-atlas.webp` (15 ingredient and dish sprites in a 768 px transparent atlas).

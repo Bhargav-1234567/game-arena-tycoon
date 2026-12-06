@@ -1,3 +1,7 @@
+/// <reference types="vite/client" />
+
+import { STORE_GAMES } from '../data/GameStore.ts';
+
 import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
 import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
@@ -72,7 +76,7 @@ export class Game {
     this.cameraController = new CameraController(canvas);
     this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
     this.gridSystem = new GridSystem(24, 24);
-    this.economySystem = new EconomySystem();
+    this.economySystem = new EconomySystem(import.meta.env.DEV ? 100 : undefined);
     this.staffSystem = new StaffSystem(this.economySystem);
     this.particleSystem = new ParticleSystem(this.sceneManager.scene);
 
@@ -115,21 +119,35 @@ export class Game {
     this.floatingTextManager = new FloatingTextManager(uiContainer, this.cameraController.camera);
     this.workshop = new WorkshopSystem(this.restored?.workshop);
     this.workshop.stationExists = (id) => this.placementSystem.stations.has(id);
-    this.workshop.persist = (draft) => this.save(draft);
+    this.workshop.persist = (draft, cashChange = 0) => {
+      const business = this.businessSnapshot(cashChange);
+      if (!this.save(draft, this.neighborhood.state, cashChange, 0, business)) return false;
+      if (cashChange < 0) this.economySystem.spend(-cashChange);
+      else if (cashChange > 0) {
+        this.economySystem.business = business;
+        this.economySystem.earn(cashChange);
+      }
+      return true;
+    };
+    this.workshop.getCash = () => this.economySystem.cash;
+    this.workshop.getStationIds = () => [...this.placementSystem.stations.keys()];
     this.workshopUI = new WorkshopUI(uiContainer, this.workshop);
     this.neighborhood = new NeighborhoodSystem(this.restored?.neighborhood);
     this.neighborhood.getCash = () => this.economySystem.cash;
     this.neighborhood.getPlayerLevel = () => this.economySystem.level;
     this.neighborhood.getReputation = () => this.economySystem.reputation;
-    this.neighborhood.persist = (draft, cash, reputation, settlement) => {
+    this.neighborhood.persist = (draft, cash, reputation, settlement, usePass) => {
       const business = this.businessSnapshot(cash, settlement);
-      if (!this.save(this.workshop.state, draft, cash, reputation, business)) return false;
+      if (usePass) {
+        this.workshop.useCoupon('tournament', undefined, (workshop) => this.save(workshop, draft, cash, reputation, business));
+      } else if (!this.save(this.workshop.state, draft, cash, reputation, business)) return false;
       this.economySystem.cash += cash;
       this.economySystem.business = business;
       this.economySystem.reputation = Math.min(100, Math.max(0, this.economySystem.reputation + reputation));
       return true;
     };
     this.neighborhoodUI = new NeighborhoodUI(uiContainer, this.neighborhood);
+    this.neighborhoodUI.hasTournamentPass = () => this.workshop.couponCount('tournament') > 0;
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.neighborhoodUI.onArenaView = () => {
       if (this.neighborhood.state.view !== 'neighborhood') this.switchView('neighborhood');
@@ -179,6 +197,18 @@ export class Game {
       }
     };
     this.stationInspector.setWorkshop(this.workshop);
+    this.stationInspector.useVRRoomCoupon = (facilityId, componentIndex) => {
+      this.workshop.useCoupon('vr', undefined, (workshop) =>
+        this.save(workshop, this.neighborhood.state, 0, 0, this.businessSnapshot(0), { facilityId, componentIndex }));
+      return true;
+    };
+    this.customerSystem.useVIPInvitation = () => {
+      try {
+        return this.workshop.useArmedVIPInvitation();
+      } catch {
+        return false;
+      }
+    };
     this.statsModal.onSave = () => this.save();
     this.expansionSystem.onSave = () => { this.save(); };
     window.addEventListener('pagehide', () => { this.save(); });
@@ -222,6 +252,10 @@ export class Game {
     this.statsModal.onLocate = id => {
       const actor = this.workforce.workers.get(id);
       if (actor) { this.switchView('lounge'); this.cameraController.setCenter(actor.avatar.group.position); }
+    };
+    this.customerSystem.getInstalledGameName = (stationId) => {
+      const title = this.workshop.playableGames(stationId)[0];
+      return STORE_GAMES.find((game) => game.id === title)?.name;
     };
     this.customerSystem.hasPerformancePart = id => this.workshop.hasPerformancePart(id);
     this.statsModal.operations = this.customerSystem.operations;
@@ -620,7 +654,8 @@ export class Game {
   }
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
-    cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange)): boolean {
+    cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }): boolean {
     if (!this.ready || this.placementSystem.busy || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       business,
@@ -642,7 +677,8 @@ export class Game {
       })),
       facilities: [...this.placementSystem.facilities.values()].map((facility) => ({
         id: facility.id, itemId: facility.type, gridX: facility.gridX, gridZ: facility.gridZ,
-        vrEquipment: facility.type === 'vr' ? [...facility.vrEquipment] : undefined,
+        vrEquipment: facility.type === 'vr' ? facility.vrEquipment.map((level, index) =>
+          level + Number(vrCouponUpgrade?.facilityId === facility.id && vrCouponUpgrade.componentIndex === index)) : undefined,
         salesSinceRefill: facility.salesSinceRefill, playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
       })),
       objects: [...this.placementSystem.buildingObjects, ...this.placementSystem.decorObjects].map((object) => ({

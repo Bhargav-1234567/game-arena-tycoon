@@ -1,3 +1,4 @@
+import { createSnakeMotion } from '../../src/gamelab/snake/SnakeVisual.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getPart } from '../../src/data/parts.ts';
@@ -6,9 +7,10 @@ import { SnakeBoard, isSnakeLevelSolvable } from '../../src/gamelab/snake/SnakeB
 
 test('all 12 Snake Escape levels are non-overlapping, have valid rewards, and are solvable', () => {
   assert.equal(SNAKE_LEVELS.length, 12);
-  for (const level of SNAKE_LEVELS) {
+  for (const { number } of SNAKE_LEVELS) {
+    const level = getSnakeLevel(number);
+    assert.ok(level.snakes.length >= 12);
     const occupied = new Set<string>();
-    for (const [r, c] of level.walls) occupied.add(`${r},${c}`);
     for (const snake of level.snakes) {
       for (const [r, c] of snake.cells) {
         assert.ok(r >= 0 && r < level.height && c >= 0 && c < level.width, `Level ${level.number} out of bounds`);
@@ -23,38 +25,39 @@ test('all 12 Snake Escape levels are non-overlapping, have valid rewards, and ar
   }
 });
 
-test('SnakeBoard blocks invalid moves without spending a move and clears escaped snakes', () => {
-  const board = new SnakeBoard(getSnakeLevel(1));
-  // s1 is blocked by s2 at [1,2]
-  const blocked = board.move('s1');
-  assert.equal(blocked.valid, false);
+test('a distant blocker cancels the whole move and an open lane reaches the board edge', () => {
+  const level = getSnakeLevel(1);
+  const board = new SnakeBoard({ ...level, snakes: [
+    { id: 'moving', color: 'cyan', direction: 'right', cells: [[1, 1], [1, 0]] },
+    { id: 'blocker', color: 'rose', direction: 'down', cells: [[1, 4], [0, 4]] },
+  ] });
+  const original = structuredClone(board.snakes);
+  assert.deepEqual(board.previewMove('moving'), { valid: false, steps: 2, escapes: false });
+  assert.equal(board.move('moving').valid, false);
+  assert.deepEqual(board.snakes, original);
   assert.equal(board.movesUsed, 0);
-
-  // Move s2 down to exit [4,2]
-  const m1 = board.move('s2');
-  assert.equal(m1.valid, true);
-  assert.equal(m1.escaped, true);
-  assert.equal(board.movesUsed, 1);
-  assert.equal(board.snakes.length, 1);
-
-  // Now s1 can escape right to [1,4]
-  const m2 = board.move('s1');
-  assert.equal(m2.valid, true);
-  assert.equal(m2.escaped, true);
-  assert.equal(m2.status, 'won');
+  assert.equal(board.collisions, 1);
+  assert.equal(board.move('blocker').escaped, true);
+  assert.equal(board.previewMove('moving').steps, level.width - 1);
+  assert.equal(board.move('moving').status, 'won');
 });
 
-
-test('SnakeBoard fails the level after more than 3 collisions', () => {
+test('four blocked attempts end the level', () => {
   const board = new SnakeBoard(getSnakeLevel(1));
-  for (let i = 1; i <= 3; i++) {
-    const res = board.move('s1');
-    assert.equal(res.valid, false);
-    assert.equal(res.collisions, i);
-    assert.equal(res.status, 'playing');
+  const blocked = board.snakes.find((snake) => !board.previewMove(snake.id).valid)!;
+  for (let count = 1; count <= 3; count++) {
+    assert.equal(board.move(blocked.id).status, 'playing');
+    assert.equal(board.collisions, count);
   }
-  const failRes = board.move('s1');
-  assert.equal(failRes.valid, false);
-  assert.equal(failRes.collisions, 4);
-  assert.equal(failRes.status, 'lost');
+  assert.equal(board.move(blocked.id).status, 'lost');
+  assert.equal(board.collisions, 4);
+});
+
+test('a moving snake follows its previous bend as its head advances', () => {
+  const motion = createSnakeMotion({ id: 'bend', color: 'emerald', direction: 'right', cells: [[2, 2], [2, 1], [1, 1]] }, 2);
+  const halfway = motion(0.5);
+  assert.match(halfway.path, /^M150,200/);
+  assert.match(halfway.path, /Q150,250/);
+  assert.equal(halfway.head, 'translate(300,250) rotate(0)');
+  assert.match(motion(2).path, /^M250,250/);
 });

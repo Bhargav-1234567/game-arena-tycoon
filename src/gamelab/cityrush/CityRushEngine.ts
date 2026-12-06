@@ -191,9 +191,10 @@ export class CityRushEngine {
     // Advance & recycle obstacles
     for (const obs of this.obstacles) {
       if (!obs.active) continue;
+      const previousZ = obs.z;
       obs.z += dz;
       if (obs.z > 8) { obs.active = false; continue; }
-      if (Math.abs(obs.z) < 0.85 && Math.abs(this.playerX - LANE_X[obs.lane]) < 0.85) {
+      if (previousZ < 0.85 && obs.z > -0.85 && Math.abs(this.playerX - LANE_X[obs.lane]) < 0.85) {
         const hits = this.checkObstacleHit(obs.kind);
         if (hits) {
           if (this.activePowerUps.boost > 0) {
@@ -216,13 +217,14 @@ export class CityRushEngine {
     const coinVal = this.activePowerUps.multiplier > 0 ? 2 : 1;
     for (const coin of this.coinPool) {
       if (!coin.active) continue;
+      const previousZ = coin.z;
       coin.z += dz;
       if (coin.z > 8) { coin.active = false; continue; }
       if (magnetOn && coin.z > -CITY_RUSH_CONFIG.magnetRadius && coin.z < 2) {
         coin.x += (this.playerX - coin.x) * Math.min(1, dt * 12);
         coin.y += (this.playerY + 0.8 - coin.y) * Math.min(1, dt * 12);
       }
-      if (Math.abs(coin.z) < 0.9 && Math.abs(this.playerX - coin.x) < 1.0 && Math.abs(this.playerY + 0.8 - coin.y) < 1.3) {
+      if (previousZ < 0.9 && coin.z > -0.9 && Math.abs(this.playerX - coin.x) < 1.0 && Math.abs(this.playerY + 0.8 - coin.y) < 1.3) {
         coin.active = false;
         this.coins += coinVal;
         events.coinsCollected += coinVal;
@@ -232,9 +234,10 @@ export class CityRushEngine {
     // Advance & collect power-ups
     for (const pu of this.powerUps) {
       if (!pu.active) continue;
+      const previousZ = pu.z;
       pu.z += dz;
       if (pu.z > 8) { pu.active = false; continue; }
-      if (Math.abs(pu.z) < 0.95 && Math.abs(this.playerX - LANE_X[pu.lane]) < 0.95 && this.playerY < 1.8) {
+      if (previousZ < 0.95 && pu.z > -0.95 && Math.abs(this.playerX - LANE_X[pu.lane]) < 0.95 && this.playerY < 1.8) {
         pu.active = false;
         this.activePowerUps[pu.kind] = CITY_RUSH_CONFIG.powerUpDurations[pu.kind];
         events.powerUpCollected = pu.kind;

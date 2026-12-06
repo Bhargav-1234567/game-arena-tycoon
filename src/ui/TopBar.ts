@@ -26,6 +26,7 @@ export class TopBar {
       <button type="button" data-hud="build" aria-label="Build mode" title="Build mode"><span class="hud-icon" aria-hidden="true">🛠️</span></button>
       <button type="button" data-hud="expand" aria-label="Expand room" title="Expand room"><span class="hud-icon" aria-hidden="true">🏗️</span></button>
       <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span></button>
+      <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="26" height="26"></button>
       <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
       <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
       <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>
@@ -46,7 +47,7 @@ export class TopBar {
       rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', String(districtOpen));
       rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', String(statusOpen));
       const selectors: Record<string, string> = { build: '#btn-toggle-build', expand: '#btn-expand-room',
-        gamelab: '[data-open="gamelab"]', inventory: '[data-open="inventory"]',
+        gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
         management: '#btn-stats-modal', sound: '#btn-sound-toggle' };
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
@@ -139,7 +140,10 @@ export class TopBar {
     if (periodLabel) periodLabel.textContent = periodName;
     document.querySelector<HTMLElement>('.hud-details-clock')?.replaceChildren(document.createTextNode(this.economy.getFormattedTime()));
     document.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
-    this.element.querySelector('#level-value')!.textContent = 'Lv ' + this.economy.level + ' - ' + this.economy.business.xp + '/' + this.economy.nextLevelXp + ' XP';
+    const fixedLevel = this.economy.fixedLevel !== undefined;
+    this.element.querySelector('#level-value')!.textContent = fixedLevel ? `Lv ${this.economy.level} · Dev`
+      : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;
+    this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel;
     const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
     this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
     this.cashDisplay.textContent = '$' + Math.floor(this.economy.cash).toLocaleString();

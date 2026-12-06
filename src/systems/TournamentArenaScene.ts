@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OriginalCharacterMotion } from '../characters/OriginalCharacterMotion.ts';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
-import { ARENA_CHECK_IN_SECONDS, ARENA_ROUND_SECONDS, arenaCapacity, arenaScore } from '../data/TournamentArena.ts';
+import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, arenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_ROUND_SECONDS, arenaCapacity, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaMatch, ArenaState } from '../data/TournamentArena.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 
@@ -12,6 +12,7 @@ interface ArenaVisitor {
   motion: OriginalCharacterMotion;
   walk: THREE.AnimationAction;
   seated: THREE.AnimationAction;
+  stand: THREE.AnimationAction;
 }
 
 export class TournamentArenaScene {
@@ -27,11 +28,19 @@ export class TournamentArenaScene {
   private scoreTexture = new THREE.CanvasTexture(this.scoreCanvas);
   private doors: THREE.Group[] = [];
   private viewing = false;
+  private celebration = new THREE.Points(
+    new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({ size: .09, vertexColors: true, transparent: true, depthWrite: false })
+  );
 
   constructor(scene: THREE.Scene) {
     this.group.position.set(12, 0, 25);
     this.group.visible = false;
-    this.group.add(this.fixtures, this.crowd);
+    this.celebration.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(180 * 3), 3));
+    this.celebration.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(180 * 3), 3));
+    this.celebration.visible = false;
+    this.celebration.frustumCulled = false;
+    this.group.add(this.fixtures, this.crowd, this.celebration);
     scene.add(this.group);
     this.scoreCanvas.width = 1024;
     this.scoreCanvas.height = 320;
@@ -46,33 +55,34 @@ export class TournamentArenaScene {
   sync(arena?: ArenaState): void {
     this.group.visible = !!arena;
     if (!arena) return;
-    const key = [arena.level, ...arena.equipment].join(':');
+    const match = arena.active ?? arena.last;
+    const teams = arenaTeams(match);
+    const key = [arena.level, ...arena.equipment, ...teams.map(team => team.color)].join(':');
     if (key !== this.layoutKey) {
       this.layoutKey = key;
       this.rebuild(arena);
     }
-    const match = arena.active ?? arena.last;
     const score = match ? arenaScore(match) : [0, 0];
     const status = !match ? 'TOURNAMENT ARENA' : arena.active
       ? match.remaining > match.rounds.length * ARENA_ROUND_SECONDS ? 'CHECK-IN OPEN' : 'BEST OF THREE'
-      : score[0] > score[1] ? 'BLUE CIRCUIT WIN' : 'CRIMSON CORE WIN';
-    const scoreKey = [status, ...score].join(':');
+      : teams[score[0] > score[1] ? 0 : 1].name.toUpperCase() + ' WINS · $' + match.prize;
+    const scoreKey = [status, ...score, ...teams.flatMap(team => [team.name, team.color])].join(':');
     if (scoreKey === this.scoreKey) return;
     this.scoreKey = scoreKey;
     const ctx = this.scoreCanvas.getContext('2d');
     if (!ctx) return;
     ctx.fillStyle = '#071427';
     ctx.fillRect(0, 0, 1024, 320);
-    ctx.fillStyle = '#4d9fff';
+    ctx.fillStyle = teams[0].color;
     ctx.fillRect(0, 0, 512, 10);
-    ctx.fillStyle = '#f46075';
+    ctx.fillStyle = teams[1].color;
     ctx.fillRect(512, 0, 512, 10);
     ctx.font = 'bold 44px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#a7d6ff';
-    ctx.fillText('BLUE CIRCUIT', 245, 88);
-    ctx.fillStyle = '#ffb6bc';
-    ctx.fillText('CRIMSON CORE', 780, 88);
+    ctx.fillStyle = teams[0].color;
+    ctx.fillText(teams[0].name.toUpperCase(), 245, 88, 460);
+    ctx.fillStyle = teams[1].color;
+    ctx.fillText(teams[1].name.toUpperCase(), 780, 88, 460);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 96px sans-serif';
     ctx.fillText(score.join('   –   '), 512, 205);
@@ -90,10 +100,10 @@ export class TournamentArenaScene {
     });
     oldMaterials.forEach(material => material.dispose());
     this.fixtures.clear();
-    const paint = (color: number, roughness = .72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const paint = (color: THREE.ColorRepresentation, roughness = .72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const wall = paint(0x48586b), steel = paint(0x657786, .34, .62), dark = paint(0x1d2633);
     const wood = paint(0x8d6650), carpet = paint(0x344354), tread = paint(0x252d38);
-    const blue = paint(0x316cb5), red = paint(0xac4556);
+    const teams = arenaTeams(arena.active ?? arena.last).map(team => paint(team.color));
     const chair = paint(0x34546c);
     const glass = new THREE.MeshStandardMaterial({ color: 0x63aab8, transparent: true, opacity: .28, depthWrite: false });
     const glow = new THREE.MeshStandardMaterial({ color: 0x9adbe9, emissive: 0x63c9e8, emissiveIntensity: .35 + .16 * arena.equipment[5] });
@@ -145,7 +155,7 @@ export class TournamentArenaScene {
     if (arena.level >= 2) {
       for (const x of [-4.65, 4.65]) {
         box(steel, .12, 2.65, .13, x, 1.72, 4.45);
-        box(x < 0 ? blue : red, .64, 1.52, .08, x, 2.65, 4.48);
+        box(teams[x < 0 ? 0 : 1], .64, 1.52, .08, x, 2.65, 4.48);
       }
     }
     if (arena.level >= 4) {
@@ -165,7 +175,7 @@ export class TournamentArenaScene {
     }
     for (let index = 0; index < this.players(arena); index++) {
       const x = this.playerX(index, arena);
-      const team = index < this.players(arena) / 2 ? blue : red;
+      const team = teams[index < this.players(arena) / 2 ? 0 : 1];
       const desk = 1.05 + arena.equipment[1] * .045;
       box(wood, desk, .083, .62, x, 1.18, 3.68);
       for (const side of [-.43, .43]) box(steel, .07, .72, .46, x + side, .79, 3.68);
@@ -228,9 +238,10 @@ export class TournamentArenaScene {
       const clips = model.userData.animations as THREE.AnimationClip[];
       const walk = mixer.clipAction(clips.find(clip => clip.name === 'Walk')!);
       const seated = mixer.clipAction(clips.find(clip => clip.name === (player ? 'Gaming' : 'SitDown'))!);
-      walk.play();
-      seated.play();
-      this.actors.set(index, { group, mixer, motion: new OriginalCharacterMotion(model, group), walk, seated });
+      const stand = mixer.clipAction(clips.find(clip => clip.name === 'StandUp')!);
+      for (const action of [walk, seated, stand]) action.play();
+      stand.timeScale = 0;
+      this.actors.set(index, { group, mixer, motion: new OriginalCharacterMotion(model, group), walk, seated, stand });
       seated.time = player ? (index % 7) * .13 : Math.max(0, seated.getClip().duration - .001);
       seated.timeScale = player ? 1 : 0;
     } catch (error) {
@@ -242,36 +253,98 @@ export class TournamentArenaScene {
   }
 
   update(arena: ArenaState | undefined, delta: number): void {
-    const match = arena?.active;
+    const postMatch = arena?.postMatchRemaining ?? 0;
+    const match = arena?.active ?? (postMatch ? arena?.last : null);
     this.doors.forEach((door, index) => { door.rotation.y = this.viewing || match ? (index ? -.9 : .9) : 0; });
+    const afterMatch = postMatch ? ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS - postMatch : 0;
+    this.celebration.visible = this.viewing && !!match && !!postMatch && afterMatch < ARENA_CELEBRATION_SECONDS;
+    if (this.celebration.visible && match) this.animateConfetti(match, afterMatch);
     if (!arena || !match || !this.viewing) {
       for (const actor of this.actors.values()) actor.group.visible = false;
       return;
     }
     const players = this.players(arena);
     const elapsed = ARENA_CHECK_IN_SECONDS + match.rounds.length * ARENA_ROUND_SECONDS - match.remaining;
+    const present = new Set<number>();
     for (let index = 0; index < players + match.attendance; index++) {
       const player = index < players;
-      const actor = this.actors.get(index);
+      const key = player ? index : index - players + 8;
+      present.add(key);
+      const actor = this.actors.get(key);
       if (!actor) {
-        if (!this.loading.has(index) && !this.failed.has(index)) void this.loadVisitor(index, player);
+        if (!this.loading.has(key) && !this.failed.has(key)) void this.loadVisitor(key, player);
         continue;
       }
       const seat = player ? new THREE.Vector3(this.playerX(index, arena), .44, 2.88) : this.spectatorSeat(index - players);
-      this.animateVisitor(actor, seat, match, elapsed, index, delta, player);
+      if (postMatch && afterMatch >= ARENA_CELEBRATION_SECONDS) {
+        this.animateExit(actor, seat, index, afterMatch - ARENA_CELEBRATION_SECONDS, delta);
+      } else this.animateVisitor(actor, seat, elapsed, index, delta, player);
     }
-    for (const [index, actor] of this.actors) if (index >= players + match.attendance) actor.group.visible = false;
+    for (const [key, actor] of this.actors) if (!present.has(key)) actor.group.visible = false;
   }
 
-  private animateVisitor(actor: ArenaVisitor, seat: THREE.Vector3, match: ArenaMatch, elapsed: number, index: number, delta: number, player: boolean): void {
+  private animateConfetti(match: ArenaMatch, time: number): void {
+    const score = arenaScore(match);
+    const winnerColor = new THREE.Color(arenaTeams(match)[score[0] > score[1] ? 0 : 1].color);
+    const gold = new THREE.Color('#ffd470');
+    const position = this.celebration.geometry.getAttribute('position');
+    const colors = this.celebration.geometry.getAttribute('color');
+    for (let index = 0; index < position.count; index++) {
+      const phase = index * 2.39996;
+      const age = Math.max(0, time - (index % 12) * .045);
+      const side = index % 2 ? -1 : 1;
+      const x = side * (3.6 + Math.cos(phase) * age * (1 + index % 4 * .18));
+      const y = 1.3 + (2.6 + index % 9 * .25) * age - 1.8 * age * age;
+      const z = 2.7 + Math.sin(phase) * age * .65 - age * .55;
+      position.setXYZ(index, x, Math.max(-.2, y), z);
+      const color = index % 3 ? winnerColor : gold;
+      colors.setXYZ(index, color.r, color.g, color.b);
+    }
+    position.needsUpdate = true;
+    colors.needsUpdate = true;
+    this.celebration.material.opacity = 1 - THREE.MathUtils.smoothstep(time, 2.8, ARENA_CELEBRATION_SECONDS);
+  }
+
+  private animateExit(actor: ArenaVisitor, seat: THREE.Vector3, index: number, elapsed: number, delta: number): void {
+    const time = elapsed - (index % 8) * .4 - Math.floor(index / 8) * .45;
+    if (time <= 0) {
+      this.animateVisitor(actor, seat, ARENA_CHECK_IN_SECONDS, index, delta, false);
+      return;
+    }
+    const standTime = actor.stand.getClip().duration;
+    const lane = Math.sign(seat.x) * .43;
+    const crossTime = Math.abs(seat.x - lane) / 1.35;
+    const doorTime = (seat.z + 5.18) / 1.45;
+    const exitTime = time - standTime;
+    actor.group.visible = exitTime < crossTime + doorTime + .85;
+    if (!actor.group.visible) return;
+    const standing = exitTime >= 0;
+    const crossProgress = THREE.MathUtils.clamp(exitTime / crossTime, 0, 1);
+    const exitProgress = THREE.MathUtils.clamp((exitTime - crossTime) / (doorTime + .85), 0, 1);
+    const x = THREE.MathUtils.lerp(seat.x, lane, crossProgress);
+    const z = THREE.MathUtils.lerp(seat.z, -6.3, exitProgress);
+    const floor = THREE.MathUtils.lerp(seat.y, .16, crossProgress);
+    actor.group.position.set(x, floor, z);
+    actor.group.rotation.y = !standing ? 0 : crossProgress < 1 ? -Math.sign(seat.x) * Math.PI / 2 : Math.PI;
+    actor.walk.setEffectiveWeight(standing ? 1 : 0);
+    actor.seated.setEffectiveWeight(0);
+    actor.stand.setEffectiveWeight(standing ? 0 : 1);
+    actor.stand.time = Math.min(time, standTime);
+    actor.motion.restoreAnimationPose();
+    actor.mixer.update(delta);
+    actor.motion.fit(standing ? 0 : 1 - time / standTime, .44, floor + .53, .2, .16, floor);
+  }
+
+  private animateVisitor(actor: ArenaVisitor, seat: THREE.Vector3, elapsed: number, index: number, delta: number, player: boolean): void {
     const boarding = (elapsed - (index % 11) * .40) / 6.2;
-    actor.group.visible = boarding >= 0 && match.remaining > 0;
+    actor.group.visible = boarding >= 0;
     if (!actor.group.visible) return;
     const seated = boarding >= 1;
     const path = Math.min(1, boarding);
     actor.group.position.set(path > .68 ? seat.x * (path - .68) / .32 : 0,
       seated ? seat.y : .16, path > .68 ? seat.z : THREE.MathUtils.lerp(-5.2, seat.z, path / .68));
     actor.group.rotation.y = path >= 1 || path <= .68 ? 0 : Math.sign(seat.x) * Math.PI / 2;
+    actor.stand.setEffectiveWeight(0);
     actor.walk.setEffectiveWeight(seated ? 0 : 1);
     actor.seated.setEffectiveWeight(seated ? 1 : 0);
     actor.motion.restoreAnimationPose();

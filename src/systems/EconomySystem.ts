@@ -53,7 +53,7 @@ export class EconomySystem {
   public business: BusinessState = { xp: 0, lifetimeRevenue: 0, priceMultiplier: 1,
     electricityDue: 0, rentDue: 0, today: businessDay(1) };
   public powerKw = 0;
-  public get level(): number { return Math.floor(Math.sqrt(this.business.xp / 100)) + 1; }
+  public get level(): number { return this.fixedLevel ?? Math.floor(Math.sqrt(this.business.xp / 100)) + 1; }
   public get nextLevelXp(): number { return this.level * this.level * 100; }
   public get nextUnlock(): string {
     return this.level < 2 ? 'Level 2 - premium pricing' : this.level < 3 ? 'Level 3 - property expansion' : 'All business controls unlocked';
@@ -98,7 +98,11 @@ export class EconomySystem {
 
   private listeners: (() => void)[] = [];
 
-  constructor() { }
+  public readonly fixedLevel?: number;
+
+  constructor(fixedLevel?: number) {
+    this.fixedLevel = fixedLevel;
+  }
 
   public subscribe(fn: () => void) {
     this.listeners.push(fn);

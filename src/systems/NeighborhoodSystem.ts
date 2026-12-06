@@ -1,4 +1,4 @@
-import { ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
+import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import { lightPeriod } from '../data/world-layout.ts';
 
@@ -38,7 +38,7 @@ export class NeighborhoodSystem {
   private value: NeighborhoodState;
   private listeners = new Set<() => void>();
   private uiTimer = 0;
-  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement) => boolean = () => false;
+  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean) => boolean = () => false;
   public getPlayerLevel: () => number = () => 1;
   public getReputation: () => number = () => 0;
   public getCash: () => number = () => 0;
@@ -69,10 +69,10 @@ export class NeighborhoodSystem {
       (event.status === 'won' && event.served !== EVENT_GOAL))) throw new Error('The saved tournament is invalid.');
   }
 
-  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement): void {
+  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false): void {
     if (this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
     const draft = this.state; change(draft); NeighborhoodSystem.validate(draft);
-    if (!this.persist(draft, cashChange, reputationChange, settlement)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
+    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
     this.value = draft; this.notify();
   }
 
@@ -116,7 +116,7 @@ export class NeighborhoodSystem {
 
   upgradeArena(component?: number): void {
     const arena = this.value.arena;
-    if (!arena || arena.active) throw new Error('Arena upgrades are available between matches.');
+    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
     const equipment = component === undefined ? undefined : ARENA_EQUIPMENT[component];
     const level = component === undefined ? arena.level : arena.equipment[component];
     const price = component === undefined ? ARENA_PRICES[level] : equipment && equipment.price * level;
@@ -127,11 +127,12 @@ export class NeighborhoodSystem {
     }, -price);
   }
 
-  startArenaMatch(): void {
+  startArenaMatch(usePass = false): void {
     const arena = this.value.arena;
-    if (!arena || arena.active) throw new Error('There is already a match scheduled.');
+    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
     const offer = arenaOffer(arena, this.getReputation());
-    if (this.getCash() < offer.prize) throw new Error('Keep enough cash on hand to guarantee the prize.');
+    const cost = usePass ? 0 : offer.prize;
+    if (this.getCash() < cost) throw new Error('Keep enough cash on hand to guarantee the prize.');
     const coin = (): 0 | 1 => Math.random() < .5 ? 0 : 1;
     const rounds = [coin(), coin()];
     if (rounds[0] !== rounds[1]) rounds.push(coin());
@@ -139,9 +140,9 @@ export class NeighborhoodSystem {
       state.arena!.active = {
         remaining: ARENA_CHECK_IN_SECONDS + ARENA_ROUND_SECONDS * rounds.length,
         attendance: offer.attendance, ticketRevenue: offer.attendance * offer.ticket,
-        sponsorRevenue: offer.sponsorRevenue, prize: offer.prize, rounds
+        sponsorRevenue: offer.sponsorRevenue, prize: offer.prize, rounds, teams: generateArenaTeams(arena.last)
       };
-    }, -offer.prize, 0, { tickets: 0, sponsors: 0, prize: offer.prize });
+    }, -cost, 0, { tickets: 0, sponsors: 0, prize: cost }, usePass);
   }
 
   public getMinutes: () => number = () => 540;
@@ -153,7 +154,9 @@ export class NeighborhoodSystem {
       this.value.event.remaining = Math.max(0, this.value.event.remaining - deltaTime);
       if (this.value.event.remaining === 0) this.value.event.status = 'expired';
     }
-    const match = this.value.arena?.active;
+    const arena = this.value.arena;
+    if (arena?.postMatchRemaining) arena.postMatchRemaining = Math.max(0, arena.postMatchRemaining - deltaTime);
+    const match = arena?.active;
     if (match) {
       match.remaining = Math.max(0, match.remaining - deltaTime);
       if (match.remaining === 0 && this.uiTimer + deltaTime >= 1) {
@@ -162,6 +165,7 @@ export class NeighborhoodSystem {
           this.transact(state => {
             state.arena!.last = state.arena!.active;
             state.arena!.active = null;
+            state.arena!.postMatchRemaining = ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS;
           }, ticketRevenue + sponsorRevenue, 2, { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
         } catch (error) {
           console.warn('Tournament settlement will retry after the game can save.', error);

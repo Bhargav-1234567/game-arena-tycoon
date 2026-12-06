@@ -1,4 +1,7 @@
-import { getPart, HARDWARE_PARTS } from '../data/parts.ts';
+import type { PassCoupon, PassTrack } from '../data/GameLabPass.ts';
+import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS, PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
+import { STORE_GAMES } from '../data/GameStore.ts';
+import { getPart, HARDWARE_PARTS, PART_SLOTS } from '../data/parts.ts';
 import type { PartSlot } from '../data/parts.ts';
 import { getLevel } from '../puzzle/catalog.ts';
 import type { BoosterKind } from '../puzzle/catalog.ts';
@@ -7,10 +10,18 @@ import type { BoardSnapshot, MoveResult } from '../puzzle/MatchBoard.ts';
 
 export type { BoosterKind } from '../puzzle/catalog.ts';
 export interface OwnedPart { id: string; partId: string; stationId: string | null; }
+export interface GameLicense {
+  id: string;
+  gameId: string;
+  stationId: string | null;
+  expiresAt?: number;
+}
+
 export interface PuzzleSession {
   id: string;
   level: number;
   rewardPartId: string;
+  passRewardPartId?: string;
   changeCount: number;
   board: BoardSnapshot;
   movesLeft: number;
@@ -47,6 +58,24 @@ export interface WorkshopState {
   session: PuzzleSession | null;
   miniGames?: Record<string, MiniGameProgress>;
   lives?: LivesState;
+  pass?: { points: number; nextReward: number; spares: number };
+  ownedGames?: string[];
+  gameLicenses?: GameLicense[];
+  passAccess?: {
+    premium: boolean;
+    claimedFree: number[];
+    claimedPremium: number[];
+    coupons: Partial<Record<PassCoupon, number>>;
+    unlimitedUntil?: number;
+    vipArmed?: boolean;
+    rental?: { id: string; until: number };
+  };
+}
+
+export function passProgress(state: WorkshopState) {
+  const points = state.pass?.points ?? 0;
+  const level = PASS_LEVELS.filter((entry) => points >= entry.xp).length;
+  return { points, level, next: PASS_LEVELS[level], premium: state.passAccess?.premium ?? false };
 }
 
 export const LIFE_CONFIG = {
@@ -103,7 +132,6 @@ export function syncLivesState(raw: LivesState | undefined, now = Date.now()): {
 
 export const STARTING_DIAMONDS = 100;
 export const WIN_DIAMONDS = 5;
-export const rewardChangeCost = (changeCount: number): number => [5, 10, 20, 25][Math.min(3, changeCount)];
 const integer = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
@@ -117,19 +145,240 @@ export function newWorkshopState(): WorkshopState {
 export class WorkshopSystem {
   private value: WorkshopState;
   private listeners = new Set<() => void>();
-  public persist: (state: WorkshopState) => boolean = () => false;
+  public persist: (state: WorkshopState, cashChange?: number) => boolean = () => false;
+  public getCash: () => number = () => 0;
+  public getStationIds: () => string[] = () => [];
   public stationExists: (id: string) => boolean = () => false;
 
   constructor(state = newWorkshopState()) {
     WorkshopSystem.validate(state);
     this.value = structuredClone(state);
+    this.value.gameLicenses ??= (state.ownedGames ?? []).map((gameId) => ({
+      id: crypto.randomUUID(), gameId, stationId: null,
+    }));
+    const legacyRental = this.value.passAccess?.rental;
+    if (legacyRental) {
+      this.value.gameLicenses.push({
+        id: crypto.randomUUID(), gameId: legacyRental.id, stationId: null, expiresAt: legacyRental.until,
+      });
+      delete this.value.passAccess!.rental;
+    }
+    delete this.value.ownedGames;
   }
 
   hasPerformancePart(stationId: string): boolean {
     return this.value.parts.some(part => part.stationId === stationId && ['cpu', 'gpu'].includes(getPart(part.partId).slot));
   }
 
-  get state(): WorkshopState { return structuredClone(this.value); }
+  stationTiers(stationId: string): Record<PartSlot, number> {
+    const tiers = Object.fromEntries(PART_SLOTS.map((slot) => [slot, 1])) as Record<PartSlot, number>;
+    for (const instance of this.value.parts) {
+      if (instance.stationId !== stationId) continue;
+      const part = getPart(instance.partId);
+      tiers[part.slot] = part.tier;
+    }
+    return tiers;
+  }
+
+  stationBuild(stationId: string): number {
+    return Math.min(...Object.values(this.stationTiers(stationId)));
+  }
+
+  buyGame(id: string): void {
+    const game = STORE_GAMES.find((entry) => entry.id === id);
+    if (!game) throw new Error('This title is unavailable.');
+    if (!this.getStationIds().some((stationId) => this.stationBuild(stationId) >= game.tier)) {
+      throw new Error('Upgrade all six parts on a PC to unlock this title.');
+    }
+    if (this.getCash() < game.price) throw new Error('Your lounge needs more cash.');
+    this.transact((draft) => { (draft.gameLicenses ??= []).push({ id: crypto.randomUUID(), gameId: id, stationId: null }); }, -game.price);
+  }
+
+  gameLicenses(now = Date.now()): GameLicense[] {
+    return (this.value.gameLicenses ?? []).filter((copy) => copy.expiresAt === undefined || copy.expiresAt > now)
+      .map((copy) => ({ ...copy }));
+  }
+
+  playableGames(stationId: string, now = Date.now()): string[] {
+    const build = this.stationBuild(stationId);
+    return this.gameLicenses(now).filter((copy) => copy.stationId === stationId &&
+      STORE_GAMES.some((game) => game.id === copy.gameId && game.tier <= build)).map((copy) => copy.gameId);
+  }
+
+  installGame(copyId: string, stationId: string): void {
+    if (!this.stationExists(stationId)) throw new Error('That PC no longer exists.');
+    const build = this.stationBuild(stationId);
+    this.transact((draft) => {
+      const copies = draft.gameLicenses ?? [];
+      const copy = copies.find((entry) => entry.id === copyId && entry.stationId === null);
+      if (!copy) throw new Error('That copy is no longer available.');
+      const game = STORE_GAMES.find((entry) => entry.id === copy.gameId)!;
+      if (build < game.tier) throw new Error(`This title requires Build ${game.tier}.`);
+      if (copies.some((entry) => entry.gameId === copy.gameId && entry.stationId === stationId)) {
+        throw new Error('This PC already has a copy of that title.');
+      }
+      copy.stationId = stationId;
+    });
+  }
+
+  uninstallGame(copyId: string, stationId: string): void {
+    this.transact((draft) => {
+      const copy = draft.gameLicenses?.find((entry) => entry.id === copyId && entry.stationId === stationId);
+      if (!copy) throw new Error('That copy is no longer installed on this PC.');
+      copy.stationId = null;
+    });
+  }
+
+  activatePremium(): void {
+    this.transact((draft) => {
+      const access = this.passAccess(draft);
+      if (access.premium) throw new Error('Premium is already active.');
+      if (draft.diamonds < PREMIUM_PASS_PRICE) throw new Error('You need more diamonds for Premium.');
+      draft.diamonds -= PREMIUM_PASS_PRICE;
+      access.premium = true;
+    });
+  }
+
+  private passAccess(draft: WorkshopState): NonNullable<WorkshopState['passAccess']> {
+    return draft.passAccess ??= { premium: false, claimedFree: [], claimedPremium: [], coupons: {} };
+  }
+
+  claimPass(track?: PassTrack, level?: number): void {
+    const access = this.value.passAccess;
+    const highest = passProgress(this.value).level;
+    const claims = PASS_LEVELS.slice(0, highest).flatMap((entry) => {
+      if (level !== undefined && entry.level !== level) return [];
+      const tracks: PassTrack[] = track ? [track] : ['free', 'premium'];
+      return tracks.filter((lane) => lane === 'free'
+        ? !access?.claimedFree.includes(entry.level)
+        : access?.premium && !access.claimedPremium.includes(entry.level))
+        .map((lane) => ({ lane, entry }));
+    });
+    if (!claims.length) throw new Error('There are no rewards ready to claim.');
+    const cash = claims.reduce((total, { lane, entry }) => {
+      const reward = entry[lane];
+      return total + (reward.type === 'cash' ? reward.amount : 0);
+    }, 0);
+    this.transact((draft) => {
+      const pass = this.passAccess(draft);
+      for (const { lane, entry } of claims) {
+        const reward = entry[lane];
+        if (reward.type === 'diamonds') draft.diamonds += reward.amount;
+        if (reward.type === 'part') draft.parts.push({ id: crypto.randomUUID(), partId: reward.id, stationId: null });
+        if (reward.type === 'coupon') pass.coupons[reward.coupon] = (pass.coupons[reward.coupon] ?? 0) + 1;
+        if (reward.type === 'game') {
+          (draft.gameLicenses ??= []).push({ id: crypto.randomUUID(), gameId: reward.id, stationId: null });
+        }
+        (lane === 'free' ? pass.claimedFree : pass.claimedPremium).push(entry.level);
+      }
+    }, cash);
+  }
+
+  couponCount(coupon: PassCoupon): number {
+    return this.value.passAccess?.coupons[coupon] ?? 0;
+  }
+
+  armVIPInvitation(): void {
+    this.transact((draft) => {
+      const pass = this.passAccess(draft);
+      if (!pass.coupons.vip || pass.vipArmed) throw new Error('An invitation is already active or unavailable.');
+      pass.vipArmed = true;
+    });
+  }
+
+  useArmedVIPInvitation(): boolean {
+    if (!this.value.passAccess?.vipArmed) return false;
+    this.useCoupon('vip', (draft) => { this.passAccess(draft).vipArmed = false; });
+    return true;
+  }
+
+  hardwareOffer(partId: string): { cost: number; unlocked: boolean } {
+    const part = getPart(partId);
+    const level = passProgress(this.value).level;
+    const advancedClears = [
+      this.value.completed.includes(60),
+      this.value.miniGames?.game_02?.completedLevels.includes(12),
+      this.value.miniGames?.game_03?.completedLevels.includes(7),
+      this.value.miniGames?.game_04?.completedLevels.includes(8),
+    ].filter(Boolean).length;
+    const legacyIndex = HARDWARE_PARTS.indexOf(part);
+    const unlocked = legacyIndex < (this.value.pass?.nextReward ?? 0) ||
+      (level >= [0, 10, 20, 34, 46][part.tier - 1] && advancedClears >= [0, 0, 0, 1, 2][part.tier - 1]);
+    return { cost: [6, 16, 30, 50, 75][part.tier - 1], unlocked };
+  }
+
+  redeemSpare(partId: string): void {
+    const { cost, unlocked } = this.hardwareOffer(partId);
+    if (!unlocked) throw new Error('Reach the required pass level and expert milestones to exchange for this part.');
+    this.transact((draft) => {
+      const pass = draft.pass;
+      if (!pass || pass.spares < cost) throw new Error('Earn more spare credits in Game Lab.');
+      pass.spares -= cost;
+      draft.parts.push({ id: crypto.randomUUID(), partId, stationId: null });
+    });
+  }
+
+  useCoupon(coupon: PassCoupon, update?: (draft: WorkshopState) => void,
+    persist?: (draft: WorkshopState) => boolean): void {
+    this.transact((draft) => {
+      const pass = this.passAccess(draft);
+      const count = pass.coupons[coupon] ?? 0;
+      if (!count) throw new Error('This coupon is unavailable.');
+      update?.(draft);
+      pass.coupons[coupon] = count - 1;
+    }, 0, persist);
+  }
+
+  activateHealthCoupon(coupon: 'refill' | 'unlimited', now = Date.now()): void {
+    this.useCoupon(coupon, (draft) => {
+      if (coupon === 'unlimited') {
+        if (this.hasUnlimitedHealth(now)) throw new Error('Unlimited health is already active.');
+        this.passAccess(draft).unlimitedUntil = now + PASS_DURATION_MS;
+      } else {
+        const { state } = syncLivesState(draft.lives, now);
+        if (state.current === state.max) throw new Error('Your lives are already full.');
+        draft.lives = { ...state, current: state.max, nextRecoveryAt: null };
+      }
+    });
+  }
+
+  hasUnlimitedHealth(now = Date.now()): boolean {
+    return (this.value.passAccess?.unlimitedUntil ?? 0) > now;
+  }
+
+  upgradeWithCoupon(instanceId: string): void {
+    this.useCoupon('maxUpgrade', (draft) => {
+      const instance = draft.parts.find((part) => part.id === instanceId);
+      if (!instance) throw new Error('Select an owned component.');
+      const part = getPart(instance.partId);
+      if (part.tier === 5) throw new Error('This component already has the maximum tier.');
+      instance.partId = getPart(part.slot + '_t5').id;
+    });
+  }
+
+  rentGame(id: string, now = Date.now()): void {
+    const game = STORE_GAMES.find((entry) => entry.id === id);
+    if (!game || !this.getStationIds().some((station) => this.stationBuild(station) >= game.tier)) {
+      throw new Error('A compatible PC is required to rent this title.');
+    }
+    this.useCoupon('rent', (draft) => {
+      const copies = draft.gameLicenses ??= [];
+      if (copies.some((copy) => copy.expiresAt !== undefined && copy.expiresAt > now)) throw new Error('A rental is already active.');
+      copies.push({ id: crypto.randomUUID(), gameId: id, stationId: null, expiresAt: now + PASS_DURATION_MS });
+    });
+  }
+
+  private awardPassProgress(draft: WorkshopState, firstClear: boolean): void {
+    const pass = draft.pass ??= { points: 0, nextReward: 0, spares: 0 };
+    pass.spares += firstClear ? 3 : 1;
+    pass.points += firstClear ? PASS_FIRST_CLEAR : PASS_REPLAY;
+  }
+
+  get state(): WorkshopState {
+    const snapshot = structuredClone(this.value);
+    snapshot.gameLicenses = this.gameLicenses();
+    return snapshot;
+  }
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
   static validate(state: WorkshopState): void {
@@ -140,6 +389,48 @@ export class WorkshopSystem {
       !Array.isArray(state.parts) || state.parts.length > 100000 || !state.boosters ||
       (['gpu', 'cpu', 'mouse', 'cooling'] as const).some((kind) => !integer(state.boosters[kind]))) {
       throw new Error('The saved workshop is invalid.');
+    }
+    if (state.pass !== undefined && (!state.pass || !integer(state.pass.points) ||
+      !integer(state.pass.nextReward, 0, 30) || !integer(state.pass.spares))) {
+      throw new Error('The saved Game Lab Pass is invalid.');
+    }
+    if (state.ownedGames !== undefined && (!Array.isArray(state.ownedGames) ||
+      new Set(state.ownedGames).size !== state.ownedGames.length ||
+      state.ownedGames.some((id) => !STORE_GAMES.some((game) => game.id === id)))) {
+      throw new Error('The saved game library is invalid.');
+    }
+    if (state.gameLicenses !== undefined) {
+      const ids = new Set<string>();
+      const installations = new Set<string>();
+      if (!Array.isArray(state.gameLicenses) || state.gameLicenses.length > 100000 ||
+        (state.ownedGames?.length ?? 0) > 0 || state.gameLicenses.some((copy) => {
+          if (!copy || typeof copy.id !== 'string' || !copy.id || ids.has(copy.id) ||
+            !STORE_GAMES.some((game) => game.id === copy.gameId) ||
+            (copy.stationId !== null && (typeof copy.stationId !== 'string' || !copy.stationId)) ||
+            (copy.expiresAt !== undefined && !integer(copy.expiresAt))) return true;
+          ids.add(copy.id);
+          if (!copy.stationId) return false;
+          const key = JSON.stringify([copy.stationId, copy.gameId]);
+          if (installations.has(key)) return true;
+          installations.add(key);
+          return false;
+        })) throw new Error('The saved game licenses are invalid.');
+    }
+    const access = state.passAccess;
+    if (access !== undefined) {
+      const validClaims = (claims: number[]) => Array.isArray(claims) &&
+        new Set(claims).size === claims.length && claims.every((level) => integer(level, 1, PASS_LEVELS.length));
+      if (!access || typeof access.premium !== 'boolean' || !validClaims(access.claimedFree) ||
+        !validClaims(access.claimedPremium) || (!access.premium && access.claimedPremium.length) ||
+        !access.coupons || typeof access.coupons !== 'object' || Array.isArray(access.coupons) ||
+        !Object.entries(access.coupons).every(([kind, count]) => PASS_COUPONS.includes(kind as PassCoupon) && integer(count)) ||
+        (access.vipArmed !== undefined && typeof access.vipArmed !== 'boolean') ||
+        (access.vipArmed && !access.coupons.vip) ||
+        (access.unlimitedUntil !== undefined && !integer(access.unlimitedUntil)) ||
+        (access.rental !== undefined && (!access.rental || !integer(access.rental.until) ||
+          !STORE_GAMES.some((game) => game.id === access.rental?.id)))) {
+        throw new Error('The saved pass rewards are invalid.');
+      }
     }
     const ids = new Set<string>(), installed = new Set<string>();
     for (const part of state.parts) {
@@ -163,6 +454,10 @@ export class WorkshopSystem {
         throw new Error('The saved puzzle session is invalid.');
       }
       if (getPart(session.rewardPartId).tier !== getLevel(session.level).rewardTier) throw new Error('Invalid puzzle reward tier.');
+      if (session.passRewardPartId !== undefined) {
+        getPart(session.passRewardPartId);
+        if (session.status !== 'won') throw new Error('Invalid Game Lab Pass reward.');
+      }
       MatchBoard.validate(session.board);
       const complete = session.collected >= getLevel(session.level).targetCount && session.board.cells.every((cell) => cell.obstacle === 'none');
       if ((session.status === 'won') !== complete || (session.status === 'lost' && session.movesLeft !== 0) ||
@@ -191,21 +486,21 @@ export class WorkshopSystem {
     }
   }
 
-  private transact(change: (draft: WorkshopState) => void): void {
+  private transact(change: (draft: WorkshopState) => void, cashChange?: number, persist = this.persist): void {
     const draft = this.state;
     change(draft);
     WorkshopSystem.validate(draft);
-    if (!this.persist(draft)) throw new Error('Could not save. No parts or diamonds were changed. Check browser storage and try again.');
+    if (!persist(draft, cashChange)) throw new Error('Could not save. Check browser storage and try again.');
     this.value = draft;
     for (const listener of this.listeners) listener();
   }
 
   start(levelNumber = this.value.highestUnlocked): void {
     this.transact((draft) => {
-      if (draft.session && draft.session.status !== 'won') throw new Error('Finish or retry your current puzzle first. Your reward offer is preserved.');
+      if (draft.session && draft.session.status !== 'won') throw new Error('Finish or retry your current puzzle first.');
       const synced = syncLivesState(draft.lives);
       draft.lives = synced.state;
-      if (draft.lives.current <= 0) throw new Error('Out of lives! Wait for your energy to recover.');
+      if (draft.lives.current <= 0 && !this.hasUnlimitedHealth()) throw new Error('Out of lives! Wait for your energy to recover.');
       if (!integer(levelNumber, 1, draft.highestUnlocked)) throw new Error('This puzzle is locked.');
       const level = getLevel(levelNumber);
       const pool = HARDWARE_PARTS.filter((part) => part.tier === level.rewardTier);
@@ -217,27 +512,13 @@ export class WorkshopSystem {
     });
   }
 
-  changeReward(partId: string): void {
-    this.transact((draft) => {
-      const session = draft.session;
-      if (!session || session.status !== 'playing') throw new Error('Reward changes are available before winning only.');
-      if (partId === session.rewardPartId) throw new Error('Choose a different reward.');
-      if (getPart(partId).tier !== getLevel(session.level).rewardTier) throw new Error('Choose a reward from this puzzle tier.');
-      const cost = rewardChangeCost(session.changeCount);
-      if (draft.diamonds < cost) throw new Error(`You need ${cost} diamonds to change this reward.`);
-      draft.diamonds -= cost;
-      session.rewardPartId = partId;
-      session.changeCount++;
-    });
-  }
-
   retry(): void {
     this.transact((draft) => {
       const session = draft.session;
       if (!session || session.status !== 'lost') throw new Error('Retry is available after running out of moves.');
       const synced = syncLivesState(draft.lives);
       draft.lives = synced.state;
-      if (draft.lives.current <= 0) throw new Error('Out of lives! Wait for your energy to recover.');
+      if (draft.lives.current <= 0 && !this.hasUnlimitedHealth()) throw new Error('Out of lives! Wait for your energy to recover.');
       const level = getLevel(session.level);
       Object.assign(session, { id: crypto.randomUUID(), board: new MatchBoard(level).snapshot(), movesLeft: level.moves, collected: 0, score: 0, status: 'playing' });
     });
@@ -279,22 +560,22 @@ export class WorkshopSystem {
       session.board = board.snapshot();
       if (session.collected >= level.targetCount && board.remainingObstacles() === 0) {
         session.status = 'won';
-        // The reward and completion flag live in the same atomic save as the move.
-        draft.parts.push({ id: crypto.randomUUID(), partId: session.rewardPartId, stationId: null });
+        const firstClear = !draft.completed.includes(session.level);
         draft.diamonds += WIN_DIAMONDS;
         draft.wins++;
-        if (!draft.completed.includes(session.level)) {
+        if (firstClear) {
           draft.completed.push(session.level);
           result.firstClearReward = level.rewardBooster;
           draft.boosters[level.rewardBooster]++;
         }
+        this.awardPassProgress(draft, firstClear);
         draft.highestUnlocked = Math.max(draft.highestUnlocked, Math.min(100, session.level + 1));
       } else if (!session.movesLeft) {
         session.status = 'lost';
         const now = Date.now();
         const { state: lives } = syncLivesState(draft.lives, now);
         const key = `game_01:${session.id}:${draft.wins}:${session.movesLeft}`;
-        if (lives.lastConsumedKey !== key && lives.current > 0) {
+        if (!this.hasUnlimitedHealth(now) && lives.lastConsumedKey !== key && lives.current > 0) {
           lives.current--;
           lives.lastConsumedKey = key;
           if (lives.nextRecoveryAt === null) lives.nextRecoveryAt = now + lives.recoveryIntervalMs;
@@ -335,7 +616,7 @@ export class WorkshopSystem {
   }
 
   canPlayMiniGame(now = Date.now()): boolean {
-    return this.getLives(now).current > 0;
+    return this.hasUnlimitedHealth(now) || this.getLives(now).current > 0;
   }
 
   refreshLives(now = Date.now()): LivesSnapshot {
@@ -349,6 +630,7 @@ export class WorkshopSystem {
   }
 
   consumeLife(gameId: string, reason: string, attemptKey?: string, now = Date.now()): boolean {
+    if (this.hasUnlimitedHealth(now)) return false;
     let consumed = false;
     this.transact((draft) => {
       const { state } = syncLivesState(draft.lives, now);
@@ -375,12 +657,10 @@ export class WorkshopSystem {
       completedLevel?: number;
       score?: number;
       distance?: number;
-      rewardPartId?: string;
       diamonds?: number;
       sessionWon?: boolean;
     }
-  ): OwnedPart | null {
-    let awardedPart: OwnedPart | null = null;
+  ): void {
     this.transact((draft) => {
       if (!draft.miniGames) draft.miniGames = {};
       const entry: MiniGameProgress = draft.miniGames[gameId] ?? {
@@ -391,7 +671,8 @@ export class WorkshopSystem {
         sessionsCompleted: 0,
       };
       if (result.level !== undefined && result.level > entry.currentLevel) entry.currentLevel = result.level;
-      if (result.completedLevel !== undefined && !entry.completedLevels.includes(result.completedLevel)) {
+      const firstClear = result.completedLevel !== undefined && !entry.completedLevels.includes(result.completedLevel);
+      if (firstClear && result.completedLevel !== undefined) {
         entry.completedLevels.push(result.completedLevel);
         entry.currentLevel = Math.max(entry.currentLevel, result.completedLevel + 1);
       }
@@ -400,15 +681,13 @@ export class WorkshopSystem {
       if (result.sessionWon) entry.sessionsCompleted++;
       draft.miniGames[gameId] = entry;
 
-      if (result.rewardPartId) {
-        getPart(result.rewardPartId);
-        awardedPart = { id: crypto.randomUUID(), partId: result.rewardPartId, stationId: null };
-        draft.parts.push(awardedPart);
+      if (result.sessionWon && (firstClear || gameId === 'game_02' || gameId === 'game_04' ||
+        (gameId === 'game_03' && (result.distance ?? 0) >= 150))) {
+        this.awardPassProgress(draft, firstClear);
       }
       if (result.diamonds && result.diamonds > 0) {
         draft.diamonds += result.diamonds;
       }
     });
-    return awardedPart;
   }
 }

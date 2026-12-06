@@ -126,6 +126,7 @@ test('real customers walk, sit, pay once, leave and release PCs; occupied move i
   });
   expect(seated.distance).toBeLessThan(.01);
   await inspectPc(page, seated.pc); await expect(page.locator('#move-item-btn')).toBeDisabled();
+  await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
   await expect(page.locator('#upgrade-chair-btn')).toBeDisabled(); await expect(page.locator('#upgrade-desk-btn')).toBeDisabled();
   await page.keyboard.press('m');
   expect(await page.evaluate(() => (window as any).__loungeGame.placementSystem.isMovingItem)).toBe(false);
@@ -171,6 +172,7 @@ test('controlled slow-load fixture: all upgrade buttons commit once and failed l
     expect((await page.evaluate(() => (window as any).__upgradeCharges)).filter((amount: number) => amount !== 15)).toHaveLength(1);
   }
   await page.evaluate(() => { (window as any).__failUpgrade = true; (window as any).__upgradeCharges = []; });
+  await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
   await page.locator('#upgrade-pc-btn').click();
   await page.evaluate(() => (window as any).__finishModelLoad());
   await expect(page.locator('.upgrade-error')).toContainText('Cash kept');

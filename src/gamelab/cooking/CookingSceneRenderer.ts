@@ -1,24 +1,36 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { getRecipe } from './catalog.ts';
 import type { IngredientId } from './catalog.ts';
 import type { CookingEngine, CustomerOrder } from './CookingEngine.ts';
 
 // ---------- Texture helpers ----------
 function makeCanvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = w * 3; canvas.height = h * 3;
+  canvas.width = w * 2; canvas.height = h * 2;
   const ctx = canvas.getContext('2d')!;
-  ctx.scale(3, 3);
+  ctx.scale(2, 2);
   draw(ctx);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   return tex;
+}
+
+function disposeObjects(group: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) && !(object instanceof THREE.Sprite)) return;
+    if (object instanceof THREE.Mesh) geometries.add(object.geometry);
+    const list = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of list) {
+      materials.add(material);
+      if ('map' in material && material.map instanceof THREE.Texture) textures.add(material.map);
+    }
+  });
+  for (const texture of textures) texture.dispose();
+  for (const material of materials) material.dispose();
+  for (const geometry of geometries) geometry.dispose();
 }
 
 function makeWoodTexture(base: string, dark: string, light: string): THREE.CanvasTexture {
@@ -72,7 +84,7 @@ const INGREDIENT_SLOTS: { id: IngredientId; label: string; col: number; row: num
   { id: 'salt', label: 'Salt', col: 4, row: 1, color: 0xe2e8f0 },
 ];
 
-function roundedBox(w: number, h: number, d: number, r: number, seg = 4): THREE.BufferGeometry {
+function roundedBox(w: number, h: number, d: number, _r: number, seg = 4): THREE.BufferGeometry {
   return new THREE.BoxGeometry(w, h, d, seg, seg, seg);
 }
 
@@ -95,7 +107,6 @@ function buildDishMesh(recipeId: string): THREE.Group {
       g.add(fry);
     }
   } else if (recipeId === 'veg_sandwich' || recipeId === 'special_sandwich') {
-    const breadMat = mat(0xf0c66b, 0.7);
     const isSpecial = recipeId === 'special_sandwich';
     const layers = [
       { c: 0xf5e6b8, y: 0.05, h: 0.1 },
@@ -137,7 +148,6 @@ function buildDishMesh(recipeId: string): THREE.Group {
 // ---------- Main renderer ----------
 export class CookingSceneRenderer {
   private renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private resizeObserver: ResizeObserver;
@@ -159,37 +169,37 @@ export class CookingSceneRenderer {
   private lastShiftSig = '';
   private dragIngredient: IngredientId | null = null;
   private time = 0;
+  private lastFrame: number | undefined;
+  private dirty = true;
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly pickTargets: THREE.Object3D[] = [];
 
   public onInteract?: (action: CookingInteraction) => void;
 
   constructor(private canvas: HTMLCanvasElement, private engine: CookingEngine) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // FIXED: Neutral tone mapping is brighter for stylized games than ACESFilmic
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.2; // Brighter exposure
+    this.renderer.toneMapping = THREE.LinearToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x4a3565); // Lighter background to bounce light
-    this.scene.fog = new THREE.Fog(0x4a3565, 16, 30);
+    this.scene.background = new THREE.Color(0x42322b); // Lighter background to bounce light
+    this.scene.fog = new THREE.Fog(0x42322b, 16, 30);
 
     this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80);
-    this.camera.position.set(0, 4.9, 8.4);
+    this.camera.position.set(0, 5.25, 8.9);
     this.camera.lookAt(0, 1.35, -0.35);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
     // FIXED: Balanced lighting rig to eliminate gloom
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x3b2a52, 1.8); // Much brighter ambient
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x594233, 1.8); // Much brighter ambient
     const key = new THREE.DirectionalLight(0xfff1d6, 2.0);
     key.position.set(5, 9, 6);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.left = -9; key.shadow.camera.right = 9;
     key.shadow.camera.top = 9; key.shadow.camera.bottom = -6;
     key.shadow.camera.near = 0.5; key.shadow.camera.far = 30;
@@ -213,26 +223,28 @@ export class CookingSceneRenderer {
     this.buildCountersAndStations();
     this.scene.add(this.customersGroup, this.boardItemsGroup, this.stoveItemsGroup, this.plateItemsGroup);
 
-    // FIXED: Reduced bloom strength & raised threshold so windows don't blow out
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.15, 0.4, 0.95); // Very subtle
-    this.composer.addPass(bloom);
-    this.composer.addPass(new OutputPass());
+    this.scene.traverse((object) => {
+      if (object.userData.interact) this.pickTargets.push(object);
+    });
 
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     this.canvas.addEventListener('pointerup', this.handlePointerUp);
 
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
-    if (canvas.parentElement) this.resizeObserver.observe(canvas.parentElement);
+    this.resizeObserver.observe(canvas);
 
-    const loop = () => {
+    const loop = (now: number) => {
       if (this.disposed) return;
-      this.time += 0.016;
-      this.syncDynamicState();
-      this.animateScene();
-      this.composer.render();
+      const elapsed = this.lastFrame === undefined ? 25 : now - this.lastFrame;
+      if (!document.hidden && (this.dirty || (this.engine.status === 'playing' && elapsed >= 24))) {
+        this.dirty = false;
+        this.lastFrame = now;
+        if (this.engine.status === 'playing' && !this.reducedMotion) this.time += Math.min(elapsed, 50) / 1000;
+        this.syncDynamicState();
+        this.animateScene();
+        this.renderer.render(this.scene, this.camera);
+      }
       this.rafId = requestAnimationFrame(loop);
     };
     this.rafId = requestAnimationFrame(loop);
@@ -243,7 +255,7 @@ export class CookingSceneRenderer {
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.scene.children, true);
+    const hits = this.raycaster.intersectObjects([...this.pickTargets, this.customersGroup], true);
     for (const hit of hits) {
       let cur: THREE.Object3D | null = hit.object;
       while (cur) {
@@ -274,7 +286,7 @@ export class CookingSceneRenderer {
     // Brighter wall gradient
     const wallTex = makeCanvasTexture(512, 256, (ctx) => {
       const g = ctx.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, '#5e447d'); g.addColorStop(0.7, '#7a5d99'); g.addColorStop(1, '#9b7cbd');
+      g.addColorStop(0, '#45655a'); g.addColorStop(0.7, '#648276'); g.addColorStop(1, '#83978a');
       ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
     });
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(22, 9), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 }));
@@ -658,76 +670,12 @@ export class CookingSceneRenderer {
       group.add(cheek);
     }
 
-    const rec = getRecipe(c.recipeId);
-    const patRatio = Math.max(0, Math.min(1, c.patience / c.maxPatience));
-    const bubbleTex = makeCanvasTexture(220, 200, (ctx) => {
-      ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
-      ctx.fillStyle = c.state === 'ready' ? '#ecfdf5' : '#ffffff';
-      ctx.beginPath(); ctx.roundRect(10, 8, 200, 150, 24); ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = c.state === 'ready' ? '#10b981' : selected ? '#f97316' : '#cbd5e1';
-      ctx.lineWidth = 4; ctx.stroke();
-
-      this.drawDishArt(ctx, rec.id, 110, 60, 1.0);
-
-      ctx.fillStyle = '#0f172a'; ctx.font = 'bold 17px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(rec.name, 110, 118);
-
-      ctx.font = 'bold 13px system-ui';
-      ctx.fillStyle = c.state === 'ready' ? '#059669' : c.state === 'cooking' ? '#ea580c' : '#475569';
-      ctx.fillText(c.state === 'ready' ? 'READY! TAP SERVE' : c.state === 'cooking' ? 'COOKING…' : rec.ingredients.join(' + '), 110, 140);
-
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath(); ctx.roundRect(18, 164, 184, 22, 11); ctx.fill();
-      const pc = patRatio > 0.55 ? '#22c55e' : patRatio > 0.25 ? '#f59e0b' : '#ef4444';
-      ctx.fillStyle = pc;
-      ctx.beginPath(); ctx.roundRect(22, 168, Math.round(176 * patRatio), 14, 7); ctx.fill();
-    });
-    const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthWrite: false }));
-    bubble.position.set(0.8, 2.1, 0.3);
-    bubble.scale.set(1.5, 1.36, 1);
-    bubble.name = 'bubble';
-    group.add(bubble);
-
+    const indicator = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8),
+      new THREE.MeshBasicMaterial({ color: c.state === 'ready' ? 0x7ce6a3 : c.state === 'cooking' ? 0xf0b85a : 0xe9e5cb }));
+    indicator.position.set(0, 2.18, .18);
+    indicator.name = 'serviceIndicator';
+    group.add(indicator);
     return group;
-  }
-
-  private drawDishArt(ctx: CanvasRenderingContext2D, recipeId: string, cx: number, cy: number, scale = 1): void {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(scale, scale);
-    if (recipeId === 'french_fries') {
-      ctx.fillStyle = '#facc15';
-      [-20, -10, 0, 10, 20].forEach((x, i) => { ctx.fillRect(x - 4, -36 + (i % 2) * 6, 8, 36); });
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.moveTo(-28, -8); ctx.lineTo(28, -8); ctx.lineTo(22, 30); ctx.lineTo(-22, 30); ctx.closePath(); ctx.fill();
-    } else if (recipeId === 'veg_sandwich' || recipeId === 'special_sandwich') {
-      const isSpecial = recipeId === 'special_sandwich';
-      ctx.fillStyle = '#e0b06b';
-      ctx.beginPath(); ctx.roundRect(-34, -22, 68, 12, 5); ctx.fill();
-      ctx.fillStyle = '#f5e6b8';
-      ctx.beginPath(); ctx.roundRect(-30, -19, 60, 7, 3); ctx.fill();
-      ctx.fillStyle = isSpecial ? '#a855f7' : '#ef4444';
-      ctx.beginPath(); ctx.roundRect(-32, -10, 64, 8, 4); ctx.fill();
-      ctx.fillStyle = '#4caf50';
-      ctx.beginPath(); ctx.roundRect(-32, -2, 64, 8, 4); ctx.fill();
-      ctx.fillStyle = '#e0b06b';
-      ctx.beginPath(); ctx.roundRect(-34, 6, 68, 13, 5); ctx.fill();
-    } else {
-      ctx.fillStyle = '#e0a041';
-      ctx.beginPath(); ctx.arc(0, -6, 30, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#fff7d6';
-      [[-12, -18], [0, -24], [13, -17]].forEach(([sx, sy]) => { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill(); });
-      ctx.fillStyle = '#6b2e16';
-      ctx.fillRect(-34, 0, 68, 9);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(-33, 9, 66, 5);
-      ctx.fillStyle = '#4caf50';
-      ctx.fillRect(-33, 14, 66, 5);
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(-30, 19, 60, 9);
-    }
-    ctx.restore();
   }
 
   private syncDynamicState(): void {
@@ -759,6 +707,7 @@ export class CookingSceneRenderer {
     const boardSig = eng.selectedIngredients.join(',');
     if (boardSig !== this.lastBoardSig) {
       this.lastBoardSig = boardSig;
+      disposeObjects(this.boardItemsGroup);
       this.boardItemsGroup.clear();
       const count = eng.selectedIngredients.length;
       eng.selectedIngredients.forEach((id, idx) => {
@@ -775,6 +724,7 @@ export class CookingSceneRenderer {
     const stoveSig = cooking.map((c) => `${c.id}:${c.recipeId}`).join(',');
     if (stoveSig !== this.lastStoveSig) {
       this.lastStoveSig = stoveSig;
+      disposeObjects(this.stoveItemsGroup);
       this.stoveItemsGroup.clear();
       if (cooking.length > 0) this.stoveItemsGroup.add(buildDishMesh(cooking[0].recipeId));
     }
@@ -783,14 +733,15 @@ export class CookingSceneRenderer {
     const plateSig = ready.map((c) => `${c.id}:${c.recipeId}`).join(',');
     if (plateSig !== this.lastPlateSig) {
       this.lastPlateSig = plateSig;
+      disposeObjects(this.plateItemsGroup);
       this.plateItemsGroup.clear();
       if (ready.length > 0) this.plateItemsGroup.add(buildDishMesh(ready[0].recipeId));
     }
 
-    const custSig = eng.customers.map((c) => `${c.id}:${c.state}:${Math.round((c.patience / c.maxPatience) * 20)}`).join('|') + `:${eng.selectedCustomerId}`;
+    const custSig = eng.customers.map((c) => `${c.id}:${c.state}`).join('|') + `:${eng.selectedCustomerId}`;
     if (custSig !== this.lastCustSig) {
       this.lastCustSig = custSig;
-      this.customersGroup.clear();
+      disposeObjects(this.customersGroup);
       this.customersGroup.clear();
       const count = eng.customers.length;
       const xs = count === 1 ? [0] : count === 2 ? [-2.1, 2.1] : count === 3 ? [-3.3, 0, 3.3] : [-3.8, -1.3, 1.3, 3.8];
@@ -804,8 +755,8 @@ export class CookingSceneRenderer {
   private animateScene(): void {
     this.customersGroup.children.forEach((c, idx) => {
       c.position.y = 1.35 + Math.sin(this.time * 2.4 + idx * 0.7) * 0.035;
-      const bubble = c.getObjectByName('bubble');
-      if (bubble) bubble.position.y = 2.1 + Math.sin(this.time * 2.2 + idx) * 0.03;
+      const indicator = c.getObjectByName('serviceIndicator');
+      if (indicator) indicator.position.y = 2.18 + Math.sin(this.time * 2.2 + idx) * .045;
       const ring = c.getObjectByName('selectRing');
       if (ring) (ring as THREE.Mesh).rotation.z = this.time * 0.8;
     });
@@ -832,18 +783,17 @@ export class CookingSceneRenderer {
     });
 
     if (this.plateItemsGroup.children.length > 0) {
-      this.plateItemsGroup.rotation.y += 0.015;
+      this.plateItemsGroup.rotation.y = this.time * .9;
       this.plateItemsGroup.position.y = 1.2 + Math.sin(this.time * 3) * 0.02;
     }
   }
 
   resize(): void {
-    const parent = this.canvas.parentElement;
-    const width = Math.max(320, parent?.clientWidth ?? 760);
-    const height = Math.max(240, parent?.clientHeight ?? 440);
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    if (!width || !height) return;
     this.renderer.setSize(width, height, false);
-    this.composer.setSize(width, height);
     this.camera.aspect = width / height;
+    this.dirty = true;
     this.camera.updateProjectionMatrix();
   }
 
@@ -853,15 +803,7 @@ export class CookingSceneRenderer {
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
     this.resizeObserver.disconnect();
-    this.scene.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const m = obj as THREE.Mesh;
-        m.geometry?.dispose();
-        if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
-        else (m.material as THREE.Material)?.dispose();
-      }
-    });
-    this.composer.dispose();
+    disposeObjects(this.scene);
     this.renderer.dispose();
   }
 }

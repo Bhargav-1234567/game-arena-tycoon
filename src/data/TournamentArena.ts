@@ -16,10 +16,33 @@ export const ARENA_EQUIPMENT = [
 
 export const ARENA_CHECK_IN_SECONDS = 12;
 export const ARENA_ROUND_SECONDS = 12;
-export const ARENA_TEAMS = ['Blue Circuit', 'Crimson Core'] as const;
+export const ARENA_CELEBRATION_SECONDS = 4;
+export const ARENA_EXIT_SECONDS = 15;
+export interface ArenaTeam { name: string; color: string }
+const LEGACY_TEAMS: [ArenaTeam, ArenaTeam] = [
+  { name: 'Blue Circuit', color: '#4d9fff' }, { name: 'Crimson Core', color: '#f46075' }
+];
+const PREFIXES = ['Neon', 'Nova', 'Pixel', 'Volt', 'Solar', 'Lunar', 'Ghost', 'Turbo', 'Echo', 'Quantum'];
+const SUFFIXES = ['Circuit', 'Core', 'Raiders', 'Titans', 'Pulse', 'Rivals', 'Phantoms', 'Squad', 'Storm', 'Aces'];
+const TEAM_COLORS = ['#43a9ff', '#f45a72', '#58e195', '#be82ff', '#ffb84c', '#39dce0', '#f77bd0', '#c5eb5b'];
+
+export function arenaTeams(match?: ArenaMatch | null): [ArenaTeam, ArenaTeam] {
+  return match?.teams ?? LEGACY_TEAMS;
+}
+
+export function generateArenaTeams(previous?: ArenaMatch | null): [ArenaTeam, ArenaTeam] {
+  const usedNames = new Set(arenaTeams(previous).map(team => team.name));
+  const usedColors = new Set(arenaTeams(previous).map(team => team.color));
+  const names = PREFIXES.flatMap(prefix => SUFFIXES.map(suffix => prefix + ' ' + suffix))
+    .filter(name => !usedNames.has(name));
+  const colors = TEAM_COLORS.filter(color => !usedColors.has(color));
+  const pick = (choices: string[]) => choices.splice(Math.floor(Math.random() * choices.length), 1)[0];
+  return [{ name: pick(names), color: pick(colors) }, { name: pick(names), color: pick(colors) }];
+}
 
 export interface ArenaMatch {
   remaining: number;
+  teams?: [ArenaTeam, ArenaTeam];
   attendance: number;
   ticketRevenue: number;
   sponsorRevenue: number;
@@ -32,6 +55,7 @@ export interface ArenaState {
   equipment: number[];
   active: ArenaMatch | null;
   last: ArenaMatch | null;
+  postMatchRemaining?: number;
 }
 
 export function arenaCapacity(arena: ArenaState): number {
@@ -62,8 +86,15 @@ export function validateArena(arena: ArenaState): void {
     arena.equipment.length !== ARENA_EQUIPMENT.length || Array.from(arena.equipment).some(level => !whole(level, 1, 5))) {
     throw new Error('Invalid tournament arena.');
   }
+  if (arena.postMatchRemaining !== undefined && (!Number.isFinite(arena.postMatchRemaining) ||
+    arena.postMatchRemaining < 0 || arena.postMatchRemaining > ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS ||
+    (arena.postMatchRemaining > 0 && (!arena.last || !!arena.active)))) throw new Error('Invalid arena exit time.');
   for (const match of [arena.active, arena.last]) {
     if (match === null) continue;
+    if (match?.teams !== undefined && (!Array.isArray(match.teams) || match.teams.length !== 2 ||
+      Array.from(match.teams).some(team => !team || typeof team.name !== 'string' || !/^[A-Za-z ]{1,30}$/.test(team.name) ||
+        typeof team.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(team.color)) ||
+      match.teams[0].name === match.teams[1].name || match.teams[0].color === match.teams[1].color)) throw new Error('Invalid arena teams.');
     if (!match || !whole(match.attendance, 1, arenaCapacity(arena)) || !whole(match.ticketRevenue, 0, 10000) ||
       !whole(match.sponsorRevenue, 0, 10000) || !whole(match.prize, 1, 10000) ||
       !Array.isArray(match.rounds) || match.rounds.length < 2 || match.rounds.length > 3 ||

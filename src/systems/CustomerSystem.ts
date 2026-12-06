@@ -35,6 +35,8 @@ export class CustomerSystem {
   private customers: Map<string, Customer> = new Map();
   // Multi-desk queues (keyed by deskId)
   private deskQueues: Map<string, Customer[]> = new Map();
+  public getInstalledGameName: (stationId: string) => string | undefined = () => undefined;
+  public useVIPInvitation: () => boolean = () => false;
   public getCashierMultiplier: (desk: ReceptionDesk) => number = () => 1;
   private serviceTimers = new Map<string, { customerId: string; elapsed: number }>();
   private observedLayout = -1;
@@ -132,7 +134,8 @@ export class CustomerSystem {
       if (['LEAVING','DESPAWNED','UNSEATING'].includes(c.state)) continue;
       const type = c.facility?.type;
       const labels = { sofa: 'Sofa', vending: 'Drink', arcade: 'Arcade', vr: 'VR session' };
-      let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : c.wantsPerformance ? 'Performance PC' : 'PC';
+      const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
+      let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
       if (c.state === 'GAMING') label = c.performanceBonus ? 'Gaming +25%' : 'Gaming';
@@ -393,26 +396,28 @@ export class CustomerSystem {
       (customer.assignedStation ? Math.min(10, customer.assignedStation.getSatisfactionScore() / 10) : 0)));
     // Revenue callback
     customer.onPayment = (amount, worldPos) => {
-      amount = this.economySystem.revenue(amount, 'pc', satisfaction());
+      const vip = this.useVIPInvitation();
+      amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', satisfaction());
       waste('cup',customer.assignedStation?.getApproachWorldPosition());
       this.operations.shift.pc += amount;
       this.operations.shift.served++;
       this.onCustomerServed?.();
       SoundManager.getInstance().playCash();
       if (this.onFloatingText) {
-        this.onFloatingText(`+$${amount} 💵`, worldPos, '#10b981');
+        this.onFloatingText(`+$${amount} ${vip ? 'VIP' : '💵'}`, worldPos, '#10b981');
       }
     };
     customer.onFacilityPayment = (amount, facility) => {
       const source = facility.type === 'vr' ? 'vr' : facility.type === 'arcade' ? 'arcade' : 'vending';
-      amount = this.economySystem.revenue(amount, source, satisfaction() + (source === 'vr' ? facility.vrSatisfaction : 0));
+      const vip = this.useVIPInvitation();
+      amount = this.economySystem.revenue(vip ? amount * 2 : amount, source, satisfaction() + (source === 'vr' ? facility.vrSatisfaction : 0));
       SoundManager.getInstance().playCash();
       this.operations.shift.served++;
       this.recordWait(customer);
       const arcade = source !== 'vending';
       waste(arcade ? 'wrapper' : Math.random()<.3 ? 'spill' : 'cup',facility.getApproachPosition());
       this.operations.shift[source] = (this.operations.shift[source] ?? 0) + amount;
-      this.onFloatingText?.(`+$${amount} ${arcade ? '🕹️' : '🥤'}`,
+      this.onFloatingText?.(`+$${amount} ${vip ? 'VIP' : arcade ? '🕹️' : '🥤'}`,
         facility.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), arcade ? '#c084fc' : '#34d399');
     };
 

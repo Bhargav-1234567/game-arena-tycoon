@@ -1,3 +1,7 @@
+import { renderCookingCounter } from '../gamelab/cooking/CookingCounter.ts';
+import { createSnakeMotion, renderSnake } from '../gamelab/snake/SnakeVisual.ts';
+import { STORE_GAMES } from '../data/GameStore.ts';
+import { partArtwork, passPreview, renderPass, renderGameStore, renderHardwareExchange } from './WorkshopCatalogUI.ts';
 import { getPart, HARDWARE_PARTS } from '../data/parts.ts';
 import type { PartSlot } from '../data/parts.ts';
 import { CITY_RUSH_MILESTONES, CityRushEngine } from '../gamelab/cityrush/CityRushEngine.ts';
@@ -16,7 +20,7 @@ import type { PuzzleCell, ResolutionStep } from '../puzzle/MatchBoard.ts';
 import { BUILD_PATHS, getLevel, PIECES, PIECE_LABELS, PUZZLE_LEVELS } from '../puzzle/catalog.ts';
 import { LIFELINES, lifelineIcon, partIcon } from '../puzzle/presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
-import { rewardChangeCost, WIN_DIAMONDS } from '../systems/WorkshopSystem.ts';
+import { passProgress, WIN_DIAMONDS } from '../systems/WorkshopSystem.ts';
 import type { BoosterKind, WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import { escapeHtml } from './html.ts';
 
@@ -24,10 +28,12 @@ export class WorkshopUI {
   private system: WorkshopSystem;
   private backdrop: HTMLDivElement;
   private launcher: HTMLDivElement;
-  private view: 'hub' | 'puzzle' | 'snake' | 'city' | 'cooking' | 'inventory' | null = null;
+  private view: 'hub' | 'puzzle' | 'snake' | 'city' | 'cooking' | 'inventory' | 'pass' | 'store' | 'exchange' | null = null;
   private selected: number | null = null;
   private booster: BoosterKind | null = null;
-  private changingReward = false;
+  private storeTier = 0;
+  private storeStation = '';
+  private inventoryTab: 'parts' | 'games' = 'parts';
   private message = '';
   private error = '';
   private hint: number[] = [];
@@ -40,7 +46,6 @@ export class WorkshopUI {
   private snakePaused = false;
   private snakeBlockedId: string | null = null;
   private snakeAnimating = false;
-  private snakeVisualOffsets: Record<string, { dx: number; dy: number; opacity: number }> = {};
   private snakeRewarded: { partName: string; detail: string; diamonds: number; firstClear: boolean; score: number } | null = null;
   private snakeAttemptId = '';
   private snakeSwipe: { snakeId: string; x: number; y: number } | null = null;
@@ -48,6 +53,8 @@ export class WorkshopUI {
   private livesTimerId: number | null = null;
   private cityEngine: CityRushEngine | null = null;
   private cityRenderer: CityRushRenderer | null = null;
+  private cityCanvas: HTMLCanvasElement | null = null;
+  private cityStarted = false;
   private cityRafId: number | null = null;
   private cityLastTime = 0;
   private cityAttemptId = '';
@@ -55,6 +62,9 @@ export class WorkshopUI {
   private citySwipe: { x: number; y: number } | null = null;
   private cookingEngine: CookingEngine | null = null;
   private cookingRenderer: CookingSceneRenderer | null = null;
+  private cookingCanvas: HTMLCanvasElement | null = null;
+  private cookingCameraOpen = false;
+  private cookingCounterSignature = '';
   private cookingTimerId: number | null = null;
   private cookingAttemptId = '';
   private cookingRewarded: { partName: string; detail: string; diamonds: number } | null = null;
@@ -84,7 +94,7 @@ export class WorkshopUI {
     this.launcher.addEventListener('click', (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>('[data-open]')?.dataset.open;
       if (action === 'gamelab' || action === 'hub') this.open('hub');
-      else if (action === 'puzzle' || action === 'inventory') this.open(action);
+      else if (action === 'puzzle' || action === 'inventory' || action === 'store') this.open(action);
     });
     this.backdrop.addEventListener('click', (event) => this.click(event));
     this.backdrop.addEventListener('dragstart', (event) => {
@@ -112,12 +122,18 @@ export class WorkshopUI {
     this.backdrop.addEventListener('change', (event) => {
       const target = event.target as HTMLElement;
       if (target.id === 'snake-level-picker') {
-        this.startSnakeLevel(Number((target as HTMLSelectElement).value));
+        if (!this.snakeAnimating && this.requireLife()) this.startSnakeLevel(Number((target as HTMLSelectElement).value));
         this.render();
         return;
       }
       if (target.id === 'cooking-level-picker') {
         this.startCookingLevel(Number((target as HTMLSelectElement).value));
+        this.render();
+        return;
+      }
+      if (target instanceof HTMLSelectElement && (target.id === 'store-tier' || target.id === 'store-station')) {
+        if (target.id === 'store-tier') this.storeTier = Number(target.value);
+        else this.storeStation = target.value;
         this.render();
         return;
       }
@@ -133,8 +149,10 @@ export class WorkshopUI {
       if (cell) this.gesture = { index: Number(cell.dataset.cell), x: event.clientX, y: event.clientY };
       const snakeCell = (event.target as HTMLElement).closest<HTMLElement>('[data-snake-id]');
       if (snakeCell) this.snakeSwipe = { snakeId: snakeCell.dataset.snakeId!, x: event.clientX, y: event.clientY };
-      if (this.view === 'city' && this.cityEngine?.status === 'playing' && (event.target as HTMLElement).closest('.city-stage')) {
+      const cityStage = (event.target as HTMLElement).closest<HTMLElement>('.city-stage');
+      if (this.view === 'city' && this.cityEngine?.status === 'playing' && cityStage && !(event.target as HTMLElement).closest('button')) {
         this.citySwipe = { x: event.clientX, y: event.clientY };
+        cityStage.setPointerCapture(event.pointerId);
       }
     });
     this.backdrop.addEventListener('pointerup', (event) => {
@@ -142,17 +160,12 @@ export class WorkshopUI {
       if (cSwipe && this.view === 'city' && this.cityEngine?.status === 'playing') {
         const dx = event.clientX - cSwipe.x, dy = event.clientY - cSwipe.y;
         if (Math.max(Math.abs(dx), Math.abs(dy)) >= 20) {
-          if (Math.abs(dx) > Math.abs(dy)) {
-            if (dx > 0) this.cityEngine.moveRight(); else this.cityEngine.moveLeft();
-          } else {
-            if (dy < 0) { if (this.cityEngine.jump()) SoundManager.getInstance().playPuzzle('select'); }
-            else { if (this.cityEngine.slide()) SoundManager.getInstance().playPuzzle('mouse'); }
-          }
+          this.controlCity(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy < 0 ? 'jump' : 'slide'));
           return;
         }
       }
       const sSwipe = this.snakeSwipe; this.snakeSwipe = null;
-      if (sSwipe && this.view === 'snake' && this.snakeBoard && !this.snakePaused) {
+      if (sSwipe && this.view === 'snake' && this.snakeBoard && !this.snakePaused && !this.snakeAnimating) {
         const dx = event.clientX - sSwipe.x, dy = event.clientY - sSwipe.y;
         if (Math.max(Math.abs(dx), Math.abs(dy)) >= 18) {
           this.suppressClick = true;
@@ -162,7 +175,7 @@ export class WorkshopUI {
           if (snake && snake.direction !== dir) {
             this.snakeSelectedId = snake.id;
             this.snakeBlockedId = snake.id;
-            this.message = `This snake only moves ${snake.direction}.`;
+            this.message = `This snake faces ${snake.direction}.`;
             SoundManager.getInstance().playPuzzle('invalid');
             this.render();
           } else {
@@ -192,8 +205,10 @@ export class WorkshopUI {
         event.preventDefault();
         if (this.booster && !this.busy) { this.booster = null; this.selected = null; this.message = 'Lifeline cancelled. No charge used.'; this.render(); }
         else if (this.showGuide || this.showMap) { this.showGuide = false; this.showMap = false; this.render(); }
-        else if (this.view === 'snake' && this.snakeBoard?.status === 'playing') { this.snakePaused = !this.snakePaused; this.render(); }
-        else if (this.view === 'city' && this.cityEngine && this.cityEngine.status !== 'gameover') {
+        else if (this.view === 'snake' && this.snakeBoard?.status === 'playing') {
+          if (!this.snakeAnimating) { this.snakePaused = !this.snakePaused; this.render(); }
+        }
+        else if (this.view === 'city' && this.cityStarted && this.cityEngine && this.cityEngine.status !== 'gameover') {
           this.cityEngine.status = this.cityEngine.status === 'paused' ? 'playing' : 'paused';
           this.cityLastTime = performance.now();
           this.render();
@@ -204,7 +219,6 @@ export class WorkshopUI {
         }
         else if (this.infoGameId) { this.infoGameId = null; this.render(); }
         else if (this.showOutOfLives) { this.showOutOfLives = false; this.view = 'hub'; this.render(); }
-        else if (this.changingReward) { this.changingReward = false; this.render(); }
         else this.close();
       } else if (event.key === 'Tab') {
         const elements = [...this.backdrop.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), [tabindex="0"]')];
@@ -216,12 +230,12 @@ export class WorkshopUI {
         }
       } else if (this.view === 'city' && this.cityEngine?.status === 'playing') {
         const k = event.key;
-        if (k === 'ArrowLeft' || k === 'a' || k === 'A') { event.preventDefault(); this.cityEngine.moveLeft(); }
-        else if (k === 'ArrowRight' || k === 'd' || k === 'D') { event.preventDefault(); this.cityEngine.moveRight(); }
+        if (k === 'ArrowLeft' || k === 'a' || k === 'A') { event.preventDefault(); this.controlCity('left'); }
+        else if (k === 'ArrowRight' || k === 'd' || k === 'D') { event.preventDefault(); this.controlCity('right'); }
         else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') {
-          event.preventDefault(); if (this.cityEngine.jump()) SoundManager.getInstance().playPuzzle('select');
+          event.preventDefault(); this.controlCity('jump');
         } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
-          event.preventDefault(); if (this.cityEngine.slide()) SoundManager.getInstance().playPuzzle('mouse');
+          event.preventDefault(); this.controlCity('slide');
         }
       } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
         const current = (document.activeElement as HTMLElement)?.dataset.cell;
@@ -240,13 +254,13 @@ export class WorkshopUI {
 
   get isOpen(): boolean { return this.view !== null; }
 
-  open(view: 'hub' | 'puzzle' | 'inventory' = 'hub'): void {
+  open(view: 'hub' | 'puzzle' | 'inventory' | 'store' = 'hub'): void {
     if (!this.canOpen()) return;
     this.lastFocus = document.activeElement as HTMLElement;
     this.view = view; this.error = ''; this.message = ''; this.selected = null; this.booster = null;
     this.resetAnimation(); this.showGuide = false; this.showMap = false; this.infoGameId = null; this.showOutOfLives = false;
-    this.snakePaused = false; this.snakeBlockedId = null; this.snakeAnimating = false; this.snakeVisualOffsets = {};
-    this.changingReward = false; this.hint = [];
+    this.snakePaused = false; this.snakeBlockedId = null; this.snakeAnimating = false;
+    this.hint = [];
     this.system.refreshLives();
     this.startLivesTicker();
     this.backdrop.hidden = false;
@@ -274,10 +288,13 @@ export class WorkshopUI {
     const state = this.system.state;
     this.launcher.innerHTML = `<span class="diamond-pill" aria-label="${state.diamonds} diamonds">💎 <b data-diamonds>${state.diamonds}</b></span>
       <button class="topbar-btn puzzle-launch" data-open="gamelab">🎮 <span>Game Lab</span></button>
-      <button class="topbar-btn" data-open="inventory">▣ <span>Inventory</span><b class="inventory-badge">${state.parts.filter((part) => !part.stationId).length}</b></button>`;
+      <button class="topbar-btn" data-open="store" hidden>Store</button>
+      <button class="topbar-btn" data-open="inventory">▣ <span>Inventory</span><b class="inventory-badge">${state.parts.filter((part) => !part.stationId).length + this.system.gameLicenses().filter((copy) => !copy.stationId).length}</b></button>`;
   }
 
   private render(): void {
+    const walletOpen = this.backdrop.querySelector<HTMLDetailsElement>('.pass-vault')?.open;
+    const passScroll = this.backdrop.querySelector('.pass-timeline')?.scrollTop;
     const scroll = this.backdrop.querySelector('.workshop-dialog')?.scrollTop ?? 0;
     const focusCell = (document.activeElement as HTMLElement)?.dataset.cell;
     const active = this.backdrop.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
@@ -289,23 +306,23 @@ export class WorkshopUI {
       : this.view === 'puzzle'
         ? 'GAME #01 · ELECTRONIC CIRCUIT ARCADE'
         : this.view === 'snake'
-          ? 'GAME #02 · GRID ESCAPE PUZZLE'
+          ? 'GAME #02 · SNAKE UNTANGLING'
           : this.view === 'city'
             ? 'GAME #03 · 3D ENDLESS RUNNER'
             : this.view === 'cooking'
               ? 'GAME #04 · COUNTER TIME-MANAGEMENT'
-              : 'GAME LAB · HARDWARE INVENTORY';
+              : this.view === 'store' ? 'LOUNGE SOFTWARE' : 'GAME LAB · HARDWARE';
     const headerTitle = this.view === 'hub'
       ? 'Game Lab'
       : this.view === 'puzzle'
         ? 'Game #1 — Puzzle'
         : this.view === 'snake'
-          ? 'Game #2 — Snake Escape'
+          ? 'Snake Escape'
           : this.view === 'city'
-            ? 'Game #3 — City Rush'
+            ? 'City Rush'
             : this.view === 'cooking'
-              ? 'Game #4 — Cooking Rush'
-              : 'Parts Inventory';
+              ? 'Cooking Rush'
+              : this.view === 'pass' ? 'Game Lab Pass' : this.view === 'store' ? 'Store' : this.view === 'exchange' ? 'Hardware Exchange' : 'Inventory';
     const shellClass = this.view === 'puzzle'
       ? 'puzzle-dialog arcade-puzzle-shell'
       : this.view === 'snake'
@@ -316,17 +333,27 @@ export class WorkshopUI {
             ? 'arcade-cooking-shell'
             : this.view === 'hub'
               ? 'gamelab-dialog arcade-hub-shell'
-              : 'arcade-inv-shell';
+              : this.view === 'pass' ? 'arcade-inv-shell arcade-pass-shell' : 'arcade-inv-shell';
     this.backdrop.innerHTML = `<section class="workshop-dialog ${shellClass}" role="dialog" aria-modal="true" aria-labelledby="workshop-title">
       <header class="workshop-header arcade-header"><div><span class="workshop-eyebrow">${headerEyebrow}</span>
       <h2 id="workshop-title">${headerTitle}</h2></div>
-      <div class="workshop-header-actions">${this.view === 'puzzle' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="map" aria-pressed="${this.showMap}">Build paths</button><button class="workshop-secondary arcade-nav-btn" data-action="help" aria-expanded="${this.showGuide}">How to play</button>` : ''}${this.view === 'snake' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-pause">${this.snakePaused ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-restart">Restart</button>` : ''}${this.view === 'city' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="city-pause">${this.cityEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}${this.view === 'cooking' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-pause">${this.cookingEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-restart">Restart</button>` : ''}${this.view === 'hub' ? `<button class="workshop-secondary arcade-nav-btn" data-action="inventory">▣ Parts Inventory <b class="arcade-inv-count">${this.system.state.parts.filter((p) => !p.stationId).length}</b></button>` : ''}${this.view === 'inventory' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button>` : ''}${this.renderLivesPill()}<span class="diamond-pill arcade-diamond-pill">💎 ${this.system.state.diamonds}</span><button data-action="close" class="workshop-icon-btn arcade-close-btn" aria-label="Close workshop">✕</button></div></header>
+      <div class="workshop-header-actions">${this.view === 'puzzle' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="map" aria-pressed="${this.showMap}">Build paths</button><button class="workshop-secondary arcade-nav-btn" data-action="help" aria-expanded="${this.showGuide}">How to play</button>` : ''}${this.view === 'snake' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-pause">${this.snakePaused ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-restart">Restart</button>` : ''}${this.view === 'city' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="city-pause" ${!this.cityStarted || this.cityEngine?.status === 'gameover' ? 'hidden' : ''}>${this.cityEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}${this.view === 'cooking' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-pause">${this.cookingEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-restart">Restart</button>` : ''}${this.view === 'hub' ? `<button class="workshop-secondary arcade-nav-btn" data-action="inventory">▣ Inventory <b class="arcade-inv-count">${this.system.state.parts.filter((p) => !p.stationId).length + this.system.gameLicenses().filter((copy) => !copy.stationId).length}</b></button>` : ''}${['inventory', 'pass', 'store', 'exchange'].includes(this.view ?? '') ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button>` : ''}${this.renderLivesPill()}<span class="diamond-pill arcade-diamond-pill">💎 ${this.system.state.diamonds}</span><button data-action="close" class="workshop-icon-btn arcade-close-btn" aria-label="Close workshop">✕</button></div></header>
       <p class="workshop-error" role="alert" ${this.error ? '' : 'hidden'}>${escapeHtml(this.error)}</p>
       ${this.showGuide && this.view === 'puzzle' ? this.guideContent() : ''}
-      ${this.view === 'hub' ? this.hubContent() : this.view === 'puzzle' ? this.puzzleContent() : this.view === 'snake' ? this.snakeContent() : this.view === 'city' ? this.cityContent() : this.view === 'cooking' ? this.cookingContent() : this.inventoryContent()}
+      ${this.view === 'hub' ? this.hubContent() : this.view === 'puzzle' ? this.puzzleContent() : this.view === 'snake' ? this.snakeContent() : this.view === 'city' ? this.cityContent() : this.view === 'cooking' ? this.cookingContent() : this.view === 'pass' ? renderPass(this.system) : this.view === 'store' ? renderGameStore(this.system, this.getStations(), this.storeStation, this.storeTier) : this.view === 'exchange' ? renderHardwareExchange(this.system) : this.inventoryContent()}
       ${this.showOutOfLives ? this.outOfLivesOverlay() : ''}
       <footer class="workshop-footer"><span class="pause-dot"></span> Lounge paused · Progress saves automatically in this browser</footer>
     </section>`;
+    if (this.view === 'pass') {
+      const wallet = this.backdrop.querySelector<HTMLDetailsElement>('.pass-vault')!;
+      wallet.open = walletOpen ?? false;
+      const timeline = this.backdrop.querySelector<HTMLElement>('.pass-timeline')!;
+      if (passScroll !== undefined) timeline.scrollTop = passScroll;
+      else if (passProgress(this.system.state).level > 1) {
+        const current = timeline.querySelector<HTMLElement>('[aria-current="step"]')!;
+        timeline.scrollTop = current.offsetTop - timeline.clientHeight / 3;
+      }
+    }
     if (this.view === 'city') this.mountCityCanvas();
     if (this.view === 'cooking') this.mountCookingCanvas();
     this.updateEquipButton();
@@ -342,7 +369,8 @@ export class WorkshopUI {
     const games = getRegisteredGames();
     const infoGame = this.infoGameId ? getRegisteredGame(this.infoGameId) : undefined;
     const infoProgress = infoGame?.getProgress(state);
-    return `<div class="arcade-grid-4">${games.map((game) => {
+    return `<div class="workshop-hub-track">${passPreview(this.system)}</div>
+      <div class="arcade-grid-4">${games.map((game) => {
       const progress = game.getProgress(state);
       const actionText = !game.available
         ? 'Coming Soon'
@@ -395,6 +423,9 @@ export class WorkshopUI {
 
   private renderLivesPill(): string {
     const lives = this.system.getLives();
+    if (this.system.hasUnlimitedHealth()) {
+      return '<div class="lives-pill"><b>Unlimited health</b><small data-unlimited-timer></small></div>';
+    }
     const hearts = Array.from({ length: lives.max }, (_, i) =>
       `<span class="life-heart ${i < lives.current ? 'heart-full' : 'heart-empty'}" aria-hidden="true">${i < lives.current ? '♥' : '♡'}</span>`
     ).join('');
@@ -425,6 +456,21 @@ export class WorkshopUI {
     this.stopLivesTicker();
     this.livesTimerId = window.setInterval(() => {
       if (!this.isOpen) return;
+      const pass = this.system.state.passAccess;
+      const now = Date.now();
+      const rentalTimer = this.backdrop.querySelector<HTMLElement>('[data-rental-countdown]');
+      if (rentalTimer) {
+        const rentalLeft = Number(rentalTimer.dataset.rentalCountdown) - now;
+        if (rentalLeft <= 0) this.render();
+        else rentalTimer.textContent = String(Math.ceil(rentalLeft / 60000));
+      }
+      const remaining = (pass?.unlimitedUntil ?? 0) - now;
+      const unlimited = this.backdrop.querySelector<HTMLElement>('[data-unlimited-timer]');
+      if (unlimited) {
+        if (remaining > 0) unlimited.textContent = this.formatCountdown(remaining);
+        else if (!this.busy && !this.snakeAnimating) this.render();
+        return;
+      }
       const before = this.system.getLives();
       if (before.current < before.max && before.msUntilNext <= 0) {
         this.system.refreshLives();
@@ -461,53 +507,95 @@ export class WorkshopUI {
       this.cityRenderer.dispose();
       this.cityRenderer = null;
     }
+    this.cityCanvas = null;
   }
 
   private startCityRush(): void {
     this.stopCityRush();
     this.cityEngine = new CityRushEngine();
+    this.cityEngine.status = 'paused';
+    this.cityStarted = false;
     this.cityAttemptId = crypto.randomUUID();
     this.cityRewarded = null;
     this.cityLastTime = performance.now();
   }
 
+  private controlCity(action: string): void {
+    const engine = this.cityEngine;
+    if (!engine || engine.status !== 'playing') return;
+    if (action === 'left') engine.moveLeft();
+    else if (action === 'right') engine.moveRight();
+    else if (action === 'jump' && engine.jump()) SoundManager.getInstance().playPuzzle('select');
+    else if (action === 'slide' && engine.slide()) SoundManager.getInstance().playPuzzle('mouse');
+    const stage = this.backdrop.querySelector<HTMLElement>('.city-stage');
+    if (stage) stage.dataset.lane = String(engine.lane);
+  }
+
   private mountCityCanvas(): void {
     const canvas = this.backdrop.querySelector<HTMLCanvasElement>('.city-canvas');
-    if (!canvas || !this.cityEngine) return;
-    if (!this.cityRenderer) {
-      this.cityRenderer = new CityRushRenderer(canvas, this.cityEngine);
+    const engine = this.cityEngine;
+    if (!canvas || !engine) return;
+    if (this.cityRenderer && this.cityCanvas) {
+      canvas.replaceWith(this.cityCanvas);
+      this.cityRenderer.resize();
+    } else {
+      try {
+        this.cityRenderer = new CityRushRenderer(canvas, engine);
+        this.cityCanvas = canvas;
+      } catch {
+        this.backdrop.querySelector<HTMLElement>('.city-stage')!.dataset.renderError = 'true';
+        return;
+      }
     }
+    const renderer = this.cityRenderer;
     if (this.cityRafId !== null) cancelAnimationFrame(this.cityRafId);
+    const hud = {
+      score: this.backdrop.querySelector<HTMLElement>('[data-city-score]'),
+      distance: this.backdrop.querySelector<HTMLElement>('[data-city-dist]'),
+      coins: this.backdrop.querySelector<HTMLElement>('[data-city-coins]'),
+      powers: this.backdrop.querySelector<HTMLElement>('[data-city-pu]'),
+      alert: this.backdrop.querySelector<HTMLElement>('[data-city-alert]'),
+      milestone: this.backdrop.querySelector<HTMLProgressElement>('[data-city-progress]'),
+    };
+    let lastHud = -Infinity;
     this.cityLastTime = performance.now();
     const loop = (now: number) => {
-      if (!this.isOpen || this.view !== 'city' || !this.cityEngine || !this.cityRenderer) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.cityLastTime) / 1000));
+      if (this.view !== 'city' || this.cityEngine !== engine || this.cityRenderer !== renderer) return;
+      const dt = Math.min(.05, Math.max(0, (now - this.cityLastTime) / 1000));
       this.cityLastTime = now;
-      if (this.cityEngine.status === 'playing') {
-        const ev = this.cityEngine.step(dt);
+      if (!document.hidden && engine.status === 'playing') {
+        const ev = engine.step(dt);
         if (ev.coinsCollected > 0) SoundManager.getInstance().playPuzzle('mouse');
         if (ev.powerUpCollected) SoundManager.getInstance().playPuzzle('rgb');
         if (ev.shieldUsed) SoundManager.getInstance().playPuzzle('cooling');
         if (ev.gameOver) {
+          renderer.render(engine, 0);
           this.handleCityGameOver();
           return;
         }
-        const scoreEl = this.backdrop.querySelector<HTMLElement>('[data-city-score]');
-        const distEl = this.backdrop.querySelector<HTMLElement>('[data-city-dist]');
-        const coinsEl = this.backdrop.querySelector<HTMLElement>('[data-city-coins]');
-        const puEl = this.backdrop.querySelector<HTMLElement>('[data-city-pu]');
-        if (scoreEl) scoreEl.textContent = String(this.cityEngine.score);
-        if (distEl) distEl.textContent = `${Math.floor(this.cityEngine.distance)}m`;
-        if (coinsEl) coinsEl.textContent = String(this.cityEngine.coins);
-        if (puEl) {
-          const active = (['shield', 'magnet', 'boost', 'multiplier'] as const)
-            .filter((k) => this.cityEngine!.activePowerUps[k] > 0)
-            .map((k) => `${k.toUpperCase()} ${Math.ceil(this.cityEngine!.activePowerUps[k])}s`);
-          puEl.textContent = active.join(' · ');
-          puEl.hidden = active.length === 0;
+        if (now - lastHud >= 90) {
+          lastHud = now;
+          if (hud.score) hud.score.textContent = String(engine.score);
+          if (hud.distance) hud.distance.textContent = `${Math.floor(engine.distance)}m`;
+          if (hud.coins) hud.coins.textContent = String(engine.coins);
+          if (hud.milestone) hud.milestone.value = engine.distance;
+          if (hud.powers) {
+            const active = (['shield', 'magnet', 'boost', 'multiplier'] as const)
+              .filter((kind) => engine.activePowerUps[kind] > 0)
+              .map((kind) => `${kind.toUpperCase()} ${Math.ceil(engine.activePowerUps[kind])}s`);
+            hud.powers.textContent = active.join(' · ');
+            hud.powers.hidden = active.length === 0;
+          }
+          if (hud.alert) {
+            const hazard = engine.obstacles.find((entry) => entry.active && entry.lane === engine.lane && entry.z < -.9 && entry.z > -16);
+            hud.alert.textContent = !hazard ? '' : hazard.kind === 'overhead' ? 'Slide under' : hazard.kind === 'car' ? 'Change lanes' : 'Jump over';
+            hud.alert.hidden = !hazard;
+          }
         }
+        renderer.render(engine, dt);
+      } else if (!document.hidden && renderer.needsRender) {
+        renderer.render(engine, 0);
       }
-      this.cityRenderer.render(this.cityEngine, dt);
       this.cityRafId = requestAnimationFrame(loop);
     };
     this.cityRafId = requestAnimationFrame(loop);
@@ -525,18 +613,16 @@ export class WorkshopUI {
     );
     const bonusDiamonds = dist >= 100 ? 1 : 0;
     if (unlockedMilestone) {
-      const part = getPart(unlockedMilestone.rewardPartId);
       this.system.recordMiniGameResult('game_03', {
         completedLevel: unlockedMilestone.id,
         score,
         distance: dist,
-        rewardPartId: unlockedMilestone.rewardPartId,
         diamonds: unlockedMilestone.diamonds,
         sessionWon: true,
       });
       this.cityRewarded = {
-        partName: part.name,
-        detail: `${part.detail} · ${unlockedMilestone.distance}m Milestone`,
+        partName: '+10 Game Lab Pass XP',
+        detail: `${unlockedMilestone.distance}m milestone cleared`,
         diamonds: unlockedMilestone.diamonds,
       };
       SoundManager.getInstance().playPuzzle('reward');
@@ -548,10 +634,9 @@ export class WorkshopUI {
         sessionWon: dist >= 100,
       });
       this.cityRewarded = bonusDiamonds
-        ? { partName: 'Distance Run Bonus', detail: `${dist}m survived`, diamonds: bonusDiamonds }
+        ? { partName: dist >= 150 ? '+1 Game Lab Pass XP' : 'Distance Run Bonus', detail: `${dist}m survived`, diamonds: bonusDiamonds }
         : null;
     }
-    this.stopCityRush();
     this.render();
   }
 
@@ -559,8 +644,10 @@ export class WorkshopUI {
     if (!this.cityEngine) this.startCityRush();
     const eng = this.cityEngine!;
     const bestScore = Math.max(eng.score, this.system.state.miniGames?.game_03?.bestScore ?? 0);
-    return `<div class="city-stage">
-      <canvas class="city-canvas"></canvas>
+    const completed = this.system.state.miniGames?.game_03?.completedLevels ?? [];
+    const target = CITY_RUSH_MILESTONES.find((milestone) => !completed.includes(milestone.id));
+    return `<div class="city-stage" data-lane="${eng.lane}">
+      <canvas class="city-canvas" aria-label="City Rush street"></canvas>
       <div class="city-hud">
         ${renderGameHUD([
           { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-city-score' },
@@ -568,13 +655,23 @@ export class WorkshopUI {
           { label: 'Coins', value: eng.coins, accent: 'gold', dataAttr: 'data-city-coins' },
         ])}
         <span class="city-pu-badge" data-city-pu hidden></span>
+        ${target ? `<label class="city-milestone">Milestone · ${target.distance.toLocaleString()} m
+          <progress data-city-progress value="${Math.floor(eng.distance)}" max="${target.distance}"></progress></label>` : ''}
       </div>
-      <div class="city-controls-hint">Swipe or use Arrow Keys / WASD · Space to Jump</div>
+      <span class="city-warning" data-city-alert hidden></span>
+      ${eng.status === 'playing' ? `<div class="city-control-pad" aria-label="Runner controls">
+        <button type="button" data-city-control="left" aria-label="Move left">←</button>
+        <button type="button" data-city-control="right" aria-label="Move right">→</button>
+        <button type="button" data-city-control="jump">Jump</button>
+        <button type="button" data-city-control="slide">Slide</button>
+      </div>` : ''}
+      <div class="city-render-error">City Rush needs WebGL to show the street.</div>
       ${eng.status === 'paused' ? `<div class="snake-overlay" role="dialog" aria-label="Game paused">
-        <div class="snake-overlay-card"><h3>Run Paused</h3><p>${Math.floor(eng.distance)}m · ${eng.coins} coins</p>
+        <div class="snake-overlay-card"><h3>${this.cityStarted ? 'Run Paused' : 'Ready to Run?'}</h3>
+        <p>${this.cityStarted ? `${Math.floor(eng.distance)}m · ${eng.coins} coins` : 'Swipe or use the arrow keys. Jump over barriers, slide under signs, and change lanes to dodge cars.'}</p>
         <div class="snake-overlay-actions">
-          <button type="button" class="workshop-primary arcade-tile-btn" data-action="city-pause">Resume</button>
-          <button type="button" class="workshop-secondary" data-action="city-restart">Restart Run</button>
+          <button type="button" class="workshop-primary arcade-tile-btn city-run-button" data-action="${this.cityStarted ? 'city-pause' : 'city-start'}">${this.cityStarted ? 'Resume' : 'Start Run'}</button>
+          ${this.cityStarted ? '<button type="button" class="workshop-secondary" data-action="city-restart">Restart Run</button>' : ''}
           <button type="button" class="workshop-secondary" data-action="hub">Return to Game Lab</button>
         </div></div></div>` : ''}
       ${eng.status === 'gameover' ? `<div class="snake-overlay" role="status">
@@ -607,14 +704,33 @@ export class WorkshopUI {
       this.cookingRenderer.dispose();
       this.cookingRenderer = null;
     }
+    this.cookingCanvas = null;
   }
 
   private mountCookingCanvas(): void {
     const canvas = this.backdrop.querySelector<HTMLCanvasElement>('.cook-3d-canvas');
-    if (!canvas || !this.cookingEngine) return;
-    if (!this.cookingRenderer) {
-      this.cookingRenderer = new CookingSceneRenderer(canvas, this.cookingEngine);
-      this.cookingRenderer.onInteract = (action) => this.handleCookingInteract(action);
+    if (!this.cookingEngine) return;
+    this.cookingCounterSignature = '';
+    this.updateCookingHud();
+    if (!canvas) return;
+    if (this.cookingCanvas && this.cookingRenderer) {
+      canvas.replaceWith(this.cookingCanvas);
+      this.cookingRenderer.resize();
+      return;
+    }
+    if (this.cookingEngine.status === 'won' || this.cookingEngine.status === 'lost') return;
+    if (!this.cookingCanvas) {
+      this.cookingCanvas = canvas;
+      try {
+        this.cookingRenderer = new CookingSceneRenderer(canvas, this.cookingEngine);
+        this.cookingRenderer.onInteract = (action) => this.handleCookingInteract(action);
+      } catch {
+        canvas.hidden = true;
+        this.backdrop.querySelector<HTMLElement>('.cook-scene-fallback')!.hidden = false;
+      }
+    } else {
+      canvas.hidden = true;
+      this.backdrop.querySelector<HTMLElement>('.cook-scene-fallback')!.hidden = false;
     }
   }
 
@@ -623,15 +739,15 @@ export class WorkshopUI {
     const eng = this.cookingEngine;
     if (action.type === 'ingredient') {
       eng.toggleIngredient(action.id);
-      this.message = `Board: ${eng.selectedIngredients.length ? eng.selectedIngredients.join(', ') : 'empty'}`;
+      this.message = '';
       SoundManager.getInstance().playPuzzle('select');
     } else if (action.type === 'trash') {
       eng.clearIngredients();
-      this.message = 'Chopping board cleared.';
+      this.message = '';
       SoundManager.getInstance().playPuzzle('mouse');
     } else if (action.type === 'stove' || action.type === 'board') {
       const res = eng.startCooking();
-      this.message = res.message;
+      this.message = res.valid ? '' : res.message;
       SoundManager.getInstance().playPuzzle(res.valid ? 'cpu' : 'invalid');
     } else if (action.type === 'customer') {
       const cust = eng.customers.find((c) => c.id === action.customerId);
@@ -642,7 +758,7 @@ export class WorkshopUI {
         if ((eng.status as string) === 'won') { this.finishCookingSession(); return; }
       } else {
         eng.selectCustomer(action.customerId);
-        this.message = cust ? `Selected ${cust.name}'s order.` : this.message;
+        if (cust) this.message = '';
         SoundManager.getInstance().playPuzzle('select');
       }
     } else if (action.type === 'serve') {
@@ -666,9 +782,29 @@ export class WorkshopUI {
     const ordEl = this.backdrop.querySelector<HTMLElement>('[data-cook-orders]');
     const scoreEl = this.backdrop.querySelector<HTMLElement>('[data-cook-score]');
     const msgEl = this.backdrop.querySelector<HTMLElement>('[data-cook-status]');
+    const counter = this.backdrop.querySelector<HTMLElement>('[data-cook-counter]');
+    const signature = `${eng.status}:${eng.selectedCustomerId}:${eng.selectedIngredients.join(',')}:${eng.customers.map((order) => `${order.id}:${order.state}`).join('|')}`;
+    if (counter && signature !== this.cookingCounterSignature) {
+      const focus = document.activeElement instanceof HTMLButtonElement && counter.contains(document.activeElement)
+        ? Array.from(document.activeElement.attributes).find((attr) => attr.name.startsWith('data-')) : undefined;
+      this.cookingCounterSignature = signature;
+      counter.innerHTML = renderCookingCounter(eng);
+      if (focus) counter.querySelector<HTMLElement>(`[${focus.name}="${CSS.escape(focus.value)}"]`)?.focus({ preventScroll: true });
+    }
+    for (const order of eng.customers) {
+      const patience = counter?.querySelector<HTMLProgressElement>(`[data-cook-patience="${order.id}"]`);
+      if (patience) {
+        patience.value = order.patience;
+        patience.classList.toggle('cook-patience-low', order.patience < order.maxPatience * .35);
+      }
+      const prep = counter?.querySelector<HTMLProgressElement>(`[data-cook-prep="${order.id}"]`);
+      if (prep) prep.value = order.prepTotal - order.prepRemaining;
+    }
     if (ordEl) ordEl.textContent = `${eng.completed} / ${eng.level.targetOrders}`;
     if (scoreEl) scoreEl.textContent = String(eng.score);
-    if (msgEl) msgEl.textContent = this.message;
+    const missed = this.backdrop.querySelector<HTMLElement>('[data-cook-missed]');
+    if (missed) missed.textContent = `${eng.missed} / ${eng.level.maxMissed}`;
+    if (msgEl && msgEl.textContent !== this.message) msgEl.textContent = this.message;
   }
 
   private startCookingLevel(levelNumber: number): void {
@@ -677,13 +813,14 @@ export class WorkshopUI {
     this.cookingEngine = new CookingEngine(level);
     this.cookingAttemptId = crypto.randomUUID();
     this.cookingRewarded = null;
-    this.message = 'Tap ingredients → Tap Stove to Cook → Tap Serve!';
+    this.cookingCameraOpen = false;
+    this.message = '';
     this.cookingTimerId = window.setInterval(() => {
-      if (!this.isOpen || this.view !== 'cooking' || !this.cookingEngine) return;
+      if (document.hidden || !this.isOpen || this.view !== 'cooking' || !this.cookingEngine) return;
       if (this.cookingEngine.status !== 'playing') return;
       const ev = this.cookingEngine.step(0.1);
       if (ev.readyIds.length) {
-        this.message = 'Order ready! Tap Serve or the glowing customer!';
+        this.message = '';
         SoundManager.getInstance().playPuzzle('match');
       }
       if (ev.missedIds.length) {
@@ -700,24 +837,23 @@ export class WorkshopUI {
 
   private finishCookingSession(): void {
     if (!this.cookingEngine) return;
+    this.cookingCameraOpen = false;
     this.stopCookingTimer();
     const eng = this.cookingEngine;
     const level = eng.level;
     if (eng.status === 'won') {
       const completed = this.system.state.miniGames?.game_04?.completedLevels ?? [];
       const firstClear = !completed.includes(level.number);
-      const part = getPart(level.rewardPartId);
       const diamonds = firstClear ? level.rewardDiamonds : 1;
       this.system.recordMiniGameResult('game_04', {
         completedLevel: level.number,
         score: eng.score,
-        rewardPartId: firstClear ? level.rewardPartId : undefined,
         diamonds,
         sessionWon: true,
       });
       this.cookingRewarded = {
-        partName: firstClear ? part.name : 'Shift Replay Bonus',
-        detail: firstClear ? `${part.detail} · Tier ${part.tier}` : 'Already cleared — replay bonus awarded',
+        partName: firstClear ? '+10 Game Lab Pass XP' : '+1 Game Lab Pass XP',
+        detail: firstClear ? 'First clear' : 'Replay clear',
         diamonds,
       };
       SoundManager.getInstance().playPuzzle('reward');
@@ -736,16 +872,20 @@ export class WorkshopUI {
     const eng = this.cookingEngine!;
     const level = eng.level;
     const bestScore = Math.max(eng.score, state.miniGames?.game_04?.bestScore ?? 0);
-    return `<div class="cook-3d-stage">
-      <canvas class="cook-3d-canvas"></canvas>
-      <div class="cook-edge-hud">
+    return `<div class="cook-service">
+      <div class="cook-kitchen-metrics">
         ${renderGameHUD([
           { label: 'Shift', value: `${level.number} · ${level.name}`, accent: 'gold' },
           { label: 'Orders', value: `${eng.completed} / ${level.targetOrders}`, accent: 'green', dataAttr: 'data-cook-orders' },
           { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-cook-score' },
+          { label: 'Missed', value: `${eng.missed} / ${level.maxMissed}`, accent: 'purple', dataAttr: 'data-cook-missed' },
         ])}
       </div>
-      <div class="cook-status-toast" data-cook-status role="status">${escapeHtml(this.message)}</div>
+      <div data-cook-counter></div>
+      ${eng.status === 'playing' || eng.status === 'paused' ? `<button class="workshop-secondary cook-camera-toggle" data-action="cook-camera" aria-expanded="${this.cookingCameraOpen}">Kitchen camera</button>` : ''}
+      ${this.cookingCameraOpen ? `<div class="cook-3d-stage"><canvas class="cook-3d-canvas" aria-label="Interactive kitchen"></canvas>
+        <p class="cook-scene-fallback" hidden>Use the order tickets and prep board to cook.</p></div>` : ''}
+      <div class="cook-counter-feedback" data-cook-status role="status">${escapeHtml(this.message)}</div>
       ${eng.status === 'paused' ? `<div class="snake-overlay" role="dialog" aria-label="Game paused">
         <div class="snake-overlay-card"><h3>Kitchen Paused</h3><p>Shift ${level.number} · ${escapeHtml(level.name)}</p>
         <div class="snake-overlay-actions">
@@ -783,101 +923,84 @@ export class WorkshopUI {
     this.snakePaused = false;
     this.snakeBlockedId = null;
     this.snakeAnimating = false;
-    this.snakeVisualOffsets = {};
     this.snakeRewarded = null;
-    this.message = 'Click or tap any snake to move it in its arrow direction.';
+    this.message = 'Tap a snake to send it in the direction it faces.';
   }
 
   private async executeSnakeMove(snakeId: string): Promise<void> {
-    if (!this.snakeBoard || this.snakePaused || this.snakeAnimating || this.snakeBoard.status !== 'playing') return;
-    const snake = this.snakeBoard.snakes.find((s) => s.id === snakeId);
+    const board = this.snakeBoard;
+    if (!board || this.snakePaused || this.snakeAnimating || board.status !== 'playing') return;
+    const snake = board.snakes.find((entry) => entry.id === snakeId);
     if (!snake) return;
-    const preview = this.snakeBoard.previewMove(snakeId);
-    if (!preview.valid) {
-      this.snakeSelectedId = snakeId;
-      this.snakeBlockedId = snakeId;
-      SoundManager.getInstance().playPuzzle('invalid');
-      const res = this.snakeBoard.move(snakeId);
-      this.message = res.message;
-      if (res.status === 'lost') {
-        this.system.consumeLife('game_02', 'collisions', this.snakeAttemptId);
-      }
-      this.render();
-      return;
-    }
-
-    this.snakeBlockedId = null;
+    const preview = board.previewMove(snakeId);
     this.snakeSelectedId = snakeId;
+    this.snakeBlockedId = preview.valid ? null : snakeId;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dirVec: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-    const [vx, vy] = dirVec[snake.direction];
-    const totalSteps = preview.steps + (preview.escapes ? 1.1 : 0);
+    const figure = this.backdrop.querySelector<SVGGElement>(`[data-snake-svg="${snakeId}"]`);
+    SoundManager.getInstance().playPuzzle(preview.escapes ? 'line' : preview.valid ? 'select' : 'invalid');
 
-    if (!reduced) {
+    if (!reduced && figure) {
       this.snakeAnimating = true;
-      const duration = Math.min(340, 130 + preview.steps * 50);
+      const paths = figure.querySelectorAll<SVGPathElement>('[data-snake-body]');
+      const head = figure.querySelector<SVGGElement>('[data-snake-head]')!;
+      const travel = preview.valid ? preview.steps + (preview.escapes ? snake.cells.length - .35 : 0) : preview.steps + .18;
+      const duration = preview.valid ? Math.min(480, 110 + travel * 27) : Math.min(420, 145 + travel * 52);
+      const motion = createSnakeMotion(snake, travel);
       const start = performance.now();
-      SoundManager.getInstance().playPuzzle(preview.escapes ? 'line' : 'select');
       await new Promise<void>((resolve) => {
         const tick = (now: number) => {
-          if (!this.isOpen || this.view !== 'snake') { resolve(); return; }
-          const t = Math.min(1, (now - start) / duration);
-          const eased = 1 - Math.pow(1 - t, 3);
-          const dist = totalSteps * eased;
-          this.snakeVisualOffsets = {
-            [snakeId]: {
-              dx: vx * dist * 100,
-              dy: vy * dist * 100,
-              opacity: preview.escapes ? Math.max(0, 1 - Math.max(0, t - 0.55) / 0.45) : 1,
-            },
-          };
-          const svg = this.backdrop.querySelector<SVGGElement>(`[data-snake-svg="${snakeId}"]`);
-          if (svg) {
-            svg.setAttribute('transform', `translate(${vx * dist * 100}, ${vy * dist * 100})`);
-            svg.style.opacity = String(this.snakeVisualOffsets[snakeId].opacity);
-          }
+          if (this.view !== 'snake' || this.snakeBoard !== board || !figure.isConnected) { resolve(); return; }
+          const t = Math.max(0, Math.min(1, (now - start) / duration));
+          const advance = preview.valid ? t * t * (3 - 2 * t) : Math.sin(Math.PI * t);
+          const pose = motion(travel * advance);
+          for (const path of paths) path.setAttribute('d', pose.path);
+          head.setAttribute('transform', pose.head);
+          if (preview.escapes) figure.style.opacity = String(Math.min(1, (1 - t) * 5));
           if (t < 1) requestAnimationFrame(tick);
           else resolve();
         };
         requestAnimationFrame(tick);
       });
-    } else {
-      SoundManager.getInstance().playPuzzle(preview.escapes ? 'line' : 'select');
+      if (this.view !== 'snake' || this.snakeBoard !== board) return;
+      this.snakeAnimating = false;
+      if (!figure.isConnected) return;
     }
 
-    this.snakeAnimating = false;
-    this.snakeVisualOffsets = {};
     const prevCompleted = this.system.state.miniGames?.game_02?.completedLevels ?? [];
-    const res = this.snakeBoard.move(snakeId);
+    const res = board.move(snakeId);
     this.snakeSelectedId = res.escaped ? null : snakeId;
     this.message = res.message;
 
     if (res.status === 'won') {
-      const level = this.snakeBoard.level;
+      const level = board.level;
       const firstClear = !prevCompleted.includes(level.number);
-      const score = Math.max(100, (level.maxMoves - this.snakeBoard.movesUsed + 1) * 150 + level.number * 50);
-      const rewardPart = getPart(level.rewardPartId);
+      const score = Math.max(100, (MAX_SNAKE_COLLISIONS - board.collisions + 1) * 150 + level.number * 50);
       const diamonds = firstClear ? level.rewardDiamonds : 1;
       this.system.recordMiniGameResult('game_02', {
         completedLevel: level.number,
         score,
-        rewardPartId: firstClear ? level.rewardPartId : undefined,
         diamonds,
         sessionWon: true,
       });
       this.snakeRewarded = {
-        partName: firstClear ? rewardPart.name : 'Level Replay Bonus',
-        detail: firstClear ? `${rewardPart.detail} · Tier ${rewardPart.tier}` : 'Already cleared — replay bonus awarded',
+        partName: firstClear ? '+10 Game Lab Pass XP' : '+1 Game Lab Pass XP',
+        detail: firstClear ? 'First clear' : 'Replay clear',
         diamonds,
         firstClear,
         score,
       };
       SoundManager.getInstance().playPuzzle('reward');
     } else if (res.status === 'lost') {
-      this.system.consumeLife('game_02', 'moves', this.snakeAttemptId);
+      this.system.consumeLife('game_02', preview.valid ? 'moves' : 'collisions', this.snakeAttemptId);
       SoundManager.getInstance().playPuzzle('invalid');
     }
+    const restoreFocus = document.activeElement instanceof HTMLElement && !!document.activeElement.dataset.snakeId;
     this.render();
+    if (restoreFocus && board.status === 'playing') {
+      const next = this.backdrop.querySelector<HTMLElement>(`[data-snake-id="${snakeId}"][tabindex="0"]`) ??
+        this.backdrop.querySelector<HTMLElement>('[data-snake-id][tabindex="0"]');
+      next?.focus({ preventScroll: true });
+    }
   }
 
   private snakeContent(): string {
@@ -887,65 +1010,28 @@ export class WorkshopUI {
     if (!this.snakeBoard) this.startSnakeLevel(unlockedMax);
     const board = this.snakeBoard!;
     const level = board.level;
-    const arrows: Record<string, string> = { up: '▲', down: '▼', left: '◄', right: '►' };
 
-    const cellMap = new Map<string, { snakeId: string; dir: string }>();
+    const cellMap = new Map<string, { snakeId: string; dir: string; head: boolean }>();
     for (const snake of board.snakes) {
-      snake.cells.forEach(([r, c]) => {
-        cellMap.set(`${r},${c}`, { snakeId: snake.id, dir: snake.direction });
+      snake.cells.forEach(([r, c], index) => {
+        cellMap.set(`${r},${c}`, { snakeId: snake.id, dir: snake.direction, head: index === 0 });
       });
     }
-    const wallSet = new Set(level.walls.map(([r, c]) => `${r},${c}`));
-    const exitMap = new Map(level.exits.map((e) => [`${e.row},${e.col}`, e]));
 
     const cellsHtml: string[] = [];
     for (let r = 0; r < level.height; r++) {
       for (let c = 0; c < level.width; c++) {
         const k = `${r},${c}`;
         const occ = cellMap.get(k);
-        const exit = exitMap.get(k);
-        const isWall = wallSet.has(k);
         if (occ) {
-          cellsHtml.push(`<button type="button" class="snake-cell snake-hit" data-snake-id="${occ.snakeId}" aria-label="Move snake ${occ.snakeId} ${occ.dir}" ${board.status !== 'playing' || this.snakePaused ? 'disabled' : ''}></button>`);
-        } else if (isWall) {
-          cellsHtml.push('<div class="snake-cell snake-wall" aria-hidden="true"></div>');
-        } else if (exit) {
-          cellsHtml.push(`<div class="snake-cell snake-exit" aria-label="Exit">${exit.direction ? arrows[exit.direction] : '◎'}</div>`);
+          cellsHtml.push(`<button type="button" class="snake-cell snake-hit" tabindex="${occ.head ? 0 : -1}" data-snake-id="${occ.snakeId}" aria-label="Move snake ${occ.snakeId} ${occ.dir}" ${board.status !== 'playing' || this.snakePaused ? 'disabled' : ''}></button>`);
         } else {
           cellsHtml.push('<div class="snake-cell snake-empty" aria-hidden="true"></div>');
         }
       }
     }
 
-    const palette: Record<string, { body: string; stripe: string; eye: string }> = {
-      emerald: { body: '#10b981', stripe: '#6ee7b7', eye: '#022c22' },
-      cyan: { body: '#06b6d4', stripe: '#67e8f9', eye: '#083344' },
-      amber: { body: '#f59e0b', stripe: '#fde68a', eye: '#451a03' },
-      violet: { body: '#a855f7', stripe: '#e9d5ff', eye: '#2e1065' },
-      rose: { body: '#f43f5e', stripe: '#fecdd3', eye: '#4c0519' },
-      sky: { body: '#3b82f6', stripe: '#bfdbfe', eye: '#172554' },
-    };
-    const rotDeg: Record<string, number> = { right: 0, down: 90, left: 180, up: 270 };
-    const snakesSvg = board.snakes.map((snake) => {
-      const col = palette[snake.color] ?? palette.emerald;
-      const pts = [...snake.cells].reverse().map(([r, c]) => `${c * 100 + 50},${r * 100 + 50}`).join(' ');
-      const [hr, hc] = snake.cells[0];
-      const hx = hc * 100 + 50, hy = hr * 100 + 50;
-      const deg = rotDeg[snake.direction] ?? 0;
-      const off = this.snakeVisualOffsets[snake.id];
-      const tr = off ? `translate(${off.dx}, ${off.dy})` : '';
-      const blockedCls = this.snakeBlockedId === snake.id ? 'snake-svg-blocked' : '';
-      return `<g class="snake-svg-group ${blockedCls}" data-snake-svg="${snake.id}" ${tr ? `transform="${tr}"` : ''}>
-        <polyline points="${pts}" fill="none" stroke="${col.body}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
-        <polyline points="${pts}" fill="none" stroke="${col.stripe}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
-        <g transform="translate(${hx},${hy}) rotate(${deg})">
-          <circle r="33" fill="${col.body}" stroke="${col.stripe}" stroke-width="4"/>
-          <circle cx="8" cy="-12" r="5" fill="#fff"/><circle cx="10" cy="-12" r="2.5" fill="${col.eye}"/>
-          <circle cx="8" cy="12" r="5" fill="#fff"/><circle cx="10" cy="12" r="2.5" fill="${col.eye}"/>
-          <path d="M18 -8 L29 0 L18 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>
-      </g>`;
-    }).join('');
+    const snakesSvg = board.snakes.map((snake) => renderSnake(snake, this.snakeBlockedId === snake.id)).join('');
 
     return `<div class="snake-topbar">
       <div class="snake-level-meta">
@@ -953,7 +1039,6 @@ export class WorkshopUI {
         <strong>Level ${level.number}: ${escapeHtml(level.name)}</strong>
       </div>
       ${renderGameHUD([
-        { label: 'Moves', value: `${board.movesUsed} / ${level.maxMoves}`, accent: board.movesUsed >= level.maxMoves - 1 ? 'gold' : 'cyan' },
         { label: 'Collisions', value: `${board.collisions} / ${MAX_SNAKE_COLLISIONS}`, accent: board.collisions >= MAX_SNAKE_COLLISIONS ? 'purple' : 'cyan' },
         { label: 'Escaped', value: `${board.escapedIds.length} / ${level.snakes.length}`, accent: 'green' },
       ])}
@@ -970,7 +1055,7 @@ export class WorkshopUI {
           ${snakesSvg}
         </svg>
       </div>
-      <p class="puzzle-status" role="status">${escapeHtml(this.message)}</p>
+      <p class="puzzle-status snake-feedback" role="status">${escapeHtml(this.message)}</p>
       ${this.snakePaused ? `<div class="snake-overlay" role="dialog" aria-label="Game paused">
         <div class="snake-overlay-card"><h3>Game Paused</h3><p>Level ${level.number} · ${escapeHtml(level.name)}</p>
         <div class="snake-overlay-actions">
@@ -980,9 +1065,9 @@ export class WorkshopUI {
         </div></div></div>` : ''}
       ${board.status !== 'playing' ? `<div class="snake-overlay" role="status">
         <div class="snake-overlay-card">
-          <span class="workshop-eyebrow">${board.status === 'won' ? 'GRID CLEARED' : board.collisions > MAX_SNAKE_COLLISIONS ? 'TOO MANY COLLISIONS' : 'OUT OF MOVES'}</span>
-          <h3>${board.status === 'won' ? 'All Snakes Escaped!' : board.collisions > MAX_SNAKE_COLLISIONS ? 'Too Many Collisions!' : 'Path Still Blocked'}</h3>
-          ${this.snakeRewarded ? renderRewardReveal(this.snakeRewarded.partName, `${this.snakeRewarded.detail} · +💎${this.snakeRewarded.diamonds}`, `SCORE ${this.snakeRewarded.score}`) : `<p>${board.collisions > MAX_SNAKE_COLLISIONS ? 'More than 3 collisions fails the level. Watch the arrow directions and try again.' : 'Try a different escape order to free every snake within the move limit.'}</p>`}
+          <span class="workshop-eyebrow">${board.status === 'won' ? 'CLUSTER CLEARED' : 'TOO MANY COLLISIONS'}</span>
+          <h3>${board.status === 'won' ? 'All Snakes Escaped!' : 'Too Many Collisions!'}</h3>
+          ${this.snakeRewarded ? renderRewardReveal(this.snakeRewarded.partName, `${this.snakeRewarded.detail} · +💎${this.snakeRewarded.diamonds}`, `SCORE ${this.snakeRewarded.score}`) : `<p>Free the snakes with open lanes first, then come back to the blocked ones.</p>`}
           <div class="snake-overlay-actions">
             ${board.status === 'won' && level.number < SNAKE_LEVELS.length ? `<button type="button" class="workshop-primary arcade-tile-btn" data-action="snake-next">Next Level →</button>` : ''}
             <button type="button" class="${board.status === 'lost' ? 'workshop-primary arcade-tile-btn' : 'workshop-secondary'}" data-action="snake-restart">${board.status === 'lost' ? 'Retry Level' : 'Replay'}</button>
@@ -998,23 +1083,16 @@ export class WorkshopUI {
     const state = this.system.state, session = state.session;
     if (this.showMap) return this.campaignContent();
     if (!session) return `<div class="puzzle-welcome"><div class="workshop-hero-chip">CPU</div><span class="workshop-eyebrow">MATCH. COLLECT. CONNECT.</span>
-      <h3>Your next upgrade starts here.</h3><p>Match three hardware tiles. Finish the objective before moves run out to earn a PC part and ${WIN_DIAMONDS} diamonds.</p>
-      <div class="puzzle-feature-row"><span>7 × 7 circuits</span><span>100 levels</span><span>24 hardware parts</span></div>
+      <h3>Your next upgrade starts here.</h3><p>Match three hardware tiles. Finish the objective before moves run out to earn Pass XP and ${WIN_DIAMONDS} diamonds.</p>
+      <div class="puzzle-feature-row"><span>7 × 7 circuits</span><span>100 levels</span><span>30 hardware parts</span></div>
       <button class="workshop-primary" data-action="start">Start Puzzle 1 →</button>
-      <p class="workshop-muted">100 welcome diamonds · Reward changes cost 5, 10, 20, then 25 each.</p></div>`;
-    const level = getLevel(session.level), reward = getPart(session.rewardPartId), cost = rewardChangeCost(session.changeCount);
+      <p class="workshop-muted">First clears earn 10 Pass XP. Replays earn 1 Pass XP.</p></div>`;
+    const level = getLevel(session.level);
     const playing = session.status === 'playing';
+    const unlocked = session.passRewardPartId ? getPart(session.passRewardPartId) : null;
     const remaining = session.board.cells.filter((cell) => cell.obstacle !== 'none').length;
     const hazard = session.board.hazardKind ?? session.board.cells.find((cell) => cell.obstacle !== 'none')?.obstacle ?? level.obstacle;
-    const pool = HARDWARE_PARTS.filter((part) => part.tier === level.rewardTier && part.id !== reward.id);
-    return `<div class="puzzle-reward"><div class="part-chip chip-${reward.slot}">${partIcon(reward.slot === 'psu' ? 'power' : reward.slot === 'cooling' ? 'fan' : reward.slot)}</div>
-      <div class="reward-copy"><span class="workshop-eyebrow">${session.status === 'won' ? 'ADDED TO INVENTORY' : 'COMPLETE TO EARN · ×1'}</span><h3 data-reward-name>${reward.name}</h3><p>${reward.detail} · Tier ${reward.tier}</p></div>
-      <button class="workshop-secondary" data-action="reward-picker" ${!playing ? 'disabled' : ''}>Change reward · 💎${cost}</button></div>
-      ${this.changingReward && playing ? `<div class="reward-picker"><label for="reward-choice">Choose a different Tier ${reward.tier} part</label>
-      <div><select id="reward-choice">${pool.map((part) => `<option value="${part.id}">${part.name} · ${part.detail}</option>`).join('')}</select>
-      <button class="workshop-primary" data-action="change-reward" ${state.diamonds < cost ? 'disabled' : ''}>Confirm · 💎${cost}</button>
-      <button class="workshop-secondary" data-action="cancel-reward">Cancel</button></div>
-      <p>${state.diamonds < cost ? 'Not enough diamonds. Complete a puzzle to earn 5 more.' : 'Choose your replacement. The puzzle and objectives stay the same.'} Changes made: ${session.changeCount}.</p></div>` : ''}
+    return `${passPreview(this.system)}
       <div class="puzzle-build-heading"><span>BUILD ${Math.ceil(level.number / 10).toString().padStart(2, '0')} · ${BUILD_PATHS[Math.floor((level.number - 1) / 10)].name}</span><b>${level.buildPart}</b></div>
       <div class="puzzle-layout"><aside class="puzzle-objectives"><span class="workshop-eyebrow">LEVEL ${level.number} / 100</span><h3>${level.name}</h3>
       <div class="objective-card"><span>Collect ${PIECE_LABELS[level.target]} tiles</span><strong data-objective>${Math.min(session.collected, level.targetCount)} <small>/ ${level.targetCount}</small></strong>
@@ -1030,8 +1108,8 @@ export class WorkshopUI {
       ${this.boardContent(playing)}<p class="puzzle-status" role="status">${escapeHtml(this.message || 'Tap two neighbors or swipe. Match 4 for a blaster; 5 for an RGB core.')}</p></div>
       ${this.lifelinesContent(playing)}</div>
       ${session.status !== 'playing' && !this.busy ? `<div class="puzzle-result ${session.status === 'won' ? 'result-win' : 'result-loss'}" role="status">
-      <div><span class="workshop-eyebrow">${session.status === 'won' ? 'CIRCUIT COMPLETE' : 'OUT OF MOVES'}</span><h3>${session.status === 'won' ? `${reward.name} earned!` : 'One more route. You can do this.'}</h3>
-      <p>${session.status === 'won' ? `×1 part added to inventory · +${WIN_DIAMONDS} diamonds. This reward is already saved.` : 'No part awarded. Retry keeps your reward and change-price progress.'}</p><p class="puzzle-completion-tip">${session.status === 'won' ? level.tip : ''}</p></div>
+      ${unlocked ? partArtwork(unlocked) : ''}<div><span class="workshop-eyebrow">${session.status === 'won' ? 'CIRCUIT COMPLETE' : 'OUT OF MOVES'}</span><h3>${session.status === 'won' ? unlocked ? `${unlocked.name} unlocked!` : 'Pass progress saved!' : 'One more route. You can do this.'}</h3>
+      <p>${session.status === 'won' ? `Game Lab Pass advanced · +${WIN_DIAMONDS} diamonds. This reward is already saved.` : 'No Pass XP awarded. Retry this level to keep progressing.'}</p><p class="puzzle-completion-tip">${session.status === 'won' ? level.tip : ''}</p></div>
       ${session.status === 'won' ? `<div class="result-actions"><button class="workshop-primary" data-action="next">${session.level === 100 ? 'Play Again' : 'Next Puzzle →'}</button>
       <button class="workshop-secondary" data-action="inventory">Open Inventory</button>
       <label class="replay-label">Replay level <select id="replay-level" aria-label="Replay level">${PUZZLE_LEVELS.filter((entry) => entry.number <= state.highestUnlocked).map((entry) => `<option value="${entry.number}">${entry.number}</option>`).join('')}</select></label><button class="workshop-secondary" data-action="replay">Play</button></div>`
@@ -1068,7 +1146,7 @@ export class WorkshopUI {
 
   private guideContent(): string {
     return `<section class="puzzle-guide" aria-label="Puzzle guide"><h3>Match. Build. Power on.</h3><div class="tile-legend">${PIECES.map((piece) => `<span>${partIcon(piece)}<b>${PIECE_LABELS[piece]}</b></span>`).join('')}</div>
-      <p>Swap neighboring parts to match three, or swipe one in any direction. An invalid swap costs no move. Collect the target <strong>and clear every hazard</strong> to earn the displayed inventory part.</p>
+      <p>Swap neighboring parts to match three, or swipe one in any direction. An invalid swap costs no move. Collect the target <strong>and clear every hazard</strong> to progress the Game Lab Pass.</p>
       <div class="puzzle-guide-rules"><p><b>Match 4 → Line blaster</b>Match it again to clear its entire row and column. It can trigger other specials.</p><p><b>Match 5 → RGB core</b>Match it again to clear every tile of its own part type. Cascades can create and activate more specials.</p>
       <p><b>Dust & heat</b>Match directly over them. Cooling Wave removes all heat.</p><p><b>Cable & virus</b>Match on or beside them. Cable tiles cannot swap. Virus spreads every third normal move; Cooling pauses it for three moves.</p></div>
       <p>All four lifelines spend their own charges and <strong>zero moves</strong>. Each normal match adds 1 charge, or 2–3 for cascades. At 6, earn Free Move → CPU → Cooling → GPU in order. A level's first clear also earns its listed booster. Click a selected lifeline again, Cancel, or Escape to cancel it without spending a charge.</p><button class="workshop-secondary" data-action="help">Back to puzzle</button></section>`;
@@ -1076,8 +1154,8 @@ export class WorkshopUI {
 
   private campaignContent(): string {
     const state = this.system.state, session = state.session;
-    return `<section class="puzzle-campaign"><h3>Motherboard paths</h3><p>${state.completed.length}/100 circuits complete · Ten builds, ten parts each. Your lounge inventory rewards are shown before every puzzle.</p>
-      ${session && session.status !== 'won' ? '<p>Finish or retry your current circuit before starting another. Its reward offer is preserved.</p>' : ''}
+    return `<section class="puzzle-campaign"><h3>Motherboard paths</h3><p>${state.completed.length}/100 circuits complete · Ten builds, ten parts each. Every clear advances your Game Lab Pass.</p>
+      ${session && session.status !== 'won' ? '<p>Finish or retry your current circuit before starting another.</p>' : ''}
       <div class="build-paths">${BUILD_PATHS.map((build) => `<article><span class="workshop-eyebrow">BUILD ${build.number.toString().padStart(2, '0')} · ${build.tier}</span><h4>${build.name}</h4><p>${build.description}</p><div class="build-nodes">${PUZZLE_LEVELS.filter((level) => Math.ceil(level.number / 10) === build.number).map((level) => `<button data-level="${level.number}" class="${state.completed.includes(level.number) ? 'node-complete' : ''}" title="${level.buildPart}" ${level.number > state.highestUnlocked || (session && session.status !== 'won' && session.level !== level.number) ? 'disabled' : ''}>${state.completed.includes(level.number) ? '✓' : level.number}<small>${level.buildPartShort}</small></button>`).join('')}</div></article>`).join('')}</div><button class="workshop-primary" data-action="map">${session ? 'Resume current puzzle' : 'Back to workshop'}</button></section>`;
   }
 
@@ -1094,19 +1172,55 @@ export class WorkshopUI {
     }
   }
 
+  private gameInventory(): string {
+    const copies = this.system.gameLicenses();
+    const stations = this.getStations();
+    return `<div class="inventory-grid">${STORE_GAMES.filter((game) => copies.some((copy) => copy.gameId === game.id)).map((game) => {
+      const matching = copies.filter((copy) => copy.gameId === game.id);
+      const available = matching.filter((copy) => copy.stationId === null);
+      const usable = stations.filter((station) => this.system.stationBuild(station.id) >= game.tier &&
+        !matching.some((copy) => copy.stationId === station.id));
+      const nextCopy = available.find((copy) => copy.expiresAt === undefined) ?? available[0];
+      return `<article class="inventory-card license-card"><img class="store-poster" src="${escapeHtml(game.poster)}" alt="" loading="lazy">
+        <div class="license-copy"><span class="workshop-eyebrow">BUILD ${game.tier}</span><h3>${escapeHtml(game.name)}</h3>
+        <p class="inv-stock-line">${available.length} available · ${matching.length - available.length} installed ·
+        ${matching.filter((copy) => copy.expiresAt === undefined).length} owned</p>
+        ${matching.filter((copy) => copy.expiresAt !== undefined).map((copy) =>
+          `<small>Rental · <span data-rental-countdown="${copy.expiresAt}">${Math.ceil((copy.expiresAt! - Date.now()) / 60000)}</span> min left</small>`).join('')}
+        ${nextCopy && usable.length ? `<label>Install on PC<select data-copy-target="${game.id}">${usable.map((station) =>
+          `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
+          <button class="workshop-primary" data-install-license="${escapeHtml(nextCopy.id)}" data-copy-game="${game.id}">Install copy</button>`
+          : nextCopy ? '<small>No compatible PC without this title.</small>' : ''}
+        ${matching.filter((copy) => copy.stationId !== null).map((copy) =>
+          `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === copy.stationId)?.name ?? 'PC')}${copy.expiresAt ? ' · Rental' : ''}</span>
+          <button class="workshop-secondary" data-uninstall-license="${escapeHtml(copy.id)}" data-station="${escapeHtml(copy.stationId!)}">Uninstall</button></div>`).join('')}
+        </div></article>`;
+    }).join('') || '<div class="inventory-empty"><h3>No game copies yet</h3><button class="workshop-primary" data-action="store">Open Store</button></div>'}</div>`;
+  }
+
   private inventoryContent(): string {
+    const tabs = `<nav class="store-inventory-tabs" aria-label="Inventory categories">
+      <button class="workshop-secondary" data-action="inventory-parts" aria-pressed="${this.inventoryTab === 'parts'}">Parts</button>
+      <button class="workshop-secondary" data-action="inventory-games" aria-pressed="${this.inventoryTab === 'games'}">Games</button></nav>`;
+    if (this.inventoryTab === 'games') return tabs + this.gameInventory();
     const state = this.system.state, stations = this.getStations();
     const available = state.parts.filter((part) => !part.stationId).length;
-    return `<div class="inventory-summary"><div class="inv-stat-total"><strong>${state.parts.length}</strong><span>Total owned</span></div><div class="inv-stat-avail"><strong>${available}</strong><span>Available</span></div><div class="inv-stat-equipped"><strong>${state.parts.length - available}</strong><span>Installed</span></div></div>
+    return `${tabs}<div class="workshop-track-banner"><div class="track-summary"><strong>Spare credits · ${state.pass?.spares ?? 0}</strong></div>
+      <button class="workshop-secondary" data-action="exchange">Hardware Exchange</button></div><div class="inventory-summary"><div class="inv-stat-total"><strong>${state.parts.length}</strong><span>Total owned</span></div><div class="inv-stat-avail"><strong>${available}</strong><span>Available</span></div><div class="inv-stat-equipped"><strong>${state.parts.length - available}</strong><span>Installed</span></div></div>
       <p class="workshop-muted">Earn parts in Game Lab, then socket them into any PC. View equipped parts in the Rig Inspector, or detach them anytime.</p>
-      ${!state.parts.length ? '<div class="inventory-empty"><span>▣</span><h3>Your next upgrade is waiting.</h3><p>Play a mini-game in Game Lab to collect a part.</p><button class="workshop-primary" data-action="hub">Open Game Lab →</button></div>' : `<div class="inventory-grid">${HARDWARE_PARTS.filter((definition) => state.parts.some((part) => part.partId === definition.id)).map((definition) => {
+      ${!state.parts.length ? '<div class="inventory-empty"><span>▣</span><h3>Your next upgrade is waiting.</h3><p>Clear Game Lab levels to unlock parts on the pass.</p><button class="workshop-primary" data-action="hub">Open Game Lab →</button></div>' : `<div class="inventory-grid">${HARDWARE_PARTS.filter((definition) => state.parts.some((part) => part.partId === definition.id)).map((definition) => {
         const copies = state.parts.filter((part) => part.partId === definition.id);
         const free = copies.filter((part) => !part.stationId);
-        return `<article class="inventory-card tier-${definition.tier}"><div class="inv-card-top"><div class="part-chip chip-${definition.slot}">${definition.slot.toUpperCase()}</div><span class="inv-tier-pill">TIER ${definition.tier}</span></div><span class="workshop-eyebrow">${definition.detail}</span><h3>${definition.name}</h3>
+        return `<article class="inventory-card tier-${definition.tier}"><div class="inv-card-top">${partArtwork(definition)}<span class="inv-tier-pill">TIER ${definition.tier}</span></div><span class="workshop-eyebrow">${definition.detail}</span><h3>${definition.name}</h3>
         <p class="inv-stock-line"><b>${free.length}</b> available · ${copies.length - free.length} installed · ${copies.length} owned</p>
         ${free.length && stations.length ? `<label>Attach to PC<select data-equip-station="${definition.id}">${stations.map((station) => `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
         <button class="workshop-primary" data-attach="${escapeHtml(free[0].id)}" data-part="${definition.id}" data-slot="${definition.slot}">Attach part</button><small class="equip-note" data-note="${definition.id}"></small>` : `<p class="workshop-muted">${!stations.length ? 'Build a PC to install this part.' : 'All copies are installed.'}</p>`}
-        ${copies.filter((part) => part.stationId).map((part) => `<div class="installed-copy"><span>🖥 ${escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'PC')}</span>
+        ${this.system.couponCount('maxUpgrade') && definition.tier < 5 ? `<label>Max Upgrade target
+          <select data-max-target="${definition.id}">${copies.map((part, index) => `<option value="${escapeHtml(part.id)}">${part.stationId
+            ? escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'Installed PC')
+            : 'Available copy ' + (index + 1)}</option>`).join('')}</select></label>
+          <button class="workshop-secondary" data-max-model="${definition.id}">Upgrade selected copy to Tier 5</button>` : ''}
+        ${copies.filter((part) => part.stationId).map((part) => `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'PC')}</span>
         <button class="workshop-secondary" data-detach="${escapeHtml(part.id)}" data-station="${escapeHtml(part.stationId!)}">Detach</button></div>`).join('')}</article>`;
       }).join('')}</div>`}`;
   }
@@ -1136,36 +1250,52 @@ export class WorkshopUI {
     const action = button.dataset.action;
     if (action === 'close') { this.close(); return; }
     if (button.dataset.cell !== undefined) { this.selectCell(Number(button.dataset.cell)); return; }
+    if (this.view === 'snake' && this.snakeAnimating) return;
     if (button.dataset.snakeId) {
       void this.executeSnakeMove(button.dataset.snakeId);
       return;
     }
-    if (button.dataset.cookIng && this.cookingEngine) {
-      this.cookingEngine.toggleIngredient(button.dataset.cookIng as IngredientId);
-      SoundManager.getInstance().playPuzzle('select');
-      this.render();
+    if (this.view === 'city' && button.dataset.cityControl) {
+      this.controlCity(button.dataset.cityControl);
       return;
     }
-    if (button.dataset.cookServe && this.cookingEngine) {
-      const res = this.cookingEngine.serve(Number(button.dataset.cookServe));
-      this.message = res.message;
-      SoundManager.getInstance().playPuzzle(res.valid ? 'match' : 'invalid');
-      if (this.cookingEngine.status === 'won') this.finishCookingSession();
-      else this.render();
-      return;
-    }
-    const custCard = (event.target as HTMLElement).closest<HTMLElement>('[data-cook-customer]');
-    if (custCard && this.cookingEngine && !button.dataset.cookServe) {
-      this.cookingEngine.selectCustomer(Number(custCard.dataset.cookCustomer));
-      this.render();
-      return;
+    if (this.view === 'cooking') {
+      if (button.dataset.cookIng) {
+        this.handleCookingInteract({ type: 'ingredient', id: button.dataset.cookIng as IngredientId });
+        return;
+      }
+      if (button.dataset.cookCustomer || button.dataset.cookServe) {
+        this.handleCookingInteract({ type: 'customer', customerId: Number(button.dataset.cookCustomer ?? button.dataset.cookServe) });
+        return;
+      }
+      if (action === 'cook-camera') {
+        this.cookingCameraOpen = !this.cookingCameraOpen;
+        if (!this.cookingCameraOpen) {
+          this.cookingRenderer?.dispose();
+          this.cookingRenderer = null;
+          this.cookingCanvas = null;
+        }
+        this.render();
+        return;
+      }
+      if (action === 'cook-start' || action === 'cook-clear' || action === 'cook-pass') {
+        this.handleCookingInteract({ type: action === 'cook-start' ? 'stove' : action === 'cook-pass' ? 'serve' : 'trash' });
+        return;
+      }
     }
     this.run(() => {
-      if (action === 'start' || action === 'next' || action === 'replay') {
+      if (action === 'pass-invite') this.system.armVIPInvitation();
+      else if (action === 'pass-premium') this.system.activatePremium();
+      else if (action === 'pass-claim-all') this.system.claimPass();
+      else if (button.dataset.claimTrack === 'free' || button.dataset.claimTrack === 'premium') {
+        this.system.claimPass(button.dataset.claimTrack, Number(button.dataset.claimLevel));
+      } else if (button.dataset.healthCoupon === 'refill' || button.dataset.healthCoupon === 'unlimited') {
+        this.system.activateHealthCoupon(button.dataset.healthCoupon);
+      } else if (action === 'start' || action === 'next' || action === 'replay') {
         if (!this.requireLife()) return;
         const level = action === 'replay' ? Number(this.backdrop.querySelector<HTMLSelectElement>('#replay-level')?.value)
           : action === 'next' ? Math.min(100, (this.system.state.session?.level ?? 0) + 1) : 1;
-        this.system.start(level); this.selected = null; this.booster = null; this.hint = []; this.message = ''; this.changingReward = false;
+        this.system.start(level); this.selected = null; this.booster = null; this.hint = []; this.message = '';
       } else if (action === 'close-lives-modal') {
         this.showOutOfLives = false; this.view = 'hub';
       } else if (action === 'map') { this.showMap = !this.showMap; this.showGuide = false; this.booster = null; this.selected = null; }
@@ -1180,12 +1310,10 @@ export class WorkshopUI {
         if (!this.requireLife()) return;
         this.system.retry(); this.selected = null; this.booster = null; this.hint = []; this.message = '';
       }
-      else if (action === 'reward-picker') this.changingReward = !this.changingReward;
-      else if (action === 'cancel-reward') this.changingReward = false;
-      else if (action === 'change-reward') {
-        const choice = this.backdrop.querySelector<HTMLSelectElement>('#reward-choice')!.value;
-        this.system.changeReward(choice); this.changingReward = false; this.message = 'Reward updated and saved. Finish the puzzle to earn it.';
-      } else if (action === 'inventory' || action === 'puzzle' || action === 'hub') {
+      else if (action === 'inventory-games' || action === 'inventory-parts') {
+        this.inventoryTab = action === 'inventory-games' ? 'games' : 'parts';
+        this.view = 'inventory';
+      } else if (action === 'inventory' || action === 'puzzle' || action === 'hub' || action === 'pass' || action === 'store' || action === 'exchange') {
         this.stopCityRush();
         this.stopCookingTimer();
         this.view = action; this.selected = null; this.booster = null; this.message = ''; this.showGuide = false; this.showMap = false; this.infoGameId = null;
@@ -1200,15 +1328,11 @@ export class WorkshopUI {
         if (!this.requireLife()) return;
         const nextNum = Math.min(COOKING_LEVELS.length, (this.cookingEngine?.level.number ?? 1) + 1);
         this.startCookingLevel(nextNum);
-      } else if (action === 'cook-start' && this.cookingEngine) {
-        const res = this.cookingEngine.startCooking();
-        this.message = res.message;
-        SoundManager.getInstance().playPuzzle(res.valid ? 'cpu' : 'invalid');
-      } else if (action === 'cook-clear' && this.cookingEngine) {
-        this.cookingEngine.clearIngredients();
-        this.message = 'Ingredients cleared.';
+      } else if (action === 'city-start' && this.cityEngine && this.cityRenderer) {
+        this.cityStarted = true;
+        this.cityEngine.status = 'playing';
       } else if (action === 'city-pause') {
-        if (this.cityEngine && this.cityEngine.status !== 'gameover') {
+        if (this.cityStarted && this.cityEngine && this.cityEngine.status !== 'gameover') {
           this.cityEngine.status = this.cityEngine.status === 'paused' ? 'playing' : 'paused';
           this.cityLastTime = performance.now();
         }
@@ -1260,7 +1384,23 @@ export class WorkshopUI {
         this.selected = null;
         if (kind === 'cooling') { this.booster = kind; void this.resolveMove(() => this.system.useBooster(kind)); }
         else { this.booster = this.booster === kind ? null : kind; this.message = this.booster ? LIFELINES[kind].instruction : 'Lifeline cancelled. No charge used.'; }
-      } else if (button.dataset.attach) {
+      } else if (button.dataset.buyGame) this.system.buyGame(button.dataset.buyGame);
+      else if (button.dataset.exchangePart) this.system.redeemSpare(button.dataset.exchangePart);
+      else if (button.dataset.rentGame) {
+        this.system.rentGame(button.dataset.rentGame);
+        this.inventoryTab = 'games';
+        this.view = 'inventory';
+      } else if (button.dataset.installLicense) {
+        const target = this.backdrop.querySelector<HTMLSelectElement>(`[data-copy-target="${button.dataset.copyGame}"]`);
+        if (target?.value) this.system.installGame(button.dataset.installLicense, target.value);
+      } else if (button.dataset.uninstallLicense) {
+        this.system.uninstallGame(button.dataset.uninstallLicense, button.dataset.station!);
+      }
+      else if (button.dataset.maxModel) {
+        const select = this.backdrop.querySelector<HTMLSelectElement>(`[data-max-target="${button.dataset.maxModel}"]`);
+        if (select?.value) this.system.upgradeWithCoupon(select.value);
+      }
+      else if (button.dataset.attach) {
         const station = this.backdrop.querySelector<HTMLSelectElement>(`[data-equip-station="${button.dataset.part}"]`)!.value;
         this.system.attach(button.dataset.attach, station, button.dataset.slot as PartSlot);
       } else if (button.dataset.detach) this.system.detach(button.dataset.detach, button.dataset.station!);

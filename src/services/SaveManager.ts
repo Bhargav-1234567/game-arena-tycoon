@@ -202,4 +202,7 @@ function validateSave(state: GameSaveState): void {
   if (state.neighborhood !== undefined) NeighborhoodSystem.validate(state.neighborhood);
   const stationIds = new Set(state.stations.map((station) => station.id));
   if (state.workshop.parts.some((part) => part.stationId !== null && !stationIds.has(part.stationId))) throw new Error('A saved part refers to a missing PC.');
+  if (state.workshop.gameLicenses?.some((copy) => copy.stationId !== null && !stationIds.has(copy.stationId))) {
+    throw new Error('An installed game refers to a missing PC.');
+  }
 }

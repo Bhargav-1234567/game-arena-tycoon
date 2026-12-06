@@ -1,4 +1,4 @@
-import { ARENA_EQUIPMENT, ARENA_PRICES, ARENA_TEAMS, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
+import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
 import { DISTRICT_PLACES } from '../data/world-layout.ts';
@@ -18,6 +18,7 @@ export class NeighborhoodUI {
   private lastFocus: HTMLElement | null = null;
   private arenaViewing = false;
   private arenaBar: HTMLDivElement;
+  public hasTournamentPass: () => boolean = () => false;
   public onArenaView?: () => void;
   public onExitArena?: () => void;
   public onView?: (view: WorldView) => void;
@@ -116,18 +117,26 @@ export class NeighborhoodUI {
       const current = this.dialog.querySelector('[data-arena-status]');
       if (current) current.textContent = this.arenaStatus(arena);
       const indicator = this.arenaBar.querySelector('[data-arena-live]')!;
-      indicator.textContent = arena.active ? this.arenaStatus(arena) : '';
+      indicator.textContent = this.arenaStatus(arena);
       const host = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="arena-start"]');
-      if (host?.disabled && !arena.active) this.renderDialog();
+      if (host?.disabled && !arena.active && !arena.postMatchRemaining) this.renderDialog();
     }
     const bus = this.dialog.querySelector('[data-bus-status]'); if (bus) bus.textContent = `Next scheduled bus in ${Math.ceil(state.busIn)} seconds.`;
   }
 
   private arenaStatus(arena: ArenaState): string {
-    if (arena.active) return arenaScore(arena.active).join(' – ') + ' · ' + Math.ceil(arena.active.remaining) + 's remaining';
+    if (arena.active) {
+      const match = arena.active;
+      const playSeconds = match.rounds.length * ARENA_ROUND_SECONDS;
+      const phase = match.remaining > playSeconds ? 'Spectator check-in'
+        : 'Round ' + Math.min(match.rounds.length, 1 + Math.floor((playSeconds - match.remaining) / ARENA_ROUND_SECONDS));
+      const [scoreA, scoreB] = arenaScore(match);
+      const [teamA, teamB] = arenaTeams(match);
+      return phase + ' · ' + teamA.name + ' ' + scoreA + ' – ' + scoreB + ' ' + teamB.name + ' · ' + Math.ceil(match.remaining) + 's remaining';
+    }
     if (!arena.last) return 'Ready for the first match';
     const score = arenaScore(arena.last);
-    const winner = ARENA_TEAMS[score[0] > score[1] ? 0 : 1];
+    const winner = arenaTeams(arena.last)[score[0] > score[1] ? 0 : 1].name;
     return winner + ' won ' + score.join(' – ') + ' · $' + arena.last.prize + ' paid to the winners';
   }
 
@@ -139,8 +148,8 @@ export class NeighborhoodUI {
         <button class="workshop-primary" data-world-action="arena-build" ${locked ? 'disabled' : ''}>${locked ? 'Unlocks at level 6' : 'Build arena · ' + money(ARENA_PRICES[0])}</button></div>`;
     }
     const offer = arenaOffer(arena, this.system.getReputation());
-    const active = arena.active;
-    const report = active ?? arena.last;
+    const active = arena.active || !!arena.postMatchRemaining;
+    const report = arena.active ?? arena.last;
     return `<div class="district-card arena-management">
       <h3>Level ${arena.level}/5 · ${arena.level >= 3 ? '4v4' : '2v2'} Arena</h3>
       <p>Best of three · ${arenaCapacity(arena)} spectator seats</p>
@@ -149,6 +158,7 @@ export class NeighborhoodUI {
       <p><strong>Next event</strong> · ${money(offer.ticket)} per seat · ${money(offer.prize)} guaranteed winner prize</p>
       <div class="arena-actions">
         <button class="workshop-primary" data-world-action="arena-start" ${active ? 'disabled' : ''}>Host match</button>
+        ${this.hasTournamentPass() ? `<button class="workshop-secondary" data-world-action="arena-pass" ${active ? 'disabled' : ''}>Host with Tournament Pass</button>` : ''}
         <button class="workshop-secondary" data-world-action="arena-enter">Enter arena</button>
       </div>
     </div>
@@ -211,7 +221,7 @@ export class NeighborhoodUI {
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
       else if (action === 'arena-build') this.system.buildArena();
-      else if (action === 'arena-start') this.system.startArenaMatch();
+      else if (action === 'arena-start' || action === 'arena-pass') this.system.startArenaMatch(action === 'arena-pass');
       else if (action === 'arena-upgrade') this.system.upgradeArena();
       else if (action.startsWith('arena-component-')) this.system.upgradeArena(Number(action.slice('arena-component-'.length)));
     });

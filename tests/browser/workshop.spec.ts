@@ -12,7 +12,10 @@ async function saved(page: Page): Promise<GameSaveState> {
 async function ready(page: Page) {
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  const district = page.getByRole('button', { name: 'District and camera' });
+  await district.click();
   await page.locator('button[data-view="lounge"]').click();
+  await district.click();
   await expect(page.locator('body')).toHaveAttribute('data-camera-moving', 'false');
 }
 async function openPuzzle(page: Page) {
@@ -80,17 +83,19 @@ test('real puzzle win, inventory attachment, PC popover, detachment and reload',
   page.on('response', (response) => { if (response.status() >= 400) failedAssets.push(response.url()); });
   await ready(page); const initial = await saved(page); expect(initial.stations).toHaveLength(2);
   await start(page);
-  await page.getByRole('button', { name: /Change reward/ }).click();
-  await page.locator('#reward-choice').selectOption('gpu_t1');
-  await page.getByRole('button', { name: /Confirm/ }).click();
-  await expect(page.locator('[data-reward-name]')).toHaveText('Starter Graphics card');
-  expect((await saved(page)).workshop.diamonds).toBe(95);
   await page.screenshot({ path: info.outputPath('puzzle.png') });
   await solve(page);
-  await expect(page.getByText('Starter Graphics card earned!')).toBeVisible();
-  const won = await saved(page); expect(won.workshop.parts).toHaveLength(1); expect(won.workshop.diamonds).toBe(100);
+  expect((await saved(page)).workshop.parts).toHaveLength(0);
+  await page.getByRole('button', { name: 'Next Puzzle →' }).click();
+  await solve(page);
+  const won = await saved(page); expect(won.workshop.parts).toHaveLength(0); expect(won.workshop.diamonds).toBe(110);
   await page.getByRole('button', { name: 'Open Inventory' }).click();
+  await page.getByRole('button', { name: 'Hardware Exchange' }).click();
+  await page.locator('[data-exchange-part="cpu_t1"]').click();
+  await page.locator('[data-action="hub"]').click();
+  await page.locator('[data-action="inventory"]').click();
   await expect(page.locator('.inventory-summary')).toContainText('1');
+  await expect(page.locator('.inventory-card img')).toHaveAttribute('src', /CoreBolt%20C3/);
   await page.getByRole('button', { name: 'Attach part', exact: true }).click();
   expect((await saved(page)).workshop.parts[0].stationId).toBe(initial.stations[0].id);
   await page.screenshot({ path: info.outputPath('inventory-attached.png') });
@@ -98,12 +103,12 @@ test('real puzzle win, inventory attachment, PC popover, detachment and reload',
   // 3D selection has a desktop camera target; mobile inspector is checked via the inventory and restored assignments.
   if (info.project.name === 'desktop') {
     await selectPc(page);
-    await expect(page.locator('[data-hardware-slot="gpu"]')).toContainText('Starter Graphics card');
+    await expect(page.locator('[data-hardware-slot="cpu"]')).toContainText('CoreBolt C3');
     await expect(page.locator('.station-inspector')).toHaveCSS('opacity', '1');
     await page.screenshot({ path: info.outputPath('pc-popover.png') });
     await page.locator('[data-hardware-detach]').click();
     expect((await saved(page)).workshop.parts[0].stationId).toBeNull();
-    await page.locator('[data-hardware-attach="gpu"]').click();
+    await page.locator('[data-hardware-attach="cpu"]').click();
     expect((await saved(page)).workshop.parts[0].stationId).toBe(initial.stations[0].id);
   }
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
@@ -117,30 +122,25 @@ test('real puzzle win, inventory attachment, PC popover, detachment and reload',
   expect(failedAssets).toEqual([]);
 });
 
-test('all reward prices, insufficient diamonds, active-board resume and pause', async ({ page }, info) => {
+test('pass navigation, active-board resume and pause', async ({ page }, info) => {
   await ready(page); await start(page);
   const original = await saved(page);
-  for (let i = 0; i < 5; i++) {
-    const cost = [5, 10, 20, 25, 25][i];
-    await expect(page.getByRole('button', { name: /Change reward/ })).toContainText(String(cost));
-    await page.getByRole('button', { name: /Change reward/ }).click();
-    await page.locator('#reward-choice').selectOption(i % 2 ? 'cpu_t1' : 'gpu_t1');
-    await page.getByRole('button', { name: /Confirm/ }).click();
-  }
-  expect((await saved(page)).workshop.diamonds).toBe(15);
-  await page.getByRole('button', { name: /Change reward/ }).click();
-  await expect(page.getByRole('button', { name: /Confirm/ })).toBeDisabled();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'View Pass' }).click();
+  await expect(page.getByRole('heading', { name: 'Game Lab Pass' })).toBeVisible();
+  await expect(page.locator('[data-pass-level]')).toHaveCount(50);
+  await expect(page.locator('.pass-lanes')).toContainText('Free');
+  await expect(page.locator('.pass-lanes')).toContainText('Premium');
+  await page.locator('[data-action="hub"]').click();
+  await page.locator('[data-launch-game="game_01"]').click();
   await page.keyboard.press('r'); await page.keyboard.press('m');
   await page.waitForTimeout(1200);
   expect((await saved(page)).economy.timeMinutes).toBe(original.economy.timeMinutes);
-  await page.screenshot({ path: info.outputPath('prices-and-pause.png') });
+  await page.screenshot({ path: info.outputPath('pass-and-pause.png') });
   const beforeReload = (await saved(page)).workshop;
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
   expect((await saved(page)).workshop).toEqual(beforeReload);
   await openPuzzle(page);
-  await expect(page.locator('[data-reward-name]')).toHaveText('Starter Graphics card');
-  await expect(page.getByRole('button', { name: /Change reward/ })).toContainText('25');
+  await expect(page.getByRole('button', { name: 'View Pass' })).toBeVisible();
   await page.getByRole('button', { name: /Show a possible move/ }).click();
   await expect(page.locator('.tile-hint')).toHaveCount(2);
   const hinted = await page.locator('.tile-hint').evaluateAll((cells) => cells.map((cell) => Number((cell as HTMLElement).dataset.cell)));
@@ -148,10 +148,8 @@ test('all reward prices, insufficient diamonds, active-board resume and pause', 
   expect((await saved(page)).workshop.session!.movesLeft).toBe(19);
 });
 
-test('lost puzzle can retry without resetting reward-change cost', async ({ page }) => {
+test('lost puzzle can retry without awarding pass progress', async ({ page }) => {
   await ready(page); await start(page);
-  await page.getByRole('button', { name: /Change reward/ }).click();
-  await page.locator('#reward-choice').selectOption('gpu_t1'); await page.getByRole('button', { name: /Confirm/ }).click();
   // A saved near-failure fixture exercises the failure/retry UI; completion tests above use real full puzzles.
   const failureFixture = await saved(page);
   failureFixture.workshop.session!.movesLeft = 1; failureFixture.workshop.session!.collected = 0;
@@ -167,19 +165,49 @@ test('lost puzzle can retry without resetting reward-change cost', async ({ page
   expect((await saved(page)).workshop.parts).toHaveLength(0);
   await expect(page.locator('.board-resolving')).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry puzzle' }).click();
-  expect((await saved(page)).workshop.session!.changeCount).toBe(1);
-  expect((await saved(page)).workshop.session!.rewardPartId).toBe('gpu_t1');
+  expect((await saved(page)).workshop.pass).toBeUndefined();
   await expect(page.locator('[data-moves]')).toHaveText('20');
 });
 
-test('storage failure blocks diamond deduction and tells player what happened', async ({ page }) => {
-  await ready(page); await start(page); const before = (await saved(page)).workshop;
-  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('Test quota failure'); }; });
-  await page.getByRole('button', { name: /Change reward/ }).click();
-  await page.locator('#reward-choice').selectOption('gpu_t1'); await page.getByRole('button', { name: /Confirm/ }).click();
-  await expect(page.getByRole('alert')).toContainText('Could not save');
-  await expect(page.locator('[data-reward-name]')).toHaveText('Starter Processor');
-  expect((await saved(page)).workshop).toEqual(before);
+test('Store purchases create individual game copies and failed saves preserve cash', async ({ page }, info) => {
+  await ready(page);
+  await page.getByRole('button', { name: 'Store', exact: true }).click();
+  await expect(page.locator('.store-game-card')).toHaveCount(37);
+  await expect(page.locator('[data-buy-game="need-for-steed"]')).toBeDisabled();
+  const before = await saved(page);
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (JSON.parse(value).workshop?.gameLicenses?.length) throw new Error('Test quota failure');
+      return set.call(this, key, value);
+    };
+  });
+  await page.locator('[data-buy-game="minecrafters"]').click();
+  await expect(page.locator('.workshop-error')).toContainText('Could not save');
+  expect((await saved(page)).economy.cash).toBe(before.economy.cash);
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Store', exact: true }).click();
+  const beforePurchase = await saved(page);
+  await page.locator('[data-buy-game="minecrafters"]').click();
+  await page.locator('[data-buy-game="minecrafters"]').click();
+  const purchased = await saved(page);
+  expect(purchased.workshop.gameLicenses?.map((copy) => copy.gameId)).toEqual(['minecrafters', 'minecrafters']);
+  expect(purchased.economy.cash).toBe(beforePurchase.economy.cash - 500);
+  await page.getByRole('button', { name: 'Game Inventory' }).click();
+  await page.getByRole('button', { name: 'Install copy' }).click();
+  await page.getByRole('button', { name: 'Install copy' }).click();
+  expect((await saved(page)).workshop.gameLicenses?.map((copy) => copy.stationId)).toEqual(purchased.stations.map((station) => station.id));
+  await page.getByRole('button', { name: 'Uninstall', exact: true }).first().click();
+  await expect(page.locator('.license-card')).toContainText('1 available · 1 installed · 2 owned');
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  expect((await saved(page)).workshop.gameLicenses?.map((copy) => copy.stationId)).toEqual([null, purchased.stations[1].id]);
+  await page.getByRole('button', { name: 'Inventory', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await expect(page.locator('.license-card')).toContainText('1 available · 1 installed · 2 owned');
+  expect(await page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('game-inventory.png') });
 });
 
 test('corrupt save is preserved and reset requires explicit confirmation', async ({ page }) => {
@@ -233,7 +261,8 @@ test('play six campaign levels through dust, heat, cable and virus hazards', asy
   for (let level = 1; level <= 6; level++) {
     expect((await saved(page)).workshop.session!.level).toBe(level);
     await solve(page);
-    expect((await saved(page)).workshop.parts).toHaveLength(level);
+    expect((await saved(page)).workshop.parts).toHaveLength(0);
+    expect((await saved(page)).workshop.pass?.points).toBe(level * 10);
     if (level < 6) await page.getByRole('button', { name: 'Next Puzzle →' }).click();
   }
   const state = (await saved(page)).workshop;
@@ -270,6 +299,7 @@ test('replace parts across two PCs, upgrade and move a PC, then restore the same
   await close(page);
   if (info.project.name === 'desktop') {
     await selectPc(page);
+    await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
     await page.locator('#upgrade-pc-btn').click();
     await expect(page.locator('.station-inspector')).toContainText('Gamer Rig (Lvl 2)');
     await page.locator('#move-item-btn').click();
@@ -307,4 +337,55 @@ test('another tab cannot overwrite newly spent diamonds', async ({ page, context
   await page.close();
   expect((await saved(second)).workshop.diamonds).toBe(95);
   await second.close();
+});
+
+test('vertical pass shows both tracks, claims rewards and saves Premium', async ({ page }, info) => {
+  await ready(page);
+  // Seed earned XP and diamonds so this test can exercise both claim tracks without grinding.
+  const fixture = await saved(page);
+  fixture.workshop.pass = { points: 1300, nextReward: 0, spares: 0 };
+  fixture.workshop.diamonds = 250;
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: KEY, value: JSON.stringify(fixture) });
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game Lab' }).click();
+  await page.getByRole('button', { name: 'View Pass' }).click();
+  await expect(page.locator('[data-pass-level]')).toHaveCount(50);
+  await expect(page.locator('[aria-current="step"]')).toHaveAttribute('data-pass-level', '50');
+  await expect(page.locator('[data-pass-level="50"]')).toContainText('Premium required');
+  await page.getByRole('button', { name: /Unlock Premium/ }).click();
+  await expect(page.locator('.pass-membership')).toContainText('Premium active');
+  await page.getByRole('button', { name: 'Claim all' }).click();
+  const workshop = (await saved(page)).workshop;
+  expect(workshop.passAccess?.claimedFree).toHaveLength(50);
+  expect(workshop.passAccess?.claimedPremium).toHaveLength(50);
+  expect(workshop.gameLicenses?.map((copy) => copy.gameId).sort()).toEqual(['borderlines', 'doomed', 'far-sky']);
+  await expect(page.getByRole('button', { name: 'Claim all' })).toBeDisabled();
+  expect(await page.locator('.pass-timeline').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Close workshop' })).toBeInViewport();
+  const dialog = page.getByRole('dialog');
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('vertical-pass.png') });
+});
+
+test('PC Games tab installs a migrated copy and returns it to inventory', async ({ page }, info) => {
+  await ready(page);
+  const fixture = await saved(page);
+  // Seed a save from before per-PC licenses were introduced.
+  delete fixture.workshop.gameLicenses;
+  fixture.workshop.ownedGames = ['minecrafters'];
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: KEY, value: JSON.stringify(fixture) });
+  await ready(page);
+  await selectPc(page);
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await expect(page.locator('.pc-tab-content')).toContainText('Available in Inventory');
+  await expect(page.locator('#upgrade-pc-btn')).toHaveCount(0);
+  await page.locator('[data-pc-install]').click();
+  await expect(page.locator('.pc-tab-content')).toContainText('Ready to play');
+  expect((await saved(page)).workshop.gameLicenses?.[0].stationId).toBe(fixture.stations[0].id);
+  await page.screenshot({ path: info.outputPath('pc-games.png') });
+  await page.locator('[data-pc-uninstall]').click();
+  expect((await saved(page)).workshop.gameLicenses?.[0].stationId).toBeNull();
+  await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
+  await expect(page.locator('#upgrade-pc-btn')).toBeVisible();
 });

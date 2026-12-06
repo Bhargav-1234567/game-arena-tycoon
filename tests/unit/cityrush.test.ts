@@ -55,3 +55,20 @@ test('CityRushEngine collects coins with multiplier and validates milestone rewa
     assert.ok(['gpu', 'cpu'].includes(part.slot));
   }
 });
+
+test('a fast simulation step cannot skip an obstacle or pickup', () => {
+  const engine = new CityRushEngine(15);
+  engine.obstacles.forEach((obstacle) => { obstacle.active = false; });
+  engine.coinPool.forEach((coin) => { coin.active = false; });
+  engine.powerUps.forEach((powerUp) => { powerUp.active = false; });
+  engine.distance = 1000;
+  engine.activePowerUps.boost = 2;
+  Object.assign(engine.obstacles[0], { kind: 'car', lane: 1, z: -1.1, active: true });
+  Object.assign(engine.coinPool[0], { lane: 1, x: 0, y: .8, z: -1.1, active: true });
+  Object.assign(engine.powerUps[0], { kind: 'shield', lane: 1, z: -1.1, active: true });
+
+  const result = engine.step(.05);
+  assert.equal(engine.obstacles[0].active, false);
+  assert.equal(result.coinsCollected, 1);
+  assert.equal(result.powerUpCollected, 'shield');
+});

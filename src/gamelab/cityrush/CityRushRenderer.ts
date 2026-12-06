@@ -11,10 +11,9 @@ const CHUNK_LENGTH = 24;
 const MODEL_PATHS = {
   runner: '/assets/models/game creation/human/men -gltf and devided in 4 parts so we can make combinations/Hoodie Character.glb',
   barricade: '/assets/models/game creation/Building Kit/Barricade.glb',
-  wallWindow: '/assets/models/game creation/Building Kit/Wall Window Wide.glb',
   tree: '/assets/models/environment/city/Tree.glb',
   trafficLight: '/assets/models/environment/city/Traffic Light.glb',
-  trashCan: '/assets/models/environment/city/Trash Can.glb',
+  cone: '/assets/models/environment/city/Cone.glb',
   policeCar: '/assets/models/environment/city/Police Car.glb',
   suv: '/assets/models/environment/city/SUV.glb',
 } as const;
@@ -25,7 +24,10 @@ const sharedLoader = new GLTFLoader();
 function loadCachedGltf(path: string): Promise<GLTF> {
   let cached = gltfCache.get(path);
   if (!cached) {
-    cached = sharedLoader.loadAsync(encodeURI(path));
+    cached = sharedLoader.loadAsync(encodeURI(path)).catch((error: unknown) => {
+      gltfCache.delete(path);
+      throw error;
+    });
     gltfCache.set(path, cached);
   }
   return cached;
@@ -77,22 +79,27 @@ export class CityRushRenderer {
   private powerUpMeshes: Map<number, THREE.Mesh> = new Map();
   private templates: Partial<Record<keyof typeof MODEL_PATHS, THREE.Object3D>> = {};
   private runTime = 0;
+  private obstacleStyles = new Map<string, THREE.Group>();
+  private obstacleResources: THREE.Group[] = [];
+  public needsRender = true;
+  private readonly roadMatrix = new THREE.Matrix4();
 
   constructor(private canvas: HTMLCanvasElement, private engine: CityRushEngine) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1530);
-    this.scene.fog = new THREE.Fog(0x0b1530, 40, 112);
+    this.scene.background = new THREE.Color(0x393b61);
+    this.scene.fog = new THREE.Fog(0x393b61, 37, 116);
 
     this.camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.2, 130);
-    this.camera.position.set(0, 3.6, 5.8);
-    this.camera.lookAt(0, 1.0, -9);
+    this.camera.position.set(0, 3.9, 6.25);
+    this.camera.lookAt(0, 1.22, -10);
 
     const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.25);
-    const dir = new THREE.DirectionalLight(0xfff7ed, 1.35);
+    const dir = new THREE.DirectionalLight(0xffd0a6, 1.65);
     dir.position.set(8, 16, 10);
     this.scene.add(hemi, dir);
 
@@ -135,7 +142,7 @@ export class CityRushRenderer {
     this.loadAssets();
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
-    if (canvas.parentElement) this.resizeObserver.observe(canvas.parentElement);
+    this.resizeObserver.observe(canvas);
   }
 
   private loadAssets(): void {
@@ -145,8 +152,11 @@ export class CityRushRenderer {
       const cloned = cloneSkeleton(gltf.scene);
       const fitted = fitToBox(cloned, 1.85);
       fitted.rotation.y = Math.PI; // face forward (-Z)
-      this.fallbackRunner.visible = false;
+      fitted.userData.citySharedModel = true;
+      this.fallbackRunner.visible = gltf.animations.length === 0;
+      if (this.fallbackRunner.visible) return;
       this.playerGroup.add(fitted);
+      this.needsRender = true;
       if (gltf.animations.length > 0) {
         this.mixer = new THREE.AnimationMixer(cloned);
         const runClip = gltf.animations.find((a) => /run|sprint/i.test(a.name))
@@ -175,19 +185,23 @@ export class CityRushRenderer {
       ['barricade', 0.95, 1.75],
       ['policeCar', 1.55, 1.85],
       ['suv', 1.6, 1.85],
-      ['trashCan', 0.95, 0.9],
+      ['cone', 0.78, 0.9],
       ['tree', 5.2],
       ['trafficLight', 4.2],
-      ['wallWindow', 4.0],
     ];
     for (const [key, height, maxW] of entries) {
       void loadCachedGltf(MODEL_PATHS[key]).then((gltf) => {
         if (this.disposed) return;
-        this.templates[key] = fitToBox(gltf.scene.clone(), height, maxW);
-        if (key === 'tree' || key === 'trafficLight' || key === 'wallWindow') {
+        const template = fitToBox(gltf.scene.clone(), height, maxW);
+        template.userData.citySharedModel = true;
+        this.templates[key] = template;
+        this.needsRender = true;
+        if (key === 'tree' || key === 'trafficLight') {
           this.decorateChunksWithAsset(key);
         } else {
-          // Upgrade any active obstacle meshes of matching kinds
+          this.obstacleStyles.delete(key === 'barricade' ? 'barrier:0' : key === 'cone' ? 'cone:0' : 'car:0');
+          if (key === 'policeCar' || key === 'suv') this.obstacleStyles.delete('car:1');
+          // Refresh pooled replicas after a shared asset becomes ready.
           for (const obs of this.engine.obstacles) {
             const group = this.obstacleMeshes.get(obs.id);
             if (group) {
@@ -200,7 +214,7 @@ export class CityRushRenderer {
     }
   }
 
-  private decorateChunksWithAsset(key: 'tree' | 'trafficLight' | 'wallWindow'): void {
+  private decorateChunksWithAsset(key: 'tree' | 'trafficLight'): void {
     const tpl = this.templates[key];
     if (!tpl) return;
     this.chunks.forEach((chunk, idx) => {
@@ -215,15 +229,6 @@ export class CityRushRenderer {
         light.position.set(-4.1, 0.15, 0);
         light.rotation.y = Math.PI / 2;
         chunk.add(light);
-      } else if (key === 'wallWindow') {
-        for (const sx of [-7.2, 7.2]) {
-          for (const bz of [-8, 0, 8]) {
-            const wall = tpl.clone();
-            wall.position.set(sx, 0, bz);
-            wall.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-            chunk.add(wall);
-          }
-        }
       }
     });
   }
@@ -235,9 +240,17 @@ export class CityRushRenderer {
     const roadGeo = new THREE.BoxGeometry(7.8, 0.2, CHUNK_LENGTH);
     const roadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const lineGeo = new THREE.BoxGeometry(0.12, 0.02, 2.6);
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xe1ecf5 });
     const curbGeo = new THREE.BoxGeometry(1.4, 0.3, CHUNK_LENGTH);
-    const curbMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const curbMat = new THREE.MeshLambertMaterial({ color: 0x7e7480 });
+    const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
+    const buildingMat = new THREE.MeshLambertMaterial();
+    const windowMat = new THREE.MeshBasicMaterial();
+    const windowGeo = new THREE.BoxGeometry(1, 1, 1);
+    const frame = new THREE.Object3D();
+    const paint = new THREE.Color();
+    const facade = [0x5e6f88, 0x625a75, 0x6d5363, 0x475c75, 0x83686b];
+    const windowColors = [0xf3c685, 0x7197c4, 0x8e83a9];
 
     for (let i = 0; i < CHUNK_COUNT; i++) {
       const chunk = new THREE.Group();
@@ -248,13 +261,44 @@ export class CityRushRenderer {
       road.position.y = -0.1;
       chunk.add(road);
 
+      const laneMarks = new THREE.InstancedMesh(lineGeo, lineMat, 10);
+      let dashIndex = 0;
       for (const lx of [-1.1, 1.1]) {
         for (let z = -CHUNK_LENGTH / 2 + 2; z < CHUNK_LENGTH / 2; z += 5) {
-          const dash = new THREE.Mesh(lineGeo, lineMat);
-          dash.position.set(lx, 0.01, z);
-          chunk.add(dash);
+          laneMarks.setMatrixAt(dashIndex++, this.roadMatrix.makeTranslation(lx, 0.016, z));
         }
       }
+      chunk.add(laneMarks);
+      const blocks = new THREE.InstancedMesh(buildingGeo, buildingMat, 8);
+      const windows = new THREE.InstancedMesh(windowGeo, windowMat, 120);
+      let blockIndex = 0, windowIndex = 0;
+      for (const side of [-1, 1]) {
+        for (let slot = 0; slot < 4; slot++) {
+          const variant = i * 7 + slot * 3 + (side > 0 ? 2 : 0);
+          const height = 5.8 + (variant % 7) * 1.35;
+          const x = side * (7.6 + (variant % 3) * .28);
+          const z = -9 + slot * 6;
+          const width = 3.65, depth = 5.12;
+          frame.position.set(x, height / 2, z);
+          frame.scale.set(width, height, depth);
+          frame.updateMatrix();
+          blocks.setMatrixAt(blockIndex, frame.matrix);
+          blocks.setColorAt(blockIndex++, paint.setHex(facade[variant % facade.length]));
+          const innerWall = x - side * (width / 2 + .025);
+          for (let floor = 0; floor < Math.min(5, Math.floor((height - .9) / 1.6)); floor++) {
+            for (let bay = -1; bay <= 1; bay++) {
+              frame.position.set(innerWall, 1.45 + floor * 1.6, z + bay * 1.24);
+              frame.scale.set(.06, .68, .65);
+              frame.updateMatrix();
+              windows.setMatrixAt(windowIndex, frame.matrix);
+              windows.setColorAt(windowIndex++, paint.setHex(windowColors[(variant + floor + bay + 3) % windowColors.length]));
+            }
+          }
+        }
+      }
+      blocks.count = blockIndex;
+      windows.count = windowIndex;
+      chunk.add(blocks, windows);
       for (const sx of [-4.6, 4.6]) {
         const curb = new THREE.Mesh(curbGeo, curbMat);
         curb.position.set(sx, 0.05, 0);
@@ -304,6 +348,21 @@ export class CityRushRenderer {
     if (group.userData.kind === kind) return;
     group.clear();
     group.userData.kind = kind;
+    const style = `${kind}:${kind === 'car' ? group.id % 2 : 0}`;
+    const model = this.obstacleStyles.get(style);
+    if (model) {
+      group.add(model.clone());
+      return;
+    }
+    const modelGroup = new THREE.Group();
+    group.add(modelGroup);
+    this.buildObstacleVisual(modelGroup, kind, group.id);
+    const replica = modelGroup.clone();
+    this.obstacleStyles.set(style, replica);
+    this.obstacleResources.push(replica);
+  }
+
+  private buildObstacleVisual(group: THREE.Group, kind: ObstacleKind, seed: number): void {
     if (kind === 'barrier') {
       if (this.templates.barricade) {
         group.add(this.templates.barricade.clone());
@@ -316,8 +375,8 @@ export class CityRushRenderer {
       mesh.position.y = 0.45;
       group.add(mesh);
     } else if (kind === 'cone') {
-      if (this.templates.trashCan) {
-        group.add(this.templates.trashCan.clone());
+      if (this.templates.cone) {
+        group.add(this.templates.cone.clone());
         return;
       }
       const mesh = new THREE.Mesh(
@@ -327,7 +386,7 @@ export class CityRushRenderer {
       mesh.position.y = 0.47;
       group.add(mesh);
     } else if (kind === 'car') {
-      const carTpl = (group.id % 2 === 0 ? this.templates.policeCar : this.templates.suv) ?? this.templates.policeCar;
+      const carTpl = (seed % 2 === 0 ? this.templates.policeCar : this.templates.suv) ?? this.templates.policeCar;
       if (carTpl) {
         const car = carTpl.clone();
         car.rotation.y = Math.PI; // face approaching player
@@ -346,7 +405,15 @@ export class CityRushRenderer {
         new THREE.BoxGeometry(1.9, 0.95, 0.45),
         new THREE.MeshLambertMaterial({ color: 0x3b82f6, emissive: 0x1e3a8a })
       );
-      bar.position.y = 1.65;
+      bar.position.y = 1.55;
+      const stripeMaterial = new THREE.MeshBasicMaterial({ color: 0xffdf91 });
+      const stripeGeometry = new THREE.BoxGeometry(.24, .78, .025);
+      for (const x of [-.57, 0, .57]) {
+        const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
+        stripe.position.set(x, 1.55, .235);
+        stripe.rotation.z = -.34;
+        group.add(stripe);
+      }
       const postL = new THREE.Mesh(
         new THREE.BoxGeometry(0.16, 2.1, 0.2),
         new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
@@ -359,12 +426,14 @@ export class CityRushRenderer {
   }
 
   resize(): void {
-    const parent = this.canvas.parentElement;
-    const width = Math.max(320, parent?.clientWidth ?? 640);
-    const height = Math.max(220, parent?.clientHeight ?? 380);
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.camera.fov = Math.max(53, THREE.MathUtils.radToDeg(2 * Math.atan(.48 / this.camera.aspect)));
     this.camera.updateProjectionMatrix();
+    this.needsRender = true;
   }
 
   render(engine: CityRushEngine, dt: number): void {
@@ -415,7 +484,12 @@ export class CityRushRenderer {
     this.shieldBubble.visible = engine.activePowerUps.shield > 0 || engine.activePowerUps.boost > 0;
     if (this.shieldBubble.visible) this.shieldBubble.rotation.y += dt * 2.5;
 
-    this.camera.position.x += (engine.playerX * 0.45 - this.camera.position.x) * Math.min(1, dt * 8);
+    this.camera.position.x += (engine.playerX * .24 - this.camera.position.x) * Math.min(1, dt * 8);
+    const speedFov = Math.max(53, THREE.MathUtils.radToDeg(2 * Math.atan(.48 / this.camera.aspect))) + (engine.activePowerUps.boost > 0 ? 5 : 0);
+    if (dt > 0 && Math.abs(speedFov - this.camera.fov) > .04) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, speedFov, Math.min(1, dt * 6));
+      this.camera.updateProjectionMatrix();
+    }
 
     // Sync obstacles
     for (const obs of engine.obstacles) {
@@ -455,20 +529,28 @@ export class CityRushRenderer {
     }
 
     this.renderer.render(this.scene, this.camera);
+    this.needsRender = false;
   }
 
   dispose(): void {
     this.disposed = true;
     this.resizeObserver.disconnect();
     this.mixer?.stopAllAction();
-    this.scene.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const m = obj as THREE.Mesh;
-        m.geometry?.dispose();
-        if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
-        else m.material?.dispose();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    const visit = (object: THREE.Object3D) => {
+      if (object.userData.citySharedModel) return;
+      if (object instanceof THREE.Mesh) {
+        geometries.add(object.geometry);
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+        if (object instanceof THREE.InstancedMesh) object.dispose();
       }
-    });
+      for (const child of object.children) visit(child);
+    };
+    visit(this.scene);
+    for (const template of this.obstacleResources) visit(template);
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
     this.renderer.dispose();
   }
 }

@@ -65,3 +65,13 @@ and **Quaternius**. They do not describe the new original character family.
 ## Lounge staff and cleaning equipment
 
 Employees reuse the project-authored modular human rigs with seeded uniforms and original task poses in `src/entities/EmployeeAvatar.ts`. The bin, litter, mop, tool case, crate, bag, scanner and vending access panel are project-authored Three.js geometry in `src/entities/StaffProps.ts`.
+
+The storefront icon (public/assets/icons/game-icons/store.svg) is original project artwork.
+
+### Cooking Rush food art
+
+`public/assets/cooking/food-atlas.webp` was generated for this project using the built-in ImageGen tool. The original transparent sprite sheet was resized and encoded as WebP for runtime use.
+
+Generation prompt:
+
+> Use case: stylized-concept. Create a single square sprite atlas for a polished hand-painted mobile cooking game, 4 columns by 4 rows of evenly spaced square cells, on a genuinely transparent background. Original food game art. Soft upper-left kitchen lighting, real food textures, mildly exaggerated volume, three-quarter overhead angle, clean silhouettes. Exactly one isolated food object per cell, centered with clear transparent gutters, fully contained in its own cell; no grid lines, no props outside specified items, no words or labels. Row 1 left to right: two overlapping toasted bread slices; a golden sesame burger bun with its two halves; seared round burger patty with grill marks; two overlapping triangular yellow cheese slices. Row 2: stack of juicy tomato slices with visible seeds; sliced purple onion rings; crisp green lettuce leaves; a russet potato. Row 3: small glass salt shaker; a red squeeze bottle of sauce; golden French fries in a red paper carton; a complete vegetable toast sandwich with visible lettuce, cheese and tomato layers. Row 4: a finished sesame cheeseburger with beef patty and melted cheese; a finished vegetable burger with lettuce and tomato; a finished deluxe grilled sandwich with onion and cheese; one empty cell.

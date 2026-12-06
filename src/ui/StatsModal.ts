@@ -45,7 +45,8 @@ export class StatsModal {
         '<div><h5>Costs</h5>' + row('Wages', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Rent', money(day.rent)) + row('Electricity', money(day.electricity)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
         '<div class="finance-foot">' + row('Purchases', money(day.purchases)) + row('Bills paid', money(day.billPayments)) + row('Cash flow', money(cashFlow)) + '</div></section>';
     };
-    return '<div class="business-hero"><div><span>YOUR LOUNGE</span><strong>Level ' + this.economy.level + '</strong><small>' + state.xp + ' / ' + this.economy.nextLevelXp + ' XP</small></div>' +
+    const progression = this.economy.fixedLevel === undefined ? `${state.xp} / ${this.economy.nextLevelXp} XP` : 'Fixed development level';
+    return '<div class="business-hero"><div><span>YOUR LOUNGE</span><strong>Level ' + this.economy.level + '</strong><small>' + progression + '</small></div>' +
       '<div><span>LIFETIME SALES</span><strong>' + money(state.lifetimeRevenue) + '</strong><small>' + this.economy.nextUnlock + '</small></div></div>' +
       '<div class="utility-card"><img src="/assets/icons/game-icons/sun.svg" alt=""><div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; $100/day rent &middot; billed at midnight</small></div><b>' + money(state.electricityDue + state.rentDue) + '<small>unpaid</small></b></div>' +
       report(state.today, 'Today') + (state.previous ? report(state.previous, 'Previous day') : '') +

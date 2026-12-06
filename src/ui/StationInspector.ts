@@ -1,3 +1,5 @@
+import { partArtwork } from './WorkshopCatalogUI.ts';
+import { STORE_GAMES } from '../data/GameStore.ts';
 import { VR_EQUIPMENT } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
@@ -24,6 +26,8 @@ export class StationInspector {
   private workshop?: WorkshopSystem;
   private hardwareError = '';
   private upgradeError = '';
+  private pcTab: 'parts' | 'games' | 'upgrades' = 'parts';
+  private rentalExpiry = 0;
 
   public setWorkshop(workshop: WorkshopSystem): void {
     this.workshop = workshop;
@@ -41,6 +45,7 @@ export class StationInspector {
   private particleSystem?: ParticleSystem;
   private isUpgrading: boolean = false;
 
+  public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
   public onMoveRequested?: (target:
     { type: 'station'; entity: GamingStation } | { type: 'reception'; entity: ReceptionDesk } |
     { type: 'facility'; entity: FacilityEntity } | { type: 'object'; entity: THREE.Object3D }
@@ -76,6 +81,7 @@ export class StationInspector {
     this.currentReception = null;
     this.currentFacility = null;
     this.currentObject = null;
+    if (this.currentStation !== station) this.pcTab = 'parts';
     this.currentStation = station;
     if (!station) {
       this.element.style.display = 'none';
@@ -87,6 +93,7 @@ export class StationInspector {
   }
 
   public inspectReception(reception: ReceptionDesk | null) {
+    this.element.classList.remove('pc-details');
     this.currentStation = null;
     this.currentFacility = null;
     this.currentObject = null;
@@ -101,6 +108,7 @@ export class StationInspector {
   }
 
   public inspectFacility(facility: FacilityEntity | null) {
+    this.element.classList.remove('pc-details');
     this.currentStation = null;
     this.currentReception = null;
     this.currentObject = null;
@@ -115,6 +123,7 @@ export class StationInspector {
   }
 
   public inspectObject(obj: THREE.Object3D | null) {
+    this.element.classList.remove('pc-details');
     this.currentStation = null;
     this.currentReception = null;
     this.currentFacility = null;
@@ -153,6 +162,7 @@ export class StationInspector {
       const text = `${facility.currentTier.name} · ${status}${stock}`;
       if (label && label.textContent !== text) label.textContent = text;
       const busy = !!facility.serviceOwner || facility.isUpgrading;
+      this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => { button.disabled = busy; });
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
       if (move) move.disabled = busy || !!facility.reservedBy;
       const upgrade = this.element.querySelector<HTMLButtonElement>('#upgrade-facility-btn');
@@ -165,6 +175,7 @@ export class StationInspector {
     }
     const station = this.currentStation;
     if (!station || this.isUpgrading) return;
+    if (this.pcTab === 'games' && this.rentalExpiry && Date.now() >= this.rentalExpiry) this.renderStation();
     const status = this.element.querySelector('.status-text');
     if (status) status.textContent = station.accessIssue ? `Unavailable: ${station.accessIssue}` : station.serviceOwner ? 'Technician assigned' : station.needsService ? 'Repair at the PC' : station.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers';
     this.element.querySelector('.inspector-status-card')?.classList.toggle('occupied', station.isOccupied);
@@ -370,7 +381,8 @@ export class StationInspector {
           return `<div class="upgrade-row"><div class="upgrade-info">
             <span class="component-tag">${component.name} &middot; Level ${level}/5</span>
             <span class="component-name">${component.benefit} per upgrade</span></div>
-            ${level < 5 ? `<button class="upgrade-action-btn" data-vr-upgrade="${index}" data-price="${price}">Upgrade ($${price})</button>` : '<span class="max-badge">MAX</span>'}</div>`;
+            ${level < 5 ? `<button class="upgrade-action-btn" data-vr-upgrade="${index}" data-price="${price}">Upgrade ($${price})</button>
+              ${this.workshop?.couponCount('vr') ? `<button class="upgrade-action-btn" data-vr-coupon="${index}">Use VR coupon</button>` : ''}` : '<span class="max-badge">MAX</span>'}</div>`;
         }).join('')}</div>` : ''}
     `;
 
@@ -379,6 +391,20 @@ export class StationInspector {
         if (f.upgradeVRComponent(Number(button.dataset.vrUpgrade), price => this.economySystem.spend(price))) {
           this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
           this.inspectFacility(f);
+        }
+      };
+    });
+    this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => {
+      button.onclick = () => {
+        const index = Number(button.dataset.vrCoupon);
+        try {
+          if (f.upgradeVRComponent(index, () => this.useVRRoomCoupon?.(f.id, index) ?? false)) {
+            this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+            this.inspectFacility(f);
+          }
+        } catch (error) {
+          this.upgradeError = error instanceof Error ? error.message : 'Unable to use this coupon.';
+          this.renderFacility();
         }
       };
     });
@@ -417,6 +443,8 @@ export class StationInspector {
     const nextMouse = mouseUpgrades.find((u) => u.level === s.currentMouse.level + 1);
     const nextSpeaker = speakerUpgrades.find((u) => u.level === s.currentSpeaker.level + 1);
 
+    this.element.classList.add('pc-details');
+    const tabScroll = this.element.querySelector('.pc-tab-content')?.scrollTop ?? 0;
     this.element.innerHTML = `
       <div class="inspector-header">
         <div class="inspector-title">
@@ -447,9 +475,13 @@ export class StationInspector {
         </div>
       </div>
 
-      ${this.renderHardware(s.id)}
-      <h4 class="section-title">Hardware & Modular Upgrades (7 Components)</h4>
-
+      <nav class="pc-tabs" aria-label="PC details">
+        ${(['Parts', 'Games', 'Upgrades'] as const).map((label) => `<button type="button" data-pc-tab="${label.toLowerCase()}"
+          aria-pressed="${this.pcTab === label.toLowerCase()}">${label}</button>`).join('')}
+      </nav>
+      <div class="pc-tab-content">
+      ${this.pcTab === 'parts' ? this.renderHardware(s.id) : this.pcTab === 'games' ? this.renderGames(s.id) : `
+      <h4 class="section-title">Station upgrades</h4>
       <div class="upgrade-list">
         <!-- 1. PC Rig -->
         <div class="upgrade-row">
@@ -556,7 +588,29 @@ export class StationInspector {
           }
         </div>
       </div>
+      `}
+      </div>
     `;
+    this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = tabScroll;
+    this.element.querySelectorAll<HTMLButtonElement>('[data-pc-tab]').forEach((button) => {
+      button.onclick = () => {
+        this.pcTab = button.dataset.pcTab as typeof this.pcTab;
+        this.hardwareError = '';
+        this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = 0;
+        this.renderStation();
+        this.element.querySelector<HTMLButtonElement>('[data-pc-tab][aria-pressed="true"]')?.focus();
+      };
+    });
+    this.element.querySelectorAll<HTMLButtonElement>('[data-pc-install], [data-pc-uninstall]').forEach((button) => {
+      button.onclick = () => {
+        this.hardwareError = '';
+        try {
+          if (button.dataset.pcInstall) this.workshop?.installGame(button.dataset.pcInstall, s.id);
+          else this.workshop?.uninstallGame(button.dataset.pcUninstall!, s.id);
+        } catch (error) { this.hardwareError = error instanceof Error ? error.message : 'Unable to change this game.'; }
+        this.renderStation();
+      };
+    });
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-hardware-attach], [data-hardware-detach]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -688,26 +742,52 @@ export class StationInspector {
 
   private renderHardware(stationId: string): string {
     if (!this.workshop) return '';
-    const parts = this.workshop.state.parts;
-    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>⚡ Rig Loadout Slots</h4><span class="hardware-hint">Game Lab Gear</span></div>
+    const { parts } = this.workshop.state;
+    const build = this.workshop.stationBuild(stationId);
+    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>Rig Loadout</h4><span class="hardware-hint">Build ${build}</span></div>
       ${PART_SLOTS.map((slot) => {
         const installed = parts.find((part) => part.stationId === stationId && getPart(part.partId).slot === slot);
         const free = parts.filter((part) => !part.stationId && getPart(part.partId).slot === slot);
         const installedDef = installed ? getPart(installed.partId) : null;
         return `<div class="hardware-slot ${installed ? 'equipped' : 'empty'}" data-hardware-slot="${slot}">
           <div class="hardware-slot-top">
-            <span class="slot-badge chip-${slot}">${slot.toUpperCase()}</span>
+            ${installedDef ? partArtwork(installedDef) : `<span class="slot-badge chip-${slot}">${slot.toUpperCase()}</span>`}
             <div class="slot-title-col">
               <strong>${SLOT_LABELS[slot]}</strong>
-              <p class="slot-installed-name">${installedDef ? `${installedDef.name} · T${installedDef.tier}` : 'Empty Socket'}</p>
+              <p class="slot-installed-name">${installedDef ? `${installedDef.name} · T${installedDef.tier}` : 'Stock · Tier 1'}</p>
             </div>
             <small class="slot-avail-pill ${free.length ? 'has-free' : ''}">${free.length} free</small>
           </div>
           ${installed || free.length ? `<div class="hardware-slot-actions">
             ${free.length ? `<select data-hardware-select="${slot}" aria-label="${SLOT_LABELS[slot]} part">${free.map((part) => `<option value="${escapeHtml(part.id)}">${getPart(part.partId).name}</option>`).join('')}</select>
-            <button class="slot-attach-btn" data-hardware-attach="${slot}">${installed ? 'Replace (old part returns to inventory)' : 'Equip'}</button>` : ''}
+            <button class="slot-attach-btn" data-hardware-attach="${slot}">${installed ? 'Replace' : 'Equip'}</button>` : ''}
             ${installed ? `<button class="slot-detach-btn" data-hardware-detach="${escapeHtml(installed.id)}">Detach</button>` : ''}
           </div>` : ''}</div>`;
-      }).join('')}<p class="hardware-error" role="alert">${escapeHtml(this.hardwareError)}</p></section>`;
+      }).join('')}
+      <p class="hardware-error" role="alert">${escapeHtml(this.hardwareError)}</p></section>`;
+  }
+
+  private renderGames(stationId: string): string {
+    if (!this.workshop) return '';
+    const copies = this.workshop.gameLicenses();
+    const build = this.workshop.stationBuild(stationId);
+    const installed = copies.filter((copy) => copy.stationId === stationId);
+    const installedIds = new Set(installed.map((copy) => copy.gameId));
+    const free = copies.filter((copy) => copy.stationId === null && !installedIds.has(copy.gameId))
+      .sort((a, b) => Number(!!a.expiresAt) - Number(!!b.expiresAt));
+    this.rentalExpiry = copies.find((copy) => copy.expiresAt !== undefined)?.expiresAt ?? 0;
+    const row = (game: (typeof STORE_GAMES)[number], copyId: string, equipped: boolean, rental: boolean) =>
+      `<article class="pc-game-row"><img src="${escapeHtml(game.poster)}" alt="" loading="lazy">
+        <div><strong>${escapeHtml(game.name)}</strong><small>${game.tier > build ? `Requires Build ${game.tier}` : equipped ? 'Ready to play' : 'Available copy'}${rental ? ' · Rental' : ''}</small></div>
+        ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">Uninstall</button>`
+          : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>Install</button>`}</article>`;
+    return `<section class="pc-game-list"><header><h4>Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
+      ${installed.map((copy) => row(STORE_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
+      <h4>Available in Inventory</h4>
+      ${STORE_GAMES.map((game) => {
+        const copy = free.find((entry) => entry.gameId === game.id);
+        return copy ? row(game, copy.id, false, !!copy.expiresAt) : '';
+      }).join('') || '<p>No unassigned copies for this PC.</p>'}
+      <p class="hardware-error" role="alert">${escapeHtml(this.hardwareError)}</p></section>`;
   }
 }

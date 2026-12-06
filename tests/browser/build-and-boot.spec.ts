@@ -130,7 +130,7 @@ test('seeded final move: first-clear and charge rewards save once and an interru
     [0, 1, 9].forEach((index) => { session.board.cells[index].piece = 'power'; }); session.board.cells[2].piece = 'ram';
   });
   await page.locator('[data-cell="2"]').click(); await page.locator('[data-cell="9"]').click(); await settled(page);
-  const won = (await saved(page)).workshop; expect(won.session!.status).toBe('won'); expect(won.parts).toHaveLength(1);
+  const won = (await saved(page)).workshop; expect(won.session!.status).toBe('won'); expect(won.pass?.points).toBe(10);
   expect(won.boosters.mouse).toBe(4); expect(won.lifelinesEarned).toBe(1);
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
   expect((await saved(page)).workshop).toEqual(won);

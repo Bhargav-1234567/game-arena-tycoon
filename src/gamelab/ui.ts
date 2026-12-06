@@ -145,8 +145,9 @@ export function renderGameProgressIndicator(current: number, max: number, label?
   </div>`;
 }
 
-export function renderRewardReveal(title: string, subtitle: string, badge: string): string {
+export function renderRewardReveal(title: string, subtitle: string, badge: string, image?: string): string {
   return `<div class="arcade-reward-reveal">
+    ${image ? `<img class="workshop-part-art" src="${escapeHtml(image)}" alt="" width="96" height="96">` : ''}
     <span class="arcade-reward-badge">${escapeHtml(badge)}</span>
     <div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small></div>
   </div>`;
