@@ -472,7 +472,7 @@ export class Customer {
       this.playAction(time < arrival || time >= finish ? this.walkAction : this.idleAction);
       if (previous < arrival && time >= arrival) facility.inUse = true;
       const runSeconds = THREE.MathUtils.clamp(time - arrival - VR_HEADSET_SECONDS, 0, VR_SESSION_SECONDS - VR_HEADSET_SECONDS - 1.2);
-      facility.animateVRTreadmill(runSeconds * 2.1);
+      facility.animateVRTreadmill(runSeconds * .95);
     }
     if (previous < finish && time >= finish) {
       const payment = facility.completeUse(this.id);

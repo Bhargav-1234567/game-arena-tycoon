@@ -1,4 +1,3 @@
-import { VR_UNLOCK_LEVEL } from '../data/VRRoom.ts';
 import { BUILDABLE_ITEMS, BuildableItem } from '../data/assets.ts';
 import { PlacementSystem } from '../systems/PlacementSystem.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
@@ -71,14 +70,13 @@ export class BuildMenu {
     grid.innerHTML = '';
 
     const filtered = BUILDABLE_ITEMS.filter(
-      (item) => item.id !== 'reception_counter' && (this.activeCategory === 'all' || item.category === this.activeCategory)
+      (item) => !['reception_counter', 'vr_room'].includes(item.id) && (this.activeCategory === 'all' || item.category === this.activeCategory)
     );
 
     filtered.forEach((item) => {
       const card = document.createElement('div');
       card.className = 'item-card';
-      const locked = item.id === 'vr_room' && this.economySystem.level < VR_UNLOCK_LEVEL;
-      const canAfford = !locked && this.economySystem.canAfford(item.price);
+      const canAfford = this.economySystem.canAfford(item.price);
       if (!canAfford) card.classList.add('disabled');
 
       card.innerHTML = `
@@ -86,7 +84,7 @@ export class BuildMenu {
         <div class="item-desc">${item.description}</div>
         <div class="item-footer">
           <span class="item-price">$${item.price}</span>
-          <button class="buy-btn" ${!canAfford ? 'disabled' : ''}>${locked ? 'Level ' + VR_UNLOCK_LEVEL : 'Buy'}</button>
+          <button class="buy-btn" ${!canAfford ? 'disabled' : ''}>Buy</button>
         </div>
       `;
 

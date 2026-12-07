@@ -31,6 +31,9 @@ downloaded station meshes.
 
 The five vending machines and five arcade cabinets are original procedural models
 with original screen and marquee artwork in `src/entities/FacilityModels.ts`.
+The VR wing, neon treadmill rigs, training display, and tracking hardware are also
+original procedural geometry and Canvas artwork in `src/data/VRRoom.ts` and
+`src/systems/VRWing.ts`.
 
 The interface favicon at `public/favicon.svg` is original SVG artwork created for this repository. It uses no third-party images, fonts, or asset packs.
 

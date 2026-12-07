@@ -17,6 +17,7 @@ export class ZonedLobby {
     const neon = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
     const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
     const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
+    const waitingRear = new THREE.MeshStandardMaterial({ color: 0x424650, roughness: .77 });
     const ceramic = new THREE.MeshStandardMaterial({ color: 0xd4c8b7, roughness: .5 });
     const shade = new THREE.MeshBasicMaterial({ color: 0xffe2ad });
     const box = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, parent = this.group) => {
@@ -36,10 +37,16 @@ export class ZonedLobby {
       const x = alongX ? center : panel.fixed, z = alongX ? panel.fixed : center;
       const horizontal = (material: THREE.Material, h: number, thickness: number, y: number) =>
         box(material, alongX ? length : thickness, h, alongX ? thickness : length, x, y, z);
-      horizontal(cladding, .47, .12, .235);
-      horizontal(timber, .045, .145, .478);
-      horizontal(glass, .87, .035, .93);
-      horizontal(neon, .019, .128, .12);
+      if (panel.axis === 'z' && panel.fixed === 2.9) {
+        horizontal(waitingRear, 2.55, .12, 1.275);
+        horizontal(cladding, .75, .145, 1.25);
+        horizontal(neon, .025, .145, 2.42);
+      } else {
+        horizontal(cladding, .47, .12, .235);
+        horizontal(timber, .045, .145, .478);
+        horizontal(glass, .87, .035, .93);
+        horizontal(neon, .019, .128, .12);
+      }
       this.obstacles.push({ id: `lobby-wall-${index}`, type: 'wall',
         minX: alongX ? panel.start : x - .06, maxX: alongX ? panel.end : x + .06,
         minZ: alongX ? z - .06 : panel.start, maxZ: alongX ? z + .06 : panel.end });

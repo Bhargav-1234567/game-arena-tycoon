@@ -200,6 +200,12 @@ test('PC move marks one tile and both starter machines upgrade and reload at tie
   });
   await expect.poll(preview).toEqual({ visible: true, size: '1:1' });
   await page.evaluate(() => (window as any).facilityGame.placementSystem.cancelMove());
+  const arcadePlacement = () => page.evaluate(() => {
+    const game = (window as any).facilityGame;
+    const arcade = [...game.placementSystem.facilities.values()].find((f: any) => f.type === 'arcade') as any;
+    return [arcade.id, arcade.gridX, arcade.gridZ, arcade.rotationIndex];
+  });
+  const originalArcade = await arcadePlacement();
   const ids = await page.evaluate(() => {
     const game = (window as any).facilityGame;
     return [...game.placementSystem.facilities.values()].filter((f: any) => f.type === 'arcade' || f.type === 'vending')
@@ -217,9 +223,13 @@ test('PC move marks one tile and both starter machines upgrade and reload at tie
     }
     await page.locator('#close-inspector-btn').click();
   }
+  const upgradedArcade = await arcadePlacement();
+  expect(upgradedArcade[0]).toBe(originalArcade[0]);
+  expect(upgradedArcade.slice(1)).not.toEqual(originalArcade.slice(1));
   await page.screenshot({ path: info.outputPath('upgraded-machines.png') });
   await page.reload();
   await ready();
+  expect(await arcadePlacement()).toEqual(upgradedArcade);
   const restored = await page.evaluate(() => {
     const game = (window as any).facilityGame;
     return [...game.placementSystem.facilities.values()].map((f: any) => [f.type, f.currentTier.level, f.mesh.name]);

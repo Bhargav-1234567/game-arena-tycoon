@@ -177,6 +177,7 @@ export class FacilityEntity {
   private vrCleanupUntil = 0;
   public get isCleaningVR(): boolean { return this.type === 'vr' && performance.now() < this.vrCleanupUntil; }
   public vrEquipment: number[] = VR_EQUIPMENT.map(() => 1);
+  public vrWing = false;
 
   public get vrPower(): number {
     return this.inUse ? .36 + this.currentTier.level * .09 - (this.vrEquipment[3] - 1) * .02 : .09;
@@ -212,7 +213,7 @@ export class FacilityEntity {
   public get capacity() { return 2 + 2 * this.currentTier.level; }
   public get stock() { return this.capacity - this.salesSinceRefill; }
   public get needsService() { return this.type === 'arcade' && this.playsSinceService >= 3; }
-  public validateUpgrade?: (tier: FacilityTier) => void;
+  public prepareUpgradePlacement?: (tier: FacilityTier) => (() => void) | undefined;
   public onLayoutChanged?: () => void;
   public pickApproach?: (options: THREE.Vector3[]) => THREE.Vector3 | undefined;
 
@@ -248,11 +249,8 @@ export class FacilityEntity {
   }
 
   public animateVRTreadmill(distance: number): void {
-    for (const slat of this.mesh?.children ?? []) {
-      if (slat.name !== 'VR belt tread') continue;
-      const offset = THREE.MathUtils.euclideanModulo(slat.userData.beltOffset + distance / 1.44, 1);
-      slat.position.z = VR_BELT_CENTER_Z - .72 + offset * 1.44;
-    }
+    const indicator = this.mesh?.getObjectByName('VR motion indicator');
+    if (indicator) indicator.rotation.y = distance * 1.5;
   }
 
   public release(customerId: string): void {
@@ -360,16 +358,8 @@ export class FacilityEntity {
 
   private setModel(model: THREE.Group, tier: FacilityTier): void {
     if (this.mesh) {
-      this.group.remove(this.mesh);
-      if (this.type === 'vr') {
-        const materials = new Set<THREE.Material>();
-        this.mesh.traverse(child => {
-          if (!(child instanceof THREE.Mesh)) return;
-          child.geometry.dispose();
-          materials.add(child.material);
-        });
-        materials.forEach(material => material.dispose());
-      }
+      if (this.type === 'vr') this.disposeVRModel();
+      else this.group.remove(this.mesh);
     }
     this.mesh = model;
     this.mesh.position.set(0, tier.yOffset ?? 0, 0);
@@ -379,6 +369,22 @@ export class FacilityEntity {
       child.userData.facility = this;
     });
     this.group.add(this.mesh);
+  }
+
+  public disposeVRModel(): void {
+    if (this.type !== 'vr' || !this.mesh) return;
+    const materials = new Set<THREE.Material>();
+    this.mesh.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      child.geometry.dispose();
+      materials.add(child.material);
+    });
+    for (const material of materials) {
+      if ('map' in material && material.map instanceof THREE.Texture) material.map.dispose();
+      material.dispose();
+    }
+    this.mesh.removeFromParent();
+    this.mesh = undefined;
   }
 
   public setSelected(selected: boolean) {
@@ -398,8 +404,9 @@ export class FacilityEntity {
       model.position.set(0, nextTier.yOffset ?? 0, 0);
       model.rotation.y = nextTier.rotationOffset ?? 0;
       model.traverse((child) => { child.userData.facility = this; });
-      this.validateUpgrade?.(nextTier);
+      const reposition = this.prepareUpgradePlacement?.(nextTier);
       if (!beforeCommit()) throw new Error('Not enough cash.');
+      reposition?.();
       this.currentTier = nextTier;
       this.setModel(model, nextTier);
       this.onLayoutChanged?.();

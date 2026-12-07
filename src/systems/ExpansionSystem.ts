@@ -124,7 +124,7 @@ export class ExpansionSystem {
     this.gridSystem = gridSystem;
     this.economySystem = economySystem;
     this.particleSystem = particleSystem;
-    const laterWings = ['Creator Studios', 'West Social Lounge', 'League Practice Hall', 'East Broadcast Wing', 'Championship Hall', 'Grand Gaming Arena'];
+    const laterWings = ['VR District Wing', 'West Social Lounge', 'League Practice Hall', 'East Broadcast Wing', 'Championship Hall', 'Grand Gaming Arena'];
     for (let stage = 7; stage <= this.maxStage; stage++) {
       const before = ROOM_FOOTPRINTS[stage - 1], bounds = ROOM_FOOTPRINTS[stage];
       const previewBounds = { ...bounds };
@@ -139,6 +139,9 @@ export class ExpansionSystem {
         previewBounds.minX = before.maxX;
         markerPos.x = before.maxX - 1.2;
       }
+      // Leave these controls outside the VR Wing as the automatic bays fill in.
+      if (stage === 8) markerPos.z = 1;
+      if (stage === 9) markerPos.x = before.maxX - 4;
       this.stages.push({ stage, price: stage * 500, bounds, previewBounds, markerPos, name: laterWings[stage - 7] });
     }
     if (zoned) {

@@ -15,6 +15,7 @@ export interface SolidObstacle {
 
 export class CollisionSystem {
   public fixedObstacles: SolidObstacle[] = [];
+  public vrWalls: SolidObstacle[] = [];
   private placementSystem: PlacementSystem;
   public roomBounds = { minX: -5.8, maxX: 5.8, minZ: -1.8, maxZ: 7.8 };
 
@@ -28,7 +29,7 @@ export class CollisionSystem {
 
   /** A seating exception may ignore a chair, never its desk. Moving objects have no collider. */
   public getObstacles(ignoreChairId?: string): SolidObstacle[] {
-    return [...this.fixedObstacles, ...this.placementSystem.getPlacedGeometries().flatMap((entry) => entry.solids)
+    return [...this.fixedObstacles, ...this.vrWalls, ...this.placementSystem.getPlacedGeometries().flatMap((entry) => entry.solids)
       .filter((obstacle) => obstacle.id !== `${ignoreChairId}_chair`)];
   }
 
@@ -44,7 +45,7 @@ export class CollisionSystem {
 
   /** Capture geometry once for a whole route search, including both segment endpoints. */
   public createNavigationQuery(radius = NAVIGATION_RADIUS, ignoreChairId?: string, supplied?: SolidObstacle[]): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
-    const obstacles = supplied ? [...this.fixedObstacles, ...supplied] : this.getObstacles(ignoreChairId);
+    const obstacles = supplied ? [...this.fixedObstacles, ...this.vrWalls, ...supplied] : this.getObstacles(ignoreChairId);
     return (a, b) => {
       const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .12));
       for (let index = 0; index <= steps; index++) {

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { ORIGINAL_CHARACTERS } from '../../src/data/characters.ts';
 import { AnimationClip, AnimationMixer, Bone, Group, QuaternionKeyframeTrack, VectorKeyframeTrack, Vector3 } from 'three';
 import { APPEARANCE_SLOTS, wardrobeFor } from '../../src/characters/CharacterAppearance.ts';
+import { OriginalCharacterMotion } from '../../src/characters/OriginalCharacterMotion.ts';
 
 const ALL_MODELS = ORIGINAL_CHARACTERS.flatMap((character) => [character, { ...character, path: character.gamePath }]);
 
@@ -206,5 +207,40 @@ test('the authored walking stance rolls from heel to toe without sliding', () =>
       toeLift = Math.max(toeLift, toe.y - heel.y);
     }
     assert.ok(heelLift > .03 && toeLift > .03, `${character.id} must articulate heel strike and toe-off`);
+  }
+});
+
+test('VR running keeps both hands at the game blaster and hides it outside the run', () => {
+  for (const character of ORIGINAL_CHARACTERS) {
+    const { gltf } = asset(character.gamePath);
+    const model = new Group(), root = new Group();
+    const nodes = gltf.nodes.map((node: any, index: number) => {
+      const object = gltf.skins[0].joints.includes(index) ? new Bone() : new Group();
+      object.name = node.name;
+      if (node.translation) object.position.fromArray(node.translation);
+      if (node.rotation) object.quaternion.fromArray(node.rotation);
+      return object;
+    });
+    gltf.nodes.forEach((node: any, index: number) => node.children?.forEach((child: number) => nodes[index].add(nodes[child])));
+    model.add(nodes[0]);
+    root.add(model);
+    model.userData.customHuman = gltf.scenes[0].extras.customHuman;
+    const motion = new OriginalCharacterMotion(model, root);
+    motion.useVR(.4, .16);
+    const blaster = root.getObjectByName('VR game blaster')!;
+    assert.equal(blaster.visible, false);
+    motion.restoreAnimationPose();
+    motion.useVR(2.25, .16);
+    assert.equal(blaster.visible, true);
+    for (const [side, grip] of [['L', [-.054, -.028, .16]], ['R', [.03, -.048, .009]]] as const) {
+      const hand = model.getObjectByName(`Hand.${side}`)!;
+      const distance = hand.getWorldPosition(new Vector3()).distanceTo(blaster.localToWorld(new Vector3(...grip)));
+      assert.ok(distance < .14, `${character.id} grip ${side} differs by ${distance}`);
+    }
+    motion.restoreAnimationPose();
+    motion.useVR(9.7, .16);
+    assert.equal(blaster.visible, false);
+    motion.hideVRGear();
+    assert.equal(blaster.visible, false);
   }
 });

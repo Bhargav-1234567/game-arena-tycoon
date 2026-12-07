@@ -370,6 +370,26 @@ test('a racing arcade upgrades and accepts visitors when only the opposite side 
   } finally { manager.loadModel = original; }
 });
 
+test('an arcade that outgrows its spot is repositioned only after payment succeeds', async () => {
+  const { placement, grid, economy } = setup();
+  const arcadeItem = item('arcade_lvl1');
+  const machine = new FacilityEntity('tight-arcade', 'arcade', -6, 1, 1, 3);
+  machine.group.position.set(-5.5, 0, 1.5);
+  (placement as any).registerFacility(machine, arcadeItem);
+  grid.setOccupied(-6, 1, 1, 1, true, machine.id);
+  const tier = machine.getTiers()[3], startingCash = economy.cash;
+  assert.match(placement.validateGeometry(geometryFor(arcadeItem, -6, 1, 1, machine.id, 1, 1, 4)), /inside the room/);
+  await assert.rejects(() => machine.upgrade(tier, () => false), /Not enough cash/);
+  assert.deepEqual([machine.gridX, machine.gridZ, machine.rotationIndex, machine.currentTier.level], [-6, 1, 1, 3]);
+  await machine.upgrade(tier, () => economy.spend(tier.price));
+  assert.notDeepEqual([machine.gridX, machine.gridZ, machine.rotationIndex], [-6, 1, 1]);
+  assert.equal(machine.currentTier.level, 4);
+  assert.equal(economy.cash, startingCash - tier.price);
+  const destination = geometryFor(arcadeItem, machine.gridX, machine.gridZ, machine.rotationIndex, machine.id, 1, 1, 4);
+  assert.equal(placement.validateGeometry(destination), '');
+  assert.ok(placement.routeTo(machine.getApproachPosition()).length);
+});
+
 test('new reception guests choose the shortest reachable queue, with distance breaking ties', () => {
   const { placement, scene, economy } = setup();
   stationAt(placement);

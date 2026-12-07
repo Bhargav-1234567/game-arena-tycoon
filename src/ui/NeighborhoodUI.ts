@@ -7,6 +7,7 @@ import type { WorldLocation } from '../data/world-layout.ts';
 import { CAFE_PRICE, EVENT_GOAL, FRONTAGE_NAMES, FRONTAGE_PRICES } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodSystem, WorldLighting, WorldView } from '../systems/NeighborhoodSystem.ts';
 import { escapeHtml } from './html.ts';
+import { VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION, VR_UNLOCK_WING } from '../data/VRRoom.ts';
 
 export class NeighborhoodUI {
   private root: HTMLDivElement;
@@ -25,6 +26,9 @@ export class NeighborhoodUI {
   public onView?: (view: WorldView) => void;
   public onPuzzle?: () => void;
   public onExpand?: () => Promise<boolean>;
+  public onOpenVRReception?: () => void;
+  public onViewVRWing?: () => void;
+  public getVRWing = () => ({ count: 0, unlocked: false });
   public onZoom?: (factor: number) => void;
   public onModalChange?: (open: boolean) => void;
   public canOpen: () => boolean = () => true;
@@ -177,6 +181,7 @@ export class NeighborhoodUI {
 
   private renderDialog(): void {
     const state = this.system.state, expansion = this.getExpansion();
+    const vr = this.getVRWing();
     const title = this.selected === 'guide' ? 'Welcome to Pixel District' : DISTRICT_PLACES.find((place) => place.id === this.selected)?.label ?? 'Your property';
     let content = '';
     const finishes = this.selected === 'expansion' ? LOUNGE_FINISH_KEYS.map((key) => {
@@ -190,7 +195,12 @@ export class NeighborhoodUI {
       <div class="district-card"><span>STOREFRONT · LEVEL ${state.frontageLevel}/3</span><h3>${FRONTAGE_NAMES[state.frontageLevel]}</h3><p>Neon signs, awnings, planters and entrance lights make your lounge a district landmark. Each upgrade adds +2 reputation and attracts visitors faster.</p>
       <button class="workshop-primary" data-world-action="frontage" ${state.frontageLevel >= 3 ? 'disabled' : ''}>${state.frontageLevel >= 3 ? 'Frontage complete' : `Upgrade frontage · $${FRONTAGE_PRICES[state.frontageLevel]}`}</button></div>
       <div class="district-card"><span>BUILDING · ${expansion.stage}/${MAX_LOUNGE_EXPANSIONS} WINGS</span><h3>${escapeHtml(expansion.name)}</h3><p>New floor space, a larger roof and a short construction animation. Existing PCs and attached parts stay in place.</p>
-      <button class="workshop-primary" data-world-action="expand" ${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'disabled' : ''}>${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'All wings complete' : `Build next wing · $${expansion.price.toLocaleString()}`}</button></div><h3>Lounge design</h3>${finishes}`;
+      <button class="workshop-primary" data-world-action="expand" ${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'disabled' : ''}>${expansion.stage >= MAX_LOUNGE_EXPANSIONS ? 'All wings complete' : `Build next wing · $${expansion.price.toLocaleString()}`}</button></div>
+      <div class="district-card"><span>VR WING · ${vr.count}/${VR_MAX_SYSTEMS} SYSTEMS</span><h3>Virtual Reality</h3>
+      ${!vr.unlocked ? `<p>Requires expansion ${VR_UNLOCK_WING}, experience level ${VR_UNLOCK_LEVEL}, and ${VR_UNLOCK_REPUTATION}% reputation.</p>`
+        : '<p>Open the wing and buy new systems at Reception.</p>'}
+      <button class="workshop-secondary" data-world-action="vr-reception">Open Reception</button>
+      ${vr.count ? '<button class="workshop-secondary" data-world-action="vr-view">View VR Wing</button>' : ''}</div><h3>Lounge design</h3>${finishes}`;
     else if (this.selected === 'cafe') content = `<div class="district-hero">☕</div><h3>Good games. Great neighbors.</h3><p>Partner with Pixel Bites to offer snacks to your players. Every gaming customer receives +5 satisfaction while the partnership is active.</p>
       <button class="workshop-primary" data-world-action="cafe" ${state.cafePartner ? 'disabled' : ''}>${state.cafePartner ? 'Café partnership active · +5 satisfaction' : `Partner with the café · $${CAFE_PRICE}`}</button>`;
     else if (this.selected === 'plaza') content = `${this.arenaContent(state.arena)}<div class="district-hero">🏆</div><h3>Neighborhood Cup</h3><p>Serve ${EVENT_GOAL} paying gaming customers within 120 seconds to earn $500 and +5 reputation. Entry is free. Time pauses while you play puzzles or manage your parts.</p>
@@ -217,6 +227,16 @@ export class NeighborhoodUI {
     if (action === 'arena-exit') { this.onExitArena?.(); return; }
     if (action === 'arena-manage') { this.open('plaza'); return; }
     if (action === 'guide') { this.open('guide'); return; }
+    if (action === 'vr-view' || action === 'vr-reception') {
+      this.close();
+      this.toolbar.hidden = true;
+      const toggle = this.root.parentElement?.querySelector<HTMLElement>('[data-hud="district"]');
+      toggle?.setAttribute('aria-expanded', 'false');
+      toggle?.focus();
+      if (action === 'vr-view') this.onViewVRWing?.();
+      else this.onOpenVRReception?.();
+      return;
+    }
     if (action === 'expand') {
       const button = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="expand"]'); if (button) button.disabled = true;
       try { if (!await this.onExpand?.()) this.error = 'This wing requires level 3 and enough cash.'; }

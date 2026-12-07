@@ -1,4 +1,4 @@
-import { VR_EQUIPMENT } from '../data/VRRoom.ts';
+import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
 import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
 import type { BusinessState } from '../systems/EconomySystem.ts';
@@ -27,6 +27,7 @@ export interface SavedStationData {
 }
 
 export interface SavedFacilityData {
+  vrWing?: boolean;
   vrEquipment?: number[];
   salesSinceRefill?: number;
   playsSinceService?: number;
@@ -193,8 +194,15 @@ function validateSave(state: GameSaveState): void {
       facility.vrEquipment.length !== VR_EQUIPMENT.length || Array.from(facility.vrEquipment).some(level => !whole(level, 1, 5)))) throw new Error("Invalid VR equipment.");
     if (!whole(facility.salesSinceRefill ?? 0,0,2+2*(facility.level ?? 1)) ||
       !whole(facility.playsSinceService ?? 0,0,3)) throw new Error('Invalid facility condition.');
-    if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5)) throw new Error('Invalid saved facility.');
+    if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5) ||
+      (facility.vrWing !== undefined && (typeof facility.vrWing !== 'boolean' || facility.itemId !== 'vr'))) throw new Error('Invalid saved facility.');
   }
+  const vrSystems = state.facilities.filter((facility) => facility.vrWing);
+  const matchesWing = (legacy: boolean) => vrSystems.every((system, index) => {
+    const { gridX, gridZ } = vrBaySlot(index, legacy);
+    return system.gridX === gridX && system.gridZ === gridZ && system.rotationIndex === 0;
+  });
+  if (vrSystems.length > VR_MAX_SYSTEMS || (!matchesWing(false) && !matchesWing(true))) throw new Error('Invalid VR Wing layout.');
   for (const desk of state.receptions ?? []) { placement(desk); if (!whole(desk.level, 1, 4)) throw new Error('Invalid saved reception tier.'); }
   for (const object of state.objects ?? []) { placement(object); if (!identifier(object.itemId)) throw new Error('Invalid saved object.'); }
   const roleIds = new Set<string>();

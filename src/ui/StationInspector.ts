@@ -1,6 +1,7 @@
 import { partArtwork } from './WorkshopCatalogUI.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { VR_EQUIPMENT } from '../data/VRRoom.ts';
+import { VR_ADDITIONAL_SYSTEM_PRICE, VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
+  VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../entities/ReceptionDesk.ts';
@@ -51,6 +52,9 @@ export class StationInspector {
   public onUpgradeComplete?: () => void;
   public getReceptionCount = () => 1;
   public onAddReceptionCounter?: () => void;
+  public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
+  public onAddVRSystem?: () => Promise<void>;
+  public onViewVRWing?: () => void;
   public onMoveRequested?: (target:
     { type: 'station'; entity: GamingStation } |
     { type: 'facility'; entity: FacilityEntity } | { type: 'object'; entity: THREE.Object3D }
@@ -204,6 +208,8 @@ export class StationInspector {
     const r = this.currentReception;
     const nextTier = RECEPTION_TIERS.find((t) => t.level === r.currentTier.level + 1);
     const counterCount = this.getReceptionCount();
+    const vr = this.getVRWing();
+    const vrReady = vrWingUnlocked(vr);
 
     this.element.innerHTML = `
       <div class="inspector-header">
@@ -262,6 +268,18 @@ export class StationInspector {
           }
         </div>
       </div>
+      <h4 class="section-title">VR Wing · ${vr.count}/${VR_MAX_SYSTEMS} systems</h4>
+      <div class="upgrade-list">
+        ${!vrReady ? `<div class="upgrade-row"><div class="upgrade-info">
+          <span class="component-name">Expansion ${Math.min(vr.expansion, VR_UNLOCK_WING)} / ${VR_UNLOCK_WING}</span>
+          <span class="component-name">Experience Lv ${vr.experience} · requires Lv ${VR_UNLOCK_LEVEL}</span>
+          <span class="component-name">Reputation ${vr.reputation.toFixed(1)}% · requires ${VR_UNLOCK_REPUTATION}%</span>
+        </div></div>` : vr.count < VR_MAX_SYSTEMS ? `<div class="upgrade-row"><div class="upgrade-info">
+          <span class="component-name">${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</span></div>
+          <button id="add-vr-system" class="upgrade-action-btn">${vr.count ? 'Add VR System' : 'Open VR Wing'} ($${VR_ADDITIONAL_SYSTEM_PRICE.toLocaleString()})</button>
+        </div>` : '<div class="upgrade-row"><span class="max-badge">ALL BAYS BUILT</span></div>'}
+        ${vr.count ? '<button id="view-vr-wing" class="workshop-secondary">View VR Wing</button>' : ''}
+      </div>
       <div class="upgrade-list">
         <div class="upgrade-row">
           <div class="upgrade-info">
@@ -280,6 +298,22 @@ export class StationInspector {
     assignment.addEventListener('change', () => this.workforce?.assignReceptionist(r.id, assignment.value || undefined));
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
+    });
+    this.element.querySelector('#view-vr-wing')?.addEventListener('click', () => {
+      this.closeAll();
+      this.onViewVRWing?.();
+    });
+    this.element.querySelector('#add-vr-system')?.addEventListener('click', async () => {
+      if (this.isUpgrading) return;
+      this.isUpgrading = true;
+      this.upgradeError = '';
+      this.renderUpgradeState();
+      try { await this.onAddVRSystem?.(); }
+      catch (error) { this.upgradeError = error instanceof Error ? error.message : 'Could not add the VR system.'; }
+      finally {
+        this.isUpgrading = false;
+        if (this.currentReception === r) this.renderReception();
+      }
     });
 
     this.element.querySelector('#add-reception-counter')?.addEventListener('click', () => {
@@ -344,9 +378,9 @@ export class StationInspector {
           <h3>LEVEL ${f.currentTier.level}/${tiers.length}</h3>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <button id="move-item-btn" class="move-item-btn" title="Reposition this facility (M)">
+          ${!f.vrWing ? `<button id="move-item-btn" class="move-item-btn" title="Reposition this facility (M)">
             <span>📦 Move (M)</span>
-          </button>
+          </button>` : ''}
           <button id="close-inspector-btn" class="close-btn">✕</button>
         </div>
       </div>
@@ -406,6 +440,7 @@ export class StationInspector {
       button.onclick = () => {
         if (f.upgradeVRComponent(Number(button.dataset.vrUpgrade), price => this.economySystem.spend(price))) {
           this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+          this.onUpgradeComplete?.();
           this.inspectFacility(f);
         }
       };

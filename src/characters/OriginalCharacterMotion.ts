@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildVRHeadset, buildVRController, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
+import { buildVRHeadset, buildVRBlaster, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 
 export interface OriginalHumanMetadata {
   version: number;
@@ -29,7 +29,7 @@ export class OriginalCharacterMotion {
   private restForearms = new Map<string, THREE.Vector3>();
   private restHands = new Map<string, THREE.Vector3>();
   private vrHeadset?: THREE.Group;
-  private vrControllers: THREE.Group[] = [];
+  private vrBlaster?: THREE.Group;
   private authoredPose = new Map<THREE.Bone, THREE.Quaternion>();
 
   constructor(model: THREE.Group, parent: THREE.Group) {
@@ -137,7 +137,7 @@ export class OriginalCharacterMotion {
 
   public hideVRGear(): void {
     if (this.vrHeadset) this.vrHeadset.visible = false;
-    for (const controller of this.vrControllers) controller.visible = false;
+    if (this.vrBlaster) this.vrBlaster.visible = false;
   }
 
   public useVR(time: number, floorHeight: number): void {
@@ -145,23 +145,23 @@ export class OriginalCharacterMotion {
     const remove = THREE.MathUtils.smoothstep(time, VR_SESSION_SECONDS - .85, VR_SESSION_SECONDS);
     const run = THREE.MathUtils.smoothstep(time, VR_HEADSET_SECONDS, VR_HEADSET_SECONDS + .38)
       * (1 - THREE.MathUtils.smoothstep(time, VR_SESSION_SECONDS - 1.2, VR_SESSION_SECONDS - .85));
-    const phase = time * Math.PI * 2 * 1.65;
+    const phase = time * Math.PI * 2 * .86;
     this.fit(0, .4, .72, .28, .29, floorHeight);
-    this.model.position.y += (.035 + .027 * Math.cos(2 * phase)) * run;
+    this.model.position.y += (.012 + .009 * Math.cos(2 * phase)) * run;
     const tilt = (name: string, angle: number) => {
       const bone = this.bone(name);
       this.authoredPose.set(bone, bone.quaternion.clone());
       bone.rotateX(angle);
     };
-    tilt('Spine', .17 * run);
-    tilt('Head', -.12 * run + .14 * remove);
+    tilt('Spine', .08 * run);
+    tilt('Head', -.055 * run + .14 * remove);
     for (const [index, side] of ['L', 'R'].entries()) {
       const stride = Math.sin(phase + index * Math.PI);
-      const knee = (.23 + .59 * Math.max(0, -stride)) * run;
-      const thigh = (-.58 * stride - .14) * run;
+      const knee = (.10 + .24 * Math.max(0, -stride)) * run;
+      const thigh = (-.25 * stride - .06) * run;
       tilt(`Thigh.${side}`, thigh);
       tilt(`Shin.${side}`, knee);
-      tilt(`Foot.${side}`, -thigh - knee + .22 * stride * run);
+      tilt(`Foot.${side}`, -thigh - knee + .09 * stride * run);
     }
     const scale = this.metadata.height / 1.73;
     if (!this.vrHeadset) {
@@ -170,32 +170,28 @@ export class OriginalCharacterMotion {
       headset.traverse(node => { if (node instanceof THREE.Mesh) node.userData.ownedVRGeometry = true; });
       this.bone('Head').add(headset);
       this.vrHeadset = headset;
-      const grip = new THREE.MeshStandardMaterial({ color: 0xd6e3ed, roughness: .48 });
-      const ring = new THREE.MeshStandardMaterial({ color: 0x56c5d3, emissive: 0x247a88, emissiveIntensity: .3 });
-      for (const side of ['L', 'R']) {
-        const controller = buildVRController(grip, ring);
-        controller.traverse(node => { if (node instanceof THREE.Mesh) node.userData.ownedVRGeometry = true; });
-        controller.scale.setScalar(scale);
-        this.bone(`Hand.${side}`).add(controller);
-        this.vrControllers.push(controller);
-      }
     }
+    const blaster = this.vrBlaster ??= buildVRBlaster();
+    if (!blaster.parent) this.parent.add(blaster);
+    blaster.scale.setScalar(scale);
+    blaster.position.set((.091 + .016 * Math.sin(phase)) * scale,
+      (1.16 + .009 * Math.cos(phase * 2)) * scale + floorHeight, .32 * scale);
+    blaster.rotation.set(.06 + .023 * Math.cos(phase * 2), -.12 + .034 * Math.sin(phase), .025 * Math.sin(phase));
+    blaster.visible = run > .7;
     const worn = fit * (1 - remove);
     this.vrHeadset.visible = true;
     this.vrHeadset.position.set(0, (-.24 + worn * .301) * scale, (.32 - worn * .207) * scale);
     this.vrHeadset.rotation.x = (.24 - worn * .24);
     this.parent.updateWorldMatrix(true, true);
-    for (const [index, side] of ['L', 'R'].entries()) {
-      const stride = Math.sin(phase + index * Math.PI);
-      const sign = index === 0 ? -1 : 1;
-      const headsetSide = this.parent.worldToLocal(this.vrHeadset.localToWorld(new THREE.Vector3(sign * .11, 0, 0)));
-      const running = new THREE.Vector3(sign * .26 * scale, (1.06 + stride * .075) * scale + floorHeight, (.25 + stride * .20) * scale);
+    for (const side of ['L', 'R']) {
+      const headsetSide = this.parent.worldToLocal(this.vrHeadset.localToWorld(new THREE.Vector3(side === 'L' ? -.11 : .11, 0, 0)));
+      const grip = side === 'L' ? new THREE.Vector3(-.054, -.028, .16) : new THREE.Vector3(.03, -.048, .009);
+      const running = this.parent.worldToLocal(blaster.localToWorld(grip));
       for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
         const bone = this.bone(`${joint}.${side}`);
         this.authoredPose.set(bone, bone.quaternion.clone());
       }
       this.fitArm(side, headsetSide.lerp(running, run), THREE.MathUtils.smoothstep(time, 0, .22));
-      this.vrControllers[index].visible = run > .6;
     }
   }
 

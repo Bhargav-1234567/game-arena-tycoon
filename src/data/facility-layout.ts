@@ -24,12 +24,12 @@ export const FACILITY_LAYOUTS: Record<FacilityType, FacilityLayout[]> = {
     { halfWidth: .46, halfDepth: .35, entry: [.19, .70], controls: [1.18, .34] },
     { halfWidth: .485, halfDepth: .37, entry: [.19, .72], controls: [1.20, .34] }
   ],
-  vr: Array.from({ length: 5 }, () => ({ halfWidth: 1.4, halfDepth: 1.18, entry: [0, 1.54] })),
+  vr: Array.from({ length: 5 }, () => ({ halfWidth: 1.05, halfDepth: 1.18, entry: [0, 1.54] })),
   arcade: [
     { halfWidth: .335, halfDepth: .34, entry: [0, .69], controls: [1.04, .37] },
     { halfWidth: .43, halfDepth: .36, entry: [0, .71], controls: [1.07, .37] },
     { halfWidth: .46, halfDepth: .38, entry: [0, .73], controls: [.92, .37] },
-    { halfWidth: .42, halfDepth: .49, entry: [-.79, .24], oppositeEntry: true, seat: [0, .46, .24], controls: [.86, .38] },
-    { halfWidth: .48, halfDepth: .49, entry: [-.84, .24], oppositeEntry: true, seat: [0, .47, .24], controls: [.89, .38] }
+    { halfWidth: .42, halfDepth: .69, entry: [-.79, .34], oppositeEntry: true, seat: [0, .46, .34], controls: [.86, .42] },
+    { halfWidth: .48, halfDepth: .74, entry: [-.84, .34], oppositeEntry: true, seat: [0, .47, .34], controls: [.89, .42] }
   ]
 };

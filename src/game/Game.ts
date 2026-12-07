@@ -3,6 +3,8 @@
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, receptionRearZ } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
+import type { FacilityEntity } from '../entities/FacilityEntity.ts';
+import { vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 
 import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
@@ -172,6 +174,18 @@ export class Game {
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
     this.neighborhoodUI.onExpand = () => this.expansionSystem.tryExpand();
     this.neighborhoodUI.getLocationPoint = (id) => this.exteriorEnvironmentSystem.getLocationPoint(id);
+    this.neighborhoodUI.getVRWing = () => ({
+      count: this.placementSystem.vrSystemCount,
+      unlocked: this.canOpenVRWing()
+    });
+    this.neighborhoodUI.onOpenVRReception = () => {
+      this.switchView('lounge');
+      const desk = this.placementSystem.receptionDesk;
+      if (!desk) return;
+      this.cameraController.setCenter(desk.group.position.clone());
+      this.stationInspector.inspectReception(desk);
+    };
+    this.neighborhoodUI.onViewVRWing = () => this.viewVRWing();
     this.neighborhoodUI.getExpansion = () => ({ stage: this.expansionSystem.currentStage,
       price: this.expansionSystem.getCurrentPrice(), name: this.expansionSystem.getCurrentStageDef()?.name ?? 'District flagship complete' });
     this.neighborhoodUI.onModalChange = (open) => { this.cameraController.enabled = !open && !this.workshopUI.isOpen; this.statsModal.close(); };
@@ -210,6 +224,9 @@ export class Game {
     this.stationInspector.onUpgradeComplete = () => { this.save(); };
     this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
     this.stationInspector.onAddReceptionCounter = () => this.addReceptionCounter();
+    this.stationInspector.getVRWing = () => this.getVRWingStatus();
+    this.stationInspector.onAddVRSystem = () => this.addVRSystem();
+    this.stationInspector.onViewVRWing = () => this.viewVRWing();
     this.stationInspector.useVRRoomCoupon = (facilityId, componentIndex) => {
       this.workshop.useCoupon('vr', undefined, (workshop) =>
         this.save(workshop, this.neighborhood.state, 0, 0, this.businessSnapshot(0), { facilityId, componentIndex }));
@@ -653,8 +670,8 @@ export class Game {
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
-    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk): boolean {
-    if (!this.ready || this.placementSystem.busy || this.placementSystem.isMovingItem) return false;
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity): boolean {
+    if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       lobbyLayout: this.lobbyLayout,
       receptionWingSize: this.zonedLobby
@@ -678,8 +695,9 @@ export class Game {
       receptions: [...this.placementSystem.receptionDesks.values(), ...(newCounter ? [newCounter] : [])].map((desk) => ({
         id: desk.id, gridX: desk.gridX, gridZ: desk.gridZ, rotationIndex: desk.rotationIndex, level: desk.currentTier.level
       })),
-      facilities: [...this.placementSystem.facilities.values()].map((facility) => ({
+      facilities: [...this.placementSystem.facilities.values(), ...(newVRSystem ? [newVRSystem] : [])].map((facility) => ({
         id: facility.id, itemId: facility.type, gridX: facility.gridX, gridZ: facility.gridZ,
+        vrWing: facility.vrWing ? true : undefined,
         vrEquipment: facility.type === 'vr' ? facility.vrEquipment.map((level, index) =>
           level + Number(vrCouponUpgrade?.facilityId === facility.id && vrCouponUpgrade.componentIndex === index)) : undefined,
         salesSinceRefill: facility.salesSinceRefill, playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
@@ -691,6 +709,30 @@ export class Game {
       staff: this.staffSystem.roles.map((role) => ({ id: role.id, hiredCount: role.hiredCount }))
     };
     return SaveManager.getInstance().save(snapshot);
+  }
+
+  private canOpenVRWing(): boolean {
+    return vrWingUnlocked(this.getVRWingStatus());
+  }
+
+  private getVRWingStatus(): VRWingStatus {
+    return { count: this.placementSystem.vrSystemCount, expansion: this.expansionSystem.currentStage,
+      experience: this.economySystem.level, reputation: this.economySystem.reputation };
+  }
+
+  private viewVRWing(): void {
+    this.switchView('lounge');
+    const system = [...this.placementSystem.facilities.values()].find((entry) => entry.vrWing);
+    if (system) {
+      this.cameraController.setCenter(system.group.position.clone());
+      this.cameraController.zoomBy(.74);
+    }
+  }
+
+  private async addVRSystem(): Promise<void> {
+    if (!this.canOpenVRWing()) throw new Error('Meet the VR Wing unlock requirements first.');
+    await this.placementSystem.addVRSystem((system, price) =>
+      this.save(undefined, undefined, -price, 0, undefined, undefined, undefined, system));
   }
 
   private addReceptionCounter(): void {

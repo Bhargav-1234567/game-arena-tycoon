@@ -94,15 +94,17 @@ export function buildFacilityModel(id: string): THREE.Group {
   } else {
     const racing = !!seat;
     const deckY = controls![0] - .045;
-    const screenZ = racing ? -.30 : -.092;
+    const screenZ = racing ? -.50 : -.092;
     const height = racing ? 1.52 + (level - 4) * .14 : 1.63 + level * .05;
-    const panelH = racing ? .38 : .46;
+    const panelH = racing ? (level === 5 ? .425 : .365) : .46;
     const panelY = height - .38;
-    box(dark, width, .065, depth, 0, .033, 0, .018);
-    box(body, width * .85, deckY - .06, racing ? .34 : depth * .84, 0, (deckY + .06) / 2, racing ? -.28 : -.04, .024);
-    for (const side of [-1, 1]) {
-      box(body, .051, height - deckY, .25, side * (halfWidth - .043), (height + deckY) / 2, screenZ, .017);
-      if (level >= 2) box(glow, .013, height - deckY - .06, .018, side * (halfWidth - .043), (height + deckY) / 2, screenZ + .13);
+    if (!racing) {
+      box(dark, width, .065, depth, 0, .033, 0, .018);
+      box(body, width * .85, deckY - .06, depth * .84, 0, (deckY + .06) / 2, -.04, .024);
+      for (const side of [-1, 1]) {
+        box(body, .051, height - deckY, .25, side * (halfWidth - .043), (height + deckY) / 2, screenZ, .017);
+        if (level >= 2) box(glow, .013, height - deckY - .06, .018, side * (halfWidth - .043), (height + deckY) / 2, screenZ + .13);
+      }
     }
     box(dark, width * .9, panelH + .07, .10, 0, panelY, screenZ, .022);
     const monitor = loungeArtwork(width * .79, panelH, (ctx) => {
@@ -124,24 +126,46 @@ export function buildFacilityModel(id: string): THREE.Group {
     });
     monitor.position.set(0, panelY, screenZ + .052);
     group.add(monitor);
-    box(body, width * .97, .14, .29, 0, height - .073, screenZ, .019);
-    label(['PIXEL PLAY', 'DUEL STATION', 'NEON VECTOR', 'RACE SIM', 'VELOCITY'][level - 1],
-      racing ? 'RACING SERIES' : 'ZONE ARCADE', width * .83, .13, 0, height - .071, screenZ + .147);
+    if (!racing) {
+      box(body, width * .97, .14, .29, 0, height - .073, screenZ, .019);
+      label(['PIXEL PLAY', 'DUEL STATION', 'NEON VECTOR'][level - 1],
+        'ZONE ARCADE', width * .83, .13, 0, height - .071, screenZ + .147);
+    }
 
     if (racing) {
       const [x, y, z] = seat;
-      box(body, .37, y - .076, .30, x, (y - .076) / 2, z, .018);
-      box(dark, .41, .084, .37, x, y - .042, z, .024);
-      box(body, .43, .37, .061, x, y + .14, halfDepth - .039, .026);
-      box(dark, .34, .30, .038, x, y + .128, halfDepth - .069, .017);
-      box(trim, .04, .044, .13, 0, controls![0], z - controls![1] - .058);
-      add(new THREE.TorusGeometry(.115, .014, 8, 24), dark, 0, controls![0], z - controls![1]);
-      box(body, .17, .046, .025, 0, controls![0], z - controls![1]);
-      if (level === 5) {
-        const radius = width * .44;
-        for (const side of [-1, 1]) box(glow, .019, panelH * .94, .036, side * radius, panelY, screenZ + .069);
-        box(glow, width * .84, .015, .02, 0, .071, halfDepth - .012);
+      const [wheelY, reach] = controls!;
+      const wheelZ = z - reach;
+      for (const side of [-1, 1]) {
+        box(dark, .082, .075, depth * .9, side * (halfWidth - .074), .073, -.02, .018);
+        box(body, .062, .053, depth * .61, side * (halfWidth - .072), .119, .13, .015);
+        box(dark, .095, .061, .123, side * (halfWidth - .074), .032, halfDepth - .135, .019);
+        box(dark, .095, .061, .123, side * (halfWidth - .074), .032, -halfDepth + .135, .019);
+        const riser = box(level === 5 ? trim : dark, .047, panelY - .16, .071, side * width * .24, panelY / 2 + .056, screenZ - .031, .012);
+        riser.rotation.x = -.065;
+        if (level === 5) box(glow, .012, .012, .54, side * (halfWidth - .03), .101, .124);
       }
+      box(dark, width * .74, .052, .32, 0, .127, -.418, .016).rotation.x = -.16;
+      for (const px of [-.115, .035, .156]) box(trim, .055, .102, .044, px, .197, -.452, .012).rotation.x = -.21;
+      box(trim, width * .78, .055, .12, 0, .265, .335, .012);
+      box(dark, .28, y - .33, .31, x, (y + .18) / 2, z, .019);
+      box(dark, .42, .082, .36, x, y - .041, z, .029);
+      for (const side of [-1, 1]) {
+        box(body, .072, .097, .32, side * .19, y - .021, z, .027).rotation.y = side * .13;
+      }
+      const back = box(body, .44, .46, .09, x, y + .196, halfDepth - .123, .042);
+      back.rotation.x = .19;
+      box(dark, .32, .40, .081, x, y + .205, halfDepth - .168, .038).rotation.x = back.rotation.x;
+      if (level === 5) {
+        box(dark, .222, .127, .086, x, y + .463, halfDepth - .07, .038);
+        box(glow, width * .73, .012, .017, 0, panelY - panelH * .54, screenZ + .057);
+      }
+      box(body, .27, wheelY - .20, .24, 0, wheelY / 2 + .061, -.289, .024).rotation.x = -.11;
+      box(dark, .48, .117, .24, 0, wheelY - .032, wheelZ - .106, .025);
+      const wheel = add(new THREE.TorusGeometry(.137, .019, 10, 30), dark, 0, wheelY, wheelZ);
+      wheel.rotation.x = -.12;
+      box(body, .18, .048, .026, 0, wheelY, wheelZ, .01);
+      box(trim, .072, .055, .034, 0, wheelY, wheelZ + .009, .011);
     } else {
       box(body, width * .94, .082, depth * .55, 0, deckY, halfDepth - depth * .28, .015);
       for (const x of level === 2 ? [-.25, .13] : [-.15]) {
