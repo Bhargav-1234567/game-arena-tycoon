@@ -71,6 +71,12 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     reputationBonus: 5
   },
 
+  {
+    id: 'vending_food_lvl1', name: 'Snack Vending (Lvl 1)', category: 'facility', price: 350,
+    width: 1, height: 1, modelPath: 'builtin:facility-food-1',
+    description: 'Sells snacks. Requires electricity and stock.'
+  },
+
   // Lounge Sofa (Base Lvl 1 - upgradeable in-place)
   {
     id: 'sofa_lvl1',

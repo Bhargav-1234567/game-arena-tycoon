@@ -167,7 +167,7 @@ export class StationInspector {
       const label = this.element.querySelector('.status-text');
       const activity = facility.type === 'sofa' ? 'Visitor resting' : facility.type === 'arcade' ? 'Game in progress' : 'Visitor purchasing';
       const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.stock === 0 ? 'Empty · refill at the machine' : facility.isCleaningVR && !facility.reservedBy ? 'Sanitizing equipment' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
-      const stock = facility.type === 'vending' ? ` · Stock ${facility.stock}/${facility.capacity}` : '';
+      const stock = facility.type === 'vending' ? ` · Stock ${facility.stock}/${facility.capacity} · ${facility.vendingSpec.quality} · Condition ${100 - facility.playsSinceService}%` : '';
       const text = `${facility.currentTier.name} · ${status}${stock}`;
       if (label && label.textContent !== text) label.textContent = text;
       const busy = !!facility.serviceOwner || facility.isUpgrading;
@@ -356,9 +356,9 @@ export class StationInspector {
         badgeBg: '#10b981',
         themeHex: 0x10b981,
         icon: '🥤',
-        title: 'Vending Machine',
+        title: f.vendingProduct === 'food' ? 'Snack Vending' : 'Drink Vending',
         metric2Label: 'Completed purchase',
-        metric2Val: `$${f.currentTier.pricePerUse} / sale`
+        metric2Val: `$${f.payment} / sale · ${f.vendingSpec.serviceSeconds}s`
       },
       sofa: {
         badgeText: 'LOUNGE',

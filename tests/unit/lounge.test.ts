@@ -636,7 +636,7 @@ test('stock and wear require completed visits and manual service requires an ope
   const pc = stationAt(placement);
   const vendor = new FacilityEntity('v','vending',0,3), arcade = new FacilityEntity('a','arcade',3,2);
   placement.facilities.set(vendor.id,vendor); placement.facilities.set(arcade.id,arcade);
-  for (const [machine,uses] of [[vendor,4],[arcade,3]] as const) {
+  for (const [machine,uses] of [[vendor,vendor.capacity],[arcade,3]] as const) {
     for (let i=0;i<uses;i++) {
       assert.ok(machine.reserve('guest'));
       assert.equal(machine.completeUse('guest'),0);
@@ -652,7 +652,7 @@ test('stock and wear require completed visits and manual service requires an ope
   ops.update(2,placement);
   assert.equal(vendor.stock,0); assert.equal(pc.needsService,true);
   ops.update(1,placement,vendor.getApproachPosition());
-  assert.equal(vendor.stock,4); assert.equal(pc.needsService,true); assert.equal(arcade.needsService,true);
+  assert.equal(vendor.stock,vendor.capacity); assert.equal(pc.needsService,true); assert.equal(arcade.needsService,true);
   ops.update(5,placement,pc.getApproachWorldPosition()); assert.equal(pc.needsService,false);
   ops.update(5,placement,arcade.getApproachPosition()); assert.equal(arcade.needsService,false);
 });

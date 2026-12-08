@@ -61,6 +61,7 @@ export class Customer {
   private sofaDeparture?: number;
   private facilityProgress = 0;
   private facilityTime = 0;
+  private vendingWait = 0;
   private facilityArrival = 0;
 
   public get operationProgress(): number | undefined {
@@ -456,6 +457,7 @@ export class Customer {
     const route = this.pathTo(facility.getApproachPosition());
     if (!route.length) { facility.release(this.id); return false; }
     this.facility = facility;
+    this.vendingWait = 0;
     this.setWaypoints(route, 'WALKING_TO_FACILITY');
     return true;
   }
@@ -502,7 +504,7 @@ export class Customer {
     const arrival = this.facilityArrival;
     const walk = Math.max(0, arrival - SIT_TRANSITION_SECONDS);
     const vr = facility.type === 'vr';
-    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : vr ? VR_SESSION_SECONDS : 3;
+    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : vr ? VR_SESSION_SECONDS : facility.vendingSpec.serviceSeconds;
     const finish = this.sofaDeparture !== undefined ? Math.max(arrival, this.sofaDeparture)
       : this.waitingForPc || this.waitingForReception ? Infinity : arrival + duration;
     this.facilityProgress = THREE.MathUtils.clamp((time - arrival) / duration, 0, 1);
@@ -532,6 +534,8 @@ export class Customer {
       const payment = facility.completeUse(this.id);
       if (facility.type === 'vending' && payment === 0 && facility.inUse) {
         this.facilityTime = previous;
+        this.vendingWait += delta;
+        if (this.vendingWait >= 8) this.leave();
         return;
       }
       if (facility.type === 'sofa' && this.sofaDeparture === undefined) this.onSofaFinished?.();

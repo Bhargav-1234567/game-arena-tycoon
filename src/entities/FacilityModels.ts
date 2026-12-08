@@ -4,9 +4,10 @@ import { FACILITY_LAYOUTS } from '../data/facility-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 
 export function buildFacilityModel(id: string): THREE.Group {
-  const match = /^builtin:facility-(vending|arcade)-([1-5])$/.exec(id);
+  const match = /^builtin:facility-(vending|food|arcade)-([1-5])$/.exec(id);
   if (!match) throw new Error(`Unknown facility model: ${id}`);
-  const type = match[1] === 'vending' ? 'vending' : 'arcade';
+  const food = match[1] === 'food';
+  const type = match[1] === 'arcade' ? 'arcade' : 'vending';
   const level = Number(match[2]);
   const { halfWidth, halfDepth, seat, controls } = FACILITY_LAYOUTS[type][level - 1];
   const group = new THREE.Group();
@@ -15,7 +16,7 @@ export function buildFacilityModel(id: string): THREE.Group {
   const paint = (color: number, metalness = .12) => new THREE.MeshStandardMaterial({ color, metalness, roughness: .55 });
   const light = (color: number) => new THREE.MeshBasicMaterial({ color });
   const dark = paint(0x21242f), trim = paint(0xa5b0bb, .63);
-  const colors = type === 'vending' ? [0x345d5c, 0x315b8a, 0x905849, 0x485981, 0xd3dbe2] :
+  const colors = food ? [0x8d4b32, 0xa76531, 0x8c3957, 0x77482d, 0xb2865d] : type === 'vending' ? [0x345d5c, 0x315b8a, 0x905849, 0x485981, 0xd3dbe2] :
     [0xad5244, 0x294c82, 0x543366, 0xb63243, 0xb5c9de];
   const accents = type === 'vending' ? [0xa4e2d4, 0x78e9ff, 0xf8b867, 0xa09aff, 0x78f4e8] :
     [0xffc688, 0x87dcff, 0xe77aff, 0xff535b, 0x69e1ff];
@@ -59,9 +60,10 @@ export function buildFacilityModel(id: string): THREE.Group {
     box(body, width, height - .079, depth - .13, 0, (height + .079) / 2, -.065, .026);
     box(dark, bay, .93, .021, center, 1.14, front - .14, .015);
     box(body, width * .22, height * .76, .11, width * .38, height * .46, front - .057, .018);
-    const names = ['COLD DRINKS', 'SNACK STATION', 'HOT BREW', 'SMART MART', 'FUSION MARKET'];
-    label(names[level - 1], level === 3 ? 'COFFEE & MEALS' : 'ZONE VENDING', width * .91, .18, 0, height - .13, front + .013);
-    if (level === 3) {
+    const names = food ? ['SNACKS', 'SNACK STATION', 'FRESH BITES', 'SNACK MARKET', 'GOURMET BITES']
+      : ['COLD DRINKS', 'SODA STATION', 'HOT BREW', 'DRINK MARKET', 'REFRESH BAR'];
+    label(names[level - 1], food ? 'FOOD VENDING' : 'DRINK VENDING', width * .91, .18, 0, height - .13, front + .013);
+    if (level === 3 && !food) {
       box(trim, bay * .71, .13, .105, center, 1.34, front - .085, .012);
       cylinder(trim, .028, .095, center, 1.255, front - .073);
       box(dark, bay * .75, .044, .14, center, .91, front - .066, .009);
@@ -76,7 +78,7 @@ export function buildFacilityModel(id: string): THREE.Group {
         for (let column = 0; column < columns; column++) {
           const x = center + (column + .5 - columns / 2) * bay / columns;
           const material = stock[(row + column + level) % stock.length];
-          if (level === 1 || row % 2 === 0) {
+          if (!food && (level === 1 || row % 2 === 0)) {
             cylinder(material, .032, .109, x, y + .068, front - .061);
             cylinder(trim, .022, .012, x, y + .127, front - .061);
           } else box(material, .067, .104, .042, x, y + .065, front - .064, .007);

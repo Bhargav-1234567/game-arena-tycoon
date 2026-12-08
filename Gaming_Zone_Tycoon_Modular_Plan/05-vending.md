@@ -34,3 +34,9 @@ Out-of-stock or offline machines cannot accept new customers. Hungry/thirsty gue
 - Do not start the next phase automatically.
 
 **Next:** [Customer needs and satisfaction](06-customer-needs-mood.md).
+
+## Game Zone implementation
+
+New lounges start with one snack machine and one drink machine. Existing vending machines migrate to drink vending at their saved tier and exact remaining stock. Both types have five visual tiers, separate stock, wear, paid restocking, and separate daily revenue. Drink machines also draw from the water supply.
+
+Visitors try another machine carrying the same product when their selected machine is unable to serve them. A stalled purchase times out without payment or stock loss. Continuous hunger and thirst tracking belongs to Phase 06. Manual visual verification is pending.

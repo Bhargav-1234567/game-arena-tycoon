@@ -8,6 +8,7 @@ export interface BusinessDay {
   arenaSponsors?: number;
   arenaPrizes?: number;
   vending: number;
+  foodVending?: number;
   wages: number;
   electricity: number;
   water?: number;
@@ -40,7 +41,7 @@ export function validateBusiness(value: BusinessState): void {
     !Number.isFinite(value.electricityDue) || value.electricityDue < 0) throw new Error('Invalid business progress.');
   for (const day of [value.today, value.previous]) {
     if (day === undefined && day !== value.today) continue;
-    if (!day || [day.arenaTickets ?? 0, day.arenaSponsors ?? 0, day.arenaPrizes ?? 0, day.water ?? 0].some(amount => !Number.isFinite(amount) || amount < 0) || (day.vr !== undefined && (!Number.isFinite(day.vr) || day.vr < 0)) || !Number.isSafeInteger(day.day) || day.day < 1 ||
+    if (!day || [day.arenaTickets ?? 0, day.arenaSponsors ?? 0, day.arenaPrizes ?? 0, day.water ?? 0, day.foodVending ?? 0].some(amount => !Number.isFinite(amount) || amount < 0) || (day.vr !== undefined && (!Number.isFinite(day.vr) || day.vr < 0)) || !Number.isSafeInteger(day.day) || day.day < 1 ||
       Object.keys(businessDay(1)).some(key => !Number.isFinite(day[key as keyof BusinessDay]) || day[key as keyof BusinessDay]! < 0)) throw new Error('Invalid financial report.');
   }
 }
@@ -68,7 +69,7 @@ export class EconomySystem {
     this.notify();
     return true;
   }
-  public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'vr', satisfaction: number): number {
+  public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number, prepaidStock = false): number {
     const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier));
     this.earn(paid);
     this.business.today[source] = (this.business.today[source] ?? 0) + paid;
@@ -76,7 +77,7 @@ export class EconomySystem {
     this.business.today.served++;
     this.business.xp += source === 'pc' ? 20 : 8;
     this.addReputation((Math.max(0, Math.min(100, satisfaction)) - this.reputation) * .025);
-    if (source === 'vending') this.charge(Math.round(paid * .3), 'supplies');
+    if (source === 'vending' && !prepaidStock) this.charge(Math.round(paid * .3), 'supplies');
     return paid;
   }
   public lostCustomer(): void {
@@ -86,7 +87,7 @@ export class EconomySystem {
   public charge(amount: number, category: 'wages' | 'supplies'): boolean {
     return this.spend(amount, category);
   }
-  public static revenueTotal(day: BusinessDay): number { return day.pc + day.arcade + day.vending + (day.vr ?? 0) + (day.arenaTickets ?? 0) + (day.arenaSponsors ?? 0); }
+  public static revenueTotal(day: BusinessDay): number { return day.pc + day.arcade + day.vending + (day.foodVending ?? 0) + (day.vr ?? 0) + (day.arenaTickets ?? 0) + (day.arenaSponsors ?? 0); }
   public static costs(day: BusinessDay): number { return day.wages + day.electricity + (day.water ?? 0) + day.supplies + (day.arenaPrizes ?? 0); }
   private settleBills(): void {
     const paid = Math.min(this.cash, this.business.electricityDue);

@@ -50,7 +50,7 @@ export function gameZoneLoads(placement: PlacementSystem): PowerLoad[] {
     add(station.id, station.isOccupied ? peak : INFRASTRUCTURE_DEMAND.pc.idleKw, peak, station.isOccupied ? 1 : 3);
   }
   for (const facility of placement.facilities.values()) if (facility.group.visible && facility.type !== 'sofa') {
-    const demand = INFRASTRUCTURE_DEMAND[facility.type === 'vending' ? 'drinkVending' : facility.type];
+    const demand = INFRASTRUCTURE_DEMAND[facility.type === 'vending' ? (facility.vendingProduct === 'food' ? 'foodVending' : 'drinkVending') : facility.type];
     const peak = demand.activeKw * INFRASTRUCTURE_TIER_DEMAND[facility.currentTier.level - 1];
     const idle = 'idleKw' in demand ? demand.idleKw : peak * .4;
     add(facility.id, facility.inUse ? peak : idle, peak, facility.reservedBy ? 1 : 3);

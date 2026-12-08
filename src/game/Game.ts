@@ -4,6 +4,7 @@ import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
 import { AC_PRICES, acMount } from '../systems/GameZoneCooling.ts';
+import { vendingStockOnLoad } from '../data/vending.ts';
 import { getPart } from '../data/parts.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, initialGenerators } from '../systems/GameZonePower.ts';
@@ -490,7 +491,10 @@ export class Game {
       for (const entry of this.restored.stations) this.placementSystem.stations.get(entry.id)!.sessionsSinceService = entry.sessionsSinceService ?? 0;
       for (const entry of this.restored.facilities) {
         const facility = this.placementSystem.facilities.get(entry.id)!;
-        facility.salesSinceRefill = entry.salesSinceRefill ?? 0;
+        if (facility.type === 'vending') {
+          facility.salesSinceRefill = facility.capacity - vendingStockOnLoad(facility.currentTier.level,
+            entry.salesSinceRefill ?? 0, entry.vendingStock);
+        }
         facility.playsSinceService = entry.playsSinceService ?? 0;
       }
       this.customerSystem.operations.shift = this.restored.shift ?? newShift(economy.day);
@@ -558,7 +562,7 @@ export class Game {
       ['station_bundle', 3, -1, 2],
       ['station_bundle', 5, -1, 2],
       ['vending_lvl1', -6, 0, 1],
-      ['vending_lvl1', -6, 2, 1],
+      ['vending_food_lvl1', -6, 2, 1],
       ['arcade_lvl1', -6, 4, 1],
       ['sofa_lvl1', 6, 5, 3],
     ] as const;
@@ -831,7 +835,7 @@ export class Game {
     const loads = gameZoneLoads(this.placementSystem);
     const stock = waterStock(state.providers);
     const pumpKw = INFRASTRUCTURE_DEMAND.pump.activeKw;
-    const drinks = [...this.placementSystem.facilities.values()].filter(machine => machine.type === 'vending');
+    const drinks = [...this.placementSystem.facilities.values()].filter(machine => machine.type === 'vending' && machine.vendingProduct === 'drink');
     const pumping = state.waterRefilling || (stock.capacity > 0 && stock.litres < stock.capacity * .30) ||
       drinks.some(machine => machine.inUse && machine.group.visible);
     if (stock.capacity > 0) loads.push({ id: 'water-pump', currentKw: pumping ? pumpKw : 0, peakKw: pumpKw,
@@ -1116,7 +1120,7 @@ export class Game {
         vrWing: facility.vrWing ? true : undefined,
         vrEquipment: facility.type === 'vr' ? facility.vrEquipment.map((level, index) =>
           level + Number(vrCouponUpgrade?.facilityId === facility.id && vrCouponUpgrade.componentIndex === index)) : undefined,
-        salesSinceRefill: facility.salesSinceRefill, playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
+        ...(facility.type === 'vending' ? { vendingStock: facility.stock, vendingProduct: facility.vendingProduct } : {}), playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
       })),
       objects: [...this.placementSystem.buildingObjects, ...this.placementSystem.decorObjects].map((object) => ({
         id: object.userData.persistentId ?? object.uuid, itemId: object.userData.item.id,

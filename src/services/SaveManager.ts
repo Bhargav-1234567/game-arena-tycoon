@@ -1,3 +1,4 @@
+import { vendingTier, type VendingProduct } from '../data/vending.ts';
 import { newInfrastructureState, validateInfrastructure } from '../systems/InfrastructureSystem.ts';
 import type { InfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
@@ -34,6 +35,8 @@ export interface SavedFacilityData {
   vrWing?: boolean;
   vrEquipment?: number[];
   salesSinceRefill?: number;
+  vendingStock?: number;
+  vendingProduct?: VendingProduct;
   playsSinceService?: number;
   id: string;
   itemId: string;
@@ -203,7 +206,9 @@ function validateSave(state: GameSaveState): void {
     if (facility.vrEquipment !== undefined && (facility.itemId !== "vr" || !Array.isArray(facility.vrEquipment) ||
       facility.vrEquipment.length !== VR_EQUIPMENT.length || Array.from(facility.vrEquipment).some(level => !whole(level, 1, 5)))) throw new Error("Invalid VR equipment.");
     if (!whole(facility.salesSinceRefill ?? 0,0,2+2*(facility.level ?? 1)) ||
-      !whole(facility.playsSinceService ?? 0,0,3)) throw new Error('Invalid facility condition.');
+      !whole(facility.playsSinceService ?? 0,0,facility.itemId === 'vending' ? 100 : 3) ||
+      (facility.vendingStock !== undefined && (facility.itemId !== 'vending' || !whole(facility.vendingStock, 0, vendingTier(facility.level ?? 1)?.stock ?? -1))) ||
+      (facility.vendingProduct !== undefined && (facility.itemId !== 'vending' || !['drink', 'food'].includes(facility.vendingProduct)))) throw new Error('Invalid facility condition.');
     if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5) ||
       (facility.vrWing !== undefined && (typeof facility.vrWing !== 'boolean' || facility.itemId !== 'vr'))) throw new Error('Invalid saved facility.');
   }

@@ -54,6 +54,8 @@ const MANUAL_RADIUS = .60;
 export const PLAYER_SERVICE_OWNER = 'player';
 
 export class LoungeOperations {
+  public payForRestock: (amount: number) => boolean = () => false;
+  public restockCash: () => number = () => 0;
   shift = newShift(1);
   previous?: ShiftResult;
   manualTarget?: string;
@@ -92,7 +94,7 @@ export class LoungeOperations {
     for (const machine of machines) {
       if (machine.serviceOwner === PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
       const facility = 'type' in machine ? machine : undefined;
-      const refill = facility?.type === 'vending' && facility.stock <= 1;
+      const refill = facility?.type === 'vending' && !facility.needsService && facility.stock <= 1 && this.restockCash() >= facility.supplyPrice;
       if ((!refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
       if (machine.needsService || (refill && facility.stock === 0)) this.shift.downtime = (this.shift.downtime ?? 0) + delta;
       const occupied = 'isOccupied' in machine ? machine.isOccupied : !!machine.reservedBy;
@@ -106,7 +108,7 @@ export class LoungeOperations {
         radius: MANUAL_RADIUS, facility, machine,
         complete: () => {
           if ('sessionsSinceService' in machine) machine.sessionsSinceService = 0;
-          else if (refill) machine.salesSinceRefill = 0;
+          else if (refill) machine.restock(this.restockCash(), this.payForRestock);
           else machine.playsSinceService = 0;
         },
       });

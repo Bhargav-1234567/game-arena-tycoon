@@ -110,6 +110,8 @@ export class CustomerSystem {
   constructor(scene: THREE.Scene, placementSystem: PlacementSystem, economySystem: EconomySystem) {
     this.scene = scene;
     this.operations = new LoungeOperations(scene);
+    this.operations.payForRestock = amount => this.economySystem.charge(amount, 'supplies');
+    this.operations.restockCash = () => this.economySystem.cash;
     this.placementSystem = placementSystem;
     this.economySystem = economySystem;
     this.collisionSystem = placementSystem.collisionSystem;
@@ -199,7 +201,7 @@ export class CustomerSystem {
     for (const c of this.customers.values()) {
       if (['LEAVING','DESPAWNED','UNSEATING','WALKING_TO_ENTRANCE'].includes(c.state)) continue;
       const type = c.facility?.type;
-      const labels = { sofa: 'Sofa', vending: 'Drink', arcade: 'Arcade', vr: 'VR session' };
+      const labels = { sofa: 'Sofa', vending: c.facility?.vendingProduct === 'food' ? 'Snack' : 'Drink', arcade: 'Arcade', vr: 'VR session' };
       const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
@@ -487,7 +489,12 @@ export class CustomerSystem {
     const facilities = [...this.placementSystem.facilities.values()].filter(f => !paidOnly || f.type !== 'sofa');
     for (let offset = 0; offset < facilities.length; offset++) {
       const index = (this.nextFacility + offset) % facilities.length;
-      if (!customer.visitFacility(facilities[index])) continue;
+      const chosen = facilities[index];
+      if (chosen.type === 'vending') {
+        const alternatives = [chosen, ...facilities.filter(machine => machine !== chosen && machine.type === 'vending' &&
+          machine.vendingProduct === chosen.vendingProduct)];
+        if (!alternatives.some(machine => customer.visitFacility(machine))) continue;
+      } else if (!customer.visitFacility(chosen)) continue;
       this.nextFacility = (index + 1) % facilities.length;
       return true;
     }
@@ -547,14 +554,16 @@ export class CustomerSystem {
     customer.onFacilityPayment = (amount, facility) => {
       const source = facility.type === 'vr' ? 'vr' : facility.type === 'arcade' ? 'arcade' : 'vending';
       const vip = this.useVIPInvitation();
-      amount = this.economySystem.revenue(vip ? amount * 2 : amount, source, satisfaction() + (source === 'vr' ? facility.vrSatisfaction : 0));
+      const snack = source === 'vending' && facility.vendingProduct === 'food';
+      amount = this.economySystem.revenue(vip ? amount * 2 : amount, snack ? 'foodVending' : source,
+        satisfaction() + (source === 'vr' ? facility.vrSatisfaction : source === 'vending' ? (facility.currentTier.level - 1) * 3 : 0), source === 'vending');
       SoundManager.getInstance().playCash();
       this.operations.shift.served++;
       this.recordWait(customer);
       const arcade = source !== 'vending';
-      waste(arcade ? 'wrapper' : Math.random()<.3 ? 'spill' : 'cup',facility.getApproachPosition());
+      waste(arcade || snack ? 'wrapper' : Math.random()<.3 ? 'spill' : 'cup',facility.getApproachPosition());
       this.operations.shift[source] = (this.operations.shift[source] ?? 0) + amount;
-      this.onFloatingText?.(`+$${amount} ${vip ? 'VIP' : arcade ? '🕹️' : '🥤'}`,
+      this.onFloatingText?.(`+$${amount} ${vip ? 'VIP' : arcade ? 'Game' : snack ? 'Snack' : 'Drink'}`,
         facility.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), arcade ? '#c084fc' : '#34d399');
     };
 

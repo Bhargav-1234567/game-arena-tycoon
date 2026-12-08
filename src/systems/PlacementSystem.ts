@@ -533,7 +533,7 @@ export class PlacementSystem {
         model = desk.group;
       } else if (this.activeItem.category === 'facility') {
         const type = this.activeItem.id.split('_')[0] as FacilityType;
-        const facility = new FacilityEntity('ghost_facility', type, 0, 0, 0, this.movingItemContext?.facility?.currentTier.level);
+        const facility = new FacilityEntity('ghost_facility', type, 0, 0, 0, this.movingItemContext?.facility?.currentTier.level, this.activeItem.id.startsWith('vending_food') ? 'food' : this.movingItemContext?.facility?.vendingProduct);
         await facility.build();
         model = facility.group;
       } else {
@@ -643,7 +643,7 @@ export class PlacementSystem {
         await desk.build(); group = desk.group;
       } else if (['sofa', 'vending', 'arcade', 'vr'].some((type) => item.id.startsWith(type))) {
         const type = ['sofa', 'vending', 'arcade', 'vr'].find((type) => item.id.startsWith(type)) as FacilityType;
-        facility = new FacilityEntity(id, type, x, z, rotation);
+        facility = new FacilityEntity(id, type, x, z, rotation, 1, item.id.startsWith('vending_food') ? 'food' : 'drink');
         await facility.build(); group = facility.group;
       } else {
         group = await AssetManager.getInstance().loadRequiredModel(item.modelPath);
@@ -803,7 +803,7 @@ export class PlacementSystem {
     }
     for (const entry of saved.facilities) {
       const type = entry.itemId as FacilityType;
-      const facility = new FacilityEntity(entry.id, type, entry.gridX, entry.gridZ, entry.rotationIndex, entry.level ?? 1);
+      const facility = new FacilityEntity(entry.id, type, entry.gridX, entry.gridZ, entry.rotationIndex, entry.level ?? 1, entry.vendingProduct);
       if (entry.vrEquipment) facility.vrEquipment = [...entry.vrEquipment];
       await facility.build();
       facility.vrWing = entry.vrWing ?? false;

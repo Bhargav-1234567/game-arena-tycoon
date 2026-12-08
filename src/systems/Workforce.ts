@@ -220,7 +220,7 @@ export class Workforce {
       const label=facility ? facility.type.charAt(0).toUpperCase()+facility.type.slice(1)+' '+(++counts[facility.type]) : 'PC '+(++pc);
       this.siteNames.set(m.id,label);
       if (!m.group.visible || m.isUpgrading || ('isOccupied' in m ? m.isOccupied : m.reservedBy) || m.id===this.ops.manualTarget) continue;
-      const refill=facility?.type==='vending' && facility.stock<=1;
+      const refill=facility?.type === 'vending' && !facility.needsService && facility.stock <= 1 && this.ops.restockCash() >= facility.supplyPrice;
       if (!m.needsService && !refill) continue;
       let approach = 'getApproachPosition' in m ? m.getApproachPosition() : m.getTechnicianPosition();
       if ('getTechnicianPosition' in m && this.placement.collisionSystem.isPointBlocked(approach.x,approach.z,.32)) {
@@ -426,7 +426,7 @@ export class Workforce {
         }
       } else if (machine && 'sessionsSinceService' in machine) machine.sessionsSinceService=0;
       else if (machine && 'salesSinceRefill' in machine) {
-        if (job.kind==='refill') machine.salesSinceRefill=0;
+        if (job.kind === 'refill') machine.restock(this.ops.restockCash(), this.ops.payForRestock);
         else machine.playsSinceService=0;
       }
       if (machine) machine.serviceOwner=undefined;

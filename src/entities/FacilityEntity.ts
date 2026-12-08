@@ -1,3 +1,4 @@
+import { vendingTier, type VendingProduct } from '../data/vending.ts';
 import * as THREE from 'three';
 import { buildVRRoom, VR_BELT_CENTER_Z, VR_EQUIPMENT, VR_ROOM_PRICES, VR_SESSION_PRICES } from '../data/VRRoom.ts';
 import { AssetManager } from '../services/AssetManager.ts';
@@ -189,6 +190,7 @@ export class FacilityEntity {
   public get vrSatisfaction(): number { return (this.vrEquipment[5] - 1) * 3 + (this.vrEquipment[6] - 1) * 2; }
   public get payment(): number {
     const base = this.currentTier.pricePerUse ?? 0;
+    if (this.type === 'vending' && this.vendingProduct === 'food') return 12 + (this.currentTier.level - 1) * 5;
     if (this.type !== 'vr') return base;
     const [headset, sensors, controllers] = this.vrEquipment;
     return base + (headset - 1) * 10 + (sensors - 1) * 6 + (controllers - 1) * 8;
@@ -213,9 +215,17 @@ export class FacilityEntity {
   public inUse = false;
   public salesSinceRefill = 0;
   public playsSinceService = 0;
-  public get capacity() { return 2 + 2 * this.currentTier.level; }
+  public get vendingSpec() { return vendingTier(this.currentTier.level); }
+  public get capacity() { return this.vendingSpec.stock; }
+  public get supplyPrice(): number { return Math.max(1, Math.floor(this.payment * .24)); }
+  public restock(cash: number, charge: (amount: number) => boolean): boolean {
+    const units = Math.min(this.salesSinceRefill, Math.floor(cash / this.supplyPrice));
+    if (units <= 0 || !charge(units * this.supplyPrice)) return false;
+    this.salesSinceRefill -= units;
+    return true;
+  }
   public get stock() { return this.capacity - this.salesSinceRefill; }
-  public get needsService() { return this.type === 'arcade' && this.playsSinceService >= 3; }
+  public get needsService() { return this.type === 'arcade' ? this.playsSinceService >= 3 : this.type === 'vending' && this.playsSinceService >= 100; }
   public prepareUpgradePlacement?: (tier: FacilityTier) => (() => void) | undefined;
   public onLayoutChanged?: () => void;
   public pickApproach?: (options: THREE.Vector3[]) => THREE.Vector3 | undefined;
@@ -237,16 +247,19 @@ export class FacilityEntity {
   }
 
   public reserve(customerId: string): boolean {
-    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && (!this.waterAvailable || this.stock <= 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && ((this.vendingProduct === 'drink' && !this.waterAvailable) || this.stock <= 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
     this.reservedBy = customerId;
     return true;
   }
 
   public completeUse(customerId: string): number {
     if (this.reservedBy !== customerId || !this.inUse || !this.group.visible) return 0;
-    if (this.type === 'vending' && (!this.waterAvailable || this.drawDrinkWater?.() === false)) return 0;
+    if (this.type === 'vending') {
+      if (!this.powerAvailable || this.stock <= 0) return 0;
+      if (this.vendingProduct === 'drink' && (!this.waterAvailable || this.drawDrinkWater?.() === false)) return 0;
+    }
     this.inUse = false;
-    if (this.type === 'vending') this.salesSinceRefill++;
+    if (this.type === 'vending') { this.salesSinceRefill++; this.playsSinceService++; }
     if (this.type === 'arcade') this.playsSinceService++;
     if (this.type === 'vr') this.vrCleanupUntil = performance.now() + this.vrCleanupSeconds * 1000;
     return this.payment;
@@ -263,16 +276,20 @@ export class FacilityEntity {
     this.reservedBy = undefined;
   }
 
+  public readonly vendingProduct: VendingProduct;
+
   constructor(
     id: string,
     type: FacilityType,
     gridX: number,
     gridZ: number,
     rotationIndex: number = 0,
-    initialLevel: number = 1
+    initialLevel: number = 1,
+    vendingProduct: VendingProduct = 'drink'
   ) {
     this.id = id;
     this.type = type;
+    this.vendingProduct = vendingProduct;
     this.gridX = gridX;
     this.gridZ = gridZ;
     this.rotationIndex = rotationIndex;
@@ -355,8 +372,12 @@ export class FacilityEntity {
     this.group.add(this.selectionRing);
   }
 
+  private modelPath(tier: FacilityTier): string {
+    return this.type === 'vending' && this.vendingProduct === 'food' ? `builtin:facility-food-${tier.level}` : tier.model;
+  }
+
   private async applyTierModel(tier: FacilityTier) {
-    const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(tier.model);
+    const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(this.modelPath(tier));
     this.setModel(model, tier);
   }
 
@@ -404,13 +425,14 @@ export class FacilityEntity {
     if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
-      const model = this.type === 'vr' ? buildVRRoom(nextTier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(nextTier.model);
+      const model = this.type === 'vr' ? buildVRRoom(nextTier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(this.modelPath(nextTier));
       model.position.set(0, nextTier.yOffset ?? 0, 0);
       model.rotation.y = nextTier.rotationOffset ?? 0;
       model.traverse((child) => { child.userData.facility = this; });
       const reposition = this.prepareUpgradePlacement?.(nextTier);
       if (!beforeCommit()) throw new Error('Not enough cash.');
       reposition?.();
+      if (this.type === 'vending') this.salesSinceRefill = vendingTier(nextTier.level).stock - this.stock;
       this.currentTier = nextTier;
       this.setModel(model, nextTier);
       this.onLayoutChanged?.();
