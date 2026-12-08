@@ -777,6 +777,24 @@ body, html {
 @media (max-width: 600px) {
   .lounge-hours-button { top: auto; right: 8px; bottom: 72px; max-width: 170px; font-size: 11px; }
 }
+.stats-modal-card.utility-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  pointer-events: auto;
+  width: min(540px, calc(100vw - 24px));
+  max-height: 85dvh;
+  border: 1px solid #40788e;
+  border-radius: 14px;
+  background: #14243b;
+  color: #f2fbff;
+  padding: 16px;
+}
+.utility-panel::backdrop { background: #050d1cb8; }
+.utility-panel output { display: block; margin: 10px 0; color: #8af4cf; }
+.utility-generator { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.utility-panel [role=alert] { color: #ffc3b9; }
 .dev-stat-presets {
   position: relative;
   display: flex;

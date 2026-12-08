@@ -33,4 +33,12 @@ Reserve essential infrastructure first: pumps, minimum server cooling, servers/n
 - Record completed work, test results, and unresolved blockers in the implementation report.
 - Do not start the next phase automatically.
 
-**Next:** [Water supply and cooling](03-water-cooling.md).
+## Implementation status
+
+Game Zone electricity is implemented. Power & Water occupies the rear-right corner and the reserved Internet & Server room occupies the rear-left corner. Each room has its own entrance. Both follow their respective outer corners during expansion. Existing saves keep their furniture and receive generation capacity based on installed peak demand. If an older layout blocks the Power & Water room, its controls remain available through the HUD.
+
+Generator condition can be restored from the panel at no charge. The electricity tariff and arena load calculation remain unchanged. Water, cooling, internet, server, and worker repair routing are deferred to their respective phases.
+
+The production build and 139 unit tests passed. Manual layout and gameplay sign-off is pending.
+
+**Next after approval:** [Water supply and cooling](03-water-cooling.md).

@@ -1,6 +1,12 @@
 /// <reference types="vite/client" />
 
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
+import { forecastGameZonePower, gameZoneLoads, initialGenerators } from '../systems/GameZonePower.ts';
+import { canPlaceCornerRoom, cornerRoom, SERVER_ROOM_ID, UtilitySuite, UTILITY_SUITE_ID, utilityDepth } from '../systems/UtilitySuite.ts';
+import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
+import { generatorSlot } from '../entities/GeneratorModels.ts';
+import { INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
+import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, lightPeriod, receptionRearZ } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
@@ -52,6 +58,14 @@ export class Game {
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
   private restored = SaveManager.getInstance().load();
+  private readonly utilitySuite = new UtilitySuite();
+  private readonly serverRoom = new UtilitySuite('server');
+  private utilityAreas: Partial<Record<'power' | 'server', WorldBounds>> = {};
+  private readonly utilityPanel: UtilityPanel;
+  private gameZoneKw = 0;
+  private powerElapsed = 0;
+  private readonly offlinePower = new Set<string>();
+  private powerHeadroomKw = 0;
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
@@ -98,7 +112,7 @@ export class Game {
     this.employeeRoom = new EmployeeRoom(roomX);
     const roomRight = roomX + EMPLOYEE_ROOM_WIDTH;
     this.gridSystem = new GridSystem(2 * Math.max(-RESERVED_PROPERTY.minX, RESERVED_PROPERTY.maxX, roomRight + 8),
-      2 * Math.max(-RESERVED_PROPERTY.minZ, RESERVED_PROPERTY.maxZ));
+      2 * Math.max(-RESERVED_PROPERTY.minZ + 6, RESERVED_PROPERTY.maxZ));
     this.economySystem = new EconomySystem(import.meta.env.DEV ? 100 : undefined);
     this.staffSystem = new StaffSystem(this.economySystem);
     this.particleSystem = new ParticleSystem(this.sceneManager.scene);
@@ -121,6 +135,7 @@ export class Game {
     this.workforce = new Workforce(this.sceneManager.scene,this.placementSystem,this.staffSystem,this.customerSystem.operations);
     this.workforce.idleRoomPosition = (index) => this.employeeRoom.idlePosition(index);
     this.customerSystem.workforce = this.workforce;
+    this.customerSystem.receptionHasPower = id => !this.offlinePower.has(id);
     this.customerSystem.getCashierMultiplier = desk => this.workforce.cashierRate(desk);
     this.staffSystem.onWages = amount => {
       const shift = this.customerSystem.operations.shift; shift.wages = (shift.wages ?? 0) + amount;
@@ -134,11 +149,26 @@ export class Game {
       this.particleSystem,
       this.lobbyLayout === 'zoned', roomRight
     );
+    const infrastructureLayout = this.infrastructure.snapshot();
+    const hasLegacyGenerators = infrastructureLayout.providers.some(provider => provider.kind === 'generator');
+    const utilityFloorExtension = infrastructureLayout.utilityFloorExtension ??
+      (hasLegacyGenerators ? this.generatorCount + 1 : 0);
+    infrastructureLayout.utilityFloorExtension = utilityFloorExtension;
+    this.infrastructure.commit(infrastructureLayout, () => true);
+    this.expansionSystem.extendUtilityFloor(utilityFloorExtension, false);
     this.expansionSystem.collisionSystem = this.customerSystem.collisionSystem;
     this.exteriorEnvironmentSystem = new ExteriorEnvironmentSystem(this.sceneManager.scene);
 
     // Setup UI components
     this.topBar = new TopBar(uiContainer, this.economySystem);
+    this.utilityPanel = new UtilityPanel(uiContainer);
+    this.utilityPanel.onAction = (action, id) => this.changeGenerator(action, id);
+    this.topBar.onOpenUtilities = () => this.openUtilities();
+    this.placementSystem.getBuildWarning = item => {
+      const peak = item.category === 'station' ? .35 : item.id.startsWith('vending') ? .35 : item.id.startsWith('arcade') ? .30 : 0;
+      return peak > this.powerHeadroomKw + .001
+        ? `Power shortfall · needs ${peak.toFixed(2)} kW, ${this.powerHeadroomKw.toFixed(2)} kW available. Marginal equipment may stay offline.` : '';
+    };
     this.topBar.onToggleLounge = () => this.toggleLounge();
     if (import.meta.env.DEV) this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
     this.buildMenu = new BuildMenu(uiContainer, this.placementSystem, this.economySystem);
@@ -278,7 +308,13 @@ export class Game {
       this.floatingTextManager.spawn(text, pos, color);
     };
 
+    this.expansionSystem.validateExpansion = bounds => {
+      const rooms = this.utilityLocations(bounds, true);
+      return rooms.power && rooms.server ? '' : 'Clear both back corners and their entrances before expanding.';
+    };
     this.expansionSystem.onExpansionChanged = (_stage, nextPrice) => {
+      this.placeUtilitySuite(this.expansionSystem.currentBounds);
+      this.save();
       this.placementSystem.refreshLayout();
       this.buildMenu.updateExpandButton(nextPrice);
       this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, this.neighborhood.state, true);
@@ -296,7 +332,7 @@ export class Game {
 
     this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, this.placementSystem, () => this.ready &&
       this.cameraController.mode === 'lounge' && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
-      !this.statsModal.isModalOpen() && !this.placementSystem.activeItem && !this.placementSystem.busy);
+      !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
     this.stationInspector.workforce = this.workforce;
     this.statsModal.workforce = this.workforce;
     this.statsModal.onLocate = id => {
@@ -414,7 +450,7 @@ export class Game {
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
     this.sceneManager.scene.add(this.employeeRoom.group);
-    this.sceneManager.scene.add(this.entranceSign.group);
+    this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
     ];
@@ -451,6 +487,18 @@ export class Game {
     } else {
       await this.setupInitialGamingRoom();
     }
+
+    const infrastructure = this.infrastructure.snapshot();
+    if (!infrastructure.providers.some(provider => provider.kind === 'generator')) {
+      const peakKw = gameZoneLoads(this.placementSystem).reduce((sum, load) => sum + load.peakKw, 0);
+      infrastructure.providers.push(...initialGenerators(peakKw));
+      const priorExtension = infrastructure.utilityFloorExtension ?? 0;
+      infrastructure.utilityFloorExtension = Math.max(priorExtension, utilityDepth(infrastructure.providers.length) - 6);
+      this.infrastructure.commit(infrastructure, () => true);
+      this.expansionSystem.extendUtilityFloor(infrastructure.utilityFloorExtension - priorExtension);
+    }
+    this.placeUtilitySuite(this.expansionSystem.currentBounds);
+    this.refreshPower(0);
 
     const savedPlayer = this.restored?.receptionist;
     await this.customerSystem.setupReceptionist(savedPlayer &&
@@ -506,7 +554,7 @@ export class Game {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood') return;
+      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood') return;
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
@@ -534,7 +582,7 @@ export class Game {
     });
 
     canvas.addEventListener('pointerup', async (e) => {
-      if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
+      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > 10) return; // Allow small mouse movement during click
 
@@ -560,6 +608,11 @@ export class Game {
           const expansionHits = this.raycaster.intersectObjects(expansionTargets, true);
           if (expansionHits.length > 0) {
             await this.expansionSystem.tryExpand();
+            return;
+          }
+
+          if (this.utilitySuite.group.visible && this.raycaster.intersectObject(this.utilitySuite.group, true).length) {
+            this.openUtilities();
             return;
           }
 
@@ -606,7 +659,7 @@ export class Game {
     this.receptionUI.readInput();
     const player = this.customerSystem.player;
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
-      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.placementSystem.busy &&
+      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
@@ -638,11 +691,8 @@ export class Game {
     this.gridSystem.setFloorLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
     const arena = this.neighborhood.arena;
-    this.economySystem.powerKw = .15 + (arena ? arena.active ? 1.2 + arena.level * .22 : .12 : 0) +
-      [...this.placementSystem.stations.values()].filter(s => s.group.visible).reduce((sum, s) =>
-        sum + (s.isOccupied ? .18 + s.currentPC.level * .09 : .055), 0) +
-      [...this.placementSystem.facilities.values()].filter(f => f.group.visible).reduce((sum, f) =>
-        sum + (f.type === 'vr' ? f.vrPower : f.type === 'vending' ? .12 : f.type === 'arcade' ? .18 : 0), 0);
+    this.refreshPower(deltaTime);
+    this.economySystem.powerKw = this.gameZoneKw + (arena ? arena.active ? 1.2 + arena.level * .22 : .12 : 0);
     this.economySystem.update(deltaTime);
     if (this.isNight && this.customerSystem.isOpen) {
       this.customerSystem.setOpen(false);
@@ -679,6 +729,137 @@ export class Game {
   private switchView(view: WorldView): void {
     try { this.neighborhood.setView(view); this.applyView(view); }
     catch (error) { console.warn('View could not be saved:', error); }
+  }
+
+  private get generatorCount(): number {
+    return Math.max(1, this.infrastructure.snapshot().providers.filter(provider => provider.kind === 'generator').length);
+  }
+
+  private utilityLocations(bounds: WorldBounds, includePeople: boolean, count = this.generatorCount) {
+    const occupied = this.placementSystem.getPlacedGeometries().flatMap(item => [item.reserved, ...item.solids]);
+    occupied.push({ minX: this.employeeRoom.x, maxX: this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH, minZ: 3, maxZ: 8 });
+    const people = includePeople ? this.placementSystem.getCustomerBodies().map(({ x, z }) =>
+      ({ minX: x - .35, maxX: x + .35, minZ: z - .35, maxZ: z + .35 })) : [];
+    const candidate = (room: 'power' | 'server') => {
+      const area = cornerRoom(bounds, room, count);
+      const current = this.utilityAreas[room];
+      if (current && current.minX === area.minX && current.minZ === area.minZ && current.maxZ === area.maxZ) return current;
+      if (canPlaceCornerRoom(area, bounds, occupied, people)) return area;
+    };
+    return { power: candidate('power'), server: candidate('server') };
+  }
+
+  private placeUtilitySuite(bounds: WorldBounds, planned?: ReturnType<Game['utilityLocations']>): void {
+    const rooms = planned ?? this.utilityLocations(bounds, this.ready);
+    for (const { kind, room, id } of [
+      { kind: 'power', room: this.utilitySuite, id: UTILITY_SUITE_ID },
+      { kind: 'server', room: this.serverRoom, id: SERVER_ROOM_ID },
+    ] as const) {
+      const area = rooms[kind];
+      if (area !== this.utilityAreas[kind] || !area) {
+        this.gridSystem.releaseOwner(id);
+        room.move(area, this.generatorCount);
+        if (area) this.gridSystem.setOccupied(area.minX, area.minZ,
+          area.maxX - area.minX, area.maxZ - area.minZ, true, id);
+      }
+      if (!area) continue;
+      const marker = this.expansionSystem.getCurrentStageDef()?.markerPos;
+      if (marker && marker.x >= area.minX - .7 && marker.x <= area.maxX + .7 &&
+        marker.z >= area.minZ - .7 && marker.z <= area.maxZ + .7) {
+        this.expansionSystem.moveMarkerX(kind === 'power' ? area.minX - 1.35 : area.maxX + 1.35);
+      }
+    }
+    this.utilityAreas = rooms;
+    this.placementSystem.collisionSystem.fixedObstacles = [
+      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
+      ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles,
+    ];
+    this.placementSystem.refreshLayout();
+  }
+
+  private refreshPower(deltaTime: number): void {
+    this.powerElapsed += deltaTime;
+    if (deltaTime > 0 && this.powerElapsed < .25) return;
+    const elapsed = this.powerElapsed;
+    this.powerElapsed = 0;
+    const loads = gameZoneLoads(this.placementSystem);
+    const order = this.infrastructure.orderConsumers(loads.map(load => load.id));
+    for (const load of loads) load.commissionedOrder = order.get(load.id)!;
+    const state = this.infrastructure.snapshot();
+    // Reserve peak capacity so an already authorized customer can start without displacing another station.
+    const power = forecastGameZonePower(state, loads.map(load => ({ ...load, currentKw: load.peakKw })));
+    const supplied = power.allocation.supplied;
+    this.gameZoneKw = 0;
+    this.offlinePower.clear();
+    for (const load of loads) {
+      const online = (supplied.get(load.id) ?? 0) + 1e-8 >= load.peakKw;
+      if (online) this.gameZoneKw += load.currentKw;
+      else this.offlinePower.add(load.id);
+      const machine = this.placementSystem.stations.get(load.id) ?? this.placementSystem.facilities.get(load.id);
+      if (machine) machine.powerAvailable = online;
+    }
+    this.powerHeadroomKw = Math.max(0, power.availableKw - power.peakKw);
+    if (this.gameZoneKw > 0 && power.availableKw > 0) {
+      const wear = elapsed * (this.gameZoneKw / power.availableKw) * .012;
+      this.infrastructure.wearGenerators(wear);
+    }
+    this.utilityPanel.update(power, this.gameZoneKw, this.offlinePower.size);
+    this.utilitySuite.update(state.providers);
+  }
+
+  private openUtilities(): void {
+    if (!this.ready || this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.placementSystem.activeItem || this.viewingArena) return;
+    this.stationInspector.closeAll();
+    this.statsModal.close();
+    this.utilityPanel.open(this.infrastructure.snapshot().providers);
+    this.refreshPower(0);
+  }
+
+  private changeGenerator(action: 'buy' | 'upgrade' | 'repair', id?: string): void {
+    const state = this.infrastructure.snapshot();
+    const generators = state.providers.filter(provider => provider.kind === 'generator');
+    let cost: number;
+    let planned: ReturnType<Game['utilityLocations']> | undefined;
+    let extraDepth = 0;
+    if (action === 'buy') {
+      const index = generators.length;
+      if (index >= INFRASTRUCTURE_CATALOG.generator.maxUnits) return;
+      const priorExtension = state.utilityFloorExtension ?? 0;
+      state.utilityFloorExtension = Math.max(priorExtension, utilityDepth(index + 1) - 6);
+      extraDepth = state.utilityFloorExtension - priorExtension;
+      const bounds = this.expansionSystem.currentBounds;
+      planned = this.utilityLocations({ ...bounds, minZ: bounds.minZ - extraDepth }, true, index + 1);
+      if (!planned.power || !planned.server) throw new Error('Clear both back corners and their entrances before enlarging the power room.');
+      const provider = initialGenerators(5)[0];
+      state.providers.push({ ...provider, id: crypto.randomUUID(), commissionedOrder: index,
+        position: generatorSlot(index) });
+      cost = GENERATOR_PRICES[0];
+    } else {
+      const provider = generators.find(item => item.id === id);
+      if (!provider) return;
+      if (action === 'repair') {
+        if (provider.condition >= 100) return;
+        provider.condition = 100;
+        cost = 0;
+      } else {
+        if (provider.tier >= INFRASTRUCTURE_CATALOG.generator.capacities.length) return;
+        cost = GENERATOR_PRICES[provider.tier];
+        provider.tier++;
+        provider.condition = 100;
+      }
+    }
+    if (!this.economySystem.canAfford(cost)) throw new Error('Not enough cash.');
+    if (!this.infrastructure.commit(state, draft => this.save(undefined, undefined, -cost, 0,
+      undefined, undefined, undefined, undefined, draft))) throw new Error('Could not save the generator change.');
+    if (cost) this.economySystem.spend(cost);
+    if (planned) {
+      this.expansionSystem.extendUtilityFloor(extraDepth);
+      this.placeUtilitySuite(this.expansionSystem.currentBounds, planned);
+      this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, this.neighborhood.state, true);
+      this.applyView(this.neighborhood.state.view);
+    }
+    this.utilityPanel.renderUnits(state.providers);
+    this.refreshPower(0);
   }
 
   private get isNight(): boolean {
@@ -749,10 +930,10 @@ export class Game {
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
-    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity): boolean {
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot()): boolean {
     if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
-      infrastructure: this.infrastructure.snapshot(),
+      infrastructure,
       lobbyLayout: this.lobbyLayout,
       loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,
@@ -825,7 +1006,7 @@ export class Game {
     }
     const lobby = this.zonedLobby ? new ZonedLobby(count + 1, this.employeeRoom.x === EMPLOYEE_ROOM_X) : undefined;
     try {
-      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles], (desk, price, reputation) =>
+      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles, ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles], (desk, price, reputation) =>
         this.save(undefined, undefined, -price, reputation, undefined, undefined, desk));
     } catch (error) {
       lobby?.dispose();

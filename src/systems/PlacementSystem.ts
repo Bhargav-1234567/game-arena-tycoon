@@ -35,6 +35,7 @@ export class PlacementSystem {
   private legacyVRWing = false;
   public validationMessage = '';
   public onValidationChanged?: (message: string) => void;
+  public getBuildWarning?: (item: BuildableItem) => string;
   public getCustomerBodies: () => { x: number; z: number; stationId?: string; followsFurniture?: boolean }[] = () => [];
   public getTechnicianMultiplier: () => number = () => 1;
   public busy = false;
@@ -393,7 +394,8 @@ export class PlacementSystem {
     this.footprintGroup.position.set((area.minX + area.maxX) / 2, .015, (area.minZ + area.maxZ) / 2);
     this.validationMessage = this.previewError || this.validateGeometry(candidate) ||
       (!starterFurniture && !this.isMovingItem && !this.economySystem.canAfford(this.activeItem.price) ? 'Not enough cash.' : '');
-    this.onValidationChanged?.(this.validationMessage);
+    this.onValidationChanged?.(this.validationMessage ||
+      (!this.isMovingItem ? this.getBuildWarning?.(this.activeItem) : '') || '');
     const canPlace = !this.validationMessage;
 
     this.isGhostValid = canPlace;

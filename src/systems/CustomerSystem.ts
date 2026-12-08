@@ -77,6 +77,7 @@ export class CustomerSystem {
   public getInstalledGameName: (stationId: string) => string | undefined = () => undefined;
   public useVIPInvitation: () => boolean = () => false;
   public getCashierMultiplier: (desk: ReceptionDesk) => number = () => 1;
+  public receptionHasPower: (id: string) => boolean = () => true;
   private serviceTimers = new Map<string, { customerId: string; elapsed: number }>();
   private observedLayout = -1;
   private deskLayouts = new Map<string, string>();
@@ -142,7 +143,7 @@ export class CustomerSystem {
   }
 
   private available(station: GamingStation) {
-    return station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.isOccupied && !station.needsService && !station.accessIssue;
+    return station.powerAvailable && station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.isOccupied && !station.needsService && !station.accessIssue;
   }
 
   public assignStation(station: GamingStation): boolean {
@@ -188,6 +189,7 @@ export class CustomerSystem {
       const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
+      const offline = c.assignedStation?.powerAvailable === false || c.facility?.powerAvailable === false;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
       if (c.state === 'GAMING') label = c.performanceBonus ? 'Gaming +25%' : 'Gaming';
       if (c.waitingForReception) label = 'Waiting for reception';
@@ -198,6 +200,7 @@ export class CustomerSystem {
           progress = timer.elapsed * c.targetDesk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
         }
       }
+      if (offline) label = 'Waiting for power';
       const waited = this.waitTimers.get(c.id);
       rows.push({ id: c.id, position: c.group.position, label, progress,
         patience: waited === undefined ? undefined : Math.max(0, 1-waited/60) });
@@ -280,13 +283,13 @@ export class CustomerSystem {
       if (!head || head.state !== 'WAITING_CHECKIN' || desk.isUpgrading) { this.serviceTimers.delete(desk.id); continue; }
       let timer = this.serviceTimers.get(desk.id);
       if (!timer || timer.customerId !== head.id) { timer = { customerId: head.id, elapsed: 0 }; this.serviceTimers.set(desk.id, timer); }
-      const receptionist = this.workforce?.receptionistAt(desk);
+      const receptionist = this.receptionHasPower(desk.id) ? this.workforce?.receptionistAt(desk) : undefined;
       if (counter !== desk && !receptionist) continue;
       if (counter === desk && !receptionist) {
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;
       }
-      timer.elapsed += deltaTime * this.getCashierMultiplier(desk);
+      timer.elapsed += deltaTime * (receptionist ? this.getCashierMultiplier(desk) : 1);
       const progress = timer.elapsed * desk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
       this.counterProgress.set(desk.id, Math.min(1,progress));
       if (progress < 1) continue;
@@ -298,7 +301,7 @@ export class CustomerSystem {
       this.onFloatingText?.('Checked in', desk.group.position, '#50f2cf');
     }
     for (const guest of [...this.pending]) {
-      if (!guest.targetDesk || !this.workforce?.receptionistAt(guest.targetDesk)) continue;
+      if (!guest.targetDesk || !this.receptionHasPower(guest.targetDesk.id) || !this.workforce?.receptionistAt(guest.targetDesk)) continue;
       const stations = [...this.placementSystem.stations.values()].filter(station => this.available(station));
       if (!stations.length) break;
       if (guest.wantsPerformance) stations.sort((a,b) => Number(this.hasPerformancePart(b.id))-Number(this.hasPerformancePart(a.id)));
@@ -320,7 +323,7 @@ export class CustomerSystem {
 
   private inviteWaitingGuests(playerDesk?: ReceptionDesk): void {
     for (const desk of this.placementSystem.receptionDesks.values()) {
-      if (!this.workforce?.receptionistAt(desk) || this.deskQueues.get(desk.id)?.length) continue;
+      if (!this.receptionHasPower(desk.id) || !this.workforce?.receptionistAt(desk) || this.deskQueues.get(desk.id)?.length) continue;
       for (const other of this.placementSystem.receptionDesks.values()) {
         if (!other.group.visible || other === playerDesk || this.workforce.receptionistAt(other)) continue;
         const guest = this.deskQueues.get(other.id)?.[0];

@@ -18,6 +18,7 @@ import { DESK_SURFACES, CHAIR_DIMS, MONITOR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS, PC_
 export { DESK_SURFACES, CHAIR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS } from '../data/station-dimensions.ts';
 
 export class GamingStation {
+  public powerAvailable = true;
   public neighborhoodSatisfactionBonus = 0;
   public isUpgrading = false;
   public serviceOwner?: string;

@@ -12,6 +12,7 @@ export class TopBar {
 
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
+  public onOpenUtilities?: () => void;
   private readonly loungeButton = document.createElement('button');
   public onDevStatsPreset?: (preset: 'max' | 'starting') => void;
 
@@ -37,6 +38,7 @@ export class TopBar {
       <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="26" height="26"></button>
       <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
       <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
+      <button type="button" data-hud="utilities" aria-label="Power and utilities" title="Power and utilities"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="26" height="26" alt=""></button>
       <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>
       <div class="hud-status" hidden><div class="time-scene" data-period="morning"><span class="time-celestial"></span><span class="time-cloud time-cloud-one"></span><span class="time-cloud time-cloud-two"></span><span class="time-hills"></span></div><div class="time-copy"><strong class="hud-period"></strong><span class="hud-details-clock"></span><span class="hud-details-guests"></span></div></div>`;
     parent.appendChild(rail);
@@ -44,6 +46,7 @@ export class TopBar {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
       const action = button.dataset.hud;
+      if (action === 'utilities') this.onOpenUtilities?.();
       const district = parent.querySelector<HTMLElement>('.district-toolbar');
       const status = rail.querySelector<HTMLElement>('.hud-status')!;
       const isDistrict = action === 'district';

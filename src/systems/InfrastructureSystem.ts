@@ -14,6 +14,8 @@ export interface InfrastructureState {
   version: 1;
   propertyId: typeof GAME_ZONE;
   providers: InfrastructureProvider[];
+  commissionedConsumers?: string[];
+  utilityFloorExtension?: number;
 }
 
 export interface ResourceRequest {
@@ -41,6 +43,13 @@ export function validateInfrastructure(state: InfrastructureState): void {
     throw new Error('Invalid or unsupported Game Zone infrastructure save.');
   }
   const ids = new Set<string>();
+  const consumers = state.commissionedConsumers;
+  if (state.utilityFloorExtension !== undefined && (!Number.isSafeInteger(state.utilityFloorExtension) ||
+    state.utilityFloorExtension < 0 || state.utilityFloorExtension > 6)) throw new Error('Invalid utility floor extension.');
+  if (consumers !== undefined && (!Array.isArray(consumers) || consumers.length > 10000 ||
+    new Set(consumers).size !== consumers.length || consumers.some(id => typeof id !== 'string' || !/^[\w-]{1,150}$/.test(id)))) {
+    throw new Error('Invalid Game Zone power commissioning order.');
+  }
   const counts = new Map<InfrastructureProviderKind, number>();
   for (const provider of state.providers) {
     if (!provider || !Object.hasOwn(INFRASTRUCTURE_CATALOG, provider.kind) ||
@@ -88,7 +97,7 @@ export function allocateResource(capacity: number, requests: readonly ResourceRe
 }
 
 export class InfrastructureSystem {
-  private readonly state: InfrastructureState;
+  private state: InfrastructureState;
 
   constructor(state = newInfrastructureState()) {
     validateInfrastructure(state);
@@ -97,6 +106,27 @@ export class InfrastructureSystem {
 
   snapshot(): InfrastructureState {
     return structuredClone(this.state);
+  }
+
+  commit(state: InfrastructureState, persist: (state: InfrastructureState) => boolean): boolean {
+    validateInfrastructure(state);
+    const draft = structuredClone(state);
+    if (!persist(draft)) return false;
+    this.state = draft;
+    return true;
+  }
+
+  wearGenerators(amount: number): void {
+    for (const provider of this.state.providers) if (provider.kind === 'generator') {
+      provider.condition = Math.max(0, provider.condition - amount);
+    }
+  }
+
+  orderConsumers(ids: string[]): Map<string, number> {
+    const known = new Set(this.state.commissionedConsumers);
+    for (const id of ids) known.add(id);
+    this.state.commissionedConsumers = [...known];
+    return new Map([...known].map((id, index) => [id, index]));
   }
 
   installedCapacity(resource: InfrastructureResource): number {

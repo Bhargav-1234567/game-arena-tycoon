@@ -1,3 +1,4 @@
+import type { WorldBounds } from '../data/world-layout.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { LoungeFixtures } from './LoungeFixtures.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
@@ -113,6 +114,7 @@ export class ExpansionSystem {
 
   public onFloatingText?: (text: string, worldPos: THREE.Vector3, color?: string) => void;
   public onExpansionChanged?: (stage: number, nextPrice: number) => void;
+  public validateExpansion?: (bounds: WorldBounds) => string;
 
   constructor(
     scene: THREE.Scene,
@@ -162,7 +164,7 @@ export class ExpansionSystem {
     }
 
     if (employeeRoomRight !== undefined) {
-      this.currentBounds = { ...this.currentBounds, maxX: employeeRoomRight };
+      this.currentBounds = { ...this.currentBounds, minZ: Math.min(-4, this.currentBounds.minZ), maxX: employeeRoomRight };
       let previousRight = employeeRoomRight;
       this.stages = this.stages.map((stage) => {
         const east = [2, 4, 10].includes(stage.stage);
@@ -171,6 +173,7 @@ export class ExpansionSystem {
         const previewBounds = east
           ? { ...stage.previewBounds, minX: previousRight, maxX: bounds.maxX }
           : [5, 8].includes(stage.stage) ? stage.previewBounds : { ...stage.previewBounds, maxX: bounds.maxX };
+        if (stage.stage === 1) previewBounds.maxZ = this.currentBounds.minZ;
         const markerPos = stage.markerPos.clone();
         if (east) markerPos.x = previousRight - 1.2;
         previousRight = bounds.maxX;
@@ -545,6 +548,39 @@ export class ExpansionSystem {
     return targets;
   }
 
+  public moveMarkerX(x: number): void {
+    const stage = this.getCurrentStageDef();
+    if (!stage) return;
+    stage.markerPos.x = x;
+    this.markerGroup.position.x = x;
+  }
+
+  public extendUtilityFloor(extraDepth: number, rebuild = true): void {
+    if (extraDepth <= 0) return;
+    const previousNorth = this.currentBounds.minZ;
+    this.currentBounds = { ...this.currentBounds, minZ: previousNorth - extraDepth };
+    this.stages = this.stages.map(stage => {
+      const north = ![2, 4, 5, 8, 10].includes(stage.stage);
+      const markerPos = stage.markerPos.clone();
+      if (north) markerPos.z -= extraDepth;
+      return {
+        ...stage,
+        bounds: { ...stage.bounds, minZ: stage.bounds.minZ - extraDepth },
+        previewBounds: { ...stage.previewBounds, minZ: stage.previewBounds.minZ - extraDepth,
+          maxZ: stage.previewBounds.maxZ - (north ? extraDepth : 0) },
+        markerPos,
+      };
+    });
+    const { minX, maxX, minZ, maxZ } = this.currentBounds;
+    this.gridSystem.setZoneUnlocked(minX, maxX - 1, minZ, previousNorth - 1, true);
+    if (rebuild) {
+      void this.gridSystem.rebuildFloor(minX, maxX, minZ, maxZ);
+      this.rebuildWalls();
+      this.updateCollisionBounds();
+      this.createFloorMarker();
+    }
+  }
+
   public setHovered(hovered: boolean) {
     if (this.isHovered === hovered) return;
     this.isHovered = hovered;
@@ -578,6 +614,11 @@ export class ExpansionSystem {
   private async expandCurrent(): Promise<boolean> {
     const nextStage = this.getCurrentStageDef();
     if (!nextStage) return false;
+    const blocked = this.validateExpansion?.(nextStage.bounds);
+    if (blocked) {
+      this.onFloatingText?.(blocked, nextStage.markerPos.clone().add(new THREE.Vector3(0, 1, 0)), '#fbbf24');
+      return false;
+    }
 
     const price = nextStage.price;
 

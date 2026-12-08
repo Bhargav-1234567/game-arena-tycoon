@@ -167,6 +167,7 @@ const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Po
     pricePerUse: VR_SESSION_PRICES[index], reputationBonus: 8 + index * 4 }));
 
 export class FacilityEntity {
+  public powerAvailable = true;
   public readonly id: string;
   public readonly type: FacilityType;
   public group: THREE.Group = new THREE.Group();
@@ -234,7 +235,7 @@ export class FacilityEntity {
   }
 
   public reserve(customerId: string): boolean {
-    if (this.isCleaningVR || (this.type === 'vending' && this.stock <= 0) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && this.stock <= 0) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
     this.reservedBy = customerId;
     return true;
   }

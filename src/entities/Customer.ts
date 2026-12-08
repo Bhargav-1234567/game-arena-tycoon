@@ -71,6 +71,7 @@ export class Customer {
   public targetDeskId?: string;
   public targetDesk?: ReceptionDesk;
   public gamingDuration: number = 20; // seconds
+  private powerWait = 0;
   private gamingTimer: number = 0;
 
   private targetPosition: THREE.Vector3 = new THREE.Vector3();
@@ -212,7 +213,22 @@ export class Customer {
         if (this.binTime >= 1) this.leave();
         return;
       }
-      if (this.state === 'USING_FACILITY') { this.updateFacility(deltaTime); return; }
+      if (this.state === 'USING_FACILITY') {
+        if (this.facility?.powerAvailable === false) {
+          this.powerWait += deltaTime;
+          if (this.powerWait >= 10) {
+            if (this.facility.type !== 'vending' && this.facility.inUse) {
+              const payment = Math.round(this.facility.payment * this.facilityProgress);
+              if (payment > 0) this.onFacilityPayment?.(payment, this.facility);
+            }
+            this.leave();
+          }
+          return;
+        }
+        this.powerWait = 0;
+        this.updateFacility(deltaTime);
+        return;
+      }
       if (this.state === 'SEATING' || this.state === 'UNSEATING') {
         const station = this.assignedStation;
         if (!station) { this.leave(); return; }
@@ -261,6 +277,12 @@ export class Customer {
           this.group.position.copy(this.assignedStation.getSeatingWorldPosition());
           this.group.rotation.y = this.assignedStation.group.rotation.y + Math.PI;
         }
+        if (this.assignedStation?.powerAvailable === false) {
+          this.powerWait += deltaTime;
+          if (this.powerWait >= 10) this.finishSession(this.gamingTimer);
+          return;
+        }
+        this.powerWait = 0;
         this.gamingTimer += deltaTime;
         if (this.gamingTimer >= this.gamingDuration) this.finishSession();
         return;
@@ -408,11 +430,11 @@ export class Customer {
     this.assignedStation = undefined;
   }
 
-  public finishSession(): void {
+  public finishSession(deliveredSeconds = this.gamingDuration): void {
     if (this.state !== 'GAMING' || !this.assignedStation) return;
-    this.assignedStation.sessionsSinceService++;
-    const revenue = Math.round(this.assignedStation.getHourlyRevenue() * this.gamingDuration / SECONDS_PER_GAME_HOUR * (this.performanceBonus ? 1.25 : 1));
-    this.onPayment?.(revenue, this.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
+    if (deliveredSeconds > 0) this.assignedStation.sessionsSinceService++;
+    const revenue = Math.round(this.assignedStation.getHourlyRevenue() * deliveredSeconds / SECONDS_PER_GAME_HOUR * (this.performanceBonus ? 1.25 : 1));
+    if (revenue > 0) this.onPayment?.(revenue, this.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
     this.chairSide = this.availableChairSide() ?? this.chairSide;
     this.state = 'UNSEATING';
     this.transitionStart.copy(this.group.position); this.transitionTimer = 0; this.transitionActionStarted = false;

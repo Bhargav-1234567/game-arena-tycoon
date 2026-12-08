@@ -186,7 +186,7 @@ export class StationInspector {
     if (!station || this.isUpgrading) return;
     if (this.pcTab === 'games' && this.rentalExpiry && Date.now() >= this.rentalExpiry) this.renderStation();
     const status = this.element.querySelector('.status-text');
-    if (status) status.textContent = station.accessIssue ? `Unavailable: ${station.accessIssue}` : station.serviceOwner ? 'Technician assigned' : station.needsService ? 'Repair at the PC' : station.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers';
+    if (status) status.textContent = !station.powerAvailable ? 'Offline: insufficient power' : station.accessIssue ? `Unavailable: ${station.accessIssue}` : station.serviceOwner ? 'Technician assigned' : station.needsService ? 'Repair at the PC' : station.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers';
     this.element.querySelector('.inspector-status-card')?.classList.toggle('occupied', station.isOccupied);
     const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
     if (move) move.disabled = !!station.serviceOwner || station.isOccupied || !!station.currentGamerId || station.isUpgrading;
@@ -513,7 +513,7 @@ export class StationInspector {
 
       <div class="inspector-status-card ${s.isOccupied ? 'occupied' : 'idle'}">
         <span class="status-dot"></span>
-        <span class="status-text">${s.accessIssue ? `Unavailable: ${escapeHtml(s.accessIssue)}` : s.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers'}</span>
+        <span class="status-text">${!s.powerAvailable ? 'Offline: insufficient power' : s.accessIssue ? `Unavailable: ${escapeHtml(s.accessIssue)}` : s.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers'}</span>
       </div>
 
       <div class="metrics-grid">
