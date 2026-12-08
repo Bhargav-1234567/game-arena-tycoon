@@ -65,7 +65,7 @@ Employees reuse the project-authored modular human rigs with seeded uniforms and
 
 ## Interface icons
 
-Forty recolored Game-icons.net SVGs are stored in public/assets/icons/game-icons/. Creator credits and license information are in [Asset Licenses](ASSET_LICENSES.md).
+Recolored Game-icons.net SVGs, including the maintenance water-bottle icon, are stored in public/assets/icons/game-icons/. Creator credits and license information are in [Asset Licenses](ASSET_LICENSES.md).
 
 ## VR booth
 

@@ -1,3 +1,4 @@
+import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { JOB_SECONDS, MAX_RAISES, ROLE_JOB, efficiency, wage } from '../data/employees.ts';
 import type { Employee } from '../data/employees.ts';
@@ -14,6 +15,7 @@ export class StatsModal {
   public workforce?: Workforce;
   public onLocate?: (id: string) => void;
   private refreshTime = 0;
+  private crewRoom = false;
   private activeTab: 'overview' | 'finances' | 'staff' | 'settings' = 'overview';
 
   public update(dt: number) {
@@ -140,14 +142,21 @@ export class StatsModal {
     this.setupListeners();
   }
 
-  public open() {
-    this.notice?.remove();
+  public open(crewRoom = false) {
+    this.crewRoom = crewRoom;
+    if (crewRoom) this.activeTab = 'staff';
+    else {
+      if (this.activeTab === 'staff') this.activeTab = 'overview';
+      this.notice?.remove();
+    }
     this.isOpen = true;
     this.element.style.display = 'flex';
     this.render();
     this.element.querySelector('.stats-modal-card')!.scrollTop = 0;
     SoundManager.getInstance().playClick();
   }
+
+  public openEmployeeRoom() { this.open(true); }
 
   public close() {
     this.isOpen = false;
@@ -184,23 +193,25 @@ export class StatsModal {
     const netHourly = totalStationRev - wages;
     const valuation = Math.round(this.economy.cash + this.placement.stations.size * 1200 + this.economy.reputation * 30);
 
+    const locked = this.crewRoom && this.economy.level < EMPLOYEE_ROOM_LEVEL;
     this.element.innerHTML = `
-      <div class="stats-modal-card" role="dialog" aria-modal="true" aria-label="Lounge management">
+      <div class="stats-modal-card" role="dialog" aria-modal="true" aria-label="${this.crewRoom ? 'Employee Room' : 'Lounge management'}">
         <div class="modal-header">
           <div class="modal-title-wrap">
-            <span class="hq-emblem"><img src="/assets/icons/game-icons/gamepad.svg" alt=""></span>
+            <span class="hq-emblem"><img src="/assets/icons/game-icons/${this.crewRoom ? 'group' : 'gamepad'}.svg" alt=""></span>
             <div>
               <span class="modal-eyebrow">YOUR LOUNGE</span>
-              <h3>LOUNGE HQ</h3><span class="hq-subtitle">${tier.name} <b>${tier.badge}</b></span>
+              <h3>${this.crewRoom ? 'EMPLOYEE ROOM' : 'LOUNGE HQ'}</h3><span class="hq-subtitle">${this.crewRoom ? (locked ? 'Locked' : 'Crew roster & recruitment') : tier.name + ' <b>' + tier.badge + '</b>'}</span>
             </div>
           </div>
-          <button id="close-stats-btn" class="close-btn game-close-btn" aria-label="Close management">✕</button>
+          <button id="close-stats-btn" class="close-btn game-close-btn" aria-label="Close dialog">✕</button>
         </div>
 
-        <nav class="management-tabs" aria-label="Management sections">${([["overview","Overview","gamepad"],["finances","Finances","cash"],["staff","Crew","group"],["settings","Settings","wrench"]] as const).map(([id,label,icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}"><img src="/assets/icons/game-icons/${icon}.svg" alt=""><span>${label}</span></button>`).join("")}</nav>
+        <nav class="management-tabs" aria-label="Management sections" ${this.crewRoom ? 'hidden' : ''}>${([["overview","Overview","gamepad"],["finances","Finances","cash"],["settings","Settings","wrench"]] as const).map(([id,label,icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}"><img src="/assets/icons/game-icons/${icon}.svg" alt=""><span>${label}</span></button>`).join("")}</nav>
+        ${locked ? `<section class="finance-report"><header><h4>Unlock requirements</h4><span>LOCKED</span></header><p>Reach business level <strong>${EMPLOYEE_ROOM_LEVEL}</strong> to recruit and manage crew.</p><p>Current business level <strong>${this.economy.level}</strong></p></section>` : ''}
         <div class="management-section" data-section="staff"><nav class="management-links" aria-label="Staff management">
-          <button type="button" class="staff-action-btn jump-pill" data-jump="roster">👥 Crew Roster</button>
-          <button type="button" class="staff-action-btn jump-pill" data-jump="hiring">🤝 Recruit Staff</button>
+          <button type="button" class="staff-action-btn jump-pill" data-jump="roster">Crew Roster</button>
+          <button type="button" class="staff-action-btn jump-pill" data-jump="hiring">Recruit Staff</button>
         </nav></div>
         <div class="management-section" data-section="overview">
         ${this.operations?.previous ? this.report(this.operations.previous, 'Completed Shift') : ''}
@@ -292,8 +303,10 @@ export class StatsModal {
     `;
 
     this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
-      section.hidden = section.dataset.section !== this.activeTab;
+      if ((section.dataset.section === 'staff') !== this.crewRoom || locked) section.remove();
+      else section.hidden = section.dataset.section !== this.activeTab;
     });
+    if (this.crewRoom) this.element.querySelector('.management-tabs')?.remove();
     this.element.querySelectorAll<HTMLButtonElement>('[data-management-tab]').forEach(button => {
       button.onclick = () => {
         this.activeTab = button.dataset.managementTab as typeof this.activeTab;

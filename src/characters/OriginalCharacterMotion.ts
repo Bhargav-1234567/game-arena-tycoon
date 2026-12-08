@@ -135,6 +135,37 @@ export class OriginalCharacterMotion {
     }
   }
 
+  public workPose(left: THREE.Vector3 | undefined, right: THREE.Vector3 | undefined,
+    crouch: number, lean: number, blend: number): void {
+    const tilt = (name: string, angle: number) => {
+      const bone = this.bone(name);
+      this.authoredPose.set(bone, bone.quaternion.clone());
+      bone.rotateX(angle);
+    };
+    const drop = crouch * blend;
+    const legLength = this.metadata.legUpper + this.metadata.legLower;
+    const bend = Math.acos(THREE.MathUtils.clamp(1 - drop / legLength, 0, 1));
+    this.model.position.y -= drop;
+    if (drop > 0) for (const side of ['L', 'R']) {
+      tilt(`Thigh.${side}`, -bend);
+      tilt(`Shin.${side}`, 2 * bend);
+      tilt(`Foot.${side}`, -bend);
+    }
+    tilt('Spine', lean * blend);
+    for (const [side, target] of [['L', left], ['R', right]] as const) {
+      if (!target) continue;
+      for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
+        const bone = this.bone(`${joint}.${side}`);
+        this.authoredPose.set(bone, bone.quaternion.clone());
+      }
+      this.fitArm(side, target, blend);
+    }
+  }
+
+  public handPosition(side: 'L' | 'R', target: THREE.Vector3): THREE.Vector3 {
+    return this.parent.worldToLocal(this.bone(`Hand.${side}`).getWorldPosition(target));
+  }
+
   public hideVRGear(): void {
     if (this.vrHeadset) this.vrHeadset.visible = false;
     if (this.vrBlaster) this.vrBlaster.visible = false;

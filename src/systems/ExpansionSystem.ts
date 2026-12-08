@@ -118,7 +118,8 @@ export class ExpansionSystem {
     gridSystem: GridSystem,
     economySystem: EconomySystem,
     particleSystem: ParticleSystem,
-    zoned = false
+    zoned = false,
+    employeeRoomRight?: number
   ) {
     this.scene = scene;
     this.gridSystem = gridSystem;
@@ -156,6 +157,23 @@ export class ExpansionSystem {
         previewBounds: { minX: 8, maxX: 10, minZ: -6, maxZ: 8 },
         markerPos: new THREE.Vector3(7, .04, -1.2),
         name: 'East Arcade Hall (+2m Width)'
+      });
+    }
+
+    if (employeeRoomRight !== undefined) {
+      this.currentBounds = { ...this.currentBounds, maxX: employeeRoomRight };
+      let previousRight = employeeRoomRight;
+      this.stages = this.stages.map((stage) => {
+        const east = [2, 4, 10].includes(stage.stage);
+        const width = stage.stage === 4 ? 4 : 2;
+        const bounds = { ...stage.bounds, maxX: previousRight + (east ? width : 0) };
+        const previewBounds = east
+          ? { ...stage.previewBounds, minX: previousRight, maxX: bounds.maxX }
+          : [5, 8].includes(stage.stage) ? stage.previewBounds : { ...stage.previewBounds, maxX: bounds.maxX };
+        const markerPos = stage.markerPos.clone();
+        if (east) markerPos.x = previousRight - 1.2;
+        previousRight = bounds.maxX;
+        return { ...stage, bounds, previewBounds, markerPos };
       });
     }
 

@@ -10,7 +10,7 @@ export class ZonedLobby {
   private readonly doors: THREE.Group[][] = [];
   private readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
-  constructor(counters = 1) {
+  constructor(counters = 1, sharesEmployeeWall = false) {
     this.group.name = 'Reception and waiting lounge';
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
@@ -41,7 +41,7 @@ export class ZonedLobby {
         horizontal(waitingRear, 2.55, .12, 1.275);
         horizontal(cladding, .75, .145, 1.25);
         horizontal(neon, .025, .145, 2.42);
-      } else {
+      } else if (!(sharesEmployeeWall && panel.axis === 'x' && panel.fixed === 8)) {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);
         horizontal(glass, .87, .035, .93);

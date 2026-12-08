@@ -35,7 +35,7 @@ export class PlacementSystem {
   private legacyVRWing = false;
   public validationMessage = '';
   public onValidationChanged?: (message: string) => void;
-  public getCustomerBodies: () => { x: number; z: number; stationId?: string }[] = () => [];
+  public getCustomerBodies: () => { x: number; z: number; stationId?: string; followsFurniture?: boolean }[] = () => [];
   public getTechnicianMultiplier: () => number = () => 1;
   public busy = false;
   private scene: THREE.Scene;
@@ -155,37 +155,47 @@ export class PlacementSystem {
     return this.gridSystem.findPath(new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ), new THREE.Vector3(point.x, 0, point.z), query);
   }
 
-  public validateGeometry(candidate: PlacementGeometry): string {
+  public validateGeometry(candidate: PlacementGeometry, upgrading = false): string {
     const bounds = this.gridSystem.unlockedBounds, area = candidate.reserved;
     if (area.minX < bounds.minX || area.maxX > bounds.maxX || area.minZ < bounds.minZ || area.maxZ > bounds.maxZ ||
       candidate.solids.some((box) => box.minX < bounds.minX - .001 || box.maxX > bounds.maxX + .001 || box.minZ < bounds.minZ - .001 || box.maxZ > bounds.maxZ + .001)) return 'Keep the furniture and its chair/staff space inside the room.';
     if (!candidate.solids.length) return '';
     if (!this.gridSystem.canOccupy(area.minX, area.minZ, area.maxX - area.minX, area.maxZ - area.minZ, candidate.id)) return 'This space is reserved by furniture, a chair approach or reception staff.';
     if (overlaps(area, { minX: -1.1, maxX: 1.1, minZ: 6.65, maxZ: NAVIGATION.doorZ + .2 })) return 'Keep the entrance clear for arriving and departing customers.';
-    const existing = this.getPlacedGeometries().filter((entry) => entry.id !== candidate.id);
+    const current = this.getPlacedGeometries();
+    const existing = current.filter((entry) => entry.id !== candidate.id);
+    const people = this.getCustomerBodies().filter((person) => !(upgrading && person.stationId === candidate.id && person.followsFurniture));
     if (existing.some((entry) => entry.solids.length && overlaps(area, entry.reserved))) return 'Leave the highlighted chair and staff access areas clear.';
     const roomObstacles = [...this.collisionSystem.fixedObstacles, ...this.collisionSystem.vrWalls];
     if (candidate.solids.some((box) => roomObstacles.some((wall) => overlaps(box, wall)) ||
       existing.some((entry) => entry.solids.some((other) => overlaps(box, other))))) return 'Furniture cannot overlap walls or fixtures.';
-    if (this.getCustomerBodies().some((person) => person.stationId !== candidate.id && candidate.solids.some((box) => circleOverlaps(person, CUSTOMER_RADIUS, box)))) return 'A customer is in the way. Wait for them to pass.';
+    if (people.some((person) => (upgrading || person.stationId !== candidate.id) && candidate.solids.some((box) => circleOverlaps(person, CUSTOMER_RADIUS, box)))) return 'A customer is in the way. Wait for them to pass.';
     const proposed = [...existing, candidate];
-    if (candidate.entryPoints) {
-      const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS, undefined,
-        proposed.flatMap((entry) => entry.solids).filter((box) => box.id !== `${candidate.id}_chair`));
-      if (!candidate.entryPoints.some((point) => !query(new THREE.Vector3(point.x, 0, point.z), new THREE.Vector3(point.x, 0, point.z)))) return 'Keep one side of the chair clear for sitting and standing.';
-    }
+    if (!this.hasClearChairSide(candidate, proposed)) return 'Keep one side of the chair clear for sitting and standing.';
     if (!this.hasRequiredAccess(candidate, proposed)) return 'Leave a clear route to the chair, service point or reception queue.';
     if (candidate.seat && existing.some((entry) => entry.solids.some((box) => circleOverlaps(candidate.seat!, CUSTOMER_RADIUS, box)))) return 'Another object blocks this chair.';
     for (const entry of existing) {
       const blocksAccess = entry.alternativeAccess
-        ? this.hasRequiredAccess(entry, existing) && !this.hasRequiredAccess(entry, proposed)
-        : entry.access.some((point) => this.routeTo(point, existing).length && !this.routeTo(point, proposed).length);
-      if (blocksAccess) return 'This would block access to an existing chair, service point or reception queue.';
+        ? this.hasRequiredAccess(entry, current) && !this.hasRequiredAccess(entry, proposed)
+        : entry.access.some((point) => this.routeTo(point, current).length && !this.routeTo(point, proposed).length);
+      if (blocksAccess || (this.hasClearChairSide(entry, current) && !this.hasClearChairSide(entry, proposed))) {
+        return 'This would block access to an existing chair, service point or reception queue.';
+      }
     }
-    for (const person of this.getCustomerBodies()) {
-      if (this.routeTo(person, existing).length && !this.routeTo(person, proposed).length) return 'This would trap a customer. Keep a route to the exit open.';
+    for (const person of people) {
+      if (this.routeTo(person, current).length && !this.routeTo(person, proposed).length) return 'This would trap a customer. Keep a route to the exit open.';
     }
     return '';
+  }
+
+  private hasClearChairSide(entry: PlacementGeometry, layout: PlacementGeometry[]): boolean {
+    if (!entry.entryPoints) return true;
+    const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS, undefined,
+      layout.flatMap((item) => item.solids).filter((box) => box.id !== `${entry.id}_chair`));
+    return entry.entryPoints.some(({ x, z }) => {
+      const point = new THREE.Vector3(x, 0, z);
+      return !query(point, point);
+    });
   }
 
   private hasRequiredAccess(entry: PlacementGeometry, layout: PlacementGeometry[]): boolean {
@@ -220,54 +230,55 @@ export class PlacementSystem {
       return options[approachIndex];
     };
     facility.prepareUpgradePlacement = (tier) => {
-      if (facility.type === 'vr') return; // All five VR tiers share the exact same bay and interaction anchors.
-      const makePlacement = (x: number, z: number, rotation: number) =>
-        geometryFor(item, x, z, rotation, facility.id, undefined, undefined, tier.level);
-      const error = this.validateGeometry(makePlacement(facility.gridX, facility.gridZ, facility.rotationIndex));
-      if (!error) return;
-      if (facility.type !== 'arcade' || tier.level < 4) throw new Error(error);
-      if (facility.inUse) throw new Error('The racing rig needs to shift. Try again after this game finishes.');
-      const slot = this.findRacingPlacement(facility, makePlacement);
-      if (!slot) throw new Error('No clear space for the racing rig. Free a tile with room for the seat.');
-      const { gridX, gridZ, rotation } = slot;
-      const { center } = makePlacement(gridX, gridZ, rotation);
-      return () => {
-        this.gridSystem.releaseOwner(facility.id);
-        facility.gridX = gridX;
-        facility.gridZ = gridZ;
-        facility.rotationIndex = rotation;
-        facility.group.position.set(center.x, 0, center.z);
-        facility.group.rotation.y = rotation * Math.PI / 2;
-        this.reserve(item, gridX, gridZ, rotation, facility.id);
-      };
+      if (facility.type === 'vr') return; // VR upgrades share a fixed bay and interaction anchors.
+      return this.prepareFurnitureUpgrade(facility, item, (x, z, rotation) =>
+        geometryFor(item, x, z, rotation, facility.id, undefined, undefined, tier.level));
     };
     facility.onLayoutChanged = () => this.refreshLayout();
     this.facilities.set(facility.id, facility);
   }
 
-  private findRacingPlacement(facility: FacilityEntity,
+  private prepareFurnitureUpgrade(furniture: GamingStation | FacilityEntity, item: BuildableItem,
+    placement: (x: number, z: number, rotation: number) => PlacementGeometry): (() => void) | undefined {
+    if (!this.validateGeometry(placement(furniture.gridX, furniture.gridZ, furniture.rotationIndex), true)) return;
+    const slot = this.findUpgradePlacement(furniture, placement);
+    if (!slot) throw new Error('No open space for this upgrade. Your cash has been kept.');
+    const { gridX, gridZ, rotation } = slot;
+    const { center } = placement(gridX, gridZ, rotation);
+    return () => {
+      this.gridSystem.releaseOwner(furniture.id);
+      furniture.gridX = gridX;
+      furniture.gridZ = gridZ;
+      furniture.rotationIndex = rotation;
+      furniture.group.position.set(center.x, 0, center.z);
+      furniture.group.rotation.y = rotation * Math.PI / 2;
+      this.reserve(item, gridX, gridZ, rotation, furniture.id);
+    };
+  }
+
+  private findUpgradePlacement(furniture: GamingStation | FacilityEntity,
     placement: (x: number, z: number, rotation: number) => PlacementGeometry) {
     const { minX, maxX, minZ, maxZ } = this.gridSystem.unlockedBounds;
     const slots: { gridX: number; gridZ: number; distance: number }[] = [];
     for (let gridX = minX; gridX < maxX; gridX++) for (let gridZ = minZ; gridZ < maxZ; gridZ++) {
-      slots.push({ gridX, gridZ, distance: (gridX - facility.gridX) ** 2 + (gridZ - facility.gridZ) ** 2 });
+      slots.push({ gridX, gridZ, distance: (gridX - furniture.gridX) ** 2 + (gridZ - furniture.gridZ) ** 2 });
     }
     slots.sort((a, b) => a.distance - b.distance);
     for (const { gridX, gridZ } of slots) {
       for (const turn of [0, 1, 3, 2]) {
-        const rotation = (facility.rotationIndex + turn) % 4;
-        if (gridX === facility.gridX && gridZ === facility.gridZ && !turn) continue;
-        if (!this.validateGeometry(placement(gridX, gridZ, rotation))) return { gridX, gridZ, rotation };
+        const rotation = (furniture.rotationIndex + turn) % 4;
+        if (gridX === furniture.gridX && gridZ === furniture.gridZ && !turn) continue;
+        if (!this.validateGeometry(placement(gridX, gridZ, rotation), true)) return { gridX, gridZ, rotation };
       }
     }
   }
 
   private configureStation(station: GamingStation): void {
     station.getTechnicianMultiplier = () => this.getTechnicianMultiplier();
-    station.validateLayoutChange = (chairLevel, deskLevel) => {
-      const error = this.validateGeometry(geometryFor(BUILDABLE_ITEMS.find((item) => item.category === 'station')!, station.gridX, station.gridZ, station.rotationIndex, station.id, chairLevel, deskLevel));
-      if (error) throw new Error(error);
-    };
+    const item = BUILDABLE_ITEMS.find((item) => item.category === 'station')!;
+    station.prepareUpgradePlacement = (chairLevel, deskLevel) =>
+      this.prepareFurnitureUpgrade(station, item, (x, z, rotation) =>
+        geometryFor(item, x, z, rotation, station.id, chairLevel, deskLevel));
     station.onLayoutChanged = () => this.refreshLayout();
   }
 

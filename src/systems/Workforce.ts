@@ -8,6 +8,7 @@ import { loungeRoute } from './Navigation.ts';
 import type { StaffSystem } from './StaffSystem.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
 import type { Activity, LoungeOperations } from './LoungeOperations.ts';
+import { PLAYER_SERVICE_OWNER } from './LoungeOperations.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
@@ -36,6 +37,8 @@ export class Workforce {
   private revision = -1;
   private siteNames = new Map<string,string>();
   private targets: JobSite[] = [];
+
+  public idleRoomPosition?: (index: number) => THREE.Vector3;
 
   constructor(scene: THREE.Scene, placement: PlacementSystem, staff: StaffSystem, ops: LoungeOperations) {
     this.scene = scene; this.placement = placement; this.staff = staff; this.ops = ops;
@@ -177,6 +180,19 @@ export class Workforce {
     return this.litter.some(l => this.dirtMeshes.get(l.id)?.visible && Math.hypot(l.x-position.x,l.z-position.z)<2.25) ? 1.35 : 1;
   }
 
+  hasAssignedJob(target: string): boolean {
+    return this.staff.employees.some(employee => employee.job?.target === target);
+  }
+
+  serviceProgress(target: string): number | undefined {
+    const employee = this.staff.employees.find(entry => entry.job?.target === target && entry.job.stage === 'work');
+    return employee ? this.workers.get(employee.id)?.progress : undefined;
+  }
+
+  removeLitter(id: string): void {
+    this.litter = this.litter.filter(item => item.id !== id);
+  }
+
   private dirtUpdate(dt: number) {
     const carried = new Set(this.staff.employees.filter(e=>e.job?.stage==='dispose').map(e=>e.job!.target));
     for (const l of this.litter) {
@@ -219,7 +235,7 @@ export class Workforce {
       const marker = d.getStaffPosition();
       sites.push({id:d.id,label,kind:'assist',point:marker,facing:d.group.position});
     }
-    for (const dirt of this.litter) if (dirt.delay===0) {
+    for (const dirt of this.litter) if (dirt.delay===0 && dirt.id !== this.ops.manualTarget) {
       const facing=point(dirt.x,dirt.z), stop=point(dirt.x,dirt.z-.22);
       sites.push({id:dirt.id,kind:'clean',label:dirt.kind+' ('+Math.round(dirt.x)+', '+Math.round(dirt.z)+')',dirt,
         point:this.placement.collisionSystem.isPointBlocked(stop.x,stop.z,.32) ? facing : stop, facing});
@@ -247,15 +263,31 @@ export class Workforce {
     if (!w.path.length) {
       w.status='Blocked · '+label; w.blocked=label; w.avatar.animate('Idle',dt,1,e.role); return false;
     }
-    const target=w.path[0], distance=target.distanceTo(at), step=Math.min(distance,dt*2.05);
-    if (distance>.001) {
-      w.avatar.group.rotation.y=Math.atan2(target.x-at.x,target.z-at.z);
-      at.lerp(target,step/distance);
+    const carrying = pose === 'CarryCrate' || pose === 'CarryBag';
+    const pace = carrying ? 1.32 : 1.65;
+    let remaining = Math.min(pace, Math.max(.48, at.distanceTo(to) * 3)) * dt;
+    while (remaining > 0 && w.path.length) {
+      const target = w.path[0], distance = target.distanceTo(at);
+      if (distance > .001) this.face(w, target, dt);
+      if (distance <= remaining || distance <= .001) {
+        at.copy(target);
+        w.path.shift();
+        remaining -= distance;
+      } else {
+        at.lerp(target, remaining / distance);
+        remaining = 0;
+      }
     }
-    if (step>=distance-.001) w.path.shift();
     e.x=at.x; e.z=at.z; w.status=label;
-    w.avatar.animate(pose,dt,1,e.role);
+    w.avatar.animate(pose, dt, Math.max(.55, Math.min(pace, at.distanceTo(to) * 3) / 1.65), e.role);
     return false;
+  }
+
+  private face(worker: Worker, target: THREE.Vector3, dt: number): void {
+    const { position, rotation } = worker.avatar.group;
+    const heading = Math.atan2(target.x - position.x, target.z - position.z);
+    const turn = THREE.MathUtils.euclideanModulo(heading - rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+    rotation.y += THREE.MathUtils.clamp(turn, -dt * 8, dt * 8);
   }
 
   private choose(e: Employee,w: Worker) {
@@ -303,7 +335,9 @@ export class Workforce {
     const changed=this.revision!==this.placement.layoutRevision;
     this.revision=this.placement.layoutRevision;
     this.targets=this.sites();
-    for (const machine of [...this.placement.stations.values(), ...this.placement.facilities.values()]) machine.serviceOwner=undefined;
+    for (const machine of [...this.placement.stations.values(), ...this.placement.facilities.values()]) {
+      if (machine.serviceOwner !== PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
+    }
     for (const [index,e] of this.staff.employees.entries()) {
       const w=this.workers.get(e.id)!;
       w.retry=Math.max(0,w.retry-dt);
@@ -320,7 +354,7 @@ export class Workforce {
       if (!e.job && (w.retry===0 || changed)) { this.choose(e,w); w.retry=.55; }
       const job=e.job;
       if (!job) {
-        const home=point((index%2 ? -1 : 1)*(1.6+Math.floor(index/2)*.68),6.35);
+        const home = this.idleRoomPosition?.(index) ?? point((index%2 ? -1 : 1)*(1.6+Math.floor(index/2)*.68),6.35);
         const idle=w.blocked ? 'Blocked · '+w.blocked : e.priority==='unassigned' ? 'Awaiting counter assignment' : 'On call';
         if (this.navigate(e,w,home,dt,'Walk',idle)) { w.status=idle; w.avatar.animate('Idle',dt,1,e.role); }
         continue;
@@ -348,7 +382,7 @@ export class Workforce {
       w.arrived=true;
       const bin=job.stage==='dispose' ? this.binStops().find(b=>b.stop.distanceToSquared(destination)<.001) : undefined;
       const facing=job.stage==='work' ? site.facing : bin?.center ?? destination.clone().add(point(.5,0));
-      w.avatar.group.rotation.y=Math.atan2(facing.x-e.x,facing.z-e.z);
+      this.face(w, facing, dt);
       if (job.kind==='assist') {
         w.progress=counterProgress?.get(site.id);
         w.duty=w.progress !== undefined;
@@ -364,7 +398,7 @@ export class Workforce {
       const action={Dispose:'Emptying bag',Collect:'Loading crate',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
       w.status=action+' · '+site.label;
       const facility=site.machine && 'type' in site.machine ? site.machine : undefined;
-      w.avatar.animate(pose,dt,speed,e.role,facility);
+      w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);
       if (job.elapsed<duration) continue;
       if (job.stage==='supply') { job.stage='work'; job.elapsed=0; w.goal=undefined; continue; }
       if (job.kind==='clean') {

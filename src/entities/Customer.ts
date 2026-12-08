@@ -15,8 +15,9 @@ import { GridSystem } from '../systems/GridSystem.ts';
 
 export type CustomerState =
   | 'SPAWNING'
-  | 'WALKING_FROM_BUS'
-  | 'WAITING_OUTSIDE'
+  | 'WALKING_TO_ENTRANCE'
+  | 'WALKING_IN_WAITING_ROOM'
+  | 'WAITING_FOR_RECEPTION'
   | 'WALKING_TO_RECEPTION'
   | 'WALKING_TO_BIN'
   | 'USING_BIN'
@@ -47,6 +48,9 @@ export class Customer {
   private binFacing?: THREE.Vector3;
   private binTime = 0;
   public waitingForPc = false;
+  public waitingForReception = false;
+  public onEntranceReached?: () => void;
+  public onPcDeparture?: () => boolean;
   public wantsPerformance = false;
   public performanceBonus = false;
   public onSofaFinished?: () => void;
@@ -58,7 +62,7 @@ export class Customer {
   public get operationProgress(): number | undefined {
     if (this.state === 'USING_BIN') return Math.min(1,this.binTime);
     if (this.state === 'GAMING') return Math.min(1, this.gamingTimer / this.gamingDuration);
-    if (this.state === 'USING_FACILITY' && !this.waitingForPc) return this.facilityProgress;
+    if (this.state === 'USING_FACILITY' && !this.waitingForPc && !this.waitingForReception) return this.facilityProgress;
     return undefined;
   }
 
@@ -158,8 +162,8 @@ export class Customer {
     this.currentAction = action;
   }
 
-  public pathTo(destination: THREE.Vector3): THREE.Vector3[] {
-    return loungeRoute(this.group.position, destination, this.gridSystem, this.collisionSystem);
+  public pathTo(destination: THREE.Vector3, start = this.group.position): THREE.Vector3[] {
+    return loungeRoute(start, destination, this.gridSystem, this.collisionSystem);
   }
 
   public moveTo(destination: THREE.Vector3, nextState?: CustomerState): boolean {
@@ -248,18 +252,21 @@ export class Customer {
             this.group.position.copy(seat); this.group.rotation.y = station.group.rotation.y + Math.PI;
             this.state = 'GAMING'; this.gamingTimer = 0;
             this.playAction(this.sitAction);
-          } else { this.group.position.copy(approach); this.releaseStation(); this.leave(); }
+          } else { this.group.position.copy(approach); this.releaseStation(); if (!this.onPcDeparture?.()) this.leave(); }
         }
         return;
       }
       if (this.state === 'GAMING') {
-        if (this.assignedStation) this.group.position.copy(this.assignedStation.getSeatingWorldPosition());
+        if (this.assignedStation) {
+          this.group.position.copy(this.assignedStation.getSeatingWorldPosition());
+          this.group.rotation.y = this.assignedStation.group.rotation.y + Math.PI;
+        }
         this.gamingTimer += deltaTime;
         if (this.gamingTimer >= this.gamingDuration) this.finishSession();
         return;
       }
       if (this.state === 'WAITING_CHECKIN') { this.greetingTimer -= deltaTime; if (this.greetingTimer <= 0) this.playAction(this.idleAction); return; }
-      if (!['WALKING_FROM_BUS', 'WALKING_TO_RECEPTION', 'WALKING_TO_STATION', 'WALKING_TO_FACILITY', 'WALKING_TO_BIN', 'LEAVING'].includes(this.state)) return;
+      if (!['WALKING_TO_ENTRANCE', 'WALKING_IN_WAITING_ROOM', 'WALKING_TO_RECEPTION', 'WALKING_TO_STATION', 'WALKING_TO_FACILITY', 'WALKING_TO_BIN', 'LEAVING'].includes(this.state)) return;
       const approach = this.state === 'WALKING_TO_FACILITY' ? this.facility?.getApproachPosition()
         : this.state === 'WALKING_TO_STATION' ? this.assignedStation?.getApproachWorldPosition() : undefined;
       if (approach && this.routeLayout !== this.routeLayoutKey) {
@@ -355,10 +362,11 @@ export class Customer {
     if (this.state === 'WALKING_TO_BIN') {
       if (this.binFacing) this.group.rotation.y=Math.atan2(this.binFacing.x-this.group.position.x,this.binFacing.z-this.group.position.z);
       this.state = 'USING_BIN'; this.binTime = 0; this.playAction(this.idleAction);
-    } else if (this.state === 'WALKING_FROM_BUS') {
-      this.state = 'WAITING_OUTSIDE';
-      this.group.rotation.y = Math.atan2(NAVIGATION.doorX - this.group.position.x, NAVIGATION.doorZ - this.group.position.z);
+    } else if (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'WALKING_IN_WAITING_ROOM') {
+      const entering = this.state === 'WALKING_TO_ENTRANCE';
+      this.state = 'WAITING_FOR_RECEPTION';
       this.playAction(this.idleAction);
+      if (entering) this.onEntranceReached?.();
     } else if (this.state === 'WALKING_TO_FACILITY' && this.facility) {
       this.state = 'USING_FACILITY';
       this.facilityTime = this.facilityProgress = this.facilitySeatBlend = 0;
@@ -433,6 +441,18 @@ export class Customer {
     this.walkToAssignedStation();
   }
 
+  public standForReception(): void {
+    if (!this.facility) return;
+    if (this.state === 'USING_FACILITY') {
+      this.sofaDeparture ??= this.facilityTime;
+    } else {
+      this.facility.release(this.id);
+      this.facility = undefined;
+      this.state = 'WAITING_FOR_RECEPTION';
+      this.playAction(this.idleAction);
+    }
+  }
+
   private walkToAssignedStation() {
     this.facility?.release(this.id);
     this.facility = undefined;
@@ -452,8 +472,10 @@ export class Customer {
     const vr = facility.type === 'vr';
     const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : vr ? VR_SESSION_SECONDS : 3;
     const finish = this.sofaDeparture !== undefined ? Math.max(arrival, this.sofaDeparture)
-      : this.waitingForPc ? Infinity : arrival + duration;
+      : this.waitingForPc || this.waitingForReception ? Infinity : arrival + duration;
     this.facilityProgress = THREE.MathUtils.clamp((time - arrival) / duration, 0, 1);
+    if (!vr) this.group.rotation.y = facility.group.rotation.y + (facility.type === 'sofa' ? 0 : Math.PI);
+    if (!seated && !vr) this.group.position.copy(anchor);
     if (seated) {
       // Reverse the same clear entry path when standing up from the cushion.
       const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
@@ -481,12 +503,19 @@ export class Customer {
     }
     if (time >= finish + arrival) {
       if (this.assignedStation) this.walkToAssignedStation();
-      else this.leave();
+      else if (this.waitingForReception) {
+        facility.release(this.id);
+        this.facility = undefined;
+        this.sofaDeparture = undefined;
+        this.state = 'WAITING_FOR_RECEPTION';
+        this.playAction(this.idleAction);
+      } else this.leave();
     }
   }
 
   public leave(): void {
     this.waitingForPc = false;
+    this.waitingForReception = false;
     this.releaseStation();
     if (this.facility) {
       if (this.state === 'USING_FACILITY') this.group.position.copy(this.facility.getApproachPosition());

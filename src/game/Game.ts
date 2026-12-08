@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, receptionRearZ } from '../data/world-layout.ts';
+import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, receptionRearZ } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
@@ -24,6 +24,7 @@ import { StaffSystem } from '../systems/StaffSystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { ExpansionSystem } from '../systems/ExpansionSystem.ts';
+import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { TopBar } from '../ui/TopBar.ts';
@@ -52,6 +53,7 @@ export class Game {
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
   private zonedLobby?: ZonedLobby;
+  private readonly employeeRoom: EmployeeRoom;
   private ready = false;
   private autoSaveTimer = 0;
   private pausedBackgroundDirty = true;
@@ -84,7 +86,14 @@ export class Game {
     this.cameraController = new CameraController(canvas);
     this.cameraController.fitStarterLounge = this.lobbyLayout === 'zoned';
     this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
-    this.gridSystem = new GridSystem(2 * Math.max(-RESERVED_PROPERTY.minX, RESERVED_PROPERTY.maxX),
+    const existing = this.restored ? [...this.restored.stations, ...this.restored.facilities, ...(this.restored.objects ?? [])] : [];
+    const eastFurniture = existing.filter((item) => item.gridZ >= 0 && item.gridX >= EMPLOYEE_ROOM_X - 2);
+    const roomX = this.restored?.employeeRoomX ?? eastFurniture.reduce(
+      (right, item) => Math.max(right, Math.min(17, item.gridX + 2)), EMPLOYEE_ROOM_X
+    );
+    this.employeeRoom = new EmployeeRoom(roomX);
+    const roomRight = roomX + EMPLOYEE_ROOM_WIDTH;
+    this.gridSystem = new GridSystem(2 * Math.max(-RESERVED_PROPERTY.minX, RESERVED_PROPERTY.maxX, roomRight + 8),
       2 * Math.max(-RESERVED_PROPERTY.minZ, RESERVED_PROPERTY.maxZ));
     this.economySystem = new EconomySystem(import.meta.env.DEV ? 100 : undefined);
     this.staffSystem = new StaffSystem(this.economySystem);
@@ -104,7 +113,9 @@ export class Game {
       this.economySystem
     );
 
+    this.customerSystem.zonedWaitingRoom = this.lobbyLayout === 'zoned';
     this.workforce = new Workforce(this.sceneManager.scene,this.placementSystem,this.staffSystem,this.customerSystem.operations);
+    this.workforce.idleRoomPosition = (index) => this.employeeRoom.idlePosition(index);
     this.customerSystem.workforce = this.workforce;
     this.customerSystem.getCashierMultiplier = desk => this.workforce.cashierRate(desk);
     this.staffSystem.onWages = amount => {
@@ -117,7 +128,7 @@ export class Game {
       this.gridSystem,
       this.economySystem,
       this.particleSystem,
-      this.lobbyLayout === 'zoned'
+      this.lobbyLayout === 'zoned', roomRight
     );
     this.expansionSystem.collisionSystem = this.customerSystem.collisionSystem;
     this.exteriorEnvironmentSystem = new ExteriorEnvironmentSystem(this.sceneManager.scene);
@@ -390,14 +401,18 @@ export class Game {
     // 3. Build Perimeter Walls & Doorway from Building Kit
     await this.expansionSystem.setup();
     if (this.lobbyLayout === 'zoned') {
-      this.zonedLobby = new ZonedLobby(this.receptionWingSize);
+      this.zonedLobby = new ZonedLobby(this.receptionWingSize, this.employeeRoom.x === EMPLOYEE_ROOM_X);
       this.sceneManager.scene.add(this.zonedLobby.group);
-      this.placementSystem.collisionSystem.fixedObstacles = this.zonedLobby.obstacles;
     }
+    this.sceneManager.scene.add(this.employeeRoom.group);
+    this.placementSystem.collisionSystem.fixedObstacles = [
+      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
+    ];
+    this.gridSystem.setOccupied(this.employeeRoom.x, 3, EMPLOYEE_ROOM_WIDTH, 5, true, 'employee-room');
     this.buildMenu.updateExpandButton(this.expansionSystem.getCurrentPrice());
 
     // 4. Initialize Exterior City Environment & Camera Borders
-    this.cameraController.setPanBounds(-14.0, 18.0, -12.0, 14.0);
+    this.cameraController.setPanBounds(-14, Math.max(18, this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH + 2), -12, 14);
     await this.exteriorEnvironmentSystem.init();
 
     // 5. Place Initial Starting Assets (Reception Counter + Receptionist + 2 Gaming Stations + Facilities)
@@ -532,6 +547,12 @@ export class Game {
             return;
           }
 
+          if (this.raycaster.intersectObject(this.employeeRoom.group, true).length) {
+            this.stationInspector.closeAll();
+            this.statsModal.openEmployeeRoom();
+            return;
+          }
+
           // 2. Normal selection raycast
           const intersects = this.raycaster.intersectObjects(this.placementSystem.getPickTargets(), true);
           if (intersects.length > 0) {
@@ -567,7 +588,11 @@ export class Game {
     const deltaTime = Math.min(this.clock.getDelta(), 0.1);
     const elapsedTime = this.clock.getElapsedTime();
     this.receptionUI.readInput();
-    this.cameraController.update(deltaTime);
+    const player = this.customerSystem.player;
+    const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
+      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.placementSystem.busy &&
+      player.enabled && player.onDuty && player.moving;
+    this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
     this.neighborhoodUI.update(this.cameraController.camera);
@@ -608,6 +633,7 @@ export class Game {
     this.receptionUI.render(this.customerSystem, this.placementSystem, this.cameraController.camera);
     this.stationInspector.updateStatus();
     this.staffSystem.update(deltaTime);
+    this.employeeRoom.setLocked(this.economySystem.level < EMPLOYEE_ROOM_LEVEL, this.staffSystem.employees.length > 0);
     this.statsModal.update(deltaTime);
     this.particleSystem.update(deltaTime);
     this.floatingTextManager.update(deltaTime);
@@ -674,6 +700,7 @@ export class Game {
     if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       lobbyLayout: this.lobbyLayout,
+      employeeRoomX: this.employeeRoom.x,
       receptionWingSize: this.zonedLobby
         ? newCounter ? this.placementSystem.receptionDesks.size + 1 : this.receptionWingSize
         : undefined,
@@ -741,9 +768,9 @@ export class Game {
     if (this.zonedLobby && receptionRearZ(count + 1) - this.expansionSystem.currentBounds.minZ < .9) {
       throw new Error('Expand the lounge north to make room for the next counter and its game-zone doorway.');
     }
-    const lobby = this.zonedLobby ? new ZonedLobby(count + 1) : undefined;
+    const lobby = this.zonedLobby ? new ZonedLobby(count + 1, this.employeeRoom.x === EMPLOYEE_ROOM_X) : undefined;
     try {
-      this.placementSystem.addReceptionCounter(lobby?.obstacles, (desk, price, reputation) =>
+      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles], (desk, price, reputation) =>
         this.save(undefined, undefined, -price, reputation, undefined, undefined, desk));
     } catch (error) {
       lobby?.dispose();

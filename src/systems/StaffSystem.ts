@@ -1,4 +1,4 @@
-import { MAX_RAISES, efficiency, wage } from '../data/employees.ts';
+import { MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
 import type { Employee, StaffRole, SavedWorkforce } from '../data/employees.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { EconomySystem } from './EconomySystem.ts';
@@ -24,7 +24,7 @@ export class StaffSystem {
       title: 'Reception Staff',
       wagePerHour: 15,
       hiredCount: 1, // Start with 1 receptionist
-      maxCount: 3,
+      maxCount: MAX_HIRED_RECEPTIONISTS + 1,
       hiringCost: 150,
       perkDescription: 'Assign a counter to check in guests and send them to available PCs.',
       icon: '🎫'

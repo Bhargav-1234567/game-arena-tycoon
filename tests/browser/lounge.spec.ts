@@ -14,6 +14,7 @@ async function ready(page: Page) {
   });
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.locator('[data-hud="district"]').click();
   await page.locator('[data-view="lounge"]').click();
   await page.waitForFunction(() => !(window as any).__loungeGame.cameraController.isTransitioning);
 
@@ -127,7 +128,18 @@ test('real customers walk, sit, pay once, leave and release PCs; occupied move i
   expect(seated.distance).toBeLessThan(.01);
   await inspectPc(page, seated.pc); await expect(page.locator('#move-item-btn')).toBeDisabled();
   await page.getByRole('button', { name: 'Upgrades', exact: true }).click();
-  await expect(page.locator('#upgrade-chair-btn')).toBeDisabled(); await expect(page.locator('#upgrade-desk-btn')).toBeDisabled();
+  for (const [part, tier] of [['chair', 'currentChair'], ['desk', 'currentDesk']]) {
+    const button = page.locator(`#upgrade-${part}-btn`);
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect.poll(() => page.evaluate(({ pc, tier }) =>
+      (window as any).__loungeGame.placementSystem.stations.get(pc)[tier].level, { pc: seated.pc, tier })).toBe(2);
+  }
+  await expect.poll(() => page.evaluate(id => {
+    const customer = (window as any).__loungeGame.customerSystem.customers.get(id);
+    return customer?.state === 'GAMING' &&
+      customer.group.position.distanceTo(customer.assignedStation.getSeatingWorldPosition()) < .01;
+  }, seated.customer)).toBe(true);
   await page.keyboard.press('m');
   expect(await page.evaluate(() => (window as any).__loungeGame.placementSystem.isMovingItem)).toBe(false);
   await page.screenshot({ path: info.outputPath('seated-and-protected.png') });
@@ -138,7 +150,9 @@ test('real customers walk, sit, pay once, leave and release PCs; occupied move i
     return !system.customers.has(id);
   }, seated.customer);
   expect(left).toBe(true);
-  expect(await page.evaluate(() => (window as any).__sessionPayments)).toEqual([Math.round(seated.rate * seated.duration / 15)]);
+  const upgradedRate = await page.evaluate(pc =>
+    (window as any).__loungeGame.placementSystem.stations.get(pc).getHourlyRevenue(), seated.pc);
+  expect(await page.evaluate(() => (window as any).__sessionPayments)).toEqual([Math.round(upgradedRate * seated.duration / 15)]);
   expect(await page.evaluate(({ pc, customer }) => (window as any).__loungeGame.placementSystem.stations.get(pc).currentGamerId === customer, seated)).toBe(false);
   await page.screenshot({ path: info.outputPath('session-finished.png') });
 });

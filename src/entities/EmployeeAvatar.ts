@@ -21,14 +21,18 @@ export class EmployeeAvatar {
   private clips = new Map<string, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
   private elapsed = 0;
+  private readonly left = new THREE.Vector3();
+  private readonly right = new THREE.Vector3();
   pose: WorkerPose = 'Idle';
 
   async build(e: Employee) {
     const person = CUSTOMER_CHARACTERS[e.seed % CUSTOMER_CHARACTERS.length];
     const model = await AssetManager.getInstance().loadRequiredModel(person.gamePath);
-    this.model=model;
-    this.group.add(model);
-    if (this.disposed) { this.dispose(); return; }
+    if (this.disposed) {
+      this.model = model;
+      this.dispose();
+      return;
+    }
     let seed = e.seed;
     const appearance = randomCharacterAppearance(person.gender, 'customer', () => {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0; return seed/4294967296;
@@ -37,17 +41,23 @@ export class EmployeeAvatar {
     appearance.bottoms = 'chinos'; appearance.shirtColor = colors[e.role]; appearance.pantsColor = '#34414f';
     appearance.headwear = e.role === 'attendant' ? 'baseball_cap' : 'none'; appearance.neckwear = 'none';
     applyCharacterAppearance(model,appearance);
+    this.attach(model, 'Employee_' + e.name);
+    this.animate('Idle',0,1,e.role);
+  }
+
+  attach(model: THREE.Group, name: string): void {
+    this.model = model;
+    this.group.add(model);
     this.rig = new OriginalCharacterMotion(model,this.group);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of model.userData.animations as THREE.AnimationClip[]) this.clips.set(clip.name,this.mixer.clipAction(clip));
     const { mop, crate, kit, bag, scanner, panel } = this.tools;
     this.group.add(mop,crate,kit,bag,scanner,panel);
-    this.group.name = 'Employee_'+e.name;
+    this.group.name = name;
     this.ready = true;
-    this.animate('Idle',0,1,e.role);
   }
 
-  animate(pose: WorkerPose, delta: number, speed: number, role: Employee['role'], machine?: FacilityEntity) {
+  animate(pose: WorkerPose, delta: number, speed: number, role: Employee['role'], machine?: FacilityEntity, progress = 0) {
     if (!this.ready) return;
     const walking = pose === 'Walk' || pose === 'CarryCrate' || pose === 'CarryBag';
     const action = this.clips.get(walking ? 'Walk' : pose === 'Assist' ? 'CheckIn' : 'Idle') ?? this.clips.get('Idle');
@@ -56,36 +66,88 @@ export class EmployeeAvatar {
     }
     if (this.pose !== pose) this.elapsed = 0;
     this.pose = pose; this.elapsed += delta * speed;
-    const t = this.elapsed, swing = Math.sin(t*5);
-    this.rig!.restoreAnimationPose();
+    const t = this.elapsed;
+    const rig = this.rig!;
+    rig.restoreAnimationPose();
     this.mixer!.update(delta * speed);
-    this.rig!.fit(0);
-    const {mop, kit, lid, bag, crate, scanner, panel} = this.tools;
-    mop.visible = role === 'janitor' && !['CarryBag','Dispose','PickUp'].includes(pose);
-    mop.position.set(-.27,.01,.18+(pose === 'Mop' ? .19*swing : 0)); mop.rotation.x = pose === 'Mop' ? .2*swing : -.08;
-    kit.visible = role === 'technician';
-    kit.position.set(.24,pose === 'Repair' ? .03 : .64,.10);
-    lid.rotation.x = pose === 'Repair' ? -1.12*Math.min(1,t*3) : 0;
-    lid.position.z = pose === 'Repair' ? -.09 : 0;
-    bag.visible = pose === 'CarryBag' || pose === 'Dispose'; bag.position.set(-.21,.59,.13);
-    crate.visible = ['Collect','CarryCrate','Restock'].includes(pose); crate.position.set(0,.76,.30);
-    scanner.visible = role === 'receptionist'; scanner.position.set(-.19,pose === 'Assist' ? 1 : .72,.22);
-    panel.visible = pose === 'Restock' && machine?.type==='vending';
+    rig.fit(0);
+    const blend = THREE.MathUtils.smoothstep(t, 0, .23);
+    const reachPhase = Math.sin(Math.PI * THREE.MathUtils.smoothstep(progress, 0, 1));
+    const { mop, kit, lid, bag, crate, scanner, panel } = this.tools;
+    mop.visible = pose === 'Mop' || (role === 'janitor' && pose === 'Walk');
+    kit.visible = pose === 'Repair' || (role === 'technician' && pose === 'Walk');
+    bag.visible = pose === 'CarryBag' || pose === 'Dispose' || (pose === 'PickUp' && progress > .54);
+    crate.visible = pose === 'CarryCrate' || pose === 'Restock' || (pose === 'Collect' && progress > .46);
+    scanner.visible = pose === 'Assist';
+    panel.visible = pose === 'Restock' && machine?.type === 'vending';
     if (panel.visible && machine) {
-      if (panel.parent!==machine.group) machine.group.add(panel);
-      const layout=machine.layout;
-      panel.position.set(layout.entry[0]-.15,(layout.controls?.[0] ?? 1)-.2,layout.halfDepth+.015);
-      panel.rotation.y = -1.25*Math.min(1,t*4,Math.max(0,(3-t)*4));
+      if (panel.parent !== machine.group) machine.group.add(panel);
+      const layout = machine.layout;
+      panel.position.set(layout.entry[0] - .15, (layout.controls?.[0] ?? 1) - .2, layout.halfDepth + .015);
+      panel.rotation.y = -1.25 * Math.min(1, progress * 6, (1 - progress) * 6);
     }
-    if (pose === 'Mop') this.rig!.useControls(false,.80,.25 + .13*swing,t+.35);
-    if (pose === 'PickUp' || pose === 'Dispose' || pose === 'Collect') this.rig!.useControls(true,.88-.50*Math.sin(Math.min(1,t/1.3)*Math.PI),.28,t+.2);
-    if (pose === 'Repair') this.rig!.useControls(false,.73+.055*swing,.31,t+.25);
-    if (pose === 'CarryCrate') this.rig!.useControls(false,.86,.27,t+.35);
-    if (pose === 'Restock') {
-      const [height,reach]=machine?.layout.controls ?? [1.06,.36];
-      this.rig!.useControls(false,height-.2,reach+.04*swing,t+.35);
+
+    if (pose === 'Mop') {
+      const sweep = Math.sin(t * 3.4);
+      mop.position.set(-.08 + sweep * .23, .004, .36 + .08 * Math.cos(t * 3.4));
+      mop.rotation.set(-.29, 0, -.16 * sweep);
+      const lowerGrip = this.left.set(0, .55, 0).applyEuler(mop.rotation).add(mop.position);
+      const upperGrip = this.right.set(0, .88, 0).applyEuler(mop.rotation).add(mop.position);
+      rig.workPose(lowerGrip, upperGrip, .12, .32, blend);
+    } else if (mop.visible) {
+      rig.workPose(this.left.set(-.26, .88, .13), undefined, 0, 0, blend);
+      rig.handPosition('L', mop.position);
+      mop.position.y -= .73;
+      mop.rotation.set(-.07, 0, -.10);
     }
-    if (pose === 'Assist') this.rig!.useControls(true,.99,.24,t+.3);
+
+    if (pose === 'Repair') {
+      const turn = Math.sin(t * 5) * .039;
+      kit.position.set(.27, .02, .19);
+      lid.rotation.x = -1.25 * Math.min(1, progress * 7, (1 - progress) * 7);
+      lid.position.z = -.085;
+      rig.workPose(this.left.set(-.15, .82, .35), this.right.set(.14 + turn, .69, .39),
+        .28 * Math.min(1, reachPhase * 2), .40, blend);
+    } else if (kit.visible) {
+      rig.workPose(undefined, this.right.set(.26, .78, .11), 0, 0, blend);
+      rig.handPosition('R', kit.position);
+      kit.position.y -= .16;
+      lid.rotation.x = 0;
+      lid.position.z = 0;
+    }
+
+    if (pose === 'PickUp' || pose === 'Collect') {
+      const height = .85 - reachPhase * .43;
+      const left = this.left.set(pose === 'Collect' ? -.20 : -.10, height, .25);
+      const right = pose === 'Collect' ? this.right.set(.20, height, .25) : undefined;
+      rig.workPose(left, right, reachPhase * .43, reachPhase * .56, blend);
+    } else if (pose === 'CarryBag' || pose === 'Dispose') {
+      const lift = pose === 'Dispose' ? reachPhase : 0;
+      rig.workPose(this.left.set(-.24 + lift * .10, .73 + lift * .31, .10 + lift * .29),
+        undefined, 0, lift * .19, blend);
+    } else if (pose === 'CarryCrate' || pose === 'Restock') {
+      const [height, reach] = machine?.layout.controls ?? [1.06, .36];
+      const loading = pose === 'Restock' ? Math.sin(t * 3.4) * .5 + .5 : 0;
+      rig.workPose(this.left.set(-.20, .85 + loading * .07, .29),
+        this.right.set(.20, .85 + loading * (height - .85), .29 + loading * Math.max(0, reach - .19)),
+        0, .05 + loading * .12, blend);
+    } else if (pose === 'Assist') {
+      const scan = Math.sin(t * 3.2) * .5 + .5;
+      rig.workPose(this.left.set(-.18, .96 + scan * .06, .23 + scan * .10),
+        this.right.set(.15, .94, .25), 0, .12, blend);
+      rig.handPosition('L', scanner.position);
+      scanner.position.y += .02;
+    }
+    if (bag.visible) {
+      rig.handPosition('L', bag.position);
+      bag.position.y -= .13;
+      bag.rotation.x = pose === 'Dispose' ? -reachPhase * 1.4 : Math.sin(t * 5) * .11;
+    }
+    if (crate.visible) {
+      rig.handPosition('L', crate.position);
+      crate.position.x += .20;
+      crate.position.y -= .12;
+    }
   }
 
   dispose() {

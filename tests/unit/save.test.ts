@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
+import { StaffSystem } from '../../src/systems/StaffSystem.ts';
+import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
 import { MAX_LOUNGE_EXPANSIONS } from '../../src/data/world-layout.ts';
@@ -18,6 +20,25 @@ function snapshot(): GameSaveState {
     facilities: [], receptions: [], objects: [], staff: [{ id: 'receptionist', hiredCount: 1 }],
     workshop: newWorkshopState(), expansionCount: 6 };
 }
+
+test('four hired receptionists and a full support crew survive save and reload', () => {
+  const staff = new StaffSystem(new EconomySystem());
+  for (const role of staff.roles) {
+    const hires = role.id === 'receptionist' ? 4 : 2;
+    for (let index = 0; index < hires; index++) assert.equal(staff.hire(role.id), true);
+    assert.equal(staff.hire(role.id), false);
+  }
+  const state = snapshot();
+  state.staff = staff.roles.map(({ id, hiredCount }) => ({ id, hiredCount }));
+  state.workforce = { employees: staff.employees, litter: [], payrollSeconds: 0, owed: 0 };
+  const save = new SaveManager(storage());
+  assert.equal(save.save(state), true);
+  const loaded = save.load()!;
+  const restored = new StaffSystem(new EconomySystem());
+  restored.restore(loaded.staff, loaded.workforce);
+  assert.equal(restored.employees.length, 10);
+  assert.equal(restored.employees.filter((e) => e.role === 'receptionist').length, 4);
+});
 
 test('full state round-trips through browser storage including assignments and diamonds', () => {
   const save = new SaveManager(storage()), state = snapshot();

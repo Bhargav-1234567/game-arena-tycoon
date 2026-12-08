@@ -3,28 +3,27 @@ import { RECEPTIONIST_CHARACTER } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import type { CollisionSystem } from '../systems/CollisionSystem.ts';
+import { EmployeeAvatar } from './EmployeeAvatar.ts';
+import type { ManualWork } from '../systems/LoungeOperations.ts';
 
 export class Receptionist {
-  readonly group = new THREE.Group();
+  private readonly avatar = new EmployeeAvatar();
+  readonly group = this.avatar.group;
   readonly input = new THREE.Vector2();
   enabled = false;
   onDuty = true;
-  private mixer?: THREE.AnimationMixer;
-  private actions = new Map<string, THREE.AnimationAction>();
-  private action?: THREE.AnimationAction;
+  public moving = false;
 
   async build(scene: THREE.Scene) {
     const model = await AssetManager.getInstance().loadRequiredModel(RECEPTIONIST_CHARACTER.gamePath);
     applyCharacterAppearance(model, randomCharacterAppearance('female', 'receptionist'));
-    this.group.name = 'Receptionist_Isha';
-    this.group.add(model);
+    this.avatar.attach(model, 'Receptionist_Isha');
     scene.add(this.group);
-    this.mixer = new THREE.AnimationMixer(model);
-    for (const clip of model.userData.animations as THREE.AnimationClip[]) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.enabled = true;
   }
 
-  update(delta: number, collision: CollisionSystem, working: boolean) {
+  update(delta: number, collision: CollisionSystem) {
+    this.moving = false;
     if (!this.enabled) return;
     const p = this.group.position;
     const before = p.clone();
@@ -36,14 +35,18 @@ export class Receptionist {
         if (next.z <= collision.roomBounds.maxZ - .25 && !collision.isSegmentBlocked(p, next, .23)) p.copy(next);
       }
     }
-    const moving = before.distanceToSquared(p) > 1e-8;
-    if (moving) this.group.rotation.y = Math.atan2(p.x-before.x, p.z-before.z);
-    const action = this.actions.get(moving ? 'Walk' : working ? 'CheckIn' : 'Idle');
-    if (action && action !== this.action) {
-      this.action?.fadeOut(.12);
-      action.reset().fadeIn(.12).play();
-      this.action = action;
+    this.moving = before.distanceToSquared(p) > 1e-8;
+    if (this.moving) this.group.rotation.y = Math.atan2(p.x-before.x, p.z-before.z);
+  }
+
+  animate(delta: number, checkingIn: boolean, work?: ManualWork): void {
+    if (work && !this.moving) {
+      const p = this.group.position;
+      const heading = Math.atan2(work.facing.x - p.x, work.facing.z - p.z);
+      const turn = THREE.MathUtils.euclideanModulo(heading - this.group.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+      this.group.rotation.y += THREE.MathUtils.clamp(turn, -delta * 8, delta * 8);
     }
-    this.mixer?.update(delta);
+    const pose = this.moving ? 'Walk' : checkingIn ? 'Assist' : work?.pose ?? 'Idle';
+    this.avatar.animate(pose, delta, 1, 'receptionist', work?.machine, work?.progress);
   }
 }

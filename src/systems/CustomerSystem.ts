@@ -19,7 +19,10 @@ export class CustomerSystem {
   public onCustomerServed?: () => void;
   private admissionTimer = 0;
   private spawning = false;
-  private preferFacility = false;
+  private readonly arrivals: Customer[] = [];
+  private readonly waitingSpots = new Map<string, { point: THREE.Vector3; pause: number }>();
+  public zonedWaitingRoom = false;
+  private nextArrivalUsesAmenity = false;
   private nextFacility = 0;
   public getCrossingCount(): number {
     return [...this.customers.values()].filter((customer) => customer.group.position.z > 12.8 && customer.group.position.z < 18.8).length;
@@ -57,7 +60,7 @@ export class CustomerSystem {
 
   public readonly player = new Receptionist();
   public workforce?: Workforce;
-  public readonly operations = new LoungeOperations();
+  public readonly operations: LoungeOperations;
   public hasPerformancePart = (_stationId: string) => false;
   public pending: Customer[] = [];
   private requests = 0;
@@ -69,16 +72,21 @@ export class CustomerSystem {
 
   constructor(scene: THREE.Scene, placementSystem: PlacementSystem, economySystem: EconomySystem) {
     this.scene = scene;
+    this.operations = new LoungeOperations(scene);
     this.placementSystem = placementSystem;
     this.economySystem = economySystem;
     this.collisionSystem = placementSystem.collisionSystem;
     placementSystem.getCustomerBodies = () => {
       const bodies = [...this.customers.values()].filter((customer) => customer.state !== 'DESPAWNED')
-        .map((customer) => ({ x: customer.group.position.x, z: customer.group.position.z, stationId: customer.facility?.id ?? customer.assignedStation?.id }));
-      if (this.player.enabled) bodies.push({ x: this.player.group.position.x, z: this.player.group.position.z, stationId: undefined });
+        .map((customer) => ({
+          x: customer.group.position.x, z: customer.group.position.z,
+          stationId: customer.facility?.id ?? customer.assignedStation?.id,
+          followsFurniture: ['SEATING', 'GAMING', 'UNSEATING', 'USING_FACILITY'].includes(customer.state),
+        }));
+      if (this.player.enabled) bodies.push({ x: this.player.group.position.x, z: this.player.group.position.z, stationId: undefined, followsFurniture: false });
       for (const worker of this.workforce?.workers.values() ?? []) {
         const {x,z} = worker.avatar.group.position;
-        bodies.push({x,z,stationId:undefined});
+        bodies.push({x,z,stationId:undefined,followsFurniture:false});
       }
       return bodies;
     };
@@ -147,9 +155,9 @@ export class CustomerSystem {
   }
 
   public activities(): Activity[] {
-    const rows: Activity[] = [...this.operations.tasks.values(), ...(this.workforce?.activities() ?? [])];
+    const rows: Activity[] = [...this.operations.maintenanceActivities, ...(this.workforce?.activities() ?? [])];
     for (const c of this.customers.values()) {
-      if (['LEAVING','DESPAWNED','UNSEATING'].includes(c.state)) continue;
+      if (['LEAVING','DESPAWNED','UNSEATING','WALKING_TO_ENTRANCE'].includes(c.state)) continue;
       const type = c.facility?.type;
       const labels = { sofa: 'Sofa', vending: 'Drink', arcade: 'Arcade', vr: 'VR session' };
       const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
@@ -157,7 +165,7 @@ export class CustomerSystem {
       let progress = c.operationProgress;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
       if (c.state === 'GAMING') label = c.performanceBonus ? 'Gaming +25%' : 'Gaming';
-      if (c.state === 'WAITING_OUTSIDE' || c.state === 'WALKING_FROM_BUS') label = 'Bus queue';
+      if (c.waitingForReception) label = 'Waiting for reception';
       if (c.state === 'WAITING_CHECKIN' && c.targetDesk) {
         const timer = this.serviceTimers.get(c.targetDesk.id);
         if (timer?.customerId === c.id) {
@@ -167,7 +175,7 @@ export class CustomerSystem {
       }
       const waited = this.waitTimers.get(c.id);
       rows.push({ id: c.id, position: c.group.position, label, progress,
-        patience: waited === undefined ? undefined : Math.max(0, 1-waited/(c.state === 'WAITING_OUTSIDE' ? 30 : 60)) });
+        patience: waited === undefined ? undefined : Math.max(0, 1-waited/60) });
     }
     return rows;
   }
@@ -189,7 +197,7 @@ export class CustomerSystem {
   }
 
   public update(deltaTime: number): void {
-    this.player.update(deltaTime, this.collisionSystem, this.playerCheckingIn);
+    this.player.update(deltaTime, this.collisionSystem);
     const counter = this.activeDesk;
     this.playerCheckingIn = false;
     this.counterProgress.clear();
@@ -218,11 +226,11 @@ export class CustomerSystem {
       const queued = customer.state === 'WALKING_TO_RECEPTION' || customer.state === 'WAITING_CHECKIN';
       if (queued && customer.targetDesk && !customer.targetDesk.group.visible) continue;
       customer.update(deltaTime);
-      if (customer.state === 'WAITING_CHECKIN' || customer.state === 'WAITING_OUTSIDE' || customer.waitingForPc) {
+      if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
         this.waitTimers.set(customer.id, waited);
         this.waitTotals.set(customer.id, (this.waitTotals.get(customer.id) ?? 0) + deltaTime);
-        if (waited > (customer.state === 'WAITING_OUTSIDE' ? 30 : 60)) {
+        if (waited > 60) {
           this.operations.shift.lost++;
           this.economySystem.lostCustomer();
           this.pending = this.pending.filter(c => c !== customer);
@@ -235,8 +243,7 @@ export class CustomerSystem {
     if (this.admissionTimer >= .5) {
       this.admissionTimer = 0;
       this.inviteWaitingGuests(counter);
-      const next = this.firstWaitingOutside();
-      if (next && this.hasLoungeSpace() && this.assignVisit(next)) this.waitTimers.delete(next.id);
+      this.admitArrivals();
     }
     for (const desk of this.placementSystem.receptionDesks.values()) {
       const old = this.deskQueues.get(desk.id) ?? [];
@@ -250,7 +257,7 @@ export class CustomerSystem {
       if (!timer || timer.customerId !== head.id) { timer = { customerId: head.id, elapsed: 0 }; this.serviceTimers.set(desk.id, timer); }
       const receptionist = this.workforce?.receptionistAt(desk);
       if (counter !== desk && !receptionist) continue;
-      if (counter === desk) {
+      if (counter === desk && !receptionist) {
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;
       }
@@ -279,7 +286,10 @@ export class CustomerSystem {
       if (sofa) this.removeFromCounter(customer, customer.targetDesk);
     }
     for (const station of this.placementSystem.stations.values()) station.assignable = !!this.pending.length && this.available(station);
-    this.operations.update(deltaTime, this.placementSystem, this.player.enabled && this.player.onDuty && !this.playerCheckingIn ? this.player.group.position : undefined);
+    const manualPosition = this.player.enabled && this.player.onDuty && !this.playerCheckingIn && !this.player.moving
+      ? this.player.group.position : undefined;
+    const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce);
+    this.player.animate(deltaTime, this.playerCheckingIn, work);
     this.workforce?.update(deltaTime, this.counterProgress);
   }
 
@@ -310,42 +320,88 @@ export class CustomerSystem {
     finally { this.spawning = false; }
   }
 
-  private firstWaitingOutside(): Customer | undefined {
-    return [...this.customers.values()].find((customer) => customer.state === 'WAITING_OUTSIDE');
-  }
-
-  private hasLoungeSpace(): boolean {
-    let visitors = 0;
-    for (const customer of this.customers.values()) {
-      if (customer.state === 'WALKING_FROM_BUS' || customer.state === 'WAITING_OUTSIDE') continue;
-      if (customer.state === 'LEAVING' && customer.group.position.z > NAVIGATION.doorZ) continue;
-      visitors++;
-    }
-    return visitors < Math.max(6, this.placementSystem.stations.size * 2);
-  }
-
   private async spawnCustomer(): Promise<void> {
-    if (!this.hasLoungeSpace() || this.firstWaitingOutside()) return;
     if (!this.placementSystem.facilities.size && !(this.placementSystem.stations.size && this.placementSystem.receptionDesks.size)) return;
     const x = Math.random() > .5 ? NAVIGATION.spawnLeft : NAVIGATION.spawnRight;
     const customer = await this.createCustomer('cust', new THREE.Vector3(x, .04, NAVIGATION.sidewalkZ));
-    if (!this.hasLoungeSpace() || !this.assignVisit(customer)) { customer.dispose(); return; }
-    this.addCustomer(customer);
+    this.walkToEntrance(customer);
   }
 
   public async spawnBusPassenger(index: number): Promise<void> {
     const curb = new THREE.Vector3(NAVIGATION.busX - 1.55, .04, 19.12);
     const customer = await this.createCustomer('bus', curb);
-    const side = index % 2 === 0 ? -1 : 1;
-    const laneX = NAVIGATION.doorX + side * .43;
-    const waitX = NAVIGATION.doorX + side * (1.35 + Math.floor(index / 2) * .74);
-    customer.setWaypoints([
-      new THREE.Vector3(laneX, 0, NAVIGATION.busStopZ + side * .34),
+    const laneX = NAVIGATION.doorX + (index % 2 === 0 ? -.4 : .4);
+    this.walkToEntrance(customer, [
+      new THREE.Vector3(laneX, 0, curb.z),
       new THREE.Vector3(laneX, 0, NAVIGATION.sidewalkZ),
-      new THREE.Vector3(waitX, 0, NAVIGATION.sidewalkZ),
-      new THREE.Vector3(waitX, 0, NAVIGATION.sidewalkZ - .78)
-    ], 'WALKING_FROM_BUS');
+    ]);
+  }
+
+  private walkToEntrance(customer: Customer, route: THREE.Vector3[] = []): void {
+    customer.setWaypoints([
+      ...route,
+      new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.sidewalkZ),
+      new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.doorZ),
+      new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ),
+    ], 'WALKING_TO_ENTRANCE');
+    customer.onEntranceReached = () => {
+      customer.waitingForReception = true;
+      this.arrivals.push(customer);
+      this.admitArrivals(false);
+    };
     this.addCustomer(customer);
+  }
+
+  private admitArrivals(moveWaitingGuests = true): void {
+    while (this.arrivals.length && !this.arrivals[0].waitingForReception) {
+      this.waitingSpots.delete(this.arrivals.shift()!.id);
+    }
+    const hasReception = this.placementSystem.stations.size > 0 && this.placementSystem.receptionDesks.size > 0;
+    while (this.arrivals[0]?.waitingForReception) {
+      const guest = this.arrivals[0];
+      if (guest.facility) {
+        if (this.receptionSlot(guest, guest.facility.getApproachPosition())) guest.standForReception();
+        if (guest.facility) break;
+      }
+      if (!(hasReception ? this.assignVisit(guest) : this.assignAmenity(guest))) break;
+      guest.waitingForReception = false;
+      this.waitingSpots.delete(guest.id);
+      this.arrivals.shift();
+      while (this.arrivals.length && !this.arrivals[0].waitingForReception) {
+        this.waitingSpots.delete(this.arrivals.shift()!.id);
+      }
+    }
+    if (!moveWaitingGuests) return;
+    for (const guest of this.arrivals) {
+      if (!guest.waitingForReception || guest.state !== 'WAITING_FOR_RECEPTION' || guest.facility) continue;
+      const seated = [...this.placementSystem.facilities.values()].some((facility) => {
+        const { x, z } = facility.group.position;
+        return facility.type === 'sofa' && (!this.zonedWaitingRoom || (x > 2.55 && x < 8 && z > 2.9 && z < 8)) &&
+          guest.visitFacility(facility);
+      });
+      if (seated) {
+        this.waitingSpots.delete(guest.id);
+        continue;
+      }
+      const spot = this.waitingSpots.get(guest.id);
+      if (spot && --spot.pause > 0) continue;
+      this.roamWaitingRoom(guest);
+    }
+  }
+
+  private roamWaitingRoom(guest: Customer): void {
+    const points = this.zonedWaitingRoom
+      ? [3.15, 4.02, 4.89, 5.76, 6.63, 7.50].flatMap(x => [3.45, 4.45, 5.45, 6.45, 7.35].map(z => new THREE.Vector3(x, 0, z)))
+      : [1.8, 2.65, 3.5, 4.35].flatMap(x => [4.5, 5.35, 6.2, 7.05].map(z => new THREE.Vector3(x, 0, z)));
+    for (const point of points.sort((a, b) => a.distanceToSquared(guest.group.position) - b.distanceToSquared(guest.group.position))) {
+      if (point.distanceToSquared(guest.group.position) < .35 ||
+        [...this.waitingSpots.values()].some((spot) => spot.point.distanceToSquared(point) < .56)) continue;
+      const route = guest.pathTo(point);
+      if (!route.length) continue;
+      this.waitingSpots.set(guest.id, { point, pause: 5 + Math.floor(Math.random() * 7) });
+      guest.setWaypoints(route, 'WALKING_IN_WAITING_ROOM');
+      return;
+    }
   }
 
   private async createCustomer(prefix: string, position: THREE.Vector3): Promise<Customer> {
@@ -356,7 +412,7 @@ export class CustomerSystem {
     return customer;
   }
 
-  private assignVisit(customer: Customer): boolean {
+  private receptionSlot(customer: Customer, start = customer.group.position) {
     let bestDesk: ReceptionDesk | undefined;
     let deskRoute: THREE.Vector3[] = [];
     let shortestQueue = Infinity, shortestWalk = Infinity;
@@ -365,25 +421,32 @@ export class CustomerSystem {
         const length = this.deskQueues.get(desk.id)?.length ?? 0;
         if (!desk.group.visible || desk.isUpgrading || length >= 3) continue;
         if (length > shortestQueue) continue;
-        const route = customer.pathTo(desk.getCustomerQueuePosition(length));
+        const route = customer.pathTo(desk.getCustomerQueuePosition(length), start);
         if (!route.length) continue;
         const distance = route.reduce((total, point, index) =>
-          total + point.distanceTo(route[index - 1] ?? customer.group.position), 0);
+          total + point.distanceTo(route[index - 1] ?? start), 0);
         if (length === shortestQueue && distance >= shortestWalk) continue;
         bestDesk = desk; shortestQueue = length; shortestWalk = distance; deskRoute = route;
       }
     }
-    if (this.preferFacility || !bestDesk) {
-      const facilities = [...this.placementSystem.facilities.values()];
-      for (let offset = 0; offset < facilities.length; offset++) {
-        const index = (this.nextFacility + offset) % facilities.length;
-        if (!customer.visitFacility(facilities[index])) continue;
-        this.nextFacility = (index + 1) % facilities.length;
-        this.preferFacility = false;
-        return true;
-      }
+    return bestDesk ? { desk: bestDesk, route: deskRoute } : undefined;
+  }
+
+  private assignAmenity(customer: Customer, paidOnly = false): boolean {
+    const facilities = [...this.placementSystem.facilities.values()].filter(f => !paidOnly || f.type !== 'sofa');
+    for (let offset = 0; offset < facilities.length; offset++) {
+      const index = (this.nextFacility + offset) % facilities.length;
+      if (!customer.visitFacility(facilities[index])) continue;
+      this.nextFacility = (index + 1) % facilities.length;
+      return true;
     }
-    if (!bestDesk) return false;
+    return false;
+  }
+
+  private assignVisit(customer: Customer): boolean {
+    const slot = this.receptionSlot(customer);
+    if (!slot) return false;
+    const { desk: bestDesk, route: deskRoute } = slot;
     customer.setWaypoints(deskRoute, 'WALKING_TO_RECEPTION');
     customer.wantsPerformance = ++this.requests % 3 === 0;
     customer.targetDeskId = bestDesk.id;
@@ -391,7 +454,6 @@ export class CustomerSystem {
     const queue = this.deskQueues.get(bestDesk.id) ?? [];
     queue.push(customer);
     this.deskQueues.set(bestDesk.id, queue);
-    this.preferFacility = true;
     return true;
   }
 
@@ -403,6 +465,10 @@ export class CustomerSystem {
       const bin = kind === 'spill' ? undefined : this.workforce.nearbyBin(origin);
       if (bin && Math.random()<.78) customer.binStop = bin;
       else this.workforce.drop(kind,origin);
+    };
+    customer.onPcDeparture = () => {
+      this.nextArrivalUsesAmenity = !this.nextArrivalUsesAmenity;
+      return this.nextArrivalUsesAmenity && this.assignAmenity(customer, true);
     };
     customer.onSofaFinished = () => {
       waste('wrapper',customer.facility?.getApproachPosition());
@@ -442,7 +508,7 @@ export class CustomerSystem {
 
     customer.onRouteFailed = (cust) => {
       this.pending = this.pending.filter(c => c !== cust);
-      if (cust.waitingForPc || cust.state === 'WALKING_TO_RECEPTION') {
+      if (cust.waitingForPc || cust.waitingForReception || cust.state === 'WALKING_TO_RECEPTION') {
         this.operations.shift.lost++;
           this.economySystem.lostCustomer();
         this.recordWait(cust);
@@ -461,6 +527,7 @@ export class CustomerSystem {
           );
         }
       }
+      this.waitingSpots.delete(cust.id);
       this.waitTimers.delete(cust.id);
       this.waitTotals.delete(cust.id);
       this.pending = this.pending.filter(c => c !== cust);

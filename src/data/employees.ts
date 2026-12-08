@@ -12,6 +12,8 @@ export const BASE_WAGES = { receptionist: 15, technician: 30, janitor: 12, atten
 export const WAGE_STEPS = { receptionist: 5, technician: 10, janitor: 4, attendant: 6 };
 export const JOB_SECONDS = { assist: 2, repair: 5, clean: 3, refill: 3 };
 export const MAX_RAISES = 3;
+export const MAX_HIRED_RECEPTIONISTS = 4;
+export const MAX_HIRED_WORKERS = MAX_HIRED_RECEPTIONISTS + 6;
 export interface StaffJob { kind: JobType; target: string; stage: JobStage; elapsed: number }
 export interface Employee {
   id: string;
@@ -38,7 +40,7 @@ export function validateWorkforce(state: SavedWorkforce, counts: {id: string; hi
   const whole = (v: number, max: number) => Number.isSafeInteger(v) && v >= 0 && v <= max;
   const coordinate = (v: number) => Number.isFinite(v) && Math.abs(v) <= 100;
   const id = (v: string) => typeof v === 'string' && /^[\w-]{1,150}$/.test(v);
-  if (!state || !Array.isArray(state.employees) || state.employees.length > 8 || !Array.isArray(state.litter) ||
+  if (!state || !Array.isArray(state.employees) || state.employees.length > MAX_HIRED_WORKERS || !Array.isArray(state.litter) ||
     state.litter.length > 24 || !Number.isFinite(state.payrollSeconds) || state.payrollSeconds < 0 || state.payrollSeconds >= SECONDS_PER_GAME_HOUR ||
     (state.accruedWages !== undefined && (!Number.isFinite(state.accruedWages) || state.accruedWages < 0 || state.accruedWages > 500)) ||
     !whole(state.owed, Number.MAX_SAFE_INTEGER)) throw new Error('Invalid staff payroll or roster.');

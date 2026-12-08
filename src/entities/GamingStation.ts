@@ -22,7 +22,7 @@ export class GamingStation {
   public serviceOwner?: string;
   public accessIssue = '';
   public getTechnicianMultiplier: () => number = () => 1;
-  public validateLayoutChange?: (chairLevel: number, deskLevel: number) => void;
+  public prepareUpgradePlacement?: (chairLevel: number, deskLevel: number) => (() => void) | undefined;
   public onLayoutChanged?: () => void;
   public readonly id: string;
   public group: THREE.Group = new THREE.Group();
@@ -245,15 +245,15 @@ export class GamingStation {
 
   private async swapComponent<T extends { level: number; model: string }>(tier: T, current: () => T,
     mesh: () => THREE.Group | undefined, apply: (tier: T, model: THREE.Group) => void,
-    beforeCommit: () => boolean, validate?: () => void): Promise<void> {
+    beforeCommit: () => boolean, preparePlacement?: () => (() => void) | undefined): Promise<void> {
     if (this.serviceOwner) throw new Error('Wait for the technician to finish this repair.');
     if (this.isUpgrading || !this.group.visible || tier.level !== current().level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
-      validate?.();
       const model = await AssetManager.getInstance().loadRequiredModel(tier.model);
-      validate?.();
+      const reposition = preparePlacement?.();
       if (!beforeCommit()) throw new Error('Not enough cash.');
+      reposition?.();
       const previous = mesh();
       if (previous) this.group.remove(previous);
       apply(tier, model);
@@ -270,7 +270,7 @@ export class GamingStation {
 
   public async upgradeChair(tier: ChairUpgrade, beforeCommit: () => boolean = () => true): Promise<void> {
     await this.swapComponent(tier, () => this.currentChair, () => this.chairMesh,
-      (next, model) => { this.currentChair = next; this.chairMesh = model; }, beforeCommit, () => this.validateLayoutChange?.(tier.level, this.currentDesk.level));
+      (next, model) => { this.currentChair = next; this.chairMesh = model; }, beforeCommit, () => this.prepareUpgradePlacement?.(tier.level, this.currentDesk.level));
   }
 
   public async upgradeMonitor(tier: MonitorUpgrade, beforeCommit: () => boolean = () => true): Promise<void> {
@@ -280,7 +280,7 @@ export class GamingStation {
 
   public async upgradeDesk(tier: DeskUpgrade, beforeCommit: () => boolean = () => true): Promise<void> {
     await this.swapComponent(tier, () => this.currentDesk, () => this.deskMesh,
-      (next, model) => { this.currentDesk = next; this.deskMesh = model; }, beforeCommit, () => this.validateLayoutChange?.(this.currentChair.level, tier.level));
+      (next, model) => { this.currentDesk = next; this.deskMesh = model; }, beforeCommit, () => this.prepareUpgradePlacement?.(this.currentChair.level, tier.level));
   }
 
   public async upgradeKeyboard(tier: PeripheralUpgrade, beforeCommit: () => boolean = () => true): Promise<void> {

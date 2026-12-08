@@ -119,7 +119,7 @@ test('busy lounge receives twelve bus passengers and admits them as places open'
       if (world.passengerLoading) await new Promise(resolve => setTimeout(resolve,0));
       const people = [...system.customers.values()] as any[];
       crossing = Math.max(crossing,system.getCrossingCount());
-      waiting = Math.max(waiting,people.filter(c => c.state==='WAITING_OUTSIDE').length);
+      waiting = Math.max(waiting,people.filter(c => c.waitingForReception && c.group.position.z < 8).length);
       for (const c of people.filter(c => c.id.startsWith('bus_'))) {
         riders.add(c.id);
         if (c.group.position.z>12.8 && c.group.position.z<18.8) laneError=Math.max(laneError,Math.abs(c.group.position.x));

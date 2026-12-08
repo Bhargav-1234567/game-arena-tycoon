@@ -14,8 +14,6 @@ Use Node.js 22.6+ and pnpm 11.25.0. Run commands from the repository root:
 - `npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`: start the local game at port 3000.
 - `npm run build`: run TypeScript checks and produce the Vite build in `dist/`.
 - `npm test`: run Node's TypeScript unit tests.
-- `corepack pnpm exec playwright install chromium`: install the browser for testing.
-- `npm run test:e2e`: run desktop/mobile Chromium playthroughs; inspect `playwright-report/` for results.
 - `npm run preview -- --host 127.0.0.1`: serve the production build locally.
 - `python scripts/verify_models.py`: report missing literal GLB paths referenced by TypeScript; inspect its output for warnings.
 
@@ -25,7 +23,7 @@ Use two-space indentation, single quotes, semicolons, and explicit types for con
 
 ## Testing Guidelines
 
-Run the build and relevant tests for code changes. Name unit tests `*.test.ts` and browser tests `*.spec.ts`. Cover rewards, diamond charges, inventory conservation, failed-save rollback, and reloads. Browser wins must use real moves; label seeded fixtures explicitly. Inspect affected visuals and console/network errors. No coverage threshold is enforced.
+Run the build and relevant unit tests for code changes. The user handles browser verification manually. Agents must not open or control a browser for verification, run Playwright or other browser tests, or install browsers for testing. Name unit tests `*.test.ts` and browser tests `*.spec.ts`. Cover rewards, diamond charges, inventory conservation, failed-save rollback, and reloads. Browser wins must use real moves; label seeded fixtures explicitly. No coverage threshold is enforced.
 
 ## Commit & Pull Request Guidelines
 

@@ -13,7 +13,9 @@ import { ReceptionDesk, RECEPTION_TIERS } from '../../src/entities/ReceptionDesk
 import { FacilityEntity, SOFA_TIERS, VENDING_TIERS } from '../../src/entities/FacilityEntity.ts';
 import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
-import { BUS_PASSENGERS, NAVIGATION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { MAX_HIRED_WORKERS } from '../../src/data/employees.ts';
+import { EmployeeRoom } from '../../src/systems/EmployeeRoom.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { NeighborhoodScene } from '../../src/systems/NeighborhoodScene.ts';
 import { pcUpgrades } from '../../src/data/pc-upgrades.ts';
@@ -37,17 +39,20 @@ function stationAt(placement: PlacementSystem, x = -4, z = 0, rotation = 0) {
   return station;
 }
 
-test('L01/L02: every rotated PC reserves its chair and rejects off-floor access', () => {
-  const { placement } = setup();
+test('L01/L02: a rotated PC reserves four furniture tiles and requires a clear approach', () => {
+  const { placement, grid } = setup();
   stationAt(placement);
   assert.match(placement.validateGeometry(geometryFor(item('plant_indoor'), -3, 1, 0)), /reserved|chair/);
-  assert.match(placement.validateGeometry(geometryFor(item('station_bundle'), -1, -2, 2)), /inside/);
+  assert.equal(grid.canOccupy(-3, 2), true);
+  assert.match(placement.validateGeometry(geometryFor(item('plant_indoor'), -3, 2, 0)), /block access/);
+  assert.match(placement.validateGeometry(geometryFor(item('station_bundle'), -1, -2, 2)), /inside|clear route|chair clear/);
   for (let rotation = 0; rotation < 4; rotation++) {
     const geometry = geometryFor(item('station_bundle'), 0, 0, rotation, 'pc', 4, 4);
-    assert.equal((geometry.reserved.maxX - geometry.reserved.minX) * (geometry.reserved.maxZ - geometry.reserved.minZ), 6);
-    const approach = geometry.access[0];
-    assert.ok(approach.x >= geometry.reserved.minX && approach.x <= geometry.reserved.maxX);
-    assert.ok(approach.z >= geometry.reserved.minZ && approach.z <= geometry.reserved.maxZ);
+    assert.equal((geometry.reserved.maxX - geometry.reserved.minX) * (geometry.reserved.maxZ - geometry.reserved.minZ), 4);
+    for (const solid of geometry.solids) {
+      assert.ok(solid.minX >= geometry.reserved.minX && solid.maxX <= geometry.reserved.maxX);
+      assert.ok(solid.minZ >= geometry.reserved.minZ && solid.maxZ <= geometry.reserved.maxZ);
+    }
   }
 });
 
@@ -257,6 +262,9 @@ test('occupied chair and desk can upgrade without clearing the assignment', asyn
   const original = manager.loadModel; let loads = 0, charges = 0;
   manager.loadModel = async () => { loads++; return new Group(); };
   station.isOccupied = true;
+  placement.getCustomerBodies = () => [{
+    ...station.getSeatingWorldPosition(), stationId: station.id, followsFurniture: true,
+  }];
   try {
     const { chairUpgrades } = await import('../../src/data/chair-upgrades.ts');
     const { deskUpgrades } = await import('../../src/data/desk-upgrades.ts');
@@ -377,6 +385,11 @@ test('an arcade that outgrows its spot is repositioned only after payment succee
   machine.group.position.set(-5.5, 0, 1.5);
   (placement as any).registerFacility(machine, arcadeItem);
   grid.setOccupied(-6, 1, 1, 1, true, machine.id);
+  assert.equal(machine.reserve('arcade-guest'), true);
+  machine.inUse = true;
+  placement.getCustomerBodies = () => [{
+    ...machine.getUsePosition(), stationId: machine.id, followsFurniture: true,
+  }];
   const tier = machine.getTiers()[3], startingCash = economy.cash;
   assert.match(placement.validateGeometry(geometryFor(arcadeItem, -6, 1, 1, machine.id, 1, 1, 4)), /inside the room/);
   await assert.rejects(() => machine.upgrade(tier, () => false), /Not enough cash/);
@@ -384,6 +397,8 @@ test('an arcade that outgrows its spot is repositioned only after payment succee
   await machine.upgrade(tier, () => economy.spend(tier.price));
   assert.notDeepEqual([machine.gridX, machine.gridZ, machine.rotationIndex], [-6, 1, 1]);
   assert.equal(machine.currentTier.level, 4);
+  assert.equal(machine.reservedBy, 'arcade-guest');
+  assert.equal(machine.inUse, true);
   assert.equal(economy.cash, startingCash - tier.price);
   const destination = geometryFor(arcadeItem, machine.gridX, machine.gridZ, machine.rotationIndex, machine.id, 1, 1, 4);
   assert.equal(placement.validateGeometry(destination), '');
@@ -417,6 +432,41 @@ test('new reception guests choose the shortest reachable queue, with distance br
   third.pathTo = (destination) => destination.z > 5 ? [] : [destination.clone()];
   assert.ok((system as any).assignVisit(third));
   assert.equal(third.targetDesk?.id, farther.id);
+});
+
+test('overflow guests share one FIFO across bus passengers and walk-ins', () => {
+  const { scene, placement, economy } = setup();
+  stationAt(placement);
+  const system = new CustomerSystem(scene, placement, economy);
+  const desk = new ReceptionDesk('desk', -2, 2);
+  desk.group.position.set(0, 0, 3.5);
+  placement.receptionDesks.set(desk.id, desk);
+  const arrive = (id: string) => {
+    const guest = new Customer(id);
+    guest.group.position.set(0, 0, 7);
+    guest.pathTo = (destination) => [destination.clone()];
+    (system as any).walkToEntrance(guest);
+    guest.state = 'WAITING_FOR_RECEPTION';
+    guest.onEntranceReached?.();
+    return guest;
+  };
+  const first = arrive('bus-first');
+  assert.equal(first.targetDesk, desk);
+  const second = arrive('street-second');
+  const third = arrive('bus-third');
+  const fourth = arrive('street-overflow');
+  const fifth = arrive('bus-overflow');
+  assert.equal(fourth.waitingForReception, true);
+  assert.equal(fifth.waitingForReception, true);
+  (system as any).admitArrivals();
+  assert.equal(fourth.state, 'WALKING_IN_WAITING_ROOM');
+  const queue = (system as any).deskQueues.get(desk.id);
+  assert.deepEqual(queue, [first, second, third]);
+  queue.shift();
+  (system as any).admitArrivals();
+  assert.deepEqual(queue, [second, third, fourth]);
+  assert.equal(fourth.waitingForReception, false);
+  assert.equal(fifth.waitingForReception, true);
 });
 
 test('a failed reception counter save keeps the original counter, walls and cash', () => {
@@ -477,13 +527,12 @@ test('unreachable, interrupted and reserved facilities cannot charge or move und
   assert.equal(machine.completeUse(visitor.id), 0);
 });
 
-test('each bus unloads a full crowd even when the lounge is full; waiting passengers leave if no space opens', async (t) => {
+test('each bus unloads a full crowd and overflow waits inside before leaving', async (t) => {
   const { scene, placement, economy } = setup();
   const district = new NeighborhoodScene(scene), bus = new Group();
   (district as any).bus = bus;
   const system = new CustomerSystem(scene, placement, economy);
   const customers: Map<string, Customer> = (system as any).customers;
-  const places = new Set<string>();
   for (let i = 0; i < 6; i++) {
     const existing = new Customer('existing-' + i);
     customers.set(existing.id, existing);
@@ -501,14 +550,13 @@ test('each bus unloads a full crowd even when the lounge is full; waiting passen
   for (let run = 1; run <= 2; run++) {
     district.arriveBus();
     let peakCrossing = 0, peakWaiting = 0;
-    // Include the farthest waiting spot and the longer of the two sidewalk exits.
-    for (let frame = 0; frame < 900; frame++) {
+    for (let frame = 0; frame < 1150; frame++) {
       district.update(.1); system.update(.1);
       await Promise.resolve();
       peakCrossing = Math.max(peakCrossing, system.getCrossingCount());
-      const outside = [...customers.values()].filter((c) => c.state === 'WAITING_OUTSIDE');
-      peakWaiting = Math.max(peakWaiting, outside.length);
-      for (const visitor of outside) places.add(visitor.group.position.x.toFixed(1));
+      const waiting = [...customers.values()].filter((c) => c.waitingForReception);
+      peakWaiting = Math.max(peakWaiting, waiting.length);
+      for (const guest of waiting) assert.ok(guest.group.position.z < NAVIGATION.doorZ);
       for (const c of customers.values()) {
         const { x, z } = c.group.position;
         if (z > 12.8 && z < 18.8) assert.ok(Math.abs(x - NAVIGATION.doorX) < .5);
@@ -518,7 +566,6 @@ test('each bus unloads a full crowd even when the lounge is full; waiting passen
     assert.equal((district as any).busPhase, 'away');
     assert.ok(peakCrossing >= 5);
     assert.equal(peakWaiting, BUS_PASSENGERS);
-    assert.equal(places.size, BUS_PASSENGERS);
     assert.equal(customers.size, 6);
   }
 });
@@ -604,17 +651,17 @@ test('player movement stops at the counter, the entrance boundary, and while con
   player.group.position.copy(desk.getStaffPosition());
   player.input.set(-1,1);
   for(let i=0;i<40;i++) {
-    player.update(.05,collision,false);
+    player.update(.05,collision);
     const {x,z} = player.group.position;
     assert.equal(collision.isPointBlocked(x,z,.23),false);
   }
   assert.ok(player.group.position.z > desk.getStaffPosition().z);
   assert.ok(player.group.position.z < desk.group.position.z);
   player.group.position.set(0,0,7);
-  for(let i=0;i<30;i++) player.update(.05,collision,false);
+  for(let i=0;i<30;i++) player.update(.05,collision);
   assert.ok(player.group.position.z <= collision.roomBounds.maxZ-.23);
   const before=player.group.position.clone(); player.onDuty=false; player.input.set(1,0);
-  player.update(.1,collision,false); assert.ok(player.group.position.equals(before));
+  player.update(.1,collision); assert.ok(player.group.position.equals(before));
 });
 
 
@@ -726,4 +773,63 @@ test('legacy cashier preferences migrate to exclusive, existing counters without
   assert.equal(implicit.priority,desk.id);
   assert.equal(explicit.priority,'unassigned');
   assert.equal(economy.cash,cash);
+});
+
+test('the player can pause repairs, refill vending stock and clean without taking a crew assignment', () => {
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  const staff = new StaffSystem(economy);
+  const workforce = new Workforce(scene, placement, staff, system.operations);
+  const station = stationAt(placement);
+  station.sessionsSinceService = 4;
+  const approach = station.getApproachWorldPosition();
+  const tick = (seconds: number, position?: Vector3) =>
+    system.operations.update(seconds, placement, position, workforce);
+  assert.equal(tick(2, approach)?.pose, 'Repair');
+  assert.equal(station.serviceOwner, 'player');
+  assert.equal(tick(3), undefined);
+  assert.equal(station.needsService, true);
+  assert.equal(station.serviceOwner, undefined);
+  const marker = scene.getObjectByName('Player job marker · ' + station.id);
+  assert.ok(marker);
+  assert.equal(marker.children.length, 0);
+  assert.equal(system.operations.maintenanceActivities.find(row => row.id === 'maintenance-' + station.id)?.progress, .4);
+  assert.equal(staff.hire('technician'), true);
+  staff.employees[0].job = { kind: 'repair', target: station.id, elapsed: 0, stage: 'work' };
+  assert.equal(tick(5, approach), undefined);
+  assert.equal(station.needsService, true);
+  staff.employees[0].job = undefined;
+  tick(3, approach);
+  assert.equal(station.needsService, false);
+
+  const vending = new FacilityEntity('drink', 'vending', 3, 0, 0);
+  vending.group.position.set(3.5, 0, .5);
+  vending.salesSinceRefill = vending.capacity;
+  placement.facilities.set(vending.id, vending);
+  assert.equal(tick(1, vending.getApproachPosition())?.pose, 'Restock');
+  tick(2, vending.getApproachPosition());
+  assert.equal(vending.stock, vending.capacity);
+
+  workforce.litter.push({ id: 'spill', kind: 'spill', x: 1.5, z: 4, delay: 0 });
+  const spill = new Vector3(1.5, 0, 3.64);
+  assert.equal(tick(1, spill)?.pose, 'Mop');
+  tick(3, spill);
+  assert.equal(workforce.litter.length, 0);
+  assert.equal(system.operations.shift.jobs, 3);
+});
+
+test('the shared employee room reserves build space and has a walkable route to each idle spot', () => {
+  const { placement, grid, collision } = setup();
+  const room = new EmployeeRoom(8);
+  const eastEdge = room.x + EMPLOYEE_ROOM_WIDTH;
+  grid.setZoneUnlocked(-6, eastEdge - 1, -4, 7);
+  collision.setRoomBounds(-5.8, eastEdge - .2, -3.8, 7.8);
+  collision.fixedObstacles = [...new ZonedLobby().obstacles, ...room.obstacles];
+  grid.setOccupied(room.x, 3, EMPLOYEE_ROOM_WIDTH, 5, true, 'employee-room');
+  stationAt(placement, 3, -1, 2);
+  stationAt(placement, 5, -1, 2);
+  for (let index = 0; index < MAX_HIRED_WORKERS; index++) {
+    assert.ok(placement.routeTo(room.idlePosition(index)).length, `staff spot ${index + 1} must be reachable`);
+  }
+  assert.match(placement.validateGeometry(geometryFor(item('station_bundle'), 9, 4, 0)), /reserved/);
 });

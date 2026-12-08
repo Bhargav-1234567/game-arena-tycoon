@@ -108,7 +108,8 @@ export class ReceptionUI {
       visible.add(row.id);
       let el = this.labels.get(row.id);
       if (!el) {
-        el = document.createElement('div'); el.className = 'guest-activity';
+        el = document.createElement('div');
+        el.className = 'guest-activity';
         el.innerHTML = '<span></span><progress max="1"></progress><i></i>';
         this.labels.set(row.id, el); this.root.append(el);
       }

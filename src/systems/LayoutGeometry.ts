@@ -45,7 +45,8 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
   if (item.category === 'station') {
     const chair = CHAIR_DIMS[chairLevel], surface = DESK_SURFACES[deskLevel];
     const chairZ = surface.frontZ + .03 + chair.d / 2;
-    result.reserved = rotatedBox(center, { minX: -1, maxX: 1, minZ: -.5, maxZ: 2.5 }, rotation);
+    // Reserve the desk and chair tiles. The approach can share an open aisle.
+    result.reserved = rotatedBox(center, { minX: -1, maxX: 1, minZ: -.5, maxZ: 1.5 }, rotation);
     box({ minX: -.8, maxX: .8, minZ: -.45, maxZ: .45 }, 'desk', '_desk');
     box({ minX: -chair.w / 2 - .02, maxX: chair.w / 2 + .02, minZ: chairZ - chair.d / 2 - .02, maxZ: chairZ + chair.d / 2 + .02 }, 'chair', '_chair');
     result.seat = rotatedPoint(center, 0, chairZ - .08, rotation);

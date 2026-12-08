@@ -1,3 +1,4 @@
+import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
 import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
@@ -62,6 +63,7 @@ export interface SavedObjectData {
 
 export interface GameSaveState {
   lobbyLayout?: 'zoned';
+  employeeRoomX?: number;
   receptionWingSize?: number;
   business?: BusinessState;
   workforce?: SavedWorkforce;
@@ -158,6 +160,7 @@ function validateSave(state: GameSaveState): void {
   const identifier = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(value);
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
+    (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
     !finite(state.economy.cash, 0, Number.MAX_SAFE_INTEGER) || !finite(state.economy.reputation, 0, 100) ||
@@ -208,7 +211,7 @@ function validateSave(state: GameSaveState): void {
   const roleIds = new Set<string>();
   for (const role of state.staff) {
     if (!role || roleIds.has(role.id) || !STAFF_ROLES.some(id => id === role.id) ||
-      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0, role.id === 'receptionist' ? 3 : 2)) throw new Error('Invalid saved staff.');
+      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0, role.id === 'receptionist' ? MAX_HIRED_RECEPTIONISTS + 1 : 2)) throw new Error('Invalid saved staff.');
     roleIds.add(role.id);
   }
   if (state.workforce !== undefined) validateWorkforce(state.workforce, state.staff);

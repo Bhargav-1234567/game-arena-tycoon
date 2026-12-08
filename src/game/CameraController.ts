@@ -25,6 +25,8 @@ export class CameraController {
   private maxTargetZ: number = 14.0;
 
   private isDragging: boolean = false;
+  private wasPlayerMoving = false;
+  private followingPlayer = false;
   private dragStart: THREE.Vector2 = new THREE.Vector2();
   private domElement: HTMLElement;
   private aspect: number = window.innerWidth / window.innerHeight;
@@ -92,6 +94,7 @@ export class CameraController {
 
       const deltaX = (e.clientX - this.dragStart.x) * 0.015 * (this.zoomLevel / 8);
       const deltaY = (e.clientY - this.dragStart.y) * 0.015 * (this.zoomLevel / 8);
+      if (deltaX || deltaY) this.followingPlayer = false;
 
       // Convert screen delta to isometric ground plane motion
       const right = new THREE.Vector3(Math.cos(this.isoAngleY), 0, -Math.sin(this.isoAngleY));
@@ -156,6 +159,7 @@ export class CameraController {
   }
 
   public setCenter(pos: THREE.Vector3) {
+    this.followingPlayer = false;
     this.target.copy(pos);
     this.clampTarget();
   }
@@ -165,6 +169,7 @@ export class CameraController {
   public fitStarterLounge = false;
 
   public setView(view: WorldView, room: WorldBounds, immediate = false): void {
+    this.followingPlayer = false;
     this.targetAngleY = Math.PI / 4;
     if (immediate) this.isoAngleY = this.targetAngleY;
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
@@ -200,8 +205,14 @@ export class CameraController {
     this.target.z = THREE.MathUtils.clamp(this.target.z, this.minTargetZ, this.maxTargetZ);
   }
 
-  public update(deltaTime: number) {
+  public update(deltaTime: number, movingPlayer?: THREE.Vector3) {
+    const playerMoving = !!movingPlayer && this.enabled && this.mode === 'lounge';
+    if (!playerMoving || !this.wasPlayerMoving) this.followingPlayer = playerMoving;
+    this.wasPlayerMoving = playerMoving;
     if (!this.enabled) { this.isDragging = false; return; }
+    if (movingPlayer && this.followingPlayer && !this.isDragging) {
+      this.target.set(movingPlayer.x, 0, movingPlayer.z);
+    }
     this.clampTarget();
     // Smooth dampening towards target
     const lerpSpeed = Math.min(1.0, deltaTime * 12);
