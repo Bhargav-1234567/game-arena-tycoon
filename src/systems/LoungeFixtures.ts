@@ -40,7 +40,6 @@ export class LoungeFixtures {
     const entry = design.entrance ?? 1;
     const walls = design.walls ?? 1;
     const lighting = design.lighting ?? 1;
-    const cooling = design.cooling ?? 1;
     const decor = design.decor ?? 1;
     this.entranceTier = entry;
     const frame = new THREE.MeshStandardMaterial({ color: entry >= 4 ? 0x233856 : 0x272432, roughness: .62 });
@@ -126,32 +125,6 @@ export class LoungeFixtures {
       minX + .16, 2.925, (minZ + maxZ) / 2);
     sideStrip.rotation.y = Math.PI / 2;
     if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .12, 2.88, maxZ - 2.04);
-
-    const white = new THREE.MeshStandardMaterial({ color: 0xd8e4e9, roughness: .45 });
-    const vent = new THREE.MeshStandardMaterial({ color: 0x485767 });
-    const duct = cooling >= 4;
-    const unitLength = duct ? 2.7 + (cooling - 4) * .5 : cooling === 3 ? 1.45 : 1.12;
-    for (let i = 0; i < (cooling >= 2 ? 2 : 1); i++) {
-      const x = i ? maxX - 1.8 : minX + 1.8;
-      if (cooling === 3) {
-        box(this.interior, white, .92, .16, .92, x, 2.94, minZ + .88);
-        box(this.interior, metal, .41, .025, .41, x, 2.845, minZ + .88);
-        for (const offset of [-.34, .34]) {
-          box(this.interior, vent, .66, .025, .07, x, 2.845, minZ + .88 + offset);
-          box(this.interior, vent, .07, .025, .56, x + offset, 2.845, minZ + .88);
-        }
-        continue;
-      }
-      const y = duct ? 2.91 : 2.24;
-      box(this.interior, duct ? metal : white, unitLength, duct ? .29 : .33, .3, x, y, minZ + .27);
-      for (let slot = 0; slot < 4; slot++) {
-        box(this.interior, vent, unitLength * .78, .018, .025, x, y - .1 + slot * .039, minZ + .435);
-      }
-    }
-    if (cooling >= 5) {
-      box(this.interior, white, .26, .3, .11, maxX - .6, 1.48, minZ + .14);
-      box(this.interior, neon, .16, .084, .017, maxX - .6, 1.54, minZ + .202);
-    }
 
     const posterColors = ['#7e49a2', '#2e74aa', '#bc6539'];
     const posterTitles = ['AFTER DARK', 'NEON CIRCUIT', 'HIGH SCORE'];

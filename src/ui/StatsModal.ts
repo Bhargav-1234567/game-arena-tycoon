@@ -40,11 +40,11 @@ export class StatsModal {
     const report = (day: typeof state.today, label: string) => {
       const revenue = EconomySystem.revenueTotal(day);
       const profit = revenue - EconomySystem.costs(day);
-      const cashFlow = revenue + day.otherIncome - day.wages - day.supplies - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
+      const cashFlow = revenue + day.otherIncome - day.wages - day.supplies - (day.water ?? 0) - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
       return '<section class="finance-report"><header><h4>' + label + '</h4><span>DAY ' + day.day + '</span></header>' +
         '<div class="finance-summary"><div><small>SALES</small><strong>' + money(revenue) + '</strong></div><div><small>OPERATING PROFIT</small><strong class="' + (profit < 0 ? 'negative' : '') + '">' + money(profit) + '</strong></div></div>' +
         '<div class="finance-columns"><div><h5>Income</h5>' + row('PC sessions', money(day.pc)) + row('Arcade', money(day.arcade)) + row('VR sessions', money(day.vr ?? 0)) + row('Arena tickets', money(day.arenaTickets ?? 0)) + row('Arena sponsors', money(day.arenaSponsors ?? 0)) + row('Vending', money(day.vending)) + row('Other income', money(day.otherIncome)) + '</div>' +
-        '<div><h5>Costs</h5>' + row('Wages paid', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Electricity', money(day.electricity)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
+        '<div><h5>Costs</h5>' + row('Wages paid', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Electricity', money(day.electricity)) + row('Water refills', money(day.water ?? 0)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
         '<div class="finance-foot">' + row('Purchases', money(day.purchases)) + row('Bills paid', money(day.billPayments)) + row('Cash flow', money(cashFlow)) + '</div></section>';
     };
     const progression = this.economy.fixedLevel === undefined ? `${state.xp} / ${this.economy.nextLevelXp} XP` : 'Fixed development level';

@@ -214,7 +214,7 @@ export class Customer {
         return;
       }
       if (this.state === 'USING_FACILITY') {
-        if (this.facility?.powerAvailable === false) {
+        if (this.facility && (!this.facility.powerAvailable || !this.facility.waterAvailable)) {
           this.powerWait += deltaTime;
           if (this.powerWait >= 10) {
             if (this.facility.type !== 'vending' && this.facility.inUse) {
@@ -520,6 +520,10 @@ export class Customer {
     }
     if (previous < finish && time >= finish) {
       const payment = facility.completeUse(this.id);
+      if (facility.type === 'vending' && payment === 0 && facility.inUse) {
+        this.facilityTime = previous;
+        return;
+      }
       if (facility.type === 'sofa' && this.sofaDeparture === undefined) this.onSofaFinished?.();
       if (payment > 0) this.onFacilityPayment?.(payment, facility);
     }

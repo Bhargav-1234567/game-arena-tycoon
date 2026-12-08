@@ -1,15 +1,21 @@
 import { INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import type { PowerForecast } from '../systems/GameZonePower.ts';
 import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
+import { tankCapacity, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import { AC_NAMES, AC_PRICES } from '../systems/GameZoneCooling.ts';
+import type { CoolingReadout } from '../systems/CoolingSystem.ts';
 
 export const GENERATOR_PRICES = [800, 1400, 2800, 5600, 10000] as const;
+export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'refill-water';
 
 export class UtilityPanel {
   private readonly dialog = document.createElement('dialog');
   private readonly status = document.createElement('output');
+  private readonly waterStatus = document.createElement('output');
+  private readonly coolingStatus = document.createElement('output');
   private readonly units = document.createElement('div');
   private readonly error = document.createElement('p');
-  onAction?: (action: 'buy' | 'upgrade' | 'repair', id?: string) => void;
+  onAction?: (action: UtilityAction, id?: string) => void;
 
   constructor(parent: HTMLElement) {
     this.dialog.className = 'utility-panel stats-modal-card';
@@ -24,7 +30,7 @@ export class UtilityPanel {
       }
     });
     this.error.setAttribute('role', 'alert');
-    this.dialog.append(this.status, this.units, this.error);
+    this.dialog.append(this.status, this.waterStatus, this.coolingStatus, this.units, this.error);
     parent.append(this.dialog);
   }
 
@@ -40,9 +46,21 @@ export class UtilityPanel {
     this.status.textContent = `${actualKw.toFixed(2)} kW in use · ${power.peakKw.toFixed(2)} kW peak · ${power.availableKw.toFixed(2)} / ${power.installedKw} kW available · ${unpowered} offline`;
   }
 
+  updateWater(providers: InfrastructureProvider[], powered: boolean, refilling: boolean): void {
+    if (!this.isOpen) return;
+    const { litres, capacity, level } = waterStock(providers);
+    const state = !powered ? 'Pump offline' : refilling ? 'Auto-refill active' : level;
+    this.waterStatus.textContent = `Water · ${litres.toFixed(1)} / ${capacity.toLocaleString()} L · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L`;
+  }
+
+  updateCooling(readout: CoolingReadout): void {
+    if (!this.isOpen) return;
+    this.coolingStatus.textContent = `Cooling · ${readout.ambient.toFixed(1)}°C average · ${readout.hottest.toFixed(1)}°C equipment peak · ${readout.powered}/${readout.installed} AC supplied · ${readout.projectedKw.toFixed(1)} kW projected`;
+  }
+
   renderUnits(providers: InfrastructureProvider[]): void {
     const generators = providers.filter(provider => provider.kind === 'generator');
-    const button = (label: string, action: 'buy' | 'upgrade' | 'repair', id?: string) => {
+    const button = (label: string, action: UtilityAction, id?: string) => {
       const element = document.createElement('button');
       element.type = 'button'; element.className = 'staff-action-btn'; element.textContent = label;
       element.onclick = () => {
@@ -67,6 +85,40 @@ export class UtilityPanel {
     }
     if (generators.length < INFRASTRUCTURE_CATALOG.generator.maxUnits) {
       this.units.append(button(`Add generator · $${GENERATOR_PRICES[0].toLocaleString()}`, 'buy'));
+    }
+    const tanks = providers.filter(provider => provider.kind === 'waterTank');
+    const waterHeading = document.createElement('h4');
+    waterHeading.textContent = 'Water tanks';
+    this.units.append(waterHeading);
+    if (tanks.length) this.units.append(button('Refill to 80%', 'refill-water'));
+    for (const [index, tank] of tanks.entries()) {
+      const row = document.createElement('section');
+      row.className = 'finance-report utility-generator';
+      const title = document.createElement('strong');
+      title.textContent = `Tank ${index + 1} · Tier ${tank.tier} · ${tankCapacity(tank.tier).toLocaleString()} L`;
+      row.append(title);
+      if (tank.tier < 5) row.append(button(`Upgrade · $${WATER_TANK_PRICES[tank.tier].toLocaleString()}`, 'upgrade', tank.id));
+      this.units.append(row);
+    }
+    if (tanks.length < INFRASTRUCTURE_CATALOG.waterTank.maxUnits) {
+      this.units.append(button(`Add water tank · $${WATER_TANK_PRICES[0].toLocaleString()}`, 'buy-tank'));
+    }
+    const ac = providers.filter(provider => provider.kind === 'airConditioner');
+    const coolingHeading = document.createElement('h4');
+    coolingHeading.textContent = 'Air conditioning';
+    this.units.append(coolingHeading);
+    for (const [index, unit] of ac.entries()) {
+      const row = document.createElement('section');
+      row.className = 'finance-report utility-generator';
+      const title = document.createElement('strong');
+      title.textContent = `AC ${index + 1} · ${AC_NAMES[unit.tier - 1]} · Tier ${unit.tier} · Mount ${unit.mount! + 1}`;
+      row.append(title);
+      if (unit.tier < 5) row.append(button(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id));
+      if (ac.length < INFRASTRUCTURE_CATALOG.airConditioner.maxUnits) row.append(button('Move to next free mount', 'move-ac', unit.id));
+      this.units.append(row);
+    }
+    if (ac.length < INFRASTRUCTURE_CATALOG.airConditioner.maxUnits) {
+      this.units.append(button(`Add AC · $${AC_PRICES[0].toLocaleString()}`, 'buy-ac'));
     }
   }
 }

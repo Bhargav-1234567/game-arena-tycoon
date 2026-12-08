@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EMPLOYEE_ROOM_WIDTH } from '../data/world-layout.ts';
+import { EMPLOYEE_ROOM_WIDTH, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 
@@ -54,7 +54,7 @@ export class EmployeeRoom {
     floorTarget.position.set(width / 2, .008, 5.5);
     this.group.add(floorTarget);
     partition(.08, 5.5, 5, false, 2.55);
-    partition(width - .08, 5.5, 5, false, .92);
+    partition(width - .08, 5.5, 5, false, SERVICE_ROOM_LOW_WALL_HEIGHT);
     partition(width / 2, 7.92, width, true, .92);
     for (const side of [entryWallWidth / 2, width - entryWallWidth / 2]) {
       partition(side, 3.08, entryWallWidth, true, 2.18);

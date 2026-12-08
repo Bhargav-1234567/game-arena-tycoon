@@ -21,6 +21,7 @@ export const ROOM_FOOTPRINTS: WorldBounds[] = [
 export const EMPLOYEE_ROOM_LEVEL = 5;
 export const EMPLOYEE_ROOM_X = 8;
 export const EMPLOYEE_ROOM_WIDTH = 5;
+export const SERVICE_ROOM_LOW_WALL_HEIGHT = .92;
 
 export const MAX_LOUNGE_EXPANSIONS = ROOM_FOOTPRINTS.length - 1;
 export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[MAX_LOUNGE_EXPANSIONS];

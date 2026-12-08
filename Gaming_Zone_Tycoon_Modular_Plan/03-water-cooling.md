@@ -51,4 +51,14 @@ Ambient: 20–25°C comfortable, 26–29 warm, 30–34 uncomfortable, 35+ extrem
 - Record completed work, test results, and unresolved blockers in the implementation report.
 - Do not start the next phase automatically.
 
-**Next:** [Internet and server infrastructure](04-internet-server.md).
+## Water implementation status
+
+Game Zone water is implemented. The Power & Water room starts with a full 500 L tank. Each property can install up to five tanks, with five tiers per tank. The powered pump supplies drink vending and refills tanks below 30% to 80% at $0.05 per litre delivered. Water costs have a separate ledger row. Empty storage or a power interruption pauses vending without consuming machine stock or charging guests. Temperature, cooling, and other water consumers are deferred.
+
+## Cooling implementation status
+
+The Game Zone has up to ten wall-mounted ACs with five visual tiers. The utilities panel lists units and allows purchases, upgrades and moves between available mounts. Legacy AC tiers migrate to individual units. Mounts follow the lounge bounds as it expands.
+
+Cooling uses spare generator capacity in the thermal simulation. The panel reports supplied units, projected draw, average ambient temperature and peak equipment temperature. Occupancy, active equipment, outdoor temperature, AC position and installed PC cooling parts influence these readings.
+
+Pending approval: adding AC draw to billed power and applying heat effects to customer needs, equipment wear and service availability. Water-cooled equipment and cooling-water priority also remain pending. Manual visual verification is pending.

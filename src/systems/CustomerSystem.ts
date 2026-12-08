@@ -201,6 +201,7 @@ export class CustomerSystem {
         }
       }
       if (offline) label = 'Waiting for power';
+      else if (c.facility?.waterAvailable === false) label = 'Waiting for water';
       const waited = this.waitTimers.get(c.id);
       rows.push({ id: c.id, position: c.group.position, label, progress,
         patience: waited === undefined ? undefined : Math.max(0, 1-waited/60) });

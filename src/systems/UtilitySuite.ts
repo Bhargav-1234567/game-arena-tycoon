@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { InfrastructureProvider } from './InfrastructureSystem.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import { buildGeneratorModel, generatorSlot } from '../entities/GeneratorModels.ts';
+import { tankSlot } from './GameZoneWater.ts';
+import { buildWaterTank } from '../entities/WaterTankModels.ts';
 import { overlaps } from './LayoutGeometry.ts';
 
 export const UTILITY_SUITE_ID = 'utility-suite';
@@ -51,7 +54,7 @@ export class UtilitySuite {
     this.group.add(this.structure, this.machines);
   }
 
-  move(area: WorldBounds | undefined, count = 1): void {
+  move(area: WorldBounds | undefined, count = 1, tanks = 0): void {
     this.group.visible = !!area;
     this.obstacles.length = 0;
     if (!area) return;
@@ -73,17 +76,18 @@ export class UtilitySuite {
       minX: area.minX + x - w / 2, maxX: area.minX + x + w / 2,
       minZ: area.minZ + z - d / 2, maxZ: area.minZ + z + d / 2,
     });
-    const partition = (x: number, z: number, w: number, d: number) => {
+    const partition = (x: number, z: number, w: number, d: number, height = WALL_HEIGHT) => {
       const alongX = w > d;
       const faceWidth = alongX ? w : w + .02, faceDepth = alongX ? d + .02 : d;
-      box(wall, x, WALL_HEIGHT / 2, z, w, WALL_HEIGHT, d);
-      box(cladding, x, WALL_HEIGHT * .49, z, faceWidth, WALL_HEIGHT * .29, faceDepth);
-      box(trim, x, WALL_HEIGHT - .1, z, faceWidth, .024, faceDepth);
+      box(wall, x, height / 2, z, w, height, d);
+      box(cladding, x, height * .49, z, faceWidth, height * .29, faceDepth);
+      box(trim, x, height - .1, z, faceWidth, .024, faceDepth);
       solid(x, z, w, d);
     };
     const sideLength = depth - WALL_THICKNESS * 2;
     partition(.08, depth / 2, WALL_THICKNESS, sideLength);
-    partition(width - .08, depth / 2, WALL_THICKNESS, sideLength);
+    partition(width - .08, depth / 2, WALL_THICKNESS, sideLength,
+      this.room === 'power' ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
     partition(center, .08, width, WALL_THICKNESS);
     const doorZ = depth - .08;
     const opening = 1.72;
@@ -107,6 +111,10 @@ export class UtilitySuite {
       solid(slot.x, slot.z, 1.66, .96);
     }
     if (this.room === 'power') {
+      for (let index = 0; index < tanks; index++) {
+        const slot = tankSlot(index);
+        solid(slot.x, slot.z, .88, .9);
+      }
       const waterOutline = new THREE.MeshBasicMaterial({ color: 0x75c8df });
       const near = .42, far = depth - .56;
       const left = 3.82, right = width - .42;
@@ -130,13 +138,20 @@ export class UtilitySuite {
 
   update(providers: InfrastructureProvider[]): void {
     const generators = providers.filter(item => item.kind === 'generator');
-    const key = generators.map(item => item.id + ':' + item.tier + ':' + (item.condition > 0)).join('|');
+    const tanks = providers.filter(item => item.kind === 'waterTank');
+    const key = [...generators, ...tanks].map(item => item.id + ':' + item.tier + ':' + (item.condition > 0)).join('|');
     if (key === this.modelKey) return;
     this.modelKey = key;
     this.disposeMeshes(this.machines);
     for (const [index, generator] of generators.entries()) {
       const model = buildGeneratorModel(generator.tier, generator.condition > 0);
       const slot = generatorSlot(index);
+      model.position.set(slot.x, 0, slot.z);
+      this.machines.add(model);
+    }
+    for (const [index, tank] of tanks.entries()) {
+      const model = buildWaterTank(tank.tier);
+      const slot = tankSlot(index);
       model.position.set(slot.x, 0, slot.z);
       this.machines.add(model);
     }

@@ -168,6 +168,8 @@ const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Po
 
 export class FacilityEntity {
   public powerAvailable = true;
+  public waterAvailable = true;
+  public drawDrinkWater?: () => boolean;
   public readonly id: string;
   public readonly type: FacilityType;
   public group: THREE.Group = new THREE.Group();
@@ -235,13 +237,14 @@ export class FacilityEntity {
   }
 
   public reserve(customerId: string): boolean {
-    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && this.stock <= 0) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && (!this.waterAvailable || this.stock <= 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
     this.reservedBy = customerId;
     return true;
   }
 
   public completeUse(customerId: string): number {
     if (this.reservedBy !== customerId || !this.inUse || !this.group.visible) return 0;
+    if (this.type === 'vending' && (!this.waterAvailable || this.drawDrinkWater?.() === false)) return 0;
     this.inUse = false;
     if (this.type === 'vending') this.salesSinceRefill++;
     if (this.type === 'arcade') this.playsSinceService++;

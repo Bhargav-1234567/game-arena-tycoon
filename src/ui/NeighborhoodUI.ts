@@ -28,6 +28,7 @@ export class NeighborhoodUI {
   public onPuzzle?: () => void;
   public onExpand?: () => Promise<boolean>;
   public onOpenVRReception?: () => void;
+  public onOpenCooling?: () => void;
   public onViewVRWing?: () => void;
   public getVRWing = () => ({ count: 0, unlocked: false });
   public onZoom?: (factor: number) => void;
@@ -188,6 +189,7 @@ export class NeighborhoodUI {
     const title = this.selected === 'guide' ? 'Welcome to Pixel District' : DISTRICT_PLACES.find((place) => place.id === this.selected)?.label ?? 'Your property';
     let content = '';
     const finishes = this.selected === 'expansion' ? LOUNGE_FINISH_KEYS.map((key) => {
+      if (key === 'cooling') return '<div class="district-card"><h3>Air conditioning</h3><button class="workshop-secondary" data-world-action="cooling">Manage air conditioning</button></div>';
       const item = LOUNGE_FINISHES[key];
       const tier = state.loungeDesign?.[key] ?? 1;
       return `<div class="district-card"><span>${item.label} · LEVEL ${tier}/5</span><h3>${item.tiers[tier - 1]}</h3>
@@ -226,6 +228,7 @@ export class NeighborhoodUI {
 
   private async action(action: string): Promise<void> {
     if (action === 'close') { this.close(); return; }
+    if (action === 'cooling') { this.close(); this.onOpenCooling?.(); return; }
     if (action === 'arena-enter') { this.close(); this.onArenaView?.(); return; }
     if (action === 'arena-exit') { this.onExitArena?.(); return; }
     if (action === 'arena-manage') { this.open('plaza'); return; }

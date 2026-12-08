@@ -1,5 +1,6 @@
 import { GAME_ZONE, INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import type { InfrastructureProviderKind, InfrastructureResource } from '../data/infrastructure.ts';
+import { drawWater, tankCapacity, WATER_PRICE_PER_LITRE, waterStock } from './GameZoneWater.ts';
 
 export interface InfrastructureProvider {
   id: string;
@@ -8,6 +9,8 @@ export interface InfrastructureProvider {
   condition: number;
   commissionedOrder: number;
   position: { x: number; z: number };
+  waterLitres?: number;
+  mount?: number;
 }
 
 export interface InfrastructureState {
@@ -16,6 +19,7 @@ export interface InfrastructureState {
   providers: InfrastructureProvider[];
   commissionedConsumers?: string[];
   utilityFloorExtension?: number;
+  waterRefilling?: boolean;
 }
 
 export interface ResourceRequest {
@@ -43,7 +47,9 @@ export function validateInfrastructure(state: InfrastructureState): void {
     throw new Error('Invalid or unsupported Game Zone infrastructure save.');
   }
   const ids = new Set<string>();
+  const mounts = new Set<number>();
   const consumers = state.commissionedConsumers;
+  if (state.waterRefilling !== undefined && typeof state.waterRefilling !== 'boolean') throw new Error('Invalid water refill state.');
   if (state.utilityFloorExtension !== undefined && (!Number.isSafeInteger(state.utilityFloorExtension) ||
     state.utilityFloorExtension < 0 || state.utilityFloorExtension > 6)) throw new Error('Invalid utility floor extension.');
   if (consumers !== undefined && (!Array.isArray(consumers) || consumers.length > 10000 ||
@@ -60,6 +66,15 @@ export function validateInfrastructure(state: InfrastructureState): void {
       !Number.isSafeInteger(provider.commissionedOrder) || provider.commissionedOrder < 0 ||
       !Number.isFinite(provider.position?.x) || !Number.isFinite(provider.position?.z)) {
       throw new Error('Invalid Game Zone infrastructure provider.');
+    }
+    if (provider.waterLitres !== undefined && (provider.kind !== 'waterTank' ||
+      !Number.isFinite(provider.waterLitres) || provider.waterLitres < 0 ||
+      provider.waterLitres > tankCapacity(provider.tier))) throw new Error('Invalid stored water.');
+    if (provider.kind === 'airConditioner') {
+      const mount = provider.mount;
+      if (mount === undefined || !Number.isInteger(mount) || mount < 0 ||
+        mount >= INFRASTRUCTURE_CATALOG.airConditioner.maxUnits || mounts.has(mount)) throw new Error('Invalid AC mount.');
+      mounts.add(mount);
     }
     const count = (counts.get(provider.kind) ?? 0) + 1;
     if (count > INFRASTRUCTURE_CATALOG[provider.kind].maxUnits) {
@@ -119,6 +134,38 @@ export class InfrastructureSystem {
   wearGenerators(amount: number): void {
     for (const provider of this.state.providers) if (provider.kind === 'generator') {
       provider.condition = Math.max(0, provider.condition - amount);
+    }
+  }
+
+  get waterLitres(): number {
+    return waterStock(this.state.providers).litres;
+  }
+
+  consumeWater(amount: number): boolean {
+    const { tanks, litres, capacity } = waterStock(this.state.providers);
+    if (drawWater(capacity, litres, amount, amount).unmetLitres > 0) return false;
+    let remaining = amount;
+    for (const tank of tanks) {
+      const taken = Math.min(remaining, tank.waterLitres ?? 0);
+      tank.waterLitres = (tank.waterLitres ?? 0) - taken;
+      remaining -= taken;
+      if (remaining <= 0) break;
+    }
+    return true;
+  }
+
+  refillWater(flowBudget: number, cash: number, charge: (amount: number) => boolean): void {
+    const { tanks, litres, capacity } = waterStock(this.state.providers);
+    if (!capacity || litres >= capacity * .8) { this.state.waterRefilling = false; return; }
+    if (litres < capacity * .3) this.state.waterRefilling = true;
+    if (!this.state.waterRefilling) return;
+    let remaining = Math.min(flowBudget, capacity * .8 - litres, cash / WATER_PRICE_PER_LITRE);
+    if (remaining <= 0 || !charge(remaining * WATER_PRICE_PER_LITRE)) return;
+    for (const tank of tanks) {
+      const amount = Math.min(remaining, tankCapacity(tank.tier) - (tank.waterLitres ?? 0));
+      tank.waterLitres = (tank.waterLitres ?? 0) + amount;
+      remaining -= amount;
+      if (remaining <= 0) break;
     }
   }
 
