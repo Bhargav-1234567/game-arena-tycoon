@@ -8,14 +8,14 @@ import { buildGeneratorModel, generatorSlot } from '../entities/GeneratorModels.
 import { tankSlot } from './GameZoneWater.ts';
 import { buildWaterTank } from '../entities/WaterTankModels.ts';
 import { overlaps } from './LayoutGeometry.ts';
+import { networkSlot } from './GameZoneNetwork.ts';
+import { buildNetworkEquipment } from '../entities/NetworkEquipmentModels.ts';
 
 export const UTILITY_SUITE_ID = 'utility-suite';
 export const SERVER_ROOM_ID = 'server-room';
 const WIDTH = 6;
 const WALL_HEIGHT = 2.32;
 const WALL_THICKNESS = .16;
-const SERVER_WIDTH = 5;
-const SERVER_DEPTH = 4;
 
 export function utilityDepth(generators: number): number {
   return Math.max(1, generators) + 2;
@@ -23,7 +23,7 @@ export function utilityDepth(generators: number): number {
 
 export function cornerRoom(bounds: WorldBounds, room: 'power' | 'server', generators = 1): WorldBounds {
   if (room === 'server') return {
-    minX: bounds.minX, maxX: bounds.minX + SERVER_WIDTH, minZ: bounds.minZ, maxZ: bounds.minZ + SERVER_DEPTH,
+    minX: bounds.minX, maxX: bounds.minX + WIDTH, minZ: bounds.minZ, maxZ: bounds.minZ + utilityDepth(generators),
   };
   return {
     minX: bounds.maxX - WIDTH, maxX: bounds.maxX, minZ: bounds.minZ, maxZ: bounds.minZ + utilityDepth(generators),
@@ -86,8 +86,18 @@ export class UtilitySuite {
     };
     const sideLength = depth - WALL_THICKNESS * 2;
     partition(.08, depth / 2, WALL_THICKNESS, sideLength);
-    partition(width - .08, depth / 2, WALL_THICKNESS, sideLength,
-      this.room === 'power' ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
+    if (this.room === 'power') {
+      partition(width - .08, depth / 2, WALL_THICKNESS, sideLength, SERVICE_ROOM_LOW_WALL_HEIGHT);
+    } else {
+      const x = width - .08;
+      const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
+      const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
+      box(cladding, x, .235, depth / 2, .12, .47, sideLength);
+      box(timber, x, .478, depth / 2, .145, .045, sideLength);
+      box(glass, x, .93, depth / 2, .035, .87, sideLength);
+      box(trim, x, .12, depth / 2, .128, .019, sideLength);
+      solid(x, depth / 2, WALL_THICKNESS, sideLength);
+    }
     partition(center, .08, width, WALL_THICKNESS);
     const doorZ = depth - .08;
     const opening = 1.72;
@@ -129,6 +139,13 @@ export class UtilitySuite {
       waterLabel.position.set((left + right) / 2, .021, far - .30);
       waterLabel.rotation.x = -Math.PI / 2;
       this.structure.add(waterLabel);
+    } else {
+      for (const [kind, total] of [['server', count], ['network', tanks]] as const) {
+        for (let index = 0; index < total; index++) {
+          const slot = networkSlot(kind, index);
+          solid(slot.x, slot.z, 1.2, .8);
+        }
+      }
     }
     const target = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ visible: false }));
     target.rotation.x = -Math.PI / 2;
@@ -137,6 +154,22 @@ export class UtilitySuite {
   }
 
   update(providers: InfrastructureProvider[]): void {
+    if (this.room === 'server') {
+      const devices = providers.filter(item => item.kind === 'network' || item.kind === 'server');
+      const key = devices.map(item => item.id + ':' + item.tier).join('|');
+      if (key === this.modelKey) return;
+      this.modelKey = key;
+      this.disposeMeshes(this.machines);
+      const slots = { network: 0, server: 0 };
+      for (const device of devices) {
+        if (device.kind !== 'network' && device.kind !== 'server') continue;
+        const model = buildNetworkEquipment(device.kind, device.tier);
+        const slot = networkSlot(device.kind, slots[device.kind]++);
+        model.position.set(slot.x, 0, slot.z);
+        this.machines.add(model);
+      }
+      return;
+    }
     const generators = providers.filter(item => item.kind === 'generator');
     const tanks = providers.filter(item => item.kind === 'waterTank');
     const key = [...generators, ...tanks].map(item => item.id + ':' + item.tier + ':' + (item.condition > 0)).join('|');

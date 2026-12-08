@@ -5,6 +5,7 @@ export interface StoreGame {
   tier: number;
   price: number;
   poster: string;
+  requiresOnline: boolean;
 }
 
 const GROUPS: [number, string, ...string[]][] = [
@@ -31,6 +32,7 @@ const GROUPS: [number, string, ...string[]][] = [
 ];
 
 const BUILD_PRICES = [250, 1250, 5000, 18000, 55000];
+const ONLINE_TITLES = new Set(['PBG', 'FREE FLYER', 'COUNTER-STRIKE - FORCE', 'VALOROUS', 'FORTNIGHT', 'LEAGU OF LEADERS']);
 
 export const STORE_GAMES: StoreGame[] = GROUPS.flatMap(([tier, group, ...names]) =>
   names.map((name, index) => ({
@@ -38,5 +40,6 @@ export const STORE_GAMES: StoreGame[] = GROUPS.flatMap(([tier, group, ...names])
     name, group, tier,
     price: Math.round(BUILD_PRICES[tier - 1] * (index === 0 ? 1 : 1.4)),
     poster: encodeURI(`/game posters/${name}.png`),
+    requiresOnline: ONLINE_TITLES.has(name),
   }))
 );

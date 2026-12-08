@@ -38,14 +38,14 @@ test('power and server rooms follow opposite rear corners and reject blocked ent
   const initialPower = cornerRoom(starter, 'power');
   const initialServer = cornerRoom(starter, 'server');
   assert.deepEqual(initialPower, { minX: 7, maxX: 13, minZ: -6, maxZ: -3 });
-  assert.deepEqual(initialServer, { minX: -6, maxX: -1, minZ: -6, maxZ: -2 });
+  assert.deepEqual(initialServer, { minX: -6, maxX: 0, minZ: -6, maxZ: -3 });
   const expanded = { ...starter, minX: -10, maxX: 15, minZ: -10 };
   const power = cornerRoom(expanded, 'power');
   const server = cornerRoom(expanded, 'server');
   assert.deepEqual(power, { minX: 9, maxX: 15, minZ: -10, maxZ: -7 });
-  assert.deepEqual(server, { minX: -10, maxX: -5, minZ: -10, maxZ: -6 });
+  assert.deepEqual(server, { minX: -10, maxX: -4, minZ: -10, maxZ: -7 });
   assert.equal(canPlaceCornerRoom(power, expanded, []), true);
-  assert.equal(canPlaceCornerRoom(server, expanded, [{ minX: -8, maxX: -7, minZ: -6, maxZ: -5 }]), false);
+  assert.equal(canPlaceCornerRoom(server, expanded, [{ minX: -7.4, maxX: -6.6, minZ: -6.9, maxZ: -6.5 }]), false);
   assert.equal(canPlaceCornerRoom(power, expanded, [power]), false);
   const suite = new UtilitySuite();
   suite.move(initialPower);

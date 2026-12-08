@@ -28,6 +28,8 @@ export class CoolingSystem {
   private ambient = [24, 24, 24, 24];
   private equipment = new Map<string, number>();
 
+  get backLeftTemperature(): number { return this.ambient[0]; }
+
   update(bounds: WorldBounds, providers: InfrastructureProvider[], outdoor: number, headroom: number,
     people: readonly { x: number; z: number }[], equipment: readonly HeatSource[], seconds: number): CoolingReadout {
     const catalog = INFRASTRUCTURE_CATALOG.airConditioner;

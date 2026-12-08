@@ -20,6 +20,7 @@ export interface InfrastructureState {
   commissionedConsumers?: string[];
   utilityFloorExtension?: number;
   waterRefilling?: boolean;
+  ispTier?: number;
 }
 
 export interface ResourceRequest {
@@ -49,6 +50,9 @@ export function validateInfrastructure(state: InfrastructureState): void {
   const ids = new Set<string>();
   const mounts = new Set<number>();
   const consumers = state.commissionedConsumers;
+  if (state.ispTier !== undefined && (!Number.isInteger(state.ispTier) || state.ispTier < 1 || state.ispTier > 5)) {
+    throw new Error('Invalid ISP plan.');
+  }
   if (state.waterRefilling !== undefined && typeof state.waterRefilling !== 'boolean') throw new Error('Invalid water refill state.');
   if (state.utilityFloorExtension !== undefined && (!Number.isSafeInteger(state.utilityFloorExtension) ||
     state.utilityFloorExtension < 0 || state.utilityFloorExtension > 6)) throw new Error('Invalid utility floor extension.');

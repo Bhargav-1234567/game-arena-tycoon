@@ -38,3 +38,11 @@ Separate server overload causes login/loading delays, multiplayer interruptions 
 - Do not start the next phase automatically.
 
 **Next:** [Food and drink amenities](05-vending.md).
+
+## Implementation status
+
+The Game Zone's existing back-left service room has a starter router and server. Each has five model tiers. The room panel offers independent equipment and ISP upgrades, reports bandwidth and server capacity separately, and persists purchases through the infrastructure save.
+
+The dashboard forecasts both resources using spare power and equipment condition. Server capacity also depends on pump availability, stored water and temperature. PC demand counts occupied, powered stations with a playable online title. It estimates affected sessions because the current customer flow does not select a specific title.
+
+Pending approval are live service effects (lag, disconnects, server interruptions and reception fallback) and additional utility charges or water consumption. Tournament Plaza is outside this implementation. Visual verification is manual.
