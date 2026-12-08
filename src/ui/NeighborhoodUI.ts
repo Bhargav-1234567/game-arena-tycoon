@@ -1,3 +1,4 @@
+import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
@@ -108,7 +109,7 @@ export class NeighborhoodUI {
     this.toolbar.querySelector('[data-shop-name]')!.textContent = state.shopName;
     this.toolbar.querySelector('[data-district-status]')!.textContent = state.event?.status === 'active'
       ? `Cup: ${state.event.served}/${EVENT_GOAL} served · ${Math.ceil(state.event.remaining)}s left`
-      : `Next bus in ${Math.ceil(state.busIn)}s · ${FRONTAGE_NAMES[state.frontageLevel]}`;
+      : this.system.allowsBusArrivals() ? `Next bus in ${Math.ceil(state.busIn)}s · ${FRONTAGE_NAMES[state.frontageLevel]}` : this.system.isLoungeOpen() ? `Bus service requires ${BUS_MIN_REPUTATION}% popularity` : 'Lounge closed · Bus arrivals paused';
     this.toolbar.querySelectorAll<HTMLElement>('[data-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === state.view)));
     const status = this.dialog.querySelector('[data-event-status]');
     if (status) status.textContent = state.event?.status === 'active'
@@ -127,7 +128,9 @@ export class NeighborhoodUI {
       const host = this.dialog.querySelector<HTMLButtonElement>('[data-world-action="arena-start"]');
       if (host?.disabled && !arena.active && !arena.postMatchRemaining) this.renderDialog();
     }
-    const bus = this.dialog.querySelector('[data-bus-status]'); if (bus) bus.textContent = `Next scheduled bus in ${Math.ceil(state.busIn)} seconds.`;
+    const bus = this.dialog.querySelector('[data-bus-status]');
+    if (bus) bus.textContent = this.system.allowsBusArrivals()
+      ? `Next scheduled bus in ${Math.ceil(state.busIn)} seconds.` : `Buses run while the lounge is open and popularity is at least ${BUS_MIN_REPUTATION}%.`;
   }
 
   private arenaStatus(arena: ArenaState): string {

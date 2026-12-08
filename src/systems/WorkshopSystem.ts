@@ -130,7 +130,7 @@ export function syncLivesState(raw: LivesState | undefined, now = Date.now()): {
   return { state: base, changed };
 }
 
-export const STARTING_DIAMONDS = 100;
+export const STARTING_DIAMONDS = 25;
 export const WIN_DIAMONDS = 5;
 const integer = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -484,6 +484,10 @@ export class WorkshopSystem {
         throw new Error('The saved Game Lab lives state is invalid.');
       }
     }
+  }
+
+  setDevDiamonds(diamonds: number, persist: (draft: WorkshopState) => boolean): void {
+    this.transact(draft => { draft.diamonds = diamonds; }, 0, persist);
   }
 
   private transact(change: (draft: WorkshopState) => void, cashChange?: number, persist = this.persist): void {

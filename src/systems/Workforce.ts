@@ -211,7 +211,7 @@ export class Workforce {
     }
   }
 
-  private sites() {
+  private sites(receptionOpen: boolean) {
     const sites: JobSite[] = [];
     let pc=0,counter=0;
     const counts={sofa:0,arcade:0,vending:0,vr:0};
@@ -231,7 +231,7 @@ export class Workforce {
     }
     for (const d of this.placement.receptionDesks.values()) {
       const label='Counter '+(++counter); this.siteNames.set(d.id,label);
-      if (!d.group.visible || d.isUpgrading || !this.receptionists.some(e => e.priority === d.id)) continue;
+      if (!receptionOpen || !d.group.visible || d.isUpgrading || !this.receptionists.some(e => e.priority === d.id)) continue;
       const marker = d.getStaffPosition();
       sites.push({id:d.id,label,kind:'assist',point:marker,facing:d.group.position});
     }
@@ -330,11 +330,11 @@ export class Workforce {
     if (employee) this.countJob(employee);
   }
 
-  update(dt: number, counterProgress?: ReadonlyMap<string, number>) {
+  update(dt: number, counterProgress?: ReadonlyMap<string, number>, receptionOpen = true) {
     this.sync(); this.dirtUpdate(dt);
     const changed=this.revision!==this.placement.layoutRevision;
     this.revision=this.placement.layoutRevision;
-    this.targets=this.sites();
+    this.targets=this.sites(receptionOpen);
     for (const machine of [...this.placement.stations.values(), ...this.placement.facilities.values()]) {
       if (machine.serviceOwner !== PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
     }

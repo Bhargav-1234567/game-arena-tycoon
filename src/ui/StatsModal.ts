@@ -44,13 +44,17 @@ export class StatsModal {
       return '<section class="finance-report"><header><h4>' + label + '</h4><span>DAY ' + day.day + '</span></header>' +
         '<div class="finance-summary"><div><small>SALES</small><strong>' + money(revenue) + '</strong></div><div><small>OPERATING PROFIT</small><strong class="' + (profit < 0 ? 'negative' : '') + '">' + money(profit) + '</strong></div></div>' +
         '<div class="finance-columns"><div><h5>Income</h5>' + row('PC sessions', money(day.pc)) + row('Arcade', money(day.arcade)) + row('VR sessions', money(day.vr ?? 0)) + row('Arena tickets', money(day.arenaTickets ?? 0)) + row('Arena sponsors', money(day.arenaSponsors ?? 0)) + row('Vending', money(day.vending)) + row('Other income', money(day.otherIncome)) + '</div>' +
-        '<div><h5>Costs</h5>' + row('Wages', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Rent', money(day.rent)) + row('Electricity', money(day.electricity)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
+        '<div><h5>Costs</h5>' + row('Wages paid', money(day.wages)) + row('Supplies', money(day.supplies)) + row('Electricity', money(day.electricity)) + row('Team prizes', money(day.arenaPrizes ?? 0)) + '</div></div>' +
         '<div class="finance-foot">' + row('Purchases', money(day.purchases)) + row('Bills paid', money(day.billPayments)) + row('Cash flow', money(cashFlow)) + '</div></section>';
     };
     const progression = this.economy.fixedLevel === undefined ? `${state.xp} / ${this.economy.nextLevelXp} XP` : 'Fixed development level';
     return '<div class="business-hero"><div><span>YOUR LOUNGE</span><strong>Level ' + this.economy.level + '</strong><small>' + progression + '</small></div>' +
       '<div><span>LIFETIME SALES</span><strong>' + money(state.lifetimeRevenue) + '</strong><small>' + this.economy.nextUnlock + '</small></div></div>' +
-      '<div class="utility-card"><img src="/assets/icons/game-icons/sun.svg" alt=""><div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; $100/day rent &middot; billed at midnight</small></div><b>' + money(state.electricityDue + state.rentDue) + '<small>unpaid</small></b></div>' +
+      '<div class="utility-card"><img src="/assets/icons/game-icons/sun.svg" alt=""><div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; billed at midnight</small></div><b>' + money(state.electricityDue) + '<small>unpaid</small></b></div>' +
+      '<section class="finance-report"><header><h4>Payroll</h4></header>' +
+      row('Crew rate while open', money(this.staff.getTotalHourlyWages()) + '/hr') +
+      row('Wages accrued', money(this.staff.accruedWages)) + row('Wages unpaid', money(this.staff.owed)) +
+      '<p class="finance-note">Crew earn wages while open and while finishing jobs after closing. Operating profit uses wages paid.</p></section>' +
       report(state.today, 'Today') + (state.previous ? report(state.previous, 'Previous day') : '') +
       '<p class="finance-note">Vending stock costs 30% of sales. Sales totals begin when financial tracking is enabled. Unpaid bills carry forward.</p>';
   }
@@ -250,7 +254,7 @@ export class StatsModal {
         <div class="employee-roster">
           <div class="player-crew-banner">
             <span class="employee-avatar">🎮</span>
-            <div><strong>Isha · Player Receptionist</strong><small>Lead Operator · $15/hr</small></div>
+            <div><strong>Isha · Player Receptionist</strong><small>Lead Operator · Owner</small></div>
             <span class="player-crew-tag">YOU</span>
           </div>
           ${this.staff.employees.map(e=>this.employeeCard(e)).join('')}

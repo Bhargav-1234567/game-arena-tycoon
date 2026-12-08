@@ -20,6 +20,7 @@ import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { NeighborhoodScene } from '../../src/systems/NeighborhoodScene.ts';
 import { pcUpgrades } from '../../src/data/pc-upgrades.ts';
 import { AssetManager } from '../../src/services/AssetManager.ts';
+import { SoundManager } from '../../src/services/SoundManager.ts';
 import { chairUpgrades } from '../../src/data/chair-upgrades.ts';
 
 const item = (id: string) => BUILDABLE_ITEMS.find((entry) => entry.id === id)!;
@@ -58,6 +59,7 @@ test('L01/L02: a rotated PC reserves four furniture tiles and requires a clear a
 
 test('both saved and new starter sofas can upgrade through tier four', async () => {
   const { placement, grid, collision, economy } = setup();
+  economy.cash = 10_000;
   const { minX, maxX, minZ, maxZ } = ZONED_ROOM_FOOTPRINTS[0];
   grid.setZoneUnlocked(minX, maxX - 1, minZ, maxZ - 1, true);
   collision.setRoomBounds(minX + .2, maxX - .2, minZ + .2, maxZ - .2);
@@ -353,6 +355,7 @@ test('a racing arcade upgrades and accepts visitors when only the opposite side 
   try {
     for (let rotation = 0; rotation < 4; rotation++) {
       const { placement, collision, grid, economy } = setup();
+  economy.cash = 10_000;
       const arcade = new FacilityEntity('racing', 'arcade', 0, 2, rotation, 3);
       const [tier] = arcade.getTiers().slice(3);
       const catalogItem = item('arcade_lvl1');
@@ -380,6 +383,7 @@ test('a racing arcade upgrades and accepts visitors when only the opposite side 
 
 test('an arcade that outgrows its spot is repositioned only after payment succeeds', async () => {
   const { placement, grid, economy } = setup();
+  economy.cash = 10_000;
   const arcadeItem = item('arcade_lvl1');
   const machine = new FacilityEntity('tight-arcade', 'arcade', -6, 1, 1, 3);
   machine.group.position.set(-5.5, 0, 1.5);
@@ -432,6 +436,38 @@ test('new reception guests choose the shortest reachable queue, with distance br
   third.pathTo = (destination) => destination.z > 5 ? [] : [destination.clone()];
   assert.ok((system as any).assignVisit(third));
   assert.equal(third.targetDesk?.id, farther.id);
+});
+
+test('closing clears reception and prevents arrivals while active PC sessions can finish', async (t) => {
+  t.mock.method(SoundManager.getInstance(), 'playCash', () => {});
+  const { scene, placement, economy } = setup();
+  const pc = stationAt(placement);
+  const system = new CustomerSystem(scene, placement, economy);
+  const waiting = new Customer('waiting');
+  waiting.group.position.set(0, 0, 7);
+  waiting.state = 'WAITING_CHECKIN';
+  const playing = new Customer('playing');
+  playing.group.position.copy(pc.getSeatingWorldPosition());
+  playing.state = 'GAMING';
+  playing.assignedStation = pc;
+  pc.currentGamerId = playing.id;
+  pc.isOccupied = true;
+  const internals = system as any;
+  internals.addCustomer(waiting);
+  internals.addCustomer(playing);
+  system.pending.push(waiting);
+  system.setOpen(false);
+  assert.equal(waiting.state, 'LEAVING');
+  assert.deepEqual(system.pending, []);
+  assert.equal(playing.state, 'GAMING');
+  assert.equal(pc.isOccupied, true);
+  assert.equal(playing.onPcDeparture?.(), false);
+  await system.spawnBusPassenger(0);
+  await system.spawnInitialCustomer();
+  assert.equal(system.getActiveCustomerCount(), 2);
+  playing.finishSession();
+  assert.equal(playing.state, 'UNSEATING');
+  assert.ok(economy.business.today.pc > 0);
 });
 
 test('overflow guests share one FIFO across bus passengers and walk-ins', () => {
@@ -611,7 +647,7 @@ test('stock and wear require completed visits and manual service requires an ope
     }
     assert.equal(machine.reserve('extra'),false);
   }
-  pc.sessionsSinceService=4;
+  pc.sessionsSinceService=6;
   ops.update(2,placement,vendor.getApproachPosition());
   ops.update(2,placement);
   assert.equal(vendor.stock,0); assert.equal(pc.needsService,true);
@@ -712,7 +748,6 @@ test('a receptionist can move between counters without finishing a guest remotel
   system.workforce = workforce;
   system.getCashierMultiplier = desk => workforce.cashierRate(desk);
   const internals = system as any;
-  internals.spawnInterval = Infinity;
   system.getSpawnInterval = () => Infinity;
   const first = new ReceptionDesk('north',-5,2), second = new ReceptionDesk('east',1,2);
   for (const desk of [first,second]) desk.group.position.set(desk.gridX+2,0,desk.gridZ+1.5);
@@ -781,7 +816,7 @@ test('the player can pause repairs, refill vending stock and clean without takin
   const staff = new StaffSystem(economy);
   const workforce = new Workforce(scene, placement, staff, system.operations);
   const station = stationAt(placement);
-  station.sessionsSinceService = 4;
+  station.sessionsSinceService = 6;
   const approach = station.getApproachWorldPosition();
   const tick = (seconds: number, position?: Vector3) =>
     system.operations.update(seconds, placement, position, workforce);

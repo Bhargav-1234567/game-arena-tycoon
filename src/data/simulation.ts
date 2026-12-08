@@ -5,3 +5,5 @@ export const NAVIGATION_RADIUS = .32;
 export const BASE_CHECK_IN_SECONDS = 2;
 export const CHAIR_ENTRY_SIDE = .70;
 export const CHAIR_ENTRY_FORWARD = .17;
+
+export const PC_SESSIONS_BEFORE_SERVICE = 6;

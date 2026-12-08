@@ -1,3 +1,4 @@
+import { drawFittedText } from '../services/LoungeArtwork.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OriginalCharacterMotion } from '../characters/OriginalCharacterMotion.ts';
@@ -66,7 +67,7 @@ export class TournamentArenaScene {
     const status = !match ? 'TOURNAMENT ARENA' : arena.active
       ? match.remaining > match.rounds.length * ARENA_ROUND_SECONDS ? 'CHECK-IN OPEN' : 'BEST OF THREE'
       : teams[score[0] > score[1] ? 0 : 1].name.toUpperCase() + ' WINS · $' + match.prize;
-    const scoreKey = [status, ...score, ...teams.flatMap(team => [team.name, team.color])].join(':');
+    const scoreKey = [arena.equipment[3], status, ...score, ...teams.flatMap(team => [team.name, team.color])].join(':');
     if (scoreKey === this.scoreKey) return;
     this.scoreKey = scoreKey;
     const ctx = this.scoreCanvas.getContext('2d');
@@ -77,17 +78,19 @@ export class TournamentArenaScene {
     ctx.fillRect(0, 0, 512, 10);
     ctx.fillStyle = teams[1].color;
     ctx.fillRect(512, 0, 512, 10);
-    ctx.font = 'bold 44px sans-serif';
+    const stretch = (5.4 + arena.equipment[3] * .65) / 1.8 / (1024 / 320);
+    ctx.font = '800 54px system-ui';
     ctx.textAlign = 'center';
     ctx.fillStyle = teams[0].color;
-    ctx.fillText(teams[0].name.toUpperCase(), 245, 88, 460);
+    drawFittedText(ctx, stretch, teams[0].name.toUpperCase(), 245, 88, 460);
     ctx.fillStyle = teams[1].color;
-    ctx.fillText(teams[1].name.toUpperCase(), 780, 88, 460);
+    drawFittedText(ctx, stretch, teams[1].name.toUpperCase(), 780, 88, 460);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 96px sans-serif';
-    ctx.fillText(score.join('   –   '), 512, 205);
+    drawFittedText(ctx, stretch, score.join('   –   '), 512, 205, 960);
     ctx.font = 'bold 38px sans-serif';
-    ctx.fillText(status, 512, 282);
+    drawFittedText(ctx, stretch, status, 512, 282, 950);
+    this.scoreTexture.anisotropy = 8;
     this.scoreTexture.needsUpdate = true;
   }
 

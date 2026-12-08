@@ -8,8 +8,8 @@ export type JobStage = 'supply' | 'work' | 'dispose';
 export const ROLE_JOB: Record<StaffRole, JobType> = {
   receptionist: 'assist', technician: 'repair', janitor: 'clean', attendant: 'refill'
 };
-export const BASE_WAGES = { receptionist: 15, technician: 30, janitor: 12, attendant: 18 };
-export const WAGE_STEPS = { receptionist: 5, technician: 10, janitor: 4, attendant: 6 };
+export const BASE_WAGES = { receptionist: 5, technician: 8, janitor: 4, attendant: 6 };
+export const WAGE_STEPS = { receptionist: 2, technician: 3, janitor: 1, attendant: 2 };
 export const JOB_SECONDS = { assist: 2, repair: 5, clean: 3, refill: 3 };
 export const MAX_RAISES = 3;
 export const MAX_HIRED_RECEPTIONISTS = 4;

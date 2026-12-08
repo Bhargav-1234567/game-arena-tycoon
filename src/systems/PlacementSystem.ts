@@ -376,7 +376,7 @@ export class PlacementSystem {
     this.updateGhostValidity();
   }
 
-  private updateGhostValidity() {
+  private updateGhostValidity(starterFurniture = false) {
     if (!this.activeItem) return;
 
     const candidate = this.candidate()!;
@@ -392,7 +392,7 @@ export class PlacementSystem {
     }
     this.footprintGroup.position.set((area.minX + area.maxX) / 2, .015, (area.minZ + area.maxZ) / 2);
     this.validationMessage = this.previewError || this.validateGeometry(candidate) ||
-      (!this.isMovingItem && !this.economySystem.canAfford(this.activeItem.price) ? 'Not enough cash.' : '');
+      (!starterFurniture && !this.isMovingItem && !this.economySystem.canAfford(this.activeItem.price) ? 'Not enough cash.' : '');
     this.onValidationChanged?.(this.validationMessage);
     const canPlace = !this.validationMessage;
 
@@ -584,10 +584,10 @@ export class PlacementSystem {
     return mat;
   }
 
-  public async tryPlace(): Promise<boolean> {
+  public async tryPlace(starterFurniture = false): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
-    try { return await this.placeCurrent(); }
+    try { return await this.placeCurrent(starterFurniture); }
     catch (error) {
       this.validationMessage = error instanceof Error ? error.message : 'The model could not be loaded. Please try again.';
       this.onValidationChanged?.(this.validationMessage);
@@ -596,8 +596,8 @@ export class PlacementSystem {
     finally { this.busy = false; }
   }
 
-  private async placeCurrent(): Promise<boolean> {
-    this.updateGhostValidity();
+  private async placeCurrent(starterFurniture: boolean): Promise<boolean> {
+    this.updateGhostValidity(starterFurniture);
     if (!this.activeItem || !this.isGhostValid) return false;
     const item = this.activeItem, x = this.currentGridPos.x, z = this.currentGridPos.z, rotation = this.rotationIndex;
     if (item.id === 'vr_room' && !this.movingItemContext) {
@@ -660,7 +660,7 @@ export class PlacementSystem {
       }
       // Cash and entity become visible in the same synchronous commit after loading.
       const error = this.validateGeometry(geometry);
-      if (error || !this.economySystem.spend(item.price)) {
+      if (error || (!starterFurniture && !this.economySystem.spend(item.price))) {
         this.validationMessage = error || 'Not enough cash.';
         this.onValidationChanged?.(this.validationMessage);
         return false;
@@ -674,7 +674,7 @@ export class PlacementSystem {
       else if (facility) this.registerFacility(facility, item);
       else (item.category === 'building' ? this.buildingObjects : this.decorObjects).push(group);
       this.reserve(item, x, z, rotation, id);
-      if (item.reputationBonus) this.economySystem.addReputation(item.reputationBonus);
+      if (!starterFurniture && item.reputationBonus) this.economySystem.addReputation(item.reputationBonus);
       this.refreshLayout();
       if (desk) this.onReceptionPlaced?.(desk);
       this.updateGhostValidity();

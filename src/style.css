@@ -747,7 +747,74 @@ body, html {
 .reception-panel { position:absolute; top:84px; left:14px; max-width:min(320px,70vw); padding:7px 11px; color:#d5fff1; background:#103434ee; border:1px solid #4c8076; border-radius:8px; font-size:12px; }
 .pc-choices { display:flex; flex-wrap:wrap; gap:5px; max-height:16vh; overflow:auto; pointer-events:auto; }
 .pc-choices button { margin-top:5px; min-height:34px; padding:3px 12px; color:#0b342e; background:#8cf2ce; border:0; border-radius:5px; font-weight:700; cursor:pointer; }
-.guest-activity { position:absolute; transform:translate(-50%,-100%); border-radius:5px; background:#102b35eb; color:#fff; padding:3px 5px; font-size:10px; white-space:nowrap; }
+.guest-activity { position:absolute; transform:translate(-50%,-100%); border-radius:5px; background:#102b35eb; color:#fff; padding:3px 5px; font-size:11px; line-height:1.3; white-space:nowrap; }
+.lounge-hours-button {
+  position: absolute;
+  right: 12px;
+  top: 72px;
+  z-index: 34;
+  pointer-events: auto;
+  border: 1px solid #6ca99a;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: #132d38;
+  color: #ddfff4;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lounge-hours-button:disabled { cursor: default; }
+.lounge-hours-prompt {
+  border-color: #ffd177;
+  color: #ffe4a6;
+  animation: lounge-hours-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes lounge-hours-glow {
+  to { box-shadow: 0 0 15px #ffd177a6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lounge-hours-prompt { animation: none; }
+}
+@media (max-width: 600px) {
+  .lounge-hours-button { top: auto; right: 8px; bottom: 72px; max-width: 170px; font-size: 11px; }
+}
+.dev-stat-presets {
+  position: relative;
+  display: flex;
+  gap: 4px;
+}
+.dev-stat-presets button {
+  min-height: 34px;
+  padding: 0 7px;
+  border: 1px solid #64cdb9;
+  border-radius: 7px;
+  background: #173747;
+  color: #e4fff7;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dev-stat-presets button:hover, .dev-stat-presets button:focus-visible {
+  background: #24566a;
+}
+.dev-preset-error {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #3c1f36;
+  color: #fff1f6;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .dev-stat-presets button { padding: 0 4px; font-size: 10px; }
+  .dev-stat-presets button span { display: none; }
+  .topbar:has(.dev-stat-presets) #level-value { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+}
 .guest-activity progress { display:block; width:100%; height:5px; accent-color:#60eac4; }
 .guest-activity i { display:block; height:2px; margin-top:2px; }
 .reception-stick { display:none; position:absolute; bottom:max(98px,env(safe-area-inset-bottom)); right:10px; width:76px; height:76px; background:#143a40dc; border:2px solid #75ceb8; border-radius:50%; align-items:center; justify-content:center; pointer-events:auto; touch-action:none; }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LOBBY_PARTITIONS, LOBBY_PORTALS, WAITING_FIXTURES, receptionRearZ } from '../data/world-layout.ts';
-import { loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
 
@@ -59,12 +59,12 @@ export class ZonedLobby {
         box(timber, .11, 2.48, .11, x + (alongX ? offset : 0), 1.24, z + (alongX ? 0 : offset));
       }
       box(neon, alongX ? width : .17, .028, alongX ? .17 : width, x, 2.28, z);
-      const sign = loungeArtwork(width - .08, .24, (ctx) => {
+      const sign = loungeArtwork(width - .08, .24, (ctx, aspect) => {
         ctx.fillStyle = '#fff2ff';
-        ctx.font = '900 220px system-ui';
+        ctx.font = '900 265px system-ui';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, 256, 256, 470);
+        drawFittedText(ctx, aspect, label, 256, 256, 470);
       });
       sign.position.set(x + (alongX ? 0 : .081), 2.42, z + (alongX ? .081 : 0));
       sign.rotation.y = alongX ? 0 : Math.PI / 2;

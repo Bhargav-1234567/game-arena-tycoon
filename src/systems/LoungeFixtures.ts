@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { NAVIGATION } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
-import { drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
 
 export class LoungeFixtures {
   readonly frontage = new THREE.Group();
@@ -63,24 +63,17 @@ export class LoungeFixtures {
     const { minX, maxX, minZ, maxZ } = bounds;
     const doorX = NAVIGATION.doorX, doorZ = NAVIGATION.doorZ;
     const span = maxX - minX, mid = (minX + maxX) / 2;
-    const signCanvas = document.createElement('canvas');
-    signCanvas.width = 256;
-    signCanvas.height = 64;
-    const ctx = signCanvas.getContext('2d');
-    if (ctx) {
+    const sign = loungeArtwork(2.19, .24, (ctx, aspect) => {
       ctx.fillStyle = '#172333';
-      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillRect(0, 0, 512, 512);
       ctx.fillStyle = entry >= 5 ? '#aaeeff' : '#c3fff5';
-      ctx.font = '900 36px system-ui';
+      ctx.font = '900 335px system-ui';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Z O N E', 128, 34);
-      const texture = new THREE.CanvasTexture(signCanvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.19, .24), new THREE.MeshBasicMaterial({ map: texture }));
-      sign.position.set(doorX, 2.79, doorZ + .13);
-      this.panels.add(sign);
-    }
+      drawFittedText(ctx, aspect, 'ZONE', 256, 270, 470);
+    });
+    sign.position.set(doorX, 2.79, doorZ + .13);
+    this.panels.add(sign);
     box(this.frontage, frame, 2.32, .27, .24, doorX, 2.79, doorZ);
     box(this.frontage, neon, Math.min(4.8, 2.8 + entry * .35), .065, .22, doorX, 2.96, doorZ + .12);
     for (const side of [-1, 1]) {
@@ -165,7 +158,7 @@ export class LoungeFixtures {
     for (let i = 0; i < Math.min(3, decor + 1); i++) {
       const x = mid + (i - 1) * .86 - 1.45;
       box(this.interior, decor >= 3 ? cool : frame, .69, 1.02, .11, x, 1.85, minZ + .22);
-      const poster = loungeArtwork(.61, .94, (ctx) => {
+      const poster = loungeArtwork(.61, .94, (ctx, aspect) => {
         const background = ctx.createLinearGradient(0, 0, 0, 512);
         background.addColorStop(0, '#181329');
         background.addColorStop(.6, posterColors[i]);
@@ -184,20 +177,20 @@ export class LoungeFixtures {
         ctx.fillStyle = '#fff1e6';
         ctx.textAlign = 'center';
         ctx.font = '900 45px system-ui';
-        ctx.fillText(posterTitles[i], 256, 435);
+        drawFittedText(ctx, aspect, posterTitles[i], 256, 435, 460);
       });
       poster.position.set(x, 1.85, minZ + .28);
       this.interior.add(poster);
     }
-    const wallSign = loungeArtwork(1.9, 1.4, (ctx) => {
+    const wallSign = loungeArtwork(1.9, 1.4, (ctx, aspect) => {
       drawLoungeController(ctx, 256, 170, '#f1a5ff');
       ctx.textAlign = 'center';
       ctx.font = '900 53px system-ui';
       ctx.fillStyle = '#fff2ff';
-      ctx.fillText('ZONE', 256, 365);
+      drawFittedText(ctx, aspect, 'ZONE', 256, 365, 460);
       ctx.font = '800 30px system-ui';
       ctx.fillStyle = '#edb1ff';
-      ctx.fillText('GAMING LOUNGE', 256, 410);
+      drawFittedText(ctx, aspect, 'GAMING LOUNGE', 256, 410, 460);
     });
     wallSign.position.set(mid + 1.05, 1.97, minZ + .28);
     this.interior.add(wallSign);

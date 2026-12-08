@@ -1,4 +1,4 @@
-import { MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
+import { BASE_WAGES, MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
 import type { Employee, StaffRole, SavedWorkforce } from '../data/employees.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { EconomySystem } from './EconomySystem.ts';
@@ -22,7 +22,7 @@ export class StaffSystem {
       id: 'receptionist',
       name: 'Receptionist',
       title: 'Reception Staff',
-      wagePerHour: 15,
+      wagePerHour: BASE_WAGES.receptionist,
       hiredCount: 1, // Start with 1 receptionist
       maxCount: MAX_HIRED_RECEPTIONISTS + 1,
       hiringCost: 150,
@@ -33,7 +33,7 @@ export class StaffSystem {
       id: 'technician',
       name: 'Technician',
       title: 'Hardware Tech',
-      wagePerHour: 30,
+      wagePerHour: BASE_WAGES.technician,
       hiredCount: 0,
       maxCount: 2,
       hiringCost: 350,
@@ -44,7 +44,7 @@ export class StaffSystem {
       id: 'janitor',
       name: 'Cleaner',
       title: 'Hygiene & Cleanliness',
-      wagePerHour: 12,
+      wagePerHour: BASE_WAGES.janitor,
       hiredCount: 0,
       maxCount: 2,
       hiringCost: 100,
@@ -53,7 +53,7 @@ export class StaffSystem {
     },
     {
       id: 'attendant', name: 'Vending Attendant', title: 'Stockroom',
-      wagePerHour: 18, hiredCount: 0, maxCount: 2, hiringCost: 180,
+      wagePerHour: BASE_WAGES.attendant, hiredCount: 0, maxCount: 2, hiringCost: 180,
       perkDescription: 'Collects crates and refills low-stock vending machines.', icon: '📦'
     }
   ];
@@ -107,7 +107,7 @@ export class StaffSystem {
   }
 
   public getTotalHourlyWages(): number {
-    return 15 + this.employees.reduce((sum, e) => sum + wage(e), 0);
+    return this.employees.reduce((sum, e) => sum + wage(e), 0);
   }
 
   public hire(roleId: string): boolean {
@@ -137,17 +137,34 @@ export class StaffSystem {
     return true;
   }
 
-  public update(deltaTime: number) {
-    const hourly = this.getTotalHourlyWages();
-    this.accruedWages += deltaTime*hourly/SECONDS_PER_GAME_HOUR;
-    this.payrollSeconds += deltaTime;
-    if (this.payrollSeconds + 1e-9 < SECONDS_PER_GAME_HOUR) return;
-    const hours = Math.floor((this.payrollSeconds+1e-9)/SECONDS_PER_GAME_HOUR);
-    this.payrollSeconds = Math.max(0,this.payrollSeconds-hours*SECONDS_PER_GAME_HOUR);
-    const currentHour = this.payrollSeconds*hourly/SECONDS_PER_GAME_HOUR;
-    const due = Math.floor(this.accruedWages-currentHour+1e-8);
+  public update(deltaTime: number, loungeOpen = true): void {
+    if (!Number.isFinite(deltaTime) || deltaTime <= 0) return;
+    const hourly = loungeOpen ? this.getTotalHourlyWages() : this.employees.reduce((sum, employee) =>
+      sum + (employee.job && employee.job.kind !== 'assist' ? wage(employee) : 0), 0);
+    if (!hourly) {
+      this.payrollSeconds = 0;
+      this.settlePayroll();
+      return;
+    }
+
+    const seconds = this.payrollSeconds + deltaTime;
+    const hours = Math.floor((seconds + 1e-9) / SECONDS_PER_GAME_HOUR);
+    this.payrollSeconds = Math.max(0, seconds - hours * SECONDS_PER_GAME_HOUR);
+    if (!hours) {
+      this.accruedWages += deltaTime * hourly / SECONDS_PER_GAME_HOUR;
+      return;
+    }
+
+    // Settle the completed portion before accruing the latest partial hour.
+    this.accruedWages += (deltaTime - this.payrollSeconds) * hourly / SECONDS_PER_GAME_HOUR;
+    this.settlePayroll();
+    this.accruedWages += this.payrollSeconds * hourly / SECONDS_PER_GAME_HOUR;
+  }
+
+  private settlePayroll(): void {
+    const due = Math.floor(this.accruedWages + 1e-8);
     this.owed += due;
-    this.accruedWages = Math.max(0,this.accruedWages-due);
+    this.accruedWages = Math.max(0, this.accruedWages - due);
     const paid = Math.min(this.owed, Math.floor(this.economy.cash));
     if (paid > 0 && this.economy.charge(paid, 'wages')) {
       this.owed -= paid;

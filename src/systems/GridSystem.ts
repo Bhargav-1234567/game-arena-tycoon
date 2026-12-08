@@ -23,6 +23,16 @@ export class GridSystem {
   public unlockedBounds: WorldBounds = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   public gridGroup: THREE.Group = new THREE.Group();
   public floorGroup: THREE.Group = new THREE.Group();
+  private readonly floorMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: .18,
+    metalness: .04,
+  });
+
+  public setFloorLighting(period: 'day' | 'evening' | 'night'): void {
+    // Compensate for the brighter daylight so the floor keeps its warm neutral tone.
+    this.floorMaterial.color.setHex(period === 'day' ? 0xd1c1b4 : 0xf8fafc);
+  }
 
   constructor(width: number = 24, depth: number = 24) {
     this.width = width;
@@ -76,22 +86,16 @@ export class GridSystem {
     const centerX = (minX + maxX) / 2;
     const centerZ = (minZ + maxZ) / 2;
 
-    // 1. Continuous, seamless bright white floor plane covering the entire room bounds
+    // Continuous floor across the entire lounge.
     const floorGeo = new THREE.PlaneGeometry(width, depth);
     floorGeo.rotateX(-Math.PI / 2);
     floorGeo.computeBoundingBox();
     floorGeo.computeBoundingSphere();
 
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,       // Pure bright clean white
-      roughness: 0.18,       // Sleek polished gaming lounge sheen
-      metalness: 0.04
-    });
-
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    const floorMesh = new THREE.Mesh(floorGeo, this.floorMaterial);
     floorMesh.position.set(centerX, 0.0, centerZ);
     floorMesh.receiveShadow = true;
-    floorMesh.name = 'ContinuousWhiteFloor';
+    floorMesh.name = 'ContinuousLoungeFloor';
     this.floorGroup.add(floorMesh);
 
     // Foundation slab base beneath floor

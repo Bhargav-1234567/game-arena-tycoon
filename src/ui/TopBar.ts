@@ -11,6 +11,9 @@ export class TopBar {
   private soundBtn!: HTMLButtonElement;
 
   public onOpenStats?: () => void;
+  public onToggleLounge?: () => void;
+  private readonly loungeButton = document.createElement('button');
+  public onDevStatsPreset?: (preset: 'max' | 'starting') => void;
 
   constructor(parent: HTMLElement, economy: EconomySystem) {
     this.economy = economy;
@@ -18,6 +21,11 @@ export class TopBar {
     this.element.className = 'topbar';
     this.render();
     parent.appendChild(this.element);
+    this.loungeButton.type = 'button';
+    this.loungeButton.className = 'lounge-hours-button';
+    this.loungeButton.hidden = true;
+    this.loungeButton.onclick = () => this.onToggleLounge?.();
+    parent.appendChild(this.loungeButton);
     const rail = document.createElement('nav');
     rail.className = 'hud-rail';
     rail.setAttribute('aria-label', 'Game controls');
@@ -62,6 +70,14 @@ export class TopBar {
     this.economy.subscribe(() => this.updateValues());
   }
 
+  public updateLoungeHours(open: boolean, night: boolean, visible: boolean): void {
+    const label = open ? 'Close lounge' : night ? 'Closed for the night' : 'Open the lounge to start the day';
+    if (this.loungeButton.textContent !== label) this.loungeButton.textContent = label;
+    this.loungeButton.hidden = !visible;
+    this.loungeButton.disabled = night;
+    this.loungeButton.classList.toggle('lounge-hours-prompt', !open && !night);
+  }
+
   private render() {
     this.element.innerHTML = `
       <div class="brand" hidden>
@@ -88,6 +104,11 @@ export class TopBar {
         </div>
       </div>
       <div class="topbar-actions">
+        ${import.meta.env.DEV ? `<div class="dev-stat-presets" role="group" aria-label="Development stats presets">
+          <button type="button" data-dev-preset="max" aria-label="Max Stats" title="Max Stats">Max<span> Stats</span></button>
+          <button type="button" data-dev-preset="starting" aria-label="Starting Stats" title="Starting Stats">Start<span>ing Stats</span></button>
+          <output class="dev-preset-error" role="status" hidden></output>
+        </div>` : ''}
         <button id="btn-stats-modal" class="topbar-btn" title="Business Financials & Management">
           <span>📊 Management</span>
         </button>
@@ -102,6 +123,19 @@ export class TopBar {
     this.gamersDisplay = this.element.querySelector('#gamers-value')!;
     this.timeDisplay = this.element.querySelector('#time-value')!;
     this.soundBtn = this.element.querySelector('#btn-sound-toggle')!;
+
+    this.element.querySelectorAll<HTMLButtonElement>('[data-dev-preset]').forEach(button => {
+      button.addEventListener('click', () => {
+        const status = this.element.querySelector<HTMLOutputElement>('.dev-preset-error')!;
+        status.hidden = true;
+        try {
+          this.onDevStatsPreset?.(button.dataset.devPreset === 'max' ? 'max' : 'starting');
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : 'Could not apply stats.';
+          status.hidden = false;
+        }
+      });
+    });
 
     const statsBtn = this.element.querySelector('#btn-stats-modal');
     statsBtn?.addEventListener('click', () => {

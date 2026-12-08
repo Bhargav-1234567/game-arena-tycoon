@@ -32,7 +32,7 @@ test('puzzle win contributes to the pass without dropping a part on every clear'
   assert.equal(system.state.session!.status, 'won');
   assert.equal(system.state.parts.length, 0);
   assert.equal(system.state.pass?.points, 10);
-  assert.equal(system.state.diamonds, 105);
+  assert.equal(system.state.diamonds, 30);
   assert.equal(system.state.highestUnlocked, 2);
   const won = system.state;
   assert.throws(() => system.play(2, 9), /no longer/);
@@ -113,7 +113,7 @@ test('failed persistence rolls back pass progress, board moves, completion and e
 
 test('mutating a returned snapshot cannot alter the real inventory', () => {
   const system = setup(); system.state.diamonds = 100000;
-  assert.equal(system.state.diamonds, 100);
+  assert.equal(system.state.diamonds, 25);
 });
 
 test('malformed balances, duplicate instances and duplicate PC slots are rejected', () => {
@@ -182,7 +182,7 @@ test('two clears across Game Lab games earn enough credits to exchange for a sta
   assert.equal(system.state.parts.length, 0);
   system.redeemSpare('cpu_t1');
   assert.equal(system.state.parts.length, 1);
-  assert.equal(system.state.diamonds, 105);
+  assert.equal(system.state.diamonds, 30);
   assert.deepEqual(system.state.miniGames?.game_02, {
     currentLevel: 2,
     completedLevels: [1],

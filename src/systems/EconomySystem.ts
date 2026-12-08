@@ -9,7 +9,6 @@ export interface BusinessDay {
   arenaPrizes?: number;
   vending: number;
   wages: number;
-  rent: number;
   electricity: number;
   supplies: number;
   purchases: number;
@@ -21,37 +20,41 @@ export interface BusinessDay {
 }
 export interface BusinessState {
   xp: number;
+  devUseEarnedLevel?: true;
   lifetimeRevenue: number;
   priceMultiplier: number;
   electricityDue: number;
-  rentDue: number;
   today: BusinessDay;
   previous?: BusinessDay;
 }
 export function businessDay(day: number): BusinessDay {
-  return { day, pc: 0, arcade: 0, vending: 0, wages: 0, rent: 0, electricity: 0,
+  return { day, pc: 0, arcade: 0, vending: 0, wages: 0, electricity: 0,
     supplies: 0, purchases: 0, billPayments: 0, otherIncome: 0, kwh: 0, served: 0, lost: 0 };
 }
 export function validateBusiness(value: BusinessState): void {
   if (!value || !Number.isSafeInteger(value.xp) || value.xp < 0 ||
+    (value.devUseEarnedLevel !== undefined && value.devUseEarnedLevel !== true) ||
     !Number.isFinite(value.lifetimeRevenue) || value.lifetimeRevenue < 0 ||
     ![.8, 1, 1.2].includes(value.priceMultiplier) ||
-    !Number.isFinite(value.electricityDue) || value.electricityDue < 0 ||
-    !Number.isFinite(value.rentDue) || value.rentDue < 0) throw new Error('Invalid business progress.');
+    !Number.isFinite(value.electricityDue) || value.electricityDue < 0) throw new Error('Invalid business progress.');
   for (const day of [value.today, value.previous]) {
     if (day === undefined && day !== value.today) continue;
     if (!day || [day.arenaTickets ?? 0, day.arenaSponsors ?? 0, day.arenaPrizes ?? 0].some(amount => !Number.isFinite(amount) || amount < 0) || (day.vr !== undefined && (!Number.isFinite(day.vr) || day.vr < 0)) || !Number.isSafeInteger(day.day) || day.day < 1 ||
       Object.keys(businessDay(1)).some(key => !Number.isFinite(day[key as keyof BusinessDay]) || day[key as keyof BusinessDay]! < 0)) throw new Error('Invalid financial report.');
   }
 }
+export const STARTING_CASH = 3_000;
+export const STARTING_REPUTATION = 50;
+export const STARTING_BUSINESS_XP = 0;
+
 export class EconomySystem {
-  public cash: number = 1800000; // Starting capital
-  public reputation: number = 75; // 0 - 100
+  public cash = STARTING_CASH;
+  public reputation = STARTING_REPUTATION;
   public day: number = 1;
   public timeMinutes: number = 9 * 60; // Starts at 09:00 AM
 
-  public business: BusinessState = { xp: 0, lifetimeRevenue: 0, priceMultiplier: 1,
-    electricityDue: 0, rentDue: 0, today: businessDay(1) };
+  public business: BusinessState = { xp: STARTING_BUSINESS_XP, lifetimeRevenue: 0, priceMultiplier: 1,
+    electricityDue: 0, today: businessDay(1) };
   public powerKw = 0;
   public get level(): number { return this.fixedLevel ?? Math.floor(Math.sqrt(this.business.xp / 100)) + 1; }
   public get nextLevelXp(): number { return this.level * this.level * 100; }
@@ -83,25 +86,24 @@ export class EconomySystem {
     return this.spend(amount, category);
   }
   public static revenueTotal(day: BusinessDay): number { return day.pc + day.arcade + day.vending + (day.vr ?? 0) + (day.arenaTickets ?? 0) + (day.arenaSponsors ?? 0); }
-  public static costs(day: BusinessDay): number { return day.wages + day.rent + day.electricity + day.supplies + (day.arenaPrizes ?? 0); }
+  public static costs(day: BusinessDay): number { return day.wages + day.electricity + day.supplies + (day.arenaPrizes ?? 0); }
   private settleBills(): void {
-    for (const category of ['electricity', 'rent'] as const) {
-      const key = category === 'electricity' ? 'electricityDue' : 'rentDue';
-      const paid = Math.min(this.cash, this.business[key]);
-      if (paid > 0) {
-        this.cash -= paid;
-        this.business[key] -= paid;
-        this.business.today.billPayments += paid;
-      }
-    }
+    const paid = Math.min(this.cash, this.business.electricityDue);
+    if (paid <= 0) return;
+    this.cash -= paid;
+    this.business.electricityDue -= paid;
+    this.business.today.billPayments += paid;
   }
 
   private listeners: (() => void)[] = [];
 
-  public readonly fixedLevel?: number;
+  private readonly defaultFixedLevel?: number;
+  public get fixedLevel(): number | undefined {
+    return this.business.devUseEarnedLevel ? undefined : this.defaultFixedLevel;
+  }
 
   constructor(fixedLevel?: number) {
-    this.fixedLevel = fixedLevel;
+    this.defaultFixedLevel = fixedLevel;
   }
 
   public subscribe(fn: () => void) {
@@ -145,14 +147,12 @@ export class EconomySystem {
       const step = Math.min(minutes, 1440 - this.timeMinutes);
       const kwh = this.powerKw * step / 60;
       this.business.today.kwh += kwh;
-      this.business.today.rent += 100 * step / 1440;
       this.business.today.electricity += kwh * .25;
       this.timeMinutes += step;
       minutes -= step;
       if (this.timeMinutes >= 1440) {
 
         this.business.electricityDue += this.business.today.electricity;
-        this.business.rentDue += this.business.today.rent;
         this.business.previous = structuredClone(this.business.today);
         if (this.business.today.served > 0) this.business.xp += 50;
         this.day++;

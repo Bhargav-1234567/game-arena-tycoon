@@ -56,6 +56,7 @@ test('a VR visitor moves the belt, finishes the session and releases the booth',
 
 test('the VR Wing grows through ten automatic bays with every rig reachable from the lounge', async () => {
   const scene = new Scene(), grid = new GridSystem(32, 72), economy = new EconomySystem();
+  economy.cash = 30_000;
   const placement = new PlacementSystem(scene, grid, economy);
   const { minX, maxX, minZ, maxZ } = ROOM_FOOTPRINTS[7];
   grid.setZoneUnlocked(minX, maxX - 1, minZ, maxZ - 1);

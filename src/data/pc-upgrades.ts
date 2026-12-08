@@ -25,7 +25,7 @@ export const pcUpgrades: PCUpgrade[] = [
     id: 'pc_lvl2',
     name: 'Gamer Rig (Lvl 2)',
     model: 'builtin:station-pc-2',
-    price: 850,
+    price: 650,
     performance: 55,
     hourlyRevenue: 60,
     description: 'Mid-tower gaming chassis with dedicated GPU and cooling.'

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { EMPLOYEE_ROOM_WIDTH } from '../data/world-layout.ts';
-import { loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 
 export class EmployeeRoom {
@@ -69,14 +69,14 @@ export class EmployeeRoom {
       this.doorPanels.push(panel);
     }
     const sign = (label: string, y: number, depth: number) => {
-      const art = loungeArtwork(1.68, .23, (ctx) => {
+      const art = loungeArtwork(1.68, .23, (ctx, aspect) => {
         ctx.fillStyle = '#172439';
         ctx.fillRect(0, 0, 512, 512);
         ctx.fillStyle = '#eaf9ff';
-        ctx.font = '900 78px system-ui';
+        ctx.font = '900 250px system-ui';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, 256, 256, 460);
+        drawFittedText(ctx, aspect, label, 256, 256, 460);
       });
       art.position.set(center, y, depth);
       this.group.add(art);

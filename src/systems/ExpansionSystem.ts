@@ -1,3 +1,4 @@
+import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { LoungeFixtures } from './LoungeFixtures.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
 import * as THREE from 'three';
@@ -366,6 +367,7 @@ export class ExpansionSystem {
     this.markerTexture = new THREE.CanvasTexture(this.markerCanvas);
     this.markerTexture.needsUpdate = true;
     this.markerTexture.generateMipmaps = true;
+    this.markerTexture.anisotropy = 8;
 
     // 2. Disc mesh lying flat on floor (1.2m radius)
     const discGeo = new THREE.CircleGeometry(1.2, 36);
@@ -516,7 +518,7 @@ export class ExpansionSystem {
     ctx.fillStyle = '#fbbf24';
     ctx.font = '900 84px "Segoe UI", Inter, sans-serif';
     ctx.shadowColor = 'rgba(251, 191, 36, 0.65)';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 8;
     ctx.fillText(`$${price.toLocaleString()}`, w / 2, 225);
     ctx.restore();
 
@@ -528,7 +530,7 @@ export class ExpansionSystem {
     // 4. Area Name Pill
     ctx.fillStyle = '#34d399';
     ctx.font = '600 24px "Segoe UI", Inter, sans-serif';
-    ctx.fillText(name.toUpperCase(), w / 2, 385);
+    drawFittedText(ctx, 1, name.toUpperCase(), w / 2, 385, 360);
   }
 
   public getRaycastTargets(): THREE.Object3D[] {

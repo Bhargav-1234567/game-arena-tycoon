@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { FACILITY_LAYOUTS } from '../data/facility-layout.ts';
-import { loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 
 export function buildFacilityModel(id: string): THREE.Group {
   const match = /^builtin:facility-(vending|arcade)-([1-5])$/.exec(id);
@@ -37,15 +37,15 @@ export function buildFacilityModel(id: string): THREE.Group {
   const cylinder = (material: THREE.Material, r: number, h: number, x: number, y: number, z: number) =>
     add(new THREE.CylinderGeometry(r, r, h, 10), material, x, y, z);
   const label = (title: string, subtitle: string, w: number, h: number, x: number, y: number, z: number) => {
-    const artwork = loungeArtwork(w, h, (ctx) => {
+    const artwork = loungeArtwork(w, h, (ctx, aspect) => {
       ctx.fillStyle = '#182032';
       ctx.fillRect(0, 0, 512, 512);
       ctx.fillStyle = '#e6faff';
       ctx.textAlign = 'center';
       ctx.font = '900 105px system-ui';
-      ctx.fillText(title, 256, 255, 458);
+      drawFittedText(ctx, aspect, title, 256, 255, 458);
       ctx.font = '700 61px system-ui';
-      ctx.fillText(subtitle, 256, 377, 431);
+      drawFittedText(ctx, aspect, subtitle, 256, 377, 431);
     });
     artwork.position.set(x, y, z);
     group.add(artwork);
@@ -107,7 +107,7 @@ export function buildFacilityModel(id: string): THREE.Group {
       }
     }
     box(dark, width * .9, panelH + .07, .10, 0, panelY, screenZ, .022);
-    const monitor = loungeArtwork(width * .79, panelH, (ctx) => {
+    const monitor = loungeArtwork(width * .79, panelH, (ctx, aspect) => {
       const sky = ctx.createLinearGradient(0, 0, 0, 512);
       sky.addColorStop(0, '#24204d');
       sky.addColorStop(1, '#407597');
@@ -122,7 +122,7 @@ export function buildFacilityModel(id: string): THREE.Group {
       ctx.fillStyle = '#fff7ff';
       ctx.textAlign = 'center';
       ctx.font = '800 67px system-ui';
-      ctx.fillText(racing ? 'LAP 01' : 'INSERT COIN', 256, 142, 460);
+      drawFittedText(ctx, aspect, racing ? 'LAP 01' : 'INSERT COIN', 256, 142, 460);
     });
     monitor.position.set(0, panelY, screenZ + .052);
     group.add(monitor);

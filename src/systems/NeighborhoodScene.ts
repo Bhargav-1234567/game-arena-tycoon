@@ -1,3 +1,4 @@
+import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
 import * as THREE from 'three';
@@ -68,9 +69,9 @@ export class NeighborhoodScene {
     const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = background; ctx.fillRect(0, 0, 1024, 256);
-    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.font = 'bold 64px system-ui'; ctx.fillText(title, 512, 112, 950);
-    ctx.font = '28px system-ui'; ctx.fillStyle = '#dde8e8'; ctx.fillText(subtitle, 512, 185, 950);
-    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.font = 'bold 64px system-ui'; drawFittedText(ctx, 1, title, 512, 112, 950);
+    ctx.font = '600 38px system-ui'; ctx.fillStyle = '#dde8e8'; drawFittedText(ctx, 1, subtitle, 512, 185, 950);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
     mesh.position.set(x, y, z); parent.add(mesh); return mesh;
   }

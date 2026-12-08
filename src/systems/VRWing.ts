@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VR_BAY_SIZE, vrBaySlot } from '../data/VRRoom.ts';
-import { loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 
 export function vrWingWalls(count: number, legacy = false): SolidObstacle[] {
@@ -75,22 +75,22 @@ export class VRWing {
     }
     box(frame, legacy ? 1.99 : .22, .29, legacy ? .22 : 1.99, doorX, 2.15, doorZ);
     box(cyan, legacy ? 1.71 : .16, .026, legacy ? .16 : 1.71, doorX, .023, doorZ);
-    const sign = loungeArtwork(1.82, .24, (ctx) => {
+    const sign = loungeArtwork(1.82, .24, (ctx, aspect) => {
       ctx.fillStyle = '#b9faff';
       ctx.font = '900 205px system-ui';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('VR WING', 256, 256, 460);
+      drawFittedText(ctx, aspect, 'VR WING', 256, 256, 460);
     });
     sign.position.set(doorX + (legacy ? 0 : .114), 2.15, doorZ + (legacy ? .114 : 0));
     sign.rotation.y = legacy ? 0 : Math.PI / 2;
     this.group.add(sign);
-    const poster = loungeArtwork(.95, .78, (ctx) => {
+    const poster = loungeArtwork(.95, .78, (ctx, aspect) => {
       ctx.fillStyle = '#18243b'; ctx.fillRect(0, 0, 512, 512);
       ctx.strokeStyle = '#b991ff'; ctx.lineWidth = 20;
       ctx.beginPath(); ctx.arc(256, 204, 105, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#bafaff'; ctx.font = '900 82px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('VR', 256, 230); ctx.font = '700 49px system-ui'; ctx.fillText('ZONE SIM CLUB', 256, 405);
+      drawFittedText(ctx, aspect, 'VR', 256, 230, 460); ctx.font = '700 49px system-ui'; drawFittedText(ctx, aspect, 'ZONE SIM CLUB', 256, 405, 460);
     });
     poster.position.set(first.gridX + .081, 1.1, first.gridZ + 1.75);
     poster.rotation.y = Math.PI / 2;

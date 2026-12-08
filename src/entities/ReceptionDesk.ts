@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
+import { drawFittedText, drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
 import { RECEPTION_COUNTER_SPACING, RECEPTION_GUEST_Z, RECEPTION_QUEUE_SPACING, RECEPTION_STAFF_Z } from '../data/world-layout.ts';
 
 export interface ReceptionTier {
@@ -112,12 +112,12 @@ export class ReceptionDesk {
         }
       }
       box(neon, 1.92, .026, .026, 0, .2, z * 1.06, true);
-      const sign = loungeArtwork(1, .59, (ctx) => {
+      const sign = loungeArtwork(1, .59, (ctx, aspect) => {
         drawLoungeController(ctx, 256, 205, '#efbbff');
         ctx.fillStyle = '#fff3ff';
         ctx.font = '800 43px system-ui';
         ctx.textAlign = 'center';
-        ctx.fillText('RECEPTION', 256, 410);
+        drawFittedText(ctx, aspect, 'RECEPTION', 256, 410, 460);
       });
       sign.position.set(0, .52, z * 1.055);
       sign.rotation.y = z < 0 ? Math.PI : 0;

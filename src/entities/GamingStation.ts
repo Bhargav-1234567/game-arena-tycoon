@@ -1,3 +1,4 @@
+import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import * as THREE from 'three';
 import { AssetManager } from '../services/AssetManager.ts';
 import { CHAIR_ENTRY_SIDE, CHAIR_ENTRY_FORWARD } from '../data/simulation.ts';
@@ -55,7 +56,7 @@ export class GamingStation {
 
   // Selection & Highlight ring
   public sessionsSinceService = 0;
-  public get needsService() { return this.sessionsSinceService >= 4; }
+  public get needsService() { return this.sessionsSinceService >= PC_SESSIONS_BEFORE_SERVICE; }
   public assignable = false;
   private selectionRing?: THREE.Mesh;
   public isSelected: boolean = false;

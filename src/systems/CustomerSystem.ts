@@ -19,6 +19,32 @@ export class CustomerSystem {
   public onCustomerServed?: () => void;
   private admissionTimer = 0;
   private spawning = false;
+  private admissionEpoch = 0;
+  private acceptingGuests = true;
+
+  get isOpen(): boolean { return this.acceptingGuests; }
+
+  setOpen(open: boolean): void {
+    if (open === this.isOpen) return;
+    this.acceptingGuests = open;
+    this.admissionEpoch++;
+    this.spawnTimer = 0;
+    if (open) {
+      void this.trySpawnCustomer();
+      return;
+    }
+    this.arrivals.length = 0;
+    this.waitingSpots.clear();
+    this.deskQueues.clear();
+    this.serviceTimers.clear();
+    this.pending = [];
+    for (const guest of this.customers.values()) {
+      if (['GAMING', 'SEATING', 'UNSEATING', 'LEAVING', 'WALKING_TO_BIN', 'USING_BIN', 'DESPAWNED'].includes(guest.state)) continue;
+      if (guest.state === 'USING_FACILITY' && !guest.waitingForReception && !guest.waitingForPc) continue;
+      this.recordWait(guest);
+      guest.leave();
+    }
+  }
   private readonly arrivals: Customer[] = [];
   private readonly waitingSpots = new Map<string, { point: THREE.Vector3; pause: number }>();
   public zonedWaitingRoom = false;
@@ -56,7 +82,6 @@ export class CustomerSystem {
   private deskLayouts = new Map<string, string>();
   private waitTimers = new Map<string, number>();
   private spawnTimer: number = 0;
-  private spawnInterval: number = 5.0; // seconds
 
   public readonly player = new Receptionist();
   public workforce?: Workforce;
@@ -219,7 +244,7 @@ export class CustomerSystem {
       this.deskLayouts.set(desk.id, layout);
     }
     this.spawnTimer += deltaTime;
-    if (this.spawnTimer >= Math.min(this.spawnInterval, this.getSpawnInterval())) {
+    if (this.isOpen && this.spawnTimer >= this.getSpawnInterval()) {
       this.spawnTimer = 0; void this.trySpawnCustomer();
     }
     for (const customer of this.customers.values()) {
@@ -290,7 +315,7 @@ export class CustomerSystem {
       ? this.player.group.position : undefined;
     const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce);
     this.player.animate(deltaTime, this.playerCheckingIn, work);
-    this.workforce?.update(deltaTime, this.counterProgress);
+    this.workforce?.update(deltaTime, this.counterProgress, this.isOpen);
   }
 
   private inviteWaitingGuests(playerDesk?: ReceptionDesk): void {
@@ -313,7 +338,7 @@ export class CustomerSystem {
   }
 
   private async trySpawnCustomer() {
-    if (this.spawning) return;
+    if (this.spawning || !this.isOpen) return;
     this.spawning = true;
     try { await this.spawnCustomer(); }
     catch (error) { console.warn('An original customer could not be prepared; arrival will retry.', error); }
@@ -323,13 +348,18 @@ export class CustomerSystem {
   private async spawnCustomer(): Promise<void> {
     if (!this.placementSystem.facilities.size && !(this.placementSystem.stations.size && this.placementSystem.receptionDesks.size)) return;
     const x = Math.random() > .5 ? NAVIGATION.spawnLeft : NAVIGATION.spawnRight;
+    const epoch = this.admissionEpoch;
     const customer = await this.createCustomer('cust', new THREE.Vector3(x, .04, NAVIGATION.sidewalkZ));
+    if (epoch !== this.admissionEpoch) { customer.dispose(); return; }
     this.walkToEntrance(customer);
   }
 
   public async spawnBusPassenger(index: number): Promise<void> {
+    if (!this.isOpen) return;
+    const epoch = this.admissionEpoch;
     const curb = new THREE.Vector3(NAVIGATION.busX - 1.55, .04, 19.12);
     const customer = await this.createCustomer('bus', curb);
+    if (epoch !== this.admissionEpoch) { customer.dispose(); return; }
     const laneX = NAVIGATION.doorX + (index % 2 === 0 ? -.4 : .4);
     this.walkToEntrance(customer, [
       new THREE.Vector3(laneX, 0, curb.z),
@@ -467,6 +497,7 @@ export class CustomerSystem {
       else this.workforce.drop(kind,origin);
     };
     customer.onPcDeparture = () => {
+      if (!this.isOpen) return false;
       this.nextArrivalUsesAmenity = !this.nextArrivalUsesAmenity;
       return this.nextArrivalUsesAmenity && this.assignAmenity(customer, true);
     };

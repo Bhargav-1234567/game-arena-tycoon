@@ -5,6 +5,8 @@ import type { ArenaState } from '../data/TournamentArena.ts';
 import { lightPeriod } from '../data/world-layout.ts';
 
 export type WorldView = 'lounge' | 'neighborhood';
+export const BUS_MIN_REPUTATION = 80;
+
 export type WorldLighting = 'auto' | 'day' | 'evening' | 'night';
 export interface NeighborhoodEvent {
   id: string;
@@ -32,7 +34,7 @@ export const EVENT_SECONDS = 120;
 
 export function newNeighborhoodState(): NeighborhoodState {
   return { shopName: 'ZONE Gaming Lounge', frontageLevel: 0, cafePartner: false,
-    view: 'neighborhood', lighting: 'evening', event: null, eventsWon: 0, busIn: 24 };
+    view: 'neighborhood', lighting: 'auto', event: null, eventsWon: 0, busIn: 24 };
 }
 
 export interface ArenaSettlement { tickets: number; sponsors: number; prize: number }
@@ -160,10 +162,21 @@ export class NeighborhoodSystem {
   }
 
   public getMinutes: () => number = () => 540;
+  public isLoungeOpen: () => boolean = () => true;
+
+  public allowsBusArrivals(): boolean {
+    return this.isLoungeOpen() && this.getReputation() >= BUS_MIN_REPUTATION;
+  }
   update(deltaTime: number): void {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) return;
-    this.value.busIn = Math.max(0, this.value.busIn - deltaTime);
-    if (this.value.busIn <= 0) { const hour = this.getMinutes() / 60; this.value.busIn = hour < 7 || hour >= 22 ? 60 : hour >= 17 && hour < 21 ? 30 : 45; this.onBusArrival?.(); }
+    if (this.allowsBusArrivals()) {
+      this.value.busIn = Math.max(0, this.value.busIn - deltaTime);
+      if (this.value.busIn <= 0) {
+        const hour = this.getMinutes() / 60;
+        this.value.busIn = hour >= 17 && hour < 21 ? 30 : 45;
+        this.onBusArrival?.();
+      }
+    }
     if (this.value.event?.status === 'active') {
       this.value.event.remaining = Math.max(0, this.value.event.remaining - deltaTime);
       if (this.value.event.remaining === 0) this.value.event.status = 'expired';
@@ -190,7 +203,7 @@ export class NeighborhoodSystem {
     if (this.uiTimer >= 1) { this.uiTimer = 0; this.notify(); }
   }
   getSatisfactionBonus(): number { return this.value.cafePartner ? 5 : 0; }
-  getSpawnInterval(reputation: number): number { return Math.max(2, 5 - Math.max(0, Math.min(100, reputation)) / 50 - this.value.frontageLevel * .25); }
+  getSpawnInterval(reputation: number): number { return Math.max(2.5, 20 - Math.max(0, Math.min(100, reputation)) * .17 - this.value.frontageLevel * .4); }
   getLighting(minutes: number): 'day' | 'evening' | 'night' {
     return this.value.lighting === 'auto' ? lightPeriod(minutes) : this.value.lighting;
   }

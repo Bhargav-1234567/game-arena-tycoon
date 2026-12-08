@@ -1,18 +1,35 @@
 import * as THREE from 'three';
 
-export function loungeArtwork(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Mesh {
+export function loungeArtwork(width: number, height: number, draw: (ctx: CanvasRenderingContext2D, aspect: number) => void): THREE.Mesh {
   const geometry = new THREE.PlaneGeometry(width, height);
   if (typeof document === 'undefined') return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false }));
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  const aspect = width / height;
+  const longerSide = Math.max(aspect, 1 / aspect) > 2 ? 1024 : 512;
+  canvas.width = aspect >= 1 ? longerSide : Math.max(128, Math.round(longerSide * aspect));
+  canvas.height = aspect <= 1 ? longerSide : Math.max(128, Math.round(longerSide / aspect));
   const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx);
+  if (ctx) {
+    ctx.scale(canvas.width / 512, canvas.height / 512);
+    draw(ctx, aspect);
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
     map, transparent: true, depthWrite: false, side: THREE.DoubleSide
   }));
+}
+
+export function drawFittedText(ctx: CanvasRenderingContext2D, stretch: number, text: string,
+  x: number, y: number, maxWidth: number): void {
+  const textWidth = ctx.measureText(text).width;
+  const fit = textWidth > 0 ? Math.min(1, maxWidth * stretch / textWidth) : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(fit / stretch, fit);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 
 export function drawLoungeController(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {

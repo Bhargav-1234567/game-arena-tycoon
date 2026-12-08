@@ -60,8 +60,17 @@ test('expired tournaments grant no reward and their saved timer resumes', () => 
   const restored = new NeighborhoodSystem(system.state); restored.update(1); restored.recordCustomer();
   assert.equal(restored.state.event!.status, 'expired'); assert.equal(cash(), 10000);
 });
-test('bus arrives on schedule and caller-controlled pause does not advance time', () => {
+test('bus countdown requires an open lounge and at least 80% popularity', () => {
   const { system } = setup(); let arrivals = 0; system.onBusArrival = () => { arrivals++; };
+  let popularity = 79.9;
+  let open = true;
+  system.getReputation = () => popularity;
+  system.isLoungeOpen = () => open;
+  system.update(30); assert.equal(arrivals, 0); assert.equal(system.state.busIn, 24);
+  popularity = 80;
+  open = false;
+  system.update(30); assert.equal(arrivals, 0); assert.equal(system.state.busIn, 24);
+  open = true;
   system.update(23); assert.equal(arrivals, 0); system.update(1); assert.equal(arrivals, 1);
   system.update(0); assert.equal(system.state.busIn, 45); system.update(45); assert.equal(arrivals, 2);
 });

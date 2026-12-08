@@ -1,3 +1,4 @@
+import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
 import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
@@ -63,6 +64,7 @@ export interface SavedObjectData {
 
 export interface GameSaveState {
   lobbyLayout?: 'zoned';
+  loungeOpen?: boolean;
   employeeRoomX?: number;
   receptionWingSize?: number;
   business?: BusinessState;
@@ -136,7 +138,7 @@ export class SaveManager {
     if (!parsed || ![1, 2].includes(parsed.version)) throw new Error('Unsupported save version. Your existing save has been kept.');
     if (parsed.version === 1) {
       parsed.version = 2;
-      parsed.workshop = newWorkshopState();
+      parsed.workshop = { ...newWorkshopState(), diamonds: 100 }; // Preserve the version 1 migration grant.
     }
     validateSave(parsed);
     return parsed;
@@ -160,6 +162,7 @@ function validateSave(state: GameSaveState): void {
   const identifier = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(value);
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
+    (state.loungeOpen !== undefined && typeof state.loungeOpen !== 'boolean') ||
     (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
@@ -186,7 +189,7 @@ function validateSave(state: GameSaveState): void {
   };
   for (const station of state.stations) {
     placement(station);
-    if (!whole(station.sessionsSinceService ?? 0,0,4)) throw new Error('Invalid PC condition.');
+    if (!whole(station.sessionsSinceService ?? 0,0,PC_SESSIONS_BEFORE_SERVICE)) throw new Error('Invalid PC condition.');
     if ([station.pcLevel, station.chairLevel, station.monitorLevel, station.deskLevel,
       station.keyboardLevel, station.mouseLevel, station.speakerLevel].some((level) => !whole(level, 1, 4)) ||
       (station.headphoneLevel !== undefined && !whole(station.headphoneLevel, 1, 4))) throw new Error('Invalid saved PC tier.');

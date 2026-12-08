@@ -16,7 +16,7 @@ test('old staff counts migrate once, preserve cash, and restore the same people'
   staff.restore(counts,state);
   assert.deepEqual(staff.employees,state.employees);
   assert.equal(economy.cash,before);
-  assert.equal(staff.getTotalHourlyWages(),84);
+  assert.equal(staff.getTotalHourlyWages(),21);
   assert.equal(staff.fire('receptionist'),true);
   assert.equal(staff.fire('receptionist'),false);
 });
@@ -32,25 +32,43 @@ test('raises apply to one worker and payroll charges time worked across salary c
   staff.onWages=n=>payments.push(n);
   staff.update(7.5);
   assert.equal(staff.raise(worker.id),true);
-  assert.equal(wage(worker),16);
+  assert.equal(wage(worker),5);
   assert.equal(3/efficiency(worker),2.4);
   staff.update(7.5);
-  assert.equal(staff.owed,29);
-  economy.cash=35;
+  assert.equal(staff.owed,4);
+  economy.cash=6;
   staff.update(15);
-  assert.deepEqual(payments,[35]);
-  assert.equal(staff.owed,25);
+  assert.deepEqual(payments,[6]);
+  assert.equal(staff.owed,3);
   staff.update(5);
   const save={employees:structuredClone(staff.employees), payrollSeconds:staff.payrollSeconds, accruedWages:staff.accruedWages, owed:staff.owed,litter:[]};
   validateWorkforce(save,staff.roles);
   const restored=new StaffSystem(economy); restored.restore(staff.roles,save);
   economy.cash=100;
   restored.update(10);
-  assert.equal(economy.cash,44);
+  assert.equal(economy.cash,92);
   assert.equal(restored.owed,0);
   assert.equal(restored.raise(worker.id),true);
   assert.equal(restored.raise(worker.id),true);
   assert.equal(restored.raise(worker.id),false);
+});
+
+test('one full shift pays only hired workers, plus their unfinished jobs after closing', () => {
+  const economy = new EconomySystem();
+  const staff = new StaffSystem(economy);
+  staff.update(195, true);
+  assert.equal(economy.business.today.wages, 0);
+  assert.equal(staff.hire('technician'), true);
+  assert.equal(staff.hire('receptionist'), true);
+  staff.update(195, true);
+  assert.equal(economy.business.today.wages, 169);
+  const tech = staff.employees[0];
+  tech.job = { kind: 'repair', target: 'pc', stage: 'work', elapsed: 0 };
+  staff.update(15, false);
+  assert.equal(economy.business.today.wages, 177);
+  tech.job = undefined;
+  staff.update(165, false);
+  assert.equal(economy.business.today.wages, 177);
 });
 
 test('saved staff cannot double-book a target or restore a work stage from another role', () => {

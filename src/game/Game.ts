@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, receptionRearZ } from '../data/world-layout.ts';
+import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, lightPeriod, receptionRearZ } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
@@ -19,12 +19,13 @@ import { CameraController } from './CameraController.ts';
 import { GridSystem } from '../systems/GridSystem.ts';
 import { PlacementSystem } from './../systems/PlacementSystem.ts';
 import { CustomerSystem } from '../systems/CustomerSystem.ts';
-import { EconomySystem } from '../systems/EconomySystem.ts';
+import { EconomySystem, STARTING_BUSINESS_XP, STARTING_CASH, STARTING_REPUTATION } from '../systems/EconomySystem.ts';
 import { StaffSystem } from '../systems/StaffSystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { ExpansionSystem } from '../systems/ExpansionSystem.ts';
 import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
+import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { TopBar } from '../ui/TopBar.ts';
@@ -35,7 +36,7 @@ import { FloatingTextManager } from '../ui/FloatingTextManager.ts';
 import { BUILDABLE_ITEMS } from '../data/assets.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import type { GameSaveState } from '../services/SaveManager.ts';
-import { WorkshopSystem } from '../systems/WorkshopSystem.ts';
+import { STARTING_DIAMONDS, WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 import { WorkshopUI } from '../ui/WorkshopUI.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
@@ -54,6 +55,7 @@ export class Game {
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
   private zonedLobby?: ZonedLobby;
   private readonly employeeRoom: EmployeeRoom;
+  private readonly entranceSign = new LoungeEntranceSign();
   private ready = false;
   private autoSaveTimer = 0;
   private pausedBackgroundDirty = true;
@@ -135,6 +137,8 @@ export class Game {
 
     // Setup UI components
     this.topBar = new TopBar(uiContainer, this.economySystem);
+    this.topBar.onToggleLounge = () => this.toggleLounge();
+    if (import.meta.env.DEV) this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
     this.buildMenu = new BuildMenu(uiContainer, this.placementSystem, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
     this.statsModal = new StatsModal(uiContainer, this.economySystem, this.staffSystem, this.placementSystem);
@@ -202,6 +206,7 @@ export class Game {
     this.neighborhoodUI.onModalChange = (open) => { this.cameraController.enabled = !open && !this.workshopUI.isOpen; this.statsModal.close(); };
     this.neighborhood.subscribe(() => this.updateNeighborhood());
     this.neighborhood.getMinutes = () => this.economySystem.timeMinutes;
+    this.neighborhood.isLoungeOpen = () => this.customerSystem.isOpen;
     this.neighborhood.onBusArrival = () => {
       const hour = this.economySystem.timeMinutes / 60;
       const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
@@ -210,7 +215,9 @@ export class Game {
         Math.min(2, this.placementSystem.stations.size / 3))));
       this.exteriorEnvironmentSystem.arriveBus();
     };
-    this.exteriorEnvironmentSystem.onBusPassenger = (index) => this.customerSystem.spawnBusPassenger(index);
+    this.exteriorEnvironmentSystem.onBusPassenger = async (index) => {
+      if (this.neighborhood.allowsBusArrivals()) await this.customerSystem.spawnBusPassenger(index);
+    };
     this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0;
     this.customerSystem.getSpawnInterval = () => this.neighborhood.getSpawnInterval(this.economySystem.reputation) * this.economySystem.business.priceMultiplier;
     this.customerSystem.onCustomerServed = () => {
@@ -405,6 +412,7 @@ export class Game {
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
     this.sceneManager.scene.add(this.employeeRoom.group);
+    this.sceneManager.scene.add(this.entranceSign.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
     ];
@@ -445,7 +453,8 @@ export class Game {
     const savedPlayer = this.restored?.receptionist;
     await this.customerSystem.setupReceptionist(savedPlayer &&
       !this.placementSystem.collisionSystem.isPointBlocked(savedPlayer.x, savedPlayer.z) ? savedPlayer : undefined);
-    // 6. Spawn starting customer immediately
+    const savedOpen = this.restored?.loungeOpen ?? !!this.restored;
+    this.customerSystem.setOpen(savedOpen && !this.isNight);
     await this.customerSystem.spawnInitialCustomer();
     this.ready = true;
     this.updateNeighborhood();
@@ -476,7 +485,7 @@ export class Game {
       this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((item) => item.id === id));
       for (let turn = 0; turn < rotation; turn++) this.placementSystem.rotate();
       this.placementSystem.updateHover(new THREE.Vector3(x, 0, z));
-      if (!await this.placementSystem.tryPlace()) {
+      if (!await this.placementSystem.tryPlace(true)) {
         console.warn('Starter furniture could not be placed:', id, x, z, this.placementSystem.validationMessage);
       }
     }
@@ -511,12 +520,13 @@ export class Game {
         this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
         const targets = this.expansionSystem.getRaycastTargets();
         const hits = this.raycaster.intersectObjects(targets, true);
+        const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
         if (hits.length > 0) {
           this.expansionSystem.setHovered(true);
           canvas.style.cursor = 'pointer';
         } else {
           this.expansionSystem.setHovered(false);
-          canvas.style.cursor = 'default';
+          canvas.style.cursor = sign && !this.isNight ? 'pointer' : 'default';
         }
       }
     });
@@ -539,6 +549,10 @@ export class Game {
         }
       } else {
         if (e.button === 0) {
+          if (this.raycaster.intersectObject(this.entranceSign.group, true).length) {
+            this.toggleLounge();
+            return;
+          }
           // 1. Check if clicked the floor expansion marker or preview zone
           const expansionTargets = this.expansionSystem.getRaycastTargets();
           const expansionHits = this.raycaster.intersectObjects(expansionTargets, true);
@@ -616,10 +630,10 @@ export class Game {
     if (this.autoSaveTimer >= 10) { this.autoSaveTimer = 0; this.save(); }
 
     // System Updates
-    this.neighborhood.update(deltaTime);
     this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
     this.sceneManager.setLighting(period);
+    this.gridSystem.setFloorLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
     const arena = this.neighborhood.arena;
     this.economySystem.powerKw = .15 + (arena ? arena.active ? 1.2 + arena.level * .22 : .12 : 0) +
@@ -628,11 +642,18 @@ export class Game {
       [...this.placementSystem.facilities.values()].filter(f => f.group.visible).reduce((sum, f) =>
         sum + (f.type === 'vr' ? f.vrPower : f.type === 'vending' ? .12 : f.type === 'arcade' ? .18 : 0), 0);
     this.economySystem.update(deltaTime);
+    if (this.isNight && this.customerSystem.isOpen) {
+      this.customerSystem.setOpen(false);
+      this.save();
+    }
+    this.neighborhood.update(deltaTime);
+    this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen && !this.isNight, elapsedTime);
+    this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
     this.receptionUI.render(this.customerSystem, this.placementSystem, this.cameraController.camera);
     this.stationInspector.updateStatus();
-    this.staffSystem.update(deltaTime);
+    this.staffSystem.update(deltaTime, this.customerSystem.isOpen);
     this.employeeRoom.setLocked(this.economySystem.level < EMPLOYEE_ROOM_LEVEL, this.staffSystem.employees.length > 0);
     this.statsModal.update(deltaTime);
     this.particleSystem.update(deltaTime);
@@ -656,6 +677,17 @@ export class Game {
   private switchView(view: WorldView): void {
     try { this.neighborhood.setView(view); this.applyView(view); }
     catch (error) { console.warn('View could not be saved:', error); }
+  }
+
+  private get isNight(): boolean {
+    return lightPeriod(this.economySystem.timeMinutes) === 'night';
+  }
+
+  private toggleLounge(): void {
+    if (!this.ready || this.isNight || this.workshopUI.isOpen || this.neighborhoodUI.isOpen ||
+      this.statsModal.isModalOpen() || this.placementSystem.busy || this.placementSystem.activeItem || this.viewingArena) return;
+    this.customerSystem.setOpen(!this.customerSystem.isOpen);
+    this.save();
   }
 
   private applyView(view: WorldView, immediate = false): void {
@@ -682,6 +714,25 @@ export class Game {
     if (this.cameraController.mode !== state.view && this.ready) this.applyView(state.view);
   }
 
+  private applyDevStatsPreset(preset: 'max' | 'starting'): void {
+    if (!import.meta.env.DEV) return;
+    const max = preset === 'max';
+    const business = structuredClone(this.economySystem.business);
+    business.xp = max ? 99 ** 2 * 100 : STARTING_BUSINESS_XP;
+    business.devUseEarnedLevel = true;
+    const cash = max ? 99_999_999 : STARTING_CASH;
+    const reputation = max ? 100 : STARTING_REPUTATION;
+    this.workshop.setDevDiamonds(max ? 999_999 : STARTING_DIAMONDS, draft => {
+      if (!this.save(draft, this.neighborhood.state, cash - this.economySystem.cash,
+        reputation - this.economySystem.reputation, business)) return false;
+      this.economySystem.business = business;
+      this.economySystem.cash = cash;
+      this.economySystem.reputation = reputation;
+      return true;
+    });
+    this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
+  }
+
   private businessSnapshot(cashChange: number, settlement?: ArenaSettlement) {
     const business = structuredClone(this.economySystem.business);
     if (settlement) {
@@ -700,6 +751,7 @@ export class Game {
     if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       lobbyLayout: this.lobbyLayout,
+      loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,
       receptionWingSize: this.zonedLobby
         ? newCounter ? this.placementSystem.receptionDesks.size + 1 : this.receptionWingSize

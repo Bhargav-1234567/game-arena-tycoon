@@ -19,7 +19,7 @@ test('sales, purchases, pricing and XP retain distinct financial totals', () => 
   validateBusiness(economy.business);
 });
 
-test('metered electricity and rent survive reload and midnight bills charge once', () => {
+test('midnight electricity bills charge once and legacy rent balances are ignored', () => {
   const economy = new EconomySystem();
   economy.cash = 0;
   economy.powerKw = 2;
@@ -30,14 +30,17 @@ test('metered electricity and rent survive reload and midnight bills charge once
   restored.cash = 0;
   restored.timeMinutes = economy.timeMinutes;
   restored.business = structuredClone(economy.business);
+  Object.assign(restored.business, { rentDue: 50 });
+  Object.assign(restored.business.today, { rent: 30 });
   restored.powerKw = 2;
   restored.update((1440 - restored.timeMinutes) / 4);
   assert.equal(restored.day, 2);
   assert.equal(restored.business.electricityDue, 7.5);
-  assert.ok(Math.abs(restored.business.rentDue - 62.5) < 1e-8);
+  assert.equal(EconomySystem.costs(restored.business.previous!), 7.5);
   restored.earn(100);
   restored.update(.01);
   const cash = restored.cash;
+  assert.equal(cash, 92.5);
   restored.update(.01);
   assert.equal(restored.cash, cash);
   assert.ok(restored.business.electricityDue < 1);
