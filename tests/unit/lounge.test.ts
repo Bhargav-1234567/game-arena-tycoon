@@ -727,6 +727,35 @@ test('cleaners reserve separate reachable jobs and retry blocked litter when a r
   assert.deepEqual(staff.employees.map(e=>e.jobs).sort(),[1,1]);
 });
 
+test('a cleaner batches four pickups before disposal and empties a final partial bag', () => {
+  const { scene, placement, economy } = setup();
+  const staff = new StaffSystem(economy);
+  staff.hire('janitor');
+  const employee = staff.employees[0];
+  const workforce = new Workforce(scene, placement, staff, new CustomerSystem(scene, placement, economy).operations);
+  const group = new Group();
+  group.position.set(0, 0, 6);
+  workforce.workers.set(employee.id, {
+    avatar: { ready: true, group, animate() {}, dispose() {} },
+    status: '', arrived: false, duty: false, path: [], revision: -1, retry: 0, entering: false,
+  } as any);
+  workforce.litter = Array.from({ length: 5 }, (_, index) => ({
+    id: 'cup-' + index, kind: 'cup', x: -2 + index, z: 5.8, delay: 0,
+  }));
+  const bags: number[] = [];
+  let wasDisposing = false;
+  for (let tick = 0; tick < 1600 && (workforce.litter.length || employee.bagItems); tick++) {
+    workforce.update(.05);
+    const disposing = employee.job?.stage === 'dispose';
+    if (disposing && !wasDisposing) bags.push(employee.bagItems ?? 0);
+    wasDisposing = disposing;
+  }
+  assert.deepEqual(bags, [4, 1]);
+  assert.equal(workforce.litter.length, 0);
+  assert.equal(employee.bagItems, undefined);
+  assert.equal(employee.jobs, 5);
+});
+
 test('uncollected litter is capped both locally and across the lounge', () => {
   const {scene,placement,economy}=setup(),staff=new StaffSystem(economy);
   const workforce=new Workforce(scene,placement,staff,new CustomerSystem(scene,placement,economy).operations);

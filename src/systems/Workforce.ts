@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EmployeeAvatar } from '../entities/EmployeeAvatar.ts';
 import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
 import { makeBin, makeLitter, makeCrate } from '../entities/StaffProps.ts';
-import { efficiency, JOB_SECONDS, ROLE_JOB } from '../data/employees.ts';
+import { CLEANER_BAG_CAPACITY, efficiency, JOB_SECONDS, ROLE_JOB } from '../data/employees.ts';
 import type { Employee, JobType, Litter, SavedWorkforce } from '../data/employees.ts';
 import { loungeRoute } from './Navigation.ts';
 import type { StaffSystem } from './StaffSystem.ts';
@@ -292,6 +292,10 @@ export class Workforce {
 
   private choose(e: Employee,w: Worker) {
     const kind = ROLE_JOB[e.role];
+    if ((e.bagItems ?? 0) >= CLEANER_BAG_CAPACITY) {
+      this.scheduleBagDisposal(e);
+      return;
+    }
     const occupied=new Set(this.staff.employees.filter(other=>other!==e).map(other=>other.job?.target));
     const at=w.avatar.group.position;
     const options=this.targets.filter(s=>s.kind===kind && !occupied.has(s.id) && (kind!=='assist' || s.id===e.priority))
@@ -302,6 +306,11 @@ export class Workforce {
       e.job={kind,target:site.id,stage:kind==='refill'?'supply':'work',elapsed:0};
       return;
     }
+    if (e.bagItems) this.scheduleBagDisposal(e);
+  }
+
+  private scheduleBagDisposal(employee: Employee): void {
+    employee.job = { kind: 'clean', target: 'bag_' + employee.id, stage: 'dispose', elapsed: 0 };
   }
 
   private finish(e: Employee,w: Worker) {
@@ -350,7 +359,8 @@ export class Workforce {
         if (!this.navigate(e,w,point(0,7),dt,'Walk','Entering lounge')) continue;
         w.entering=false;
       }
-      if (e.job && !this.targets.some(s=>s.id===e.job!.target)) { e.job=undefined; w.goal=undefined; }
+      if (e.job && !(e.job.stage === 'dispose' && e.bagItems) &&
+        !this.targets.some(s=>s.id===e.job!.target)) { e.job=undefined; w.goal=undefined; }
       if (!e.job && (w.retry===0 || changed)) { this.choose(e,w); w.retry=.55; }
       const job=e.job;
       if (!job) {
@@ -359,10 +369,11 @@ export class Workforce {
         if (this.navigate(e,w,home,dt,'Walk',idle)) { w.status=idle; w.avatar.animate('Idle',dt,1,e.role); }
         continue;
       }
-      const site=this.targets.find(s=>s.id===job.target)!;
-      if (site.machine) site.machine.serviceOwner=e.id;
-      let destination=site.point,walk: WorkerPose='Walk';
-      let label='Walking to '+site.label;
+      const site = this.targets.find(s => s.id === job.target);
+      const machine = site?.machine;
+      if (machine) machine.serviceOwner=e.id;
+      let destination = site?.point ?? w.avatar.group.position, walk: WorkerPose = e.bagItems ? 'CarryBag' : 'Walk';
+      let label = 'Walking to ' + site?.label;
       if (job.stage==='supply') { destination=stockroom; label='Collecting crate'; }
       else if (job.stage==='dispose') {
         const stops=[...this.binStops().map(b=>b.stop),stockroom];
@@ -370,20 +381,20 @@ export class Workforce {
         // Retain the chosen bin until it moves or disappears.
         destination=stops.find(p=>w.goal && w.goal.distanceToSquared(p)<.001 && w.path.length>0 && !changed) ??
           stops.sort((a,b)=>a.distanceToSquared(at)-b.distanceToSquared(at)).find(p=>this.route(at,p).length) ?? stockroom;
-        walk='CarryBag'; label='Carrying litter to bin';
+        walk='CarryBag'; label = `Taking litter to bin${e.bagItems ? ' · ' + e.bagItems + '/' + CLEANER_BAG_CAPACITY : ''}`;
       } else if (job.kind==='refill') walk='CarryCrate';
       if (!this.navigate(e,w,destination,dt,walk,label)) {
         if (w.status.startsWith('Blocked') && job.stage!=='dispose') {
           e.job=undefined; w.goal=undefined; w.retry=1;
-          if (site.machine) site.machine.serviceOwner=undefined;
+          if (machine) machine.serviceOwner=undefined;
         }
         continue;
       }
       w.arrived=true;
       const bin=job.stage==='dispose' ? this.binStops().find(b=>b.stop.distanceToSquared(destination)<.001) : undefined;
-      const facing=job.stage==='work' ? site.facing : bin?.center ?? destination.clone().add(point(.5,0));
+      const facing = site && job.stage === 'work' ? site.facing : bin?.center ?? destination.clone().add(point(.5,0));
       this.face(w, facing, dt);
-      if (job.kind==='assist') {
+      if (job.kind==='assist' && site) {
         w.progress=counterProgress?.get(site.id);
         w.duty=w.progress !== undefined;
         w.status=(w.duty ? 'Checking in guests · ' : 'Ready · ')+site.label;
@@ -391,28 +402,37 @@ export class Workforce {
         continue;
       }
       const speed=efficiency(e);
-      const duration=job.stage==='work' ? (site.dirt?.kind==='spill'?4:JOB_SECONDS[job.kind]) : 1.4;
+      const duration=job.stage==='work' ? (site?.dirt?.kind==='spill'?4:JOB_SECONDS[job.kind]) : 1.4;
       job.elapsed+=dt*speed; w.progress=Math.min(1,job.elapsed/duration); w.duty=true;
       const pose: WorkerPose=job.stage==='dispose'?'Dispose':job.stage==='supply'?'Collect':
-        job.kind==='repair'?'Repair':job.kind==='refill'?'Restock':site.dirt?.kind==='spill'?'Mop':'PickUp';
+        job.kind==='repair'?'Repair':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
       const action={Dispose:'Emptying bag',Collect:'Loading crate',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
-      w.status=action+' · '+site.label;
-      const facility=site.machine && 'type' in site.machine ? site.machine : undefined;
+      w.status = site ? action + ' · ' + site.label : action;
+      const facility=machine && 'type' in machine ? machine : undefined;
       w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);
       if (job.elapsed<duration) continue;
       if (job.stage==='supply') { job.stage='work'; job.elapsed=0; w.goal=undefined; continue; }
       if (job.kind==='clean') {
-        if (job.stage==='work' && site.dirt!.kind!=='spill') { job.stage='dispose'; job.elapsed=0; w.goal=undefined; continue; }
-        this.litter=this.litter.filter(l=>l.id!==site.id);
-      } else if (site.machine && 'sessionsSinceService' in site.machine) site.machine.sessionsSinceService=0;
-      else if (site.machine && 'salesSinceRefill' in site.machine) {
-        if (job.kind==='refill') site.machine.salesSinceRefill=0;
-        else site.machine.playsSinceService=0;
-        site.machine.serviceOwner=undefined;
+        if (job.stage === 'dispose' && e.bagItems) {
+          e.bagItems = undefined;
+          e.job = undefined;
+          w.goal = undefined;
+          w.retry = 0;
+          continue;
+        }
+        if (site?.dirt) {
+          this.removeLitter(site.id);
+          if (job.stage === 'work' && site.dirt.kind !== 'spill') e.bagItems = (e.bagItems ?? 0) + 1;
+        }
+      } else if (machine && 'sessionsSinceService' in machine) machine.sessionsSinceService=0;
+      else if (machine && 'salesSinceRefill' in machine) {
+        if (job.kind==='refill') machine.salesSinceRefill=0;
+        else machine.playsSinceService=0;
       }
-      if (site.machine) site.machine.serviceOwner=undefined;
+      if (machine) machine.serviceOwner=undefined;
       this.finish(e,w);
-      this.targets=this.targets.filter(s=>s.id!==site.id);
+      this.targets=this.targets.filter(s=>s.id!==job.target);
+      if (e.bagItems) this.choose(e,w);
     }
   }
 }

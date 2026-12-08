@@ -14,6 +14,7 @@ export const JOB_SECONDS = { assist: 2, repair: 5, clean: 3, refill: 3 };
 export const MAX_RAISES = 3;
 export const MAX_HIRED_RECEPTIONISTS = 4;
 export const MAX_HIRED_WORKERS = MAX_HIRED_RECEPTIONISTS + 6;
+export const CLEANER_BAG_CAPACITY = 4;
 export interface StaffJob { kind: JobType; target: string; stage: JobStage; elapsed: number }
 export interface Employee {
   id: string;
@@ -25,6 +26,7 @@ export interface Employee {
   x: number;
   z: number;
   jobs: number;
+  bagItems?: number;
   job?: StaffJob;
 }
 export interface Litter {
@@ -48,7 +50,8 @@ export function validateWorkforce(state: SavedWorkforce, counts: {id: string; hi
   for (const e of state.employees) {
     if (!e || !id(e.id) || ids.has(e.id) || !STAFF_ROLES.includes(e.role) || typeof e.name !== 'string' ||
       !e.name.trim() || e.name.length > 40 || !whole(e.seed, 0xffffffff) || !whole(e.raises, MAX_RAISES) ||
-      !whole(e.jobs, Number.MAX_SAFE_INTEGER) || !id(e.priority) || !coordinate(e.x) || !coordinate(e.z)) throw new Error('Invalid employee.');
+      !whole(e.jobs, Number.MAX_SAFE_INTEGER) || !id(e.priority) || !coordinate(e.x) || !coordinate(e.z) ||
+      (e.bagItems !== undefined && (e.role !== 'janitor' || !whole(e.bagItems, CLEANER_BAG_CAPACITY)))) throw new Error('Invalid employee.');
     ids.add(e.id);
     if (e.job) {
       const j = e.job;
