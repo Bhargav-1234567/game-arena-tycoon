@@ -63,7 +63,7 @@ export class UtilityPanel {
 
   updateNetwork(readout: ReturnType<typeof networkForecast>): void {
     if (!this.isOpen || this.networkStatus.hidden) return;
-    this.networkStatus.textContent = `Internet · ${readout.bandwidthDemand}/${readout.bandwidth.toFixed(0)} Mbps · ${readout.connectivity}. Server · ${readout.serverDemand}/${readout.serverCapacity.toFixed(0)} units · ${readout.serverStatus}. At risk · ${readout.bandwidthLimited} internet / ${readout.serverLimited} server sessions.`;
+    this.networkStatus.textContent = `Internet · ${readout.bandwidthDemand}/${readout.bandwidth.toFixed(0)} Mbps · ${readout.connectivity}. Server · ${readout.serverDemand}/${readout.serverCapacity.toFixed(0)} units · ${readout.serverStatus}. Affected · ${readout.bandwidthLimited} internet / ${readout.serverLimited} server sessions. Draw · ${readout.power.toFixed(2)} kW · ${readout.waterPerHour.toFixed(1)} L/game hour.`;
   }
 
   renderUnits(providers: InfrastructureProvider[], ispTier = 1, network = !this.networkStatus.hidden): void {

@@ -41,8 +41,8 @@ Separate server overload causes login/loading delays, multiplayer interruptions 
 
 ## Implementation status
 
-The Game Zone's existing back-left service room has a starter router and server. Each has five model tiers. The room panel offers independent equipment and ISP upgrades, reports bandwidth and server capacity separately, and persists purchases through the infrastructure save.
+The Game Zone's back-left service room has a starter router and server, with space for up to five of each. Each has five model tiers. The room panel offers independent equipment and ISP upgrades, reports bandwidth and server capacity separately, and persists purchases through the infrastructure save.
 
-The dashboard forecasts both resources using spare power and equipment condition. Server capacity also depends on pump availability, stored water and temperature. PC demand counts occupied, powered stations with a playable online title. It estimates affected sessions because the current customer flow does not select a specific title.
+Guests play the first compatible installed title when assigned. Active online sessions share bandwidth and server capacity. Overload slows progress and a continuous interruption of ten seconds ends the session with payment for delivered play time. Offline titles continue normally. Reception staff process manual check-ins during a network outage, and the player assigns PCs from the check-in desk.
 
-Pending approval are live service effects (lag, disconnects, server interruptions and reception fallback) and additional utility charges or water consumption. Tournament Plaza is outside this implementation. Visual verification is manual.
+Router and server power draw goes into the electricity bill. Running servers consume cooling water from the shared supply, and server capacity also depends on room temperature and equipment condition. Tournament Plaza is outside this implementation. Visual verification is manual.

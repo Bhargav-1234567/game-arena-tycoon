@@ -43,6 +43,10 @@ export class Customer {
   public isMale: boolean = true;
 
   public assignedStation?: GamingStation;
+  public gameTitle?: string;
+  public onlineGame = false;
+  public onlineRate = 1;
+  private onlineWait = 0;
   public facility?: FacilityEntity;
   public binStop?: { stop: THREE.Vector3; center: THREE.Vector3 };
   private binFacing?: THREE.Vector3;
@@ -283,7 +287,13 @@ export class Customer {
           return;
         }
         this.powerWait = 0;
-        this.gamingTimer += deltaTime;
+        if (this.onlineGame && this.onlineRate <= 0) {
+          this.onlineWait += deltaTime;
+          if (this.onlineWait >= 10) this.finishSession(this.gamingTimer);
+          return;
+        }
+        this.onlineWait = 0;
+        this.gamingTimer += deltaTime * (this.onlineGame ? this.onlineRate : 1);
         if (this.gamingTimer >= this.gamingDuration) this.finishSession();
         return;
       }

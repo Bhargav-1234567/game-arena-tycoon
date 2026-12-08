@@ -160,9 +160,8 @@ export class Game {
       this.lobbyLayout === 'zoned', roomRight
     );
     const infrastructureLayout = this.infrastructure.snapshot();
-    const hasLegacyGenerators = infrastructureLayout.providers.some(provider => provider.kind === 'generator');
-    const utilityFloorExtension = infrastructureLayout.utilityFloorExtension ??
-      (hasLegacyGenerators ? this.generatorCount + 1 : 0);
+    const utilityFloorExtension = Math.max(infrastructureLayout.utilityFloorExtension ?? 0,
+      utilityDepth(Math.max(this.generatorCount, this.tankCount, this.utilityCount('server'), this.utilityCount('network'))) - 1);
     infrastructureLayout.utilityFloorExtension = utilityFloorExtension;
     this.infrastructure.commit(infrastructureLayout, () => true);
     this.expansionSystem.extendUtilityFloor(utilityFloorExtension, false);
@@ -350,10 +349,11 @@ export class Game {
       const actor = this.workforce.workers.get(id);
       if (actor) { this.switchView('lounge'); this.cameraController.setCenter(actor.avatar.group.position); }
     };
-    this.customerSystem.getInstalledGameName = (stationId) => {
+    this.customerSystem.selectStationGame = (stationId) => {
       const title = this.workshop.playableGames(stationId)[0];
-      return STORE_GAMES.find((game) => game.id === title)?.name;
+      return STORE_GAMES.find((game) => game.id === title);
     };
+    this.customerSystem.getInstalledGameName = (stationId) => this.customerSystem.selectStationGame?.(stationId)?.name;
     this.customerSystem.hasPerformancePart = id => this.workshop.hasPerformancePart(id);
     this.statsModal.operations = this.customerSystem.operations;
 
@@ -504,7 +504,7 @@ export class Game {
       const peakKw = gameZoneLoads(this.placementSystem).reduce<number>((sum, load) => sum + load.peakKw, INFRASTRUCTURE_DEMAND.pump.activeKw);
       infrastructure.providers.push(...initialGenerators(peakKw));
       const priorExtension = infrastructure.utilityFloorExtension ?? 0;
-      infrastructure.utilityFloorExtension = Math.max(priorExtension, utilityDepth(infrastructure.providers.length) - 6);
+      infrastructure.utilityFloorExtension = Math.max(priorExtension, utilityDepth(infrastructure.providers.length) - 1);
       this.infrastructure.commit(infrastructure, () => true);
       this.expansionSystem.extendUtilityFloor(infrastructure.utilityFloorExtension - priorExtension);
     }
@@ -857,6 +857,20 @@ export class Game {
       const flowPerSecond = 4 * stock.tanks.length;
       this.drinkWaterFlow = Math.min(flowPerSecond, this.drinkWaterFlow + elapsed * flowPerSecond);
     } else this.drinkWaterFlow = 0;
+    const peakHeadroom = Math.max(0, power.availableKw - power.peakKw);
+    const onlineStations = this.customerSystem.countOnlineSessions();
+    const counters = [...this.placementSystem.receptionDesks.values()].filter(desk =>
+      desk.group.visible && !this.offlinePower.has(desk.id)).length;
+    const devices = this.serverRoom.group.visible ? state.providers : [];
+    const forecast = (water: boolean) => networkForecast(devices, state.ispTier ?? 1, peakHeadroom,
+      water, this.cooling.backLeftTemperature, onlineStations, counters);
+    let network = forecast(pumpPowered && this.infrastructure.waterLitres > 0);
+    const coolingWater = network.waterPerHour * elapsed / SECONDS_PER_GAME_HOUR;
+    if (coolingWater > 0) {
+      if (this.drinkWaterFlow >= coolingWater && this.infrastructure.consumeWater(coolingWater)) {
+        this.drinkWaterFlow -= coolingWater;
+      } else network = forecast(false);
+    }
     const waterReady = pumpPowered && this.infrastructure.waterLitres >= DRINK_WATER_LITRES;
     for (const machine of drinks) {
       machine.waterAvailable = waterReady;
@@ -864,7 +878,10 @@ export class Game {
     }
     const currentWater = this.infrastructure.snapshot();
     this.utilityPanel.updateWater(currentWater.providers, pumpPowered, currentWater.waterRefilling === true);
-    this.powerHeadroomKw = Math.max(0, power.availableKw - power.peakKw);
+    this.powerHeadroomKw = Math.max(0, peakHeadroom - network.power);
+    this.gameZoneKw += network.power + (network.waterPerHour > 0 && !pumping ? pumpKw : 0);
+    this.customerSystem.onlineSessionRate = network.sessionRate;
+    this.customerSystem.receptionOnline = network.bandwidth > 0 && network.serverCapacity > 0 && network.sessionRate > 0;
     if (this.gameZoneKw > 0 && power.availableKw > 0) {
       const wear = elapsed * (this.gameZoneKw / power.availableKw) * .012;
       this.infrastructure.wearGenerators(wear);
@@ -896,14 +913,7 @@ export class Game {
         outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed));
       this.coolingElapsed = 0;
     }
-    if (this.utilityPanel.isOpen) {
-      const onlineGames = new Set(STORE_GAMES.filter(game => game.requiresOnline).map(game => game.id));
-      const onlineStations = [...this.placementSystem.stations.values()].filter(station =>
-        station.group.visible && station.powerAvailable && station.isOccupied &&
-        this.workshop.playableGames(station.id).some(game => onlineGames.has(game))).length;
-      this.utilityPanel.updateNetwork(networkForecast(state.providers, state.ispTier ?? 1, this.powerHeadroomKw,
-        waterReady, this.cooling.backLeftTemperature, onlineStations, this.placementSystem.receptionDesks.size));
-    }
+    this.utilityPanel.updateNetwork(network);
   }
 
   private openUtilities(network = false): void {
@@ -963,7 +973,10 @@ export class Game {
       if (index >= INFRASTRUCTURE_CATALOG[kind].maxUnits) return;
       const units = Math.max(index + 1, this.generatorCount, tanks.length, this.utilityCount('server'), this.utilityCount('network'));
       const priorExtension = state.utilityFloorExtension ?? 0;
-      state.utilityFloorExtension = Math.max(priorExtension, utilityDepth(units) - 6);
+      // Add space behind the suites so the longer rooms keep their front doors in place.
+      const currentUnits = Math.max(this.generatorCount, tanks.length, this.utilityCount('server'), this.utilityCount('network'));
+      state.utilityFloorExtension = Math.max(priorExtension, utilityDepth(units) - 1,
+        Math.min(6, priorExtension + units - currentUnits));
       extraDepth = state.utilityFloorExtension - priorExtension;
       const bounds = this.expansionSystem.currentBounds;
       planned = this.utilityLocations({ ...bounds, minZ: bounds.minZ - extraDepth }, true, units);

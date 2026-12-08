@@ -14,15 +14,19 @@ export function networkSlot(kind: 'network' | 'server', index: number): { x: num
 
 export function networkForecast(providers: readonly InfrastructureProvider[], ispTier: number, headroom: number,
   waterReady: boolean, roomTemperature: number, onlineStations: number, counters: number) {
-  let bandwidth = 0, serverCapacity = 0, power = 0;
+  let bandwidth = 0, serverCapacity = 0, power = 0, waterPerHour = 0;
   for (const kind of ['network', 'server'] as const) {
     for (const unit of providers.filter(provider => provider.kind === kind)) {
+      if (kind === 'server' && !waterReady) continue;
       const kw = INFRASTRUCTURE_DEMAND[kind].activeKw * INFRASTRUCTURE_TIER_DEMAND[unit.tier - 1];
       if (unit.condition <= 0 || power + kw > headroom + 1e-8) continue;
       power += kw;
       const capacity = INFRASTRUCTURE_CATALOG[kind].capacities[unit.tier - 1] * unit.condition / 100;
       if (kind === 'network') bandwidth += capacity;
-      else if (waterReady) serverCapacity += capacity * Math.max(0, Math.min(1, (45 - roomTemperature) / 13));
+      else {
+        serverCapacity += capacity * Math.max(0, Math.min(1, (45 - roomTemperature) / 13));
+        waterPerHour += INFRASTRUCTURE_DEMAND.server.waterLitresPerHour * INFRASTRUCTURE_TIER_DEMAND[unit.tier - 1];
+      }
     }
   }
   bandwidth = Math.min(bandwidth, ISP_PLANS[ispTier - 1]);
@@ -32,7 +36,10 @@ export function networkForecast(providers: readonly InfrastructureProvider[], is
   const ratio = bandwidthDemand === 0 ? 0 : bandwidth > 0 ? bandwidthDemand / bandwidth : Infinity;
   const connectivity = bandwidth <= 0 ? 'Offline' : ratio > 1.5 ? 'Severe lag' : ratio > 1.2 ? 'Frequent lag' :
     ratio > 1 ? 'Occasional lag' : ratio >= .8 ? 'Near capacity' : 'Smooth';
-  return { bandwidth, serverCapacity, bandwidthDemand, serverDemand, connectivity, power,
+  const serverRatio = serverCapacity > 0 ? serverDemand / serverCapacity : Infinity;
+  const sessionRate = bandwidth <= 0 || ratio > 2.5 || serverRatio > 2.5 ? 0
+    : Math.min(1, 1 / Math.max(1, ratio), 1 / Math.max(1, serverRatio));
+  return { bandwidth, serverCapacity, bandwidthDemand, serverDemand, connectivity, power, waterPerHour, sessionRate,
     serverStatus: serverCapacity <= 0 ? 'Offline' : serverDemand > serverCapacity ? 'Overloaded' : 'Ready',
     bandwidthLimited: bandwidthDemand > bandwidth ? onlineStations : 0,
     serverLimited: serverDemand > serverCapacity ? onlineStations : 0 };

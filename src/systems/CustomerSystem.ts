@@ -78,6 +78,17 @@ export class CustomerSystem {
   public useVIPInvitation: () => boolean = () => false;
   public getCashierMultiplier: (desk: ReceptionDesk) => number = () => 1;
   public receptionHasPower: (id: string) => boolean = () => true;
+  public receptionOnline = true;
+  public onlineSessionRate = 1;
+  public selectStationGame?: (stationId: string) => { name: string; requiresOnline: boolean } | undefined;
+
+  countOnlineSessions(): number {
+    let count = 0;
+    for (const guest of this.customers.values()) {
+      if (guest.state === 'GAMING' && guest.onlineGame && guest.assignedStation?.powerAvailable) count++;
+    }
+    return count;
+  }
   private serviceTimers = new Map<string, { customerId: string; elapsed: number }>();
   private observedLayout = -1;
   private deskLayouts = new Map<string, string>();
@@ -158,6 +169,9 @@ export class CustomerSystem {
     const start = head.facility?.getApproachPosition() ?? head.group.position;
     if (!this.placementSystem.gridSystem.findPath(start, destination, this.collisionSystem.createNavigationQuery()).length) return false;
     head.dispatch(station, head.wantsPerformance && this.hasPerformancePart(station.id));
+    const game = this.selectStationGame?.(station.id);
+    head.gameTitle = game?.name;
+    head.onlineGame = game?.requiresOnline ?? false;
     this.pending.splice(this.pending.indexOf(head), 1);
     this.recordWait(head);
     if (head.targetDesk) this.removeFromCounter(head, head.targetDesk);
@@ -191,7 +205,9 @@ export class CustomerSystem {
       let progress = c.operationProgress;
       const offline = c.assignedStation?.powerAvailable === false || c.facility?.powerAvailable === false;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
-      if (c.state === 'GAMING') label = c.performanceBonus ? 'Gaming +25%' : 'Gaming';
+      if (c.state === 'GAMING') label = c.onlineGame && c.onlineRate < 1
+        ? c.onlineRate <= 0 ? 'Online session interrupted' : 'Online session lag'
+        : c.gameTitle ?? (c.performanceBonus ? 'Gaming +25%' : 'Gaming');
       if (c.waitingForReception) label = 'Waiting for reception';
       if (c.state === 'WAITING_CHECKIN' && c.targetDesk) {
         const timer = this.serviceTimers.get(c.targetDesk.id);
@@ -254,6 +270,7 @@ export class CustomerSystem {
     for (const customer of this.customers.values()) {
       const queued = customer.state === 'WALKING_TO_RECEPTION' || customer.state === 'WAITING_CHECKIN';
       if (queued && customer.targetDesk && !customer.targetDesk.group.visible) continue;
+      customer.onlineRate = this.onlineSessionRate;
       customer.update(deltaTime);
       if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
@@ -290,7 +307,7 @@ export class CustomerSystem {
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;
       }
-      timer.elapsed += deltaTime * (receptionist ? this.getCashierMultiplier(desk) : 1);
+      timer.elapsed += deltaTime * (this.receptionOnline && receptionist ? this.getCashierMultiplier(desk) : 1);
       const progress = timer.elapsed * desk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
       this.counterProgress.set(desk.id, Math.min(1,progress));
       if (progress < 1) continue;
@@ -302,7 +319,7 @@ export class CustomerSystem {
       this.onFloatingText?.('Checked in', desk.group.position, '#50f2cf');
     }
     for (const guest of [...this.pending]) {
-      if (!guest.targetDesk || !this.receptionHasPower(guest.targetDesk.id) || !this.workforce?.receptionistAt(guest.targetDesk)) continue;
+      if (!this.receptionOnline || !guest.targetDesk || !this.receptionHasPower(guest.targetDesk.id) || !this.workforce?.receptionistAt(guest.targetDesk)) continue;
       const stations = [...this.placementSystem.stations.values()].filter(station => this.available(station));
       if (!stations.length) break;
       if (guest.wantsPerformance) stations.sort((a,b) => Number(this.hasPerformancePart(b.id))-Number(this.hasPerformancePart(a.id)));

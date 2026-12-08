@@ -790,7 +790,12 @@ body, html {
   background: #14243b;
   color: #f2fbff;
   padding: 16px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
+.utility-panel .modal-header { box-sizing: border-box; }
+.utility-panel [hidden] { display: none; }
 .utility-panel::backdrop { background: #050d1cb8; }
 .utility-panel output { display: block; margin: 10px 0; color: #8af4cf; }
 .utility-generator { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }

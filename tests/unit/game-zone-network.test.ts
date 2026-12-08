@@ -13,6 +13,18 @@ test('ISP capacity caps bandwidth and a water outage only disables the server', 
   assert.equal(result.connectivity, 'Frequent lag');
   assert.equal(result.serverCapacity, 0);
   assert.equal(result.serverStatus, 'Offline');
+  assert.equal(result.sessionRate, 0);
+  assert.equal(result.waterPerHour, 0);
+});
+
+test('online stations share bandwidth and active servers draw power and cooling water', () => {
+  const online = networkForecast(equipment, 1, 2, true, 24, 6, 1);
+  assert.equal(online.sessionRate, .8);
+  assert.equal(online.bandwidthLimited, 6);
+  assert.equal(online.serverLimited, 0);
+  assert.equal(online.power, .875);
+  assert.equal(online.waterPerHour, 6.25);
+  assert.equal(networkForecast(equipment, 1, 2, true, 24, 15, 1).sessionRate, 0);
 });
 
 test('server overload is independent of connectivity and both devices respect available power', () => {
