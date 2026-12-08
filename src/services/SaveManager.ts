@@ -1,3 +1,5 @@
+import { newInfrastructureState, validateInfrastructure } from '../systems/InfrastructureSystem.ts';
+import type { InfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
@@ -63,6 +65,7 @@ export interface SavedObjectData {
 }
 
 export interface GameSaveState {
+  infrastructure?: InfrastructureState;
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
   employeeRoomX?: number;
@@ -141,6 +144,7 @@ export class SaveManager {
       parsed.workshop = { ...newWorkshopState(), diamonds: 100 }; // Preserve the version 1 migration grant.
     }
     validateSave(parsed);
+    parsed.infrastructure ??= newInfrastructureState();
     return parsed;
   }
 
@@ -218,6 +222,7 @@ function validateSave(state: GameSaveState): void {
     roleIds.add(role.id);
   }
   if (state.workforce !== undefined) validateWorkforce(state.workforce, state.staff);
+  if (state.infrastructure !== undefined) validateInfrastructure(state.infrastructure);
   if (state.business !== undefined) {
     validateBusiness(state.business);
     if (state.business.today.day !== state.economy.day) throw new Error('Financial day mismatch.');

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, lightPeriod, receptionRearZ } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
@@ -51,6 +52,7 @@ export class Game {
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
   private restored = SaveManager.getInstance().load();
+  private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
   private zonedLobby?: ZonedLobby;
@@ -750,6 +752,7 @@ export class Game {
     vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity): boolean {
     if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
+      infrastructure: this.infrastructure.snapshot(),
       lobbyLayout: this.lobbyLayout,
       loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
 import { StaffSystem } from '../../src/systems/StaffSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
+import { newInfrastructureState } from '../../src/systems/InfrastructureSystem.ts';
 import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
 import { MAX_LOUNGE_EXPANSIONS } from '../../src/data/world-layout.ts';
@@ -18,7 +19,7 @@ function snapshot(): GameSaveState {
     stations: [{ id: 'pc_a', gridX: 0, gridZ: 0, rotationIndex: 1, pcLevel: 2, chairLevel: 1,
       monitorLevel: 1, deskLevel: 1, keyboardLevel: 1, mouseLevel: 1, speakerLevel: 1 }],
     facilities: [], receptions: [], objects: [], staff: [{ id: 'receptionist', hiredCount: 1 }],
-    workshop: newWorkshopState(), expansionCount: 6 };
+    workshop: newWorkshopState(), expansionCount: 6, infrastructure: newInfrastructureState() };
 }
 
 test('four hired receptionists and a full support crew survive save and reload', () => {
@@ -59,12 +60,36 @@ test('all twelve expansion stages can be persisted', () => {
 
 test('version 1 migrates without changing PC IDs, tiers or cash', () => {
   const memory = storage(), legacy = snapshot(); legacy.version = 1;
-  const raw = { ...legacy } as Partial<GameSaveState>; delete raw.workshop; delete raw.receptions;
+  const raw = { ...legacy } as Partial<GameSaveState>; delete raw.workshop; delete raw.receptions; delete raw.infrastructure;
   memory.setItem(KEY, JSON.stringify(raw));
   const restored = new SaveManager(memory).load()!;
   assert.equal(restored.version, 2); assert.deepEqual(restored.stations, legacy.stations);
   assert.equal(restored.economy.cash, 400); assert.equal(restored.workshop.diamonds, 100);
   assert.equal(restored.receptions, undefined);
+  assert.deepEqual(restored.infrastructure, { version: 1, propertyId: 'GAME_ZONE', providers: [] });
+});
+
+test('legacy version 2 saves receive Game Zone scaffolding without touching existing values', () => {
+  const memory = storage(), save = new SaveManager(memory), legacy = snapshot();
+  delete legacy.infrastructure;
+  assert.equal(save.save(legacy), true);
+  const raw = memory.getItem(KEY);
+  const migrated = save.load()!;
+  assert.equal(memory.getItem(KEY), raw);
+  assert.deepEqual(migrated, { ...legacy, infrastructure: { version: 1, propertyId: 'GAME_ZONE', providers: [] } });
+  assert.equal(save.save(migrated), true);
+  assert.deepEqual(save.load(), migrated);
+
+  migrated.infrastructure!.providers.push({
+    id: 'generator-1', kind: 'generator', tier: 1, condition: 100,
+    commissionedOrder: 0, position: { x: 1, z: 2 },
+  });
+  assert.equal(save.save(migrated), true);
+  assert.deepEqual(save.load(), migrated);
+  const current = memory.getItem(KEY);
+  const invalid = { ...migrated, infrastructure: { ...migrated.infrastructure!, version: 2 } };
+  assert.equal(save.save(invalid as GameSaveState), false);
+  assert.equal(memory.getItem(KEY), current);
 });
 
 test('corrupt and future saves are retained rather than silently starting over', () => {
