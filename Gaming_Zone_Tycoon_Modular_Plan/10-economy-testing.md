@@ -44,3 +44,11 @@ Source baseline: user-provided `Game Zone Tycoon — current state` inventory, s
 - Build and run applicable tests; verify existing behavior and save compatibility.
 - Record completed work, test results, and unresolved blockers in the implementation report.
 - Do not start the next phase automatically.
+
+## Game Zone implementation
+
+The current and completed shift reports track arrivals, admissions, completed and lost visits, turnaways, returning visits, average wait, final satisfaction, mood, and primary loss reasons. Operations reports include service downtime, vending stockout time and peak power demand. Recommendations use the dominant observed bottleneck. Reports persist with the existing save format and older saves can omit the new fields.
+
+The ledger distinguishes accrued electricity from cash bill payments, and reports supplies, water, payroll and purchases separately. New Game Zone electricity readings separate lounge power from any arena draw for the shift report. Legacy readings are carried forward as recorded. Interrupted PC visits still charge only for delivered time.
+
+Recurring ISP and maintenance charges, emergency supply and a separate Tournament Plaza ledger remain outside the approved changes. New unit coverage verifies report round trips and midnight cost versus cash-flow accounting. Manual gameplay checks are pending for starter profitability, shop availability under prolonged outages, and visual report presentation.

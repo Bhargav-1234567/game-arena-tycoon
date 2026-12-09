@@ -39,3 +39,20 @@ test('failed supply payment leaves stock intact and a partial refill adds only p
   assert.equal(food.restock(5, cost => cost === 4), true);
   assert.equal(food.stock, 2);
 });
+
+test('high-tier snacks draw a whole serving once and request a refill when only partial stock remains', () => {
+  const food = new FacilityEntity('food', 'vending', 0, 0, 0, 3, 'food');
+  food.salesSinceRefill = food.capacity - 4;
+  assert.equal(food.servingsAvailable, 1);
+  assert.equal(food.reserve('guest'), true);
+  food.inUse = true;
+  assert.equal(food.completeUse('guest'), 22);
+  assert.equal(food.completeUse('guest'), 0);
+  assert.equal(food.stock, 1);
+  food.release('guest');
+  assert.equal(food.needsRestock, true);
+  assert.equal(food.reserve('other'), false);
+  assert.ok(food.restock(4, amount => amount === 4));
+  assert.equal(food.stock, 3);
+  assert.equal(food.reserve('other'), true);
+});

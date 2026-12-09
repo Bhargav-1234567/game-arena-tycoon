@@ -1,3 +1,7 @@
+import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
+import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
+import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/vending.ts';
+import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
 import { partArtwork } from './WorkshopCatalogUI.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
@@ -161,15 +165,60 @@ export class StationInspector {
     }
   }
 
+  public powerHeadroom = () => 0;
+  public actualPower = (_id: string) => 0;
+  public actualServerUnits = (_id: string) => 0;
+  public serverHeadroom = () => 0;
+
+  private serverDetails(id: string, current: number, next?: number, online = false): string {
+    if (!current && !next) return '';
+    const increase = next === undefined ? 0 : next - current;
+    const headroom = this.serverHeadroom();
+    const needed = (next ?? current) - this.actualServerUnits(id);
+    return `<div class="inspector-status-card"><div><strong>Server capacity</strong>
+      <div data-current-server="${id}">${this.actualServerUnits(id)} units requested now</div>
+      <small>${current} units ${online ? 'per online session' : 'per powered counter'}${next === undefined ? '' :
+        ` → ${next} after upgrade (+${increase})`}</small>
+      ${next !== undefined && needed > headroom ? `<div class="upgrade-error">${Math.ceil(needed - headroom)} more server units needed to run at the next tier</div>` : ''}
+      </div></div>`;
+  }
+
+  private powerPreview(current: { idle: number; peak: number }, next: { idle: number; peak: number }): string {
+    const increase = next.peak - current.peak;
+    const shortfall = increase - this.powerHeadroom();
+    return `<span class="component-name">Peak ${current.peak.toFixed(3)} → ${next.peak.toFixed(3)} kW · +${increase.toFixed(3)} kW</span>` +
+      (shortfall > .001 ? `<span class="upgrade-error">Peak shortfall ${shortfall.toFixed(2)} kW</span>` : '');
+  }
+
+  private powerDetails(id: string, demand: { idle: number; peak: number }): string {
+    return `<div class="inspector-status-card"><span data-current-power="${id}">${this.actualPower(id).toFixed(3)} kW now</span> ·
+      ${demand.idle.toFixed(3)} kW idle · ${demand.peak.toFixed(3)} kW peak</div>`;
+  }
+
   public updateStatus(): void {
+    const server = this.element.querySelector<HTMLElement>('[data-current-server]');
+    if (server?.dataset.currentServer) {
+      const text = this.actualServerUnits(server.dataset.currentServer) + ' units requested now';
+      if (server.textContent !== text) server.textContent = text;
+    }
+    const power = this.element.querySelector<HTMLElement>('[data-current-power]');
+    if (power?.dataset.currentPower) {
+      const text = this.actualPower(power.dataset.currentPower).toFixed(3) + ' kW now';
+      if (power.textContent !== text) power.textContent = text;
+    }
     const facility = this.currentFacility;
     if (facility && !this.isUpgrading) {
       const label = this.element.querySelector('.status-text');
       const activity = facility.type === 'sofa' ? 'Visitor resting' : facility.type === 'arcade' ? 'Game in progress' : 'Visitor purchasing';
-      const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.stock === 0 ? 'Empty · refill at the machine' : facility.isCleaningVR && !facility.reservedBy ? 'Sanitizing equipment' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
+      const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.servingsAvailable === 0 ? 'Refill needed · no full servings' : facility.isCleaningVR && !facility.reservedBy ? 'Sanitizing equipment' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
       const stock = facility.type === 'vending' ? ` · Stock ${facility.stock}/${facility.capacity} · ${facility.vendingSpec.quality} · Condition ${100 - facility.playsSinceService}%` : '';
       const text = `${facility.currentTier.name} · ${status}${stock}`;
       if (label && label.textContent !== text) label.textContent = text;
+      const snackStock = this.element.querySelector('[data-snack-stock]');
+      if (snackStock) {
+        const remaining = facility.stock + ' units in stock · ' + facility.servingsAvailable + ' full servings';
+        if (snackStock.textContent !== remaining) snackStock.textContent = remaining;
+      }
       const busy = !!facility.serviceOwner || facility.isUpgrading;
       this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => { button.disabled = busy; });
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
@@ -251,6 +300,9 @@ export class StationInspector {
       </label>
       ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
 
+      ${this.powerDetails(r.id, electricalDemand('reception', r.currentTier.level))}
+      ${this.serverDetails(r.id, serverUnitsFor('reception', r.currentTier.level),
+        nextTier ? serverUnitsFor('reception', nextTier.level) : undefined)}
       <h4 class="section-title">Front Counter Upgrade</h4>
 
       <div class="upgrade-list">
@@ -258,6 +310,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/4` : 'Maximum Tier'}</span>
             <span class="component-name">${nextTier ? nextTier.name : 'Fully Upgraded Arena Desk'}</span>
+            ${nextTier ? this.powerPreview(electricalDemand('reception', r.currentTier.level), electricalDemand('reception', nextTier.level)) : ''}
           </div>
           ${
             nextTier
@@ -406,6 +459,18 @@ export class StationInspector {
         <p style="font-size: 12px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;">${f.currentTier.perkDescription}</p>
       </div>
 
+      ${f.type === 'sofa' ? '' : this.powerDetails(f.id, facilityDemand(f))}
+      ${f.type === 'vr' || f.type === 'arcade' ? this.serverDetails(f.id, serverUnitsFor(f.type, f.currentTier.level),
+        nextTier ? serverUnitsFor(f.type, nextTier.level) : undefined, true) : ''}
+      ${f.type === 'vending' && f.vendingProduct === 'drink' ? `<div class="inspector-status-card">
+        Water · ${drinkWaterPerSale(f.currentTier.level)} L per completed drink
+        ${nextTier ? ' → ' + drinkWaterPerSale(nextTier.level) + ' L after upgrade' : ''}
+      </div>` : ''}
+      ${f.type === 'vending' && f.vendingProduct === 'food' ? `<div class="inspector-status-card">
+        <div><strong>Snack supplies</strong><div data-snack-stock></div>
+        <small>${f.stockUnitsPerSale} units per sale · ${f.capacity} unit capacity · $${FOOD_SUPPLY_UNIT_PRICE} per unit to restock</small>
+        ${nextTier ? `<div><small>After upgrade · ${foodUnitsPerSale(nextTier.level)} units per sale · ${vendingTier(nextTier.level).stock} unit capacity</small></div>` : ''}</div>
+      </div>` : ''}
       <h4 class="section-title">${typeConfig.title} Upgrade</h4>
 
       <div class="upgrade-list">
@@ -413,7 +478,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/${tiers.length}` : 'Maximum Tier Reached'}</span>
             <span class="component-name">${nextTier ? nextTier.name : 'Fully Maxed Out ' + typeConfig.icon}</span>
-            ${nextTier && f.type === 'vr' ? `<span class="component-name">Base pay $${f.currentTier.pricePerUse} to $${nextTier.pricePerUse} · Active draw +0.09 kW</span>` : ''}
+            ${nextTier && f.type !== 'sofa' ? this.powerPreview(facilityDemand(f), facilityDemand(f, nextTier.level)) : ''}
           </div>
           ${
             nextTier
@@ -430,7 +495,8 @@ export class StationInspector {
           const price = component.price * level;
           return `<div class="upgrade-row"><div class="upgrade-info">
             <span class="component-tag">${component.name} &middot; Level ${level}/5</span>
-            <span class="component-name">${component.benefit} per upgrade</span></div>
+            <span class="component-name">${component.benefit} per upgrade</span>
+            ${level < 5 ? this.powerPreview(facilityDemand(f), facilityDemand(f, f.currentTier.level, index)) : ''}</div>
             ${level < 5 ? `<button class="upgrade-action-btn" data-vr-upgrade="${index}" data-price="${price}">Upgrade ($${price})</button>
               ${this.workshop?.couponCount('vr') ? `<button class="upgrade-action-btn" data-vr-coupon="${index}">Use VR coupon</button>` : ''}` : '<span class="max-badge">MAX</span>'}</div>`;
         }).join('')}</div>` : ''}
@@ -527,6 +593,9 @@ export class StationInspector {
         </div>
       </div>
 
+      ${this.powerDetails(s.id, stationDemand(s))}
+      ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
+        this.pcTab === 'upgrades' && nextPC ? serverUnitsFor('pc', nextPC.level) : undefined, true)}
       <nav class="pc-tabs" aria-label="PC details">
         ${(['Parts', 'Games', 'Upgrades'] as const).map((label) => `<button type="button" data-pc-tab="${label.toLowerCase()}"
           aria-pressed="${this.pcTab === label.toLowerCase()}">${label}</button>`).join('')}
@@ -540,6 +609,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">🖥️ PC Rig</span>${this.renderTierPips(s.currentPC.level)}</div>
             <span class="component-name">${s.currentPC.name}</span>
+            ${nextPC ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentPC')) : ''}
           </div>
           ${
             nextPC
@@ -555,6 +625,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">📺 Display</span>${this.renderTierPips(s.currentMonitor.level)}</div>
             <span class="component-name">${s.currentMonitor.name}</span>
+            ${nextMonitor ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentMonitor')) : ''}
           </div>
           ${
             nextMonitor
@@ -570,6 +641,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">💺 Chair</span>${this.renderTierPips(s.currentChair.level)}</div>
             <span class="component-name">${s.currentChair.name}</span>
+            ${nextChair ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentChair')) : ''}
           </div>
           ${
             nextChair
@@ -585,6 +657,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">🪵 Desk</span>${this.renderTierPips(s.currentDesk.level)}</div>
             <span class="component-name">${s.currentDesk.name}</span>
+            ${nextDesk ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentDesk')) : ''}
           </div>
           ${
             nextDesk
@@ -600,6 +673,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">⌨️ Keyboard</span>${this.renderTierPips(s.currentKeyboard.level)}</div>
             <span class="component-name">${s.currentKeyboard.name}</span>
+            ${nextKB ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentKeyboard')) : ''}
           </div>
           ${
             nextKB
@@ -615,6 +689,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">🖱️ Mouse</span>${this.renderTierPips(s.currentMouse.level)}</div>
             <span class="component-name">${s.currentMouse.name}</span>
+            ${nextMouse ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentMouse')) : ''}
           </div>
           ${
             nextMouse
@@ -630,6 +705,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">🔊 Sound</span>${this.renderTierPips(s.currentSpeaker.level)}</div>
             <span class="component-name">${s.currentSpeaker.name}</span>
+            ${nextSpeaker ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentSpeaker')) : ''}
           </div>
           ${
             nextSpeaker
@@ -643,6 +719,7 @@ export class StationInspector {
           <div class="upgrade-info">
             <div class="upgrade-tag-row"><span class="component-tag">Headphones</span>${this.renderTierPips(s.currentHeadphones.level)}</div>
             <span class="component-name">${s.currentHeadphones.name}</span>
+            ${nextHeadphones ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentHeadphones')) : ''}
           </div>
           ${nextHeadphones
             ? `<button id="upgrade-headphones-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextHeadphones.price) ? 'disabled' : ''}>

@@ -73,5 +73,6 @@ The five VR booth tiers, treadmill, headset, controllers, and accessories are or
 The Tournament Arena uses original procedural architecture, seating, stations, and scoreboard art from src/systems/TournamentArenaScene.ts. Attendees reuse the original lounge character models and clips.
 
 - UI storefront icon — public/assets/icons/game-icons/store.svg (original SVG).
+- Resource HUD icons — public/assets/icons/game-icons/electricity.svg and network.svg (original SVGs).
 
 - Cooking Rush food sprites — `public/assets/cooking/food-atlas.webp` (15 ingredient and dish sprites in a 768 px transparent atlas).

@@ -1,4 +1,5 @@
-import { vendingTier, type VendingProduct } from '../data/vending.ts';
+import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier, type VendingProduct } from '../data/vending.ts';
+import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
 import * as THREE from 'three';
 import { buildVRRoom, VR_BELT_CENTER_Z, VR_EQUIPMENT, VR_ROOM_PRICES, VR_SESSION_PRICES } from '../data/VRRoom.ts';
 import { AssetManager } from '../services/AssetManager.ts';
@@ -170,7 +171,7 @@ const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Po
 export class FacilityEntity {
   public powerAvailable = true;
   public waterAvailable = true;
-  public drawDrinkWater?: () => boolean;
+  public drawDrinkWater?: (litres: number) => boolean;
   public readonly id: string;
   public readonly type: FacilityType;
   public group: THREE.Group = new THREE.Group();
@@ -183,9 +184,6 @@ export class FacilityEntity {
   public vrEquipment: number[] = VR_EQUIPMENT.map(() => 1);
   public vrWing = false;
 
-  public get vrPower(): number {
-    return this.inUse ? .36 + this.currentTier.level * .09 - (this.vrEquipment[3] - 1) * .02 : .09;
-  }
   public get vrCleanupSeconds(): number { return 3 - (this.vrEquipment[4] - 1) * .5; }
   public get vrSatisfaction(): number { return (this.vrEquipment[5] - 1) * 3 + (this.vrEquipment[6] - 1) * 2; }
   public get payment(): number {
@@ -214,10 +212,16 @@ export class FacilityEntity {
   public serviceOwner?: string;
   public inUse = false;
   public salesSinceRefill = 0;
+  private reservedFood?: { units: number; payment: number };
   public playsSinceService = 0;
   public get vendingSpec() { return vendingTier(this.currentTier.level); }
   public get capacity() { return this.vendingSpec.stock; }
-  public get supplyPrice(): number { return Math.max(1, Math.floor(this.payment * .24)); }
+  public get stockUnitsPerSale(): number { return this.vendingProduct === 'food' ? foodUnitsPerSale(this.currentTier.level) : 1; }
+  public get servingsAvailable(): number { return Math.floor(this.stock / this.stockUnitsPerSale); }
+  public get needsRestock(): boolean { return this.type === 'vending' && this.stock <= this.stockUnitsPerSale; }
+  public get supplyPrice(): number {
+    return this.vendingProduct === 'food' ? FOOD_SUPPLY_UNIT_PRICE : Math.max(1, Math.floor(this.payment * .24));
+  }
   public restock(cash: number, charge: (amount: number) => boolean): boolean {
     const units = Math.min(this.salesSinceRefill, Math.floor(cash / this.supplyPrice));
     if (units <= 0 || !charge(units * this.supplyPrice)) return false;
@@ -247,22 +251,29 @@ export class FacilityEntity {
   }
 
   public reserve(customerId: string): boolean {
-    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && ((this.vendingProduct === 'drink' && !this.waterAvailable) || this.stock <= 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && ((this.vendingProduct === 'drink' && !this.waterAvailable) || this.servingsAvailable === 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
     this.reservedBy = customerId;
+    if (this.type === 'vending' && this.vendingProduct === 'food') {
+      this.reservedFood = { units: this.stockUnitsPerSale, payment: this.payment };
+    }
     return true;
   }
 
   public completeUse(customerId: string): number {
     if (this.reservedBy !== customerId || !this.inUse || !this.group.visible) return 0;
+    const units = this.reservedFood?.units ?? this.stockUnitsPerSale;
+    const payment = this.reservedFood?.payment ?? this.payment;
     if (this.type === 'vending') {
-      if (!this.powerAvailable || this.stock <= 0) return 0;
-      if (this.vendingProduct === 'drink' && (!this.waterAvailable || this.drawDrinkWater?.() === false)) return 0;
+      if (!this.powerAvailable || this.stock < units) return 0;
+      if (this.vendingProduct === 'drink' && (!this.waterAvailable ||
+        this.drawDrinkWater?.(drinkWaterPerSale(this.currentTier.level)) === false)) return 0;
     }
     this.inUse = false;
-    if (this.type === 'vending') { this.salesSinceRefill++; this.playsSinceService++; }
+    if (this.type === 'vending') { this.salesSinceRefill += units; this.playsSinceService++; }
+    this.reservedFood = undefined;
     if (this.type === 'arcade') this.playsSinceService++;
     if (this.type === 'vr') this.vrCleanupUntil = performance.now() + this.vrCleanupSeconds * 1000;
-    return this.payment;
+    return payment;
   }
 
   public animateVRTreadmill(distance: number): void {
@@ -274,6 +285,7 @@ export class FacilityEntity {
     if (this.reservedBy !== customerId) return;
     this.inUse = false;
     this.reservedBy = undefined;
+    this.reservedFood = undefined;
   }
 
   public readonly vendingProduct: VendingProduct;

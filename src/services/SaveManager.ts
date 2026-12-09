@@ -184,7 +184,17 @@ function validateSave(state: GameSaveState): void {
     if (result !== undefined && (!result || !whole(result.day, 1, state.economy.day) ||
       !finite(result.waitSeconds, 0, Number.MAX_SAFE_INTEGER) ||
       !finite(result.downtime ?? 0, 0, Number.MAX_SAFE_INTEGER) ||
+      !finite(result.stockoutSeconds ?? 0, 0, Number.MAX_SAFE_INTEGER) ||
+      !finite(result.peakPowerPercent ?? 0, 0, Number.MAX_SAFE_INTEGER) ||
       [result.wages ?? 0,result.jobs ?? 0,result.served,result.lost,result.waitSamples,result.pc,result.vending,result.arcade,result.vr ?? 0].some(v => !whole(v,0,Number.MAX_SAFE_INTEGER)))) throw new Error('Invalid shift totals.');
+    const visits = result?.visits;
+    if (visits !== undefined && (!visits ||
+      [visits.arrivals, visits.admitted, visits.completed, visits.turnedAway, visits.returning, visits.happy, visits.neutral, visits.angry]
+        .some(value => !whole(value, 0, Number.MAX_SAFE_INTEGER)) ||
+      !finite(visits.satisfaction, 0, (visits.happy + visits.neutral + visits.angry) * 100) ||
+      !visits.lossReasons || typeof visits.lossReasons !== 'object' || Array.isArray(visits.lossReasons) ||
+      Object.keys(visits.lossReasons).length > 32 || Object.entries(visits.lossReasons).some(([reason, count]) =>
+        !/^[A-Za-z ]{1,60}$/.test(reason) || !whole(count, 0, Number.MAX_SAFE_INTEGER)))) throw new Error('Invalid visit report.');
   }
   if (state.receptionist !== undefined && (!state.receptionist || !finite(state.receptionist.x,-100,100) ||
     !finite(state.receptionist.z,-100,100))) throw new Error('Invalid receptionist position.');

@@ -40,7 +40,7 @@ export class StatsModal {
     const report = (day: typeof state.today, label: string) => {
       const revenue = EconomySystem.revenueTotal(day);
       const profit = revenue - EconomySystem.costs(day);
-      const cashFlow = revenue + day.otherIncome - day.wages - day.supplies - (day.water ?? 0) - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
+      const cashFlow = EconomySystem.cashFlow(day);
       return '<section class="finance-report"><header><h4>' + label + '</h4><span>DAY ' + day.day + '</span></header>' +
         '<div class="finance-summary"><div><small>SALES</small><strong>' + money(revenue) + '</strong></div><div><small>OPERATING PROFIT</small><strong class="' + (profit < 0 ? 'negative' : '') + '">' + money(profit) + '</strong></div></div>' +
         '<div class="finance-columns"><div><h5>Income</h5>' + row('PC sessions', money(day.pc)) + row('Arcade', money(day.arcade)) + row('VR sessions', money(day.vr ?? 0)) + row('Arena tickets', money(day.arenaTickets ?? 0)) + row('Arena sponsors', money(day.arenaSponsors ?? 0)) + row('Drink vending', money(day.vending)) + row('Food vending', money(day.foodVending ?? 0)) + row('Other income', money(day.otherIncome)) + '</div>' +
@@ -107,18 +107,30 @@ export class StatsModal {
   private report(shift: ShiftResult, title: string) {
     const average = shift.waitSamples ? (shift.waitSeconds / shift.waitSamples).toFixed(1)+' s' : '—';
     const gross = shift.pc + shift.vending + shift.arcade + (shift.vr ?? 0);
-    const net = gross - (shift.wages ?? 0);
+    const business = [this.economy.business.today, this.economy.business.previous].find(day => day?.day === shift.day);
+    const utility = (business?.gameZoneElectricity ?? business?.electricity ?? 0) + (business?.water ?? 0);
+    const net = gross - (business ? business.wages + business.supplies + utility : shift.wages ?? 0);
+    const visits = shift.visits;
+    const rated = visits ? visits.happy + visits.neutral + visits.angry : 0;
+    const causes = Object.entries(visits?.lossReasons ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const advice = (shift.peakPowerPercent ?? 0) > 100 ? 'Increase generator capacity to cover peak demand.'
+      : (shift.stockoutSeconds ?? 0) > 10 ? 'Refill vending machines sooner.'
+      : causes[0]?.[0] === 'PC wait' ? 'Add a playable station or clear offline equipment.'
+      : causes[0]?.[0] === 'Reception wait' ? 'Add counter coverage to reduce check-in waits.' : '';
     return `<section class="shift-report">
       <div class="shift-report-head">
         <h4>${title}</h4>
         <span class="shift-day-pill">DAY ${shift.day}</span>
       </div>
       <div class="shift-score-grid">
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/group.svg" alt=""><span>Guests</span><b>${shift.served} served · ${shift.lost} lost</b><small>Avg wait ${average}</small></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/cash.svg" alt=""><span>Revenue</span><b class="text-teal">$${gross}</b><small>PC $${shift.pc} · Vend $${shift.vending} · Arc $${shift.arcade}</small></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/chart.svg" alt=""><span>Sales less payroll</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : ''}$${net}</b><small>Wages $${shift.wages ?? 0}</small></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/wrench.svg" alt=""><span>Operations</span><b>${shift.jobs ?? 0} jobs</b><small>${Math.round(shift.downtime ?? 0)}s downtime</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/group.svg" alt=""><span>Guests</span><b>${visits ? visits.completed + ' completed' : shift.served + ' served'} · ${shift.lost} lost</b><small>Avg wait ${average}${visits ? ' · ' + visits.arrivals + ' arrivals · ' + visits.admitted + ' admitted · ' + visits.turnedAway + ' turned away · ' + visits.returning + ' returning' : ''}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/cash.svg" alt=""><span>Revenue</span><b class="text-teal">$${gross}</b><small>PC $${shift.pc} · Arcade $${shift.arcade} · VR $${shift.vr ?? 0} · ${business?.foodVending === undefined ? 'Vending $' + shift.vending : 'Food $' + business.foodVending + ' · Drinks $' + business.vending}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/chart.svg" alt=""><span>${business ? 'Game Zone operating profit' : 'Sales less payroll'}</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)}</b><small>Wages $${(business?.wages ?? shift.wages ?? 0).toFixed(2)}${business ? ' · Supplies $' + business.supplies.toFixed(2) + ' · Utilities $' + utility.toFixed(2) : ''}</small></div>
+        <div class="shift-score-tile"><img src="/assets/icons/game-icons/wrench.svg" alt=""><span>Operations</span><b>${shift.jobs ?? 0} jobs</b><small>${Math.round(shift.downtime ?? 0)}s downtime · ${Math.round(shift.stockoutSeconds ?? 0)}s with empty vending${shift.peakPowerPercent === undefined ? '' : ' · ' + Math.round(shift.peakPowerPercent) + '% peak power demand'}</small></div>
+        ${visits ? `<div class="shift-score-tile"><span>Guest mood</span><b>${rated ? Math.round(visits.satisfaction / rated) + '%' : '—'} satisfaction</b><small>${visits.happy} happy · ${visits.neutral} neutral · ${visits.angry} angry</small></div>` : ''}
+        ${causes.length ? `<div class="shift-score-tile"><span>Why visits were lost</span>${causes.map(([reason, count]) => `<small>${escapeHtml(reason)} · ${count}</small>`).join('')}</div>` : ''}
       </div>
+      ${advice ? `<p>${advice}</p>` : ''}
     </section>`;
   }
   public onSave?: () => boolean;

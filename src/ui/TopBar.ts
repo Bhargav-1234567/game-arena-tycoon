@@ -1,5 +1,6 @@
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
+import { ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export class TopBar {
   private element: HTMLElement;
@@ -12,7 +13,8 @@ export class TopBar {
 
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
-  public onOpenUtilities?: () => void;
+  public onOpenUtilities?: (resource?: ResourceKey) => void;
+  private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
   private readonly loungeButton = document.createElement('button');
   public onDevStatsPreset?: (preset: 'max' | 'starting') => void;
 
@@ -21,6 +23,7 @@ export class TopBar {
     this.element = document.createElement('header');
     this.element.className = 'topbar';
     this.render();
+    this.element.append(this.resources.element);
     parent.appendChild(this.element);
     this.loungeButton.type = 'button';
     this.loungeButton.className = 'lounge-hours-button';
@@ -79,6 +82,10 @@ export class TopBar {
     this.loungeButton.hidden = !visible;
     this.loungeButton.disabled = night;
     this.loungeButton.classList.toggle('lounge-hours-prompt', !open && !night);
+  }
+
+  public updateResources(readings: ResourceReadings): void {
+    this.resources.update(readings);
   }
 
   private render() {

@@ -164,19 +164,19 @@ export class InfrastructureSystem {
     return true;
   }
 
-  refillWater(flowBudget: number, cash: number, charge: (amount: number) => boolean): void {
+  refillWater(cash: number, charge: (amount: number) => boolean): boolean {
     const { tanks, litres, capacity } = waterStock(this.state.providers);
-    if (!capacity || litres >= capacity * .8) { this.state.waterRefilling = false; return; }
-    if (litres < capacity * .3) this.state.waterRefilling = true;
-    if (!this.state.waterRefilling) return;
-    let remaining = Math.min(flowBudget, capacity * .8 - litres, cash / WATER_PRICE_PER_LITRE);
-    if (remaining <= 0 || !charge(remaining * WATER_PRICE_PER_LITRE)) return;
+    const delivered = Math.min(capacity - litres, Math.floor(cash / WATER_PRICE_PER_LITRE));
+    if (delivered < 1 || !charge(delivered * WATER_PRICE_PER_LITRE)) return false;
+    let remaining = delivered;
     for (const tank of tanks) {
       const amount = Math.min(remaining, tankCapacity(tank.tier) - (tank.waterLitres ?? 0));
       tank.waterLitres = (tank.waterLitres ?? 0) + amount;
       remaining -= amount;
       if (remaining <= 0) break;
     }
+    delete this.state.waterRefilling;
+    return true;
   }
 
   orderConsumers(ids: string[]): Map<string, number> {

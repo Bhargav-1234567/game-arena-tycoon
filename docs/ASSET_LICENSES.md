@@ -81,6 +81,8 @@ Employees reuse the project-authored modular human rigs with seeded uniforms and
 
 The storefront icon (public/assets/icons/game-icons/store.svg) is original project artwork.
 
+The electricity bolt and network signal icons (public/assets/icons/game-icons/electricity.svg and network.svg) are original project artwork.
+
 ### Cooking Rush food art
 
 `public/assets/cooking/food-atlas.webp` was generated for this project using the built-in ImageGen tool. The original transparent sprite sheet was resized and encoded as WebP for runtime use.

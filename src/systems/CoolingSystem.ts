@@ -38,7 +38,8 @@ export class CoolingSystem {
   equipmentTemperature(id: string): number { return this.equipment.get(id) ?? 0; }
 
   update(bounds: WorldBounds, providers: InfrastructureProvider[], outdoor: number, headroom: number,
-    people: readonly { x: number; z: number }[], equipment: readonly HeatSource[], seconds: number): CoolingReadout {
+    people: readonly { x: number; z: number }[], equipment: readonly HeatSource[], seconds: number,
+    poweredIds?: ReadonlySet<string>): CoolingReadout {
     const catalog = INFRASTRUCTURE_CATALOG.airConditioner;
     const installed = providers.filter(unit => unit.kind === 'airConditioner').sort((a, b) => a.commissionedOrder - b.commissionedOrder);
     const key = [bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ,
@@ -50,7 +51,7 @@ export class CoolingSystem {
     let projectedKw = 0;
     const units = installed.map(unit => {
       const kw = catalog.powerKw[unit.tier - 1];
-      const powered = unit.condition > 0 && kw <= headroom - projectedKw + 1e-8;
+      const powered = unit.condition > 0 && (poweredIds ? poweredIds.has(unit.id) : kw <= headroom - projectedKw + 1e-8);
       if (powered) projectedKw += kw;
       return { ...acMount(bounds, unit.mount!), tier: unit.tier, condition: unit.condition, powered };
     });

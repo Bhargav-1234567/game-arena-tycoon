@@ -22,9 +22,14 @@ import { INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import type { InfrastructureProvider } from './InfrastructureSystem.ts';
 
 export const WATER_PRICE_PER_LITRE = .05;
-export const WATER_REFILL_LITRES_PER_GAME_HOUR = 60;
-export const DRINK_WATER_LITRES = 1;
 export const WATER_TANK_PRICES = [500, 900, 1700, 3200, 6000] as const;
+const WATER_PUMP_RATES = [3, 4, 5, 7, 10] as const;
+const DRINK_WATER_BY_TIER = [2, 2.75, 3.75, 5, 7] as const;
+const SERVER_WATER_BY_TIER = [26, 39, 58, 87, 130] as const;
+
+export const drinkWaterPerSale = (tier: number): number => DRINK_WATER_BY_TIER[tier - 1];
+export const serverWaterPerHour = (tier: number): number => SERVER_WATER_BY_TIER[tier - 1];
+export const tankPumpRate = (tier: number): number => WATER_PUMP_RATES[tier - 1];
 
 
 export function tankCapacity(tier: number): number {

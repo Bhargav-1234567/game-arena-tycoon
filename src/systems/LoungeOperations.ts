@@ -20,6 +20,26 @@ export interface ShiftResult {
   vending: number;
   arcade: number;
   vr?: number;
+  visits?: ShiftVisits;
+  peakPowerPercent?: number;
+  stockoutSeconds?: number;
+}
+export interface ShiftVisits {
+  arrivals: number;
+  admitted: number;
+  completed: number;
+  turnedAway: number;
+  returning: number;
+  happy: number;
+  neutral: number;
+  angry: number;
+  satisfaction: number;
+  lossReasons: Record<string, number>;
+}
+
+export function shiftVisits(shift: ShiftResult): ShiftVisits {
+  return shift.visits ??= { arrivals: 0, admitted: 0, completed: 0, turnedAway: 0, returning: 0,
+    happy: 0, neutral: 0, angry: 0, satisfaction: 0, lossReasons: {} };
 }
 export function newShift(day: number): ShiftResult {
   return { day, served: 0, lost: 0, waitSeconds: 0, waitSamples: 0, pc: 0, vending: 0, arcade: 0 };
@@ -34,6 +54,7 @@ export interface Activity {
   detail?: string;
 }
 export interface UtilityRepair {
+  kind?: 'refill';
   id: string;
   label: string;
   point: Vector3;
@@ -102,18 +123,19 @@ export class LoungeOperations {
     const sites: ManualSite[] = [];
     for (const job of this.utilityRepairs) {
       const crew = workforce?.serviceProgress(job.id);
-      this.maintenanceActivities.push({ id: 'utility-repair-' + job.id, position: job.facing,
-        label: (crew === undefined ? 'Repair · ' : 'Repairing · ') + job.label, icon: 'wrench',
-        progress: crew ?? (this.elapsed.get(job.id) ?? 0) / JOB_SECONDS.repair });
-      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: 'Repair', duration: JOB_SECONDS.repair, radius: MANUAL_RADIUS });
+      const duration = JOB_SECONDS[job.kind ?? 'repair'];
+      const progress = crew ?? (this.elapsed.get(job.id) ?? 0) / duration;
+      if (progress > 0 || crew !== undefined) this.maintenanceActivities.push({ id: 'utility-repair-' + job.id, position: job.facing,
+        label: (job.kind ? 'Refilling · ' : 'Repairing · ') + job.label, icon: job.kind ? 'water-bottle' : 'wrench', progress });
+      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: job.kind ? 'Restock' : 'Repair', duration, radius: MANUAL_RADIUS });
     }
     const machines = [...placement.stations.values(), ...placement.facilities.values()];
     for (const machine of machines) {
       if (machine.serviceOwner === PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
       const facility = 'type' in machine ? machine : undefined;
-      const refill = facility?.type === 'vending' && !facility.needsService && facility.stock <= 1 && this.restockCash() >= facility.supplyPrice;
+      const refill = facility?.type === 'vending' && !facility.needsService && facility.needsRestock && this.restockCash() >= facility.supplyPrice;
       if ((!refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
-      if (machine.needsService || (refill && facility.stock === 0)) this.shift.downtime = (this.shift.downtime ?? 0) + delta;
+      if (machine.needsService || (refill && facility.servingsAvailable === 0)) this.shift.downtime = (this.shift.downtime ?? 0) + delta;
       const occupied = 'isOccupied' in machine ? machine.isOccupied : !!machine.reservedBy;
       if (occupied || machine.serviceOwner || workforce?.hasAssignedJob(machine.id)) continue;
 
@@ -148,7 +170,7 @@ export class LoungeOperations {
     const siteIds = new Set(sites.map(site => site.id));
     // Keep paused progress while an employee is handling the same target; clear it if the job is gone.
     const outstanding = new Set([
-      ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.type === 'vending' && machine.stock <= 1)).map(machine => machine.id),
+      ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.needsRestock)).map(machine => machine.id),
       ...(workforce?.litter.map(dirt => dirt.id) ?? []),
       ...this.utilityRepairs.map(job => job.id),
     ]);
@@ -185,17 +207,19 @@ export class LoungeOperations {
     for (const machine of machines) {
       if (!machine.group.visible) continue;
       const facility = 'type' in machine ? machine : undefined;
-      const needsRefill = facility?.type === 'vending' && facility.stock <= 1;
+      const needsRefill = facility?.type === 'vending' && facility.needsRestock;
       if (!needsRefill && !machine.needsService) continue;
       const active = machine.id === this.manualTarget;
       const duration = needsRefill ? JOB_SECONDS.refill : JOB_SECONDS.repair;
       const crewProgress = workforce?.serviceProgress(machine.id);
       const working = active || crewProgress !== undefined;
+      const progress = crewProgress ?? (this.elapsed.get(machine.id) ?? 0) / duration;
+      if (!working && progress <= 0) continue;
       this.maintenanceActivities.push({
         id: 'maintenance-' + machine.id,
         position: machine.group.position,
-        label: needsRefill ? (working ? 'Refilling' : 'Refill · ' + facility.stock + ' left') : (working ? 'Repairing' : 'Repair here'),
-        progress: crewProgress ?? (this.elapsed.get(machine.id) ?? 0) / duration,
+        label: needsRefill ? (working ? 'Refilling' : 'Refill paused') : (working ? 'Repairing' : 'Repair paused'),
+        progress,
       });
     }
   }

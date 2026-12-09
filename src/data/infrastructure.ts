@@ -5,11 +5,11 @@ export function conditionFactor(condition: number): number {
 }
 
 export const INFRASTRUCTURE_CATALOG = {
-  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 12, 25, 50, 100] },
+  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 8, 12, 18, 26] },
   waterTank: { maxUnits: 5, resource: 'waterLitres', capacities: [500, 1200, 2500, 5000, 10000] },
   airConditioner: { maxUnits: 10, resource: 'coolingTons', capacities: [1, 1.5, 2, 3, 5], powerKw: [1, 1.4, 1.8, 2.6, 4] },
   network: { maxUnits: 5, resource: 'bandwidthMbps', capacities: [100, 300, 1000, 2500, 10000] },
-  server: { maxUnits: 5, resource: 'serverUnits', capacities: [100, 250, 600, 1500, 3000] },
+  server: { maxUnits: 5, resource: 'serverUnits', capacities: [55, 95, 150, 235, 350] },
 } as const;
 
 export const VENDING_INFRASTRUCTURE_TIERS = [
@@ -21,6 +21,34 @@ export const VENDING_INFRASTRUCTURE_TIERS = [
 ] as const;
 
 export const INFRASTRUCTURE_TIER_DEMAND = [1, 1.25, 1.6, 2.1, 2.8] as const;
+
+export function serverUnitsFor(kind: 'pc' | 'reception' | 'vr' | 'arcade', level: number): number {
+  if (kind === 'vr' && level < 3 || kind === 'arcade' && level < 4) return 0;
+  return Math.ceil(INFRASTRUCTURE_DEMAND[kind].onlineServerUnits * INFRASTRUCTURE_TIER_DEMAND[level - 1]);
+}
+
+export type ElectricalConsumer = 'pc' | 'vr' | 'arcade' | 'reception' | 'foodVending' | 'drinkVending' |
+  'server' | 'network' | 'pump' | 'airConditioner' | 'lighting';
+
+export function arenaElectricalDemand(level: number) {
+  return { idle: .12, peak: 1.2 + level * .22 };
+}
+
+export function electricalDemand(kind: ElectricalConsumer, level = 1, accessoriesKw = 0) {
+  if (kind === 'airConditioner') {
+    const peak = INFRASTRUCTURE_CATALOG.airConditioner.powerKw[level - 1];
+    return { idle: 0, peak };
+  }
+  if (kind === 'lighting') {
+    const peak = .15 * INFRASTRUCTURE_TIER_DEMAND[level - 1];
+    return { idle: peak, peak };
+  }
+  const spec = INFRASTRUCTURE_DEMAND[kind], scale = INFRASTRUCTURE_TIER_DEMAND[level - 1];
+  const peak = spec.activeKw * scale + accessoriesKw;
+  const idleBase = 'idleKw' in spec ? spec.idleKw : kind === 'pump' || kind === 'server' ? 0 :
+    kind === 'reception' || kind === 'network' ? spec.activeKw : spec.activeKw * .4;
+  return { idle: idleBase * scale + accessoriesKw * .25, peak };
+}
 
 // Proposed requirements used by future resource phases. Rates are per game hour where noted.
 export const INFRASTRUCTURE_DEMAND = {

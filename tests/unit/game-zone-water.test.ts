@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawWater } from '../../src/systems/GameZoneWater.ts';
+import { drawWater, drinkWaterPerSale, serverWaterPerHour, tankPumpRate } from '../../src/systems/GameZoneWater.ts';
+import { networkForecast, networkSlot } from '../../src/systems/GameZoneNetwork.ts';
 import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
 import { EconomySystem, validateBusiness } from '../../src/systems/EconomySystem.ts';
 import { InfrastructureSystem, newInfrastructureState } from '../../src/systems/InfrastructureSystem.ts';
@@ -18,27 +19,25 @@ test('water delivery respects storage and flow independently', () => {
   assert.throws(() => drawWater(500, 501, 0, 0), /Invalid water/);
 });
 
-test('automatic refill resumes from a snapshot, respects cash, and stops at 80%', () => {
+test('only a completed refill purchases water and records the actual amount as an expense', () => {
   const state = newInfrastructureState();
+  state.waterRefilling = true;
   state.providers.push({ id: 'tank-1', kind: 'waterTank', tier: 1, condition: 100,
-    commissionedOrder: 0, position: { x: 4.82, z: 1.5 }, waterLitres: 120 });
+    commissionedOrder: 0, position: { x: 4.82, z: 1.5 }, waterLitres: 0 });
   const water = new InfrastructureSystem(state);
   const economy = new EconomySystem();
   const charge = (amount: number) => economy.spend(amount, 'water');
-  water.refillWater(60, economy.cash, charge);
-  assert.equal(water.waterLitres, 180);
-  assert.equal(economy.business.today.water, 3);
+  assert.equal(water.waterLitres, 0);
+  assert.equal(water.refillWater(500, () => false), false);
+  assert.equal(water.waterLitres, 0);
+  assert.equal(water.refillWater(economy.cash, charge), true);
+  assert.equal(water.waterLitres, 500);
+  assert.equal(economy.business.today.water, 25);
   const restored = new InfrastructureSystem(water.snapshot());
-  restored.refillWater(300, economy.cash, charge);
-  assert.equal(restored.waterLitres, 400);
-  assert.equal(economy.business.today.water, 14);
-  restored.refillWater(100, economy.cash, charge);
-  assert.equal(economy.business.today.water, 14);
-  assert.equal(restored.consumeWater(405), false);
-  assert.equal(restored.waterLitres, 400);
-  assert.equal(restored.consumeWater(400), true);
-  economy.cash = 0;
-  restored.refillWater(60, economy.cash, charge);
+  assert.equal(restored.refillWater(economy.cash, charge), false);
+  assert.equal(economy.business.today.water, 25);
+  assert.equal(restored.consumeWater(500), true);
+  assert.equal(restored.refillWater(0, charge), false);
   assert.equal(restored.waterLitres, 0);
   validateBusiness(economy.business);
 });
@@ -59,4 +58,18 @@ test('vending cannot reserve without water or sell twice from a single reservati
   assert.equal(machine.completeUse('guest'), 0);
   assert.equal(machine.salesSinceRefill, 1);
   assert.equal(draws, 1);
+});
+
+test('higher tiers increase water requirements and a limited flow powers only the servers it can cool', () => {
+  assert.ok(drinkWaterPerSale(5) > drinkWaterPerSale(1));
+  assert.ok(serverWaterPerHour(5) > serverWaterPerHour(1));
+  assert.ok(tankPumpRate(2) > tankPumpRate(1));
+  const state = newInfrastructureState();
+  for (let index = 0; index < 2; index++) state.providers.push({
+    id: 'server-' + index, kind: 'server', tier: 1, condition: 100, commissionedOrder: index, position: networkSlot('server', index),
+  });
+  const forecast = networkForecast(state.providers, 1, 5, true, 24, 0, 0, 30);
+  assert.equal(forecast.waterPerHour, 26);
+  assert.deepEqual([...forecast.runningServers], ['server-0']);
+  assert.equal(forecast.serverCapacity, 55);
 });

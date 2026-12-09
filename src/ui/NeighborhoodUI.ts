@@ -1,3 +1,4 @@
+import { arenaElectricalDemand } from '../data/infrastructure.ts';
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
@@ -174,6 +175,9 @@ export class NeighborhoodUI {
     </div>
     <div class="district-card">
       <h3>Arena upgrades</h3>
+      <p>Electricity · ${(arena.active ? arenaElectricalDemand(arena.level).peak : arenaElectricalDemand(arena.level).idle).toFixed(2)} kW now · ${arenaElectricalDemand(arena.level).peak.toFixed(2)} kW peak
+        ${arena.level < 5 ? '→ ' + arenaElectricalDemand(arena.level + 1).peak.toFixed(2) + ' kW after expansion' : ''}</p>
+
       ${arena.level < 5 ? `<button class="workshop-primary" data-world-action="arena-upgrade" ${active ? 'disabled' : ''}>Expand arena · ${money(ARENA_PRICES[arena.level])}</button>` : '<p>Arena fully upgraded</p>'}
       <div class="arena-equipment">${ARENA_EQUIPMENT.map((component,index) => {
         const level = arena.equipment[index];

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastGameZonePower, initialGenerators } from '../../src/systems/GameZonePower.ts';
+import { forecastGameZonePower, infrastructureLoads, initialGenerators } from '../../src/systems/GameZonePower.ts';
+import { electricalDemand } from '../../src/data/infrastructure.ts';
 import { newInfrastructureState } from '../../src/systems/InfrastructureSystem.ts';
 import { canPlaceCornerRoom, cornerRoom, UtilitySuite, utilityDepth } from '../../src/systems/UtilitySuite.ts';
 import { buildGeneratorModel, generatorSlot } from '../../src/entities/GeneratorModels.ts';
@@ -79,7 +80,29 @@ test('existing peak load is provisioned using up to five generator slots', () =>
   const state = newInfrastructureState();
   assert.equal(initialGenerators(2)[0].tier, 1);
   state.providers = initialGenerators(123);
-  assert.equal(state.providers.length, 2);
+  assert.equal(state.providers.length, 5);
   assert.ok(forecastGameZonePower(state, []).availableKw >= 123);
   assert.equal(initialGenerators(600).length, 5);
+});
+
+test('power previews match reservation loads and a starter generator can cover the starter equipment', () => {
+  const state = newInfrastructureState();
+  state.providers = initialGenerators(2);
+  for (const kind of ['network', 'server', 'airConditioner'] as const) {
+    state.providers.push({ id: kind, kind, tier: 1, condition: 100, position: { x: 0, z: 0 }, commissionedOrder: 0 });
+  }
+  const loads = infrastructureLoads(state);
+  for (const kind of ['pc', 'pc', 'reception', 'arcade', 'foodVending', 'drinkVending', 'lighting', 'pump'] as const) {
+    const { peak } = electricalDemand(kind);
+    loads.push({ id: kind + loads.length, currentKw: peak, peakKw: peak, priority: 0, commissionedOrder: loads.length });
+  }
+  const forecast = forecastGameZonePower(state, loads.map(load => ({ ...load, currentKw: load.peakKw })));
+  assert.ok(forecast.peakKw < forecast.availableKw);
+  assert.equal(forecast.allocation.supplied.get('airConditioner'), electricalDemand('airConditioner').peak);
+  assert.ok(electricalDemand('pc', 2).peak > electricalDemand('pc', 1).peak);
+  state.providers.find(unit => unit.kind === 'airConditioner')!.tier = 5;
+  const upgraded = [...infrastructureLoads(state), ...loads.slice(3)];
+  const shortfall = forecastGameZonePower(state, upgraded.map(load => ({ ...load, currentKw: load.peakKw })));
+  assert.ok(shortfall.peakKw > forecast.availableKw);
+  assert.equal(shortfall.allocation.supplied.get('airConditioner'), 0);
 });

@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
+import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
+import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
 import { GuestDemand, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
@@ -9,13 +11,13 @@ import { AC_PRICES, acMount } from '../systems/GameZoneCooling.ts';
 import { vendingStockOnLoad } from '../data/vending.ts';
 import { getPart } from '../data/parts.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
-import { forecastGameZonePower, gameZoneLoads, initialGenerators } from '../systems/GameZonePower.ts';
+import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
 import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
-import { DRINK_WATER_LITRES, tankCapacity, tankSlot, WATER_REFILL_LITRES_PER_GAME_HOUR, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import type { UtilityAction } from '../ui/UtilityPanel.ts';
 import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
-import { INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND } from '../data/infrastructure.ts';
+import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, lightPeriod, receptionRearZ } from '../data/world-layout.ts';
@@ -80,6 +82,10 @@ export class Game {
   private drinkWaterFlow = 0;
   private readonly offlinePower = new Set<string>();
   private powerHeadroomKw = 0;
+  private readonly actualPowerKw = new Map<string, number>();
+  private readonly serverUnitsByDevice = new Map<string, number>();
+  private serverHeadroom = 0;
+  private coolingHud = { powered: 0, installed: 0, ambient: 24 };
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
@@ -102,6 +108,8 @@ export class Game {
   public particleSystem: ParticleSystem;
 
   public receptionUI: ReceptionUI;
+  private readonly equipmentAlerts: EquipmentAlerts;
+  private resourceAlerts: EquipmentAlert[] = [];
   public topBar: TopBar;
   public buildMenu: BuildMenu;
   public stationInspector: StationInspector;
@@ -173,10 +181,16 @@ export class Game {
     this.topBar = new TopBar(uiContainer, this.economySystem);
     this.utilityPanel = new UtilityPanel(uiContainer);
     this.utilityPanel.onAction = (action, id) => this.changeUtility(action, id);
+    this.utilityPanel.actualPower = id => this.actualPowerKw.get(id) ?? 0;
+    this.utilityPanel.lightingLevel = () => this.neighborhood.state.loungeDesign?.lighting ?? 1;
     this.utilityPanel.onLocate = issue => this.cameraController.setCenter(issue.position.clone().setY(0));
-    this.topBar.onOpenUtilities = () => this.openUtilities();
+    this.topBar.onOpenUtilities = resource => this.openUtilities(resource);
+    this.utilityPanel.onSection = resource => this.openUtilities(resource);
     this.placementSystem.getBuildWarning = item => {
-      const peak = item.category === 'station' ? .35 : item.id.startsWith('vending') ? .35 : item.id.startsWith('arcade') ? .30 : 0;
+      const peak = item.category === 'station' ? electricalDemand('pc').peak
+        : item.id.startsWith('vending_food') ? electricalDemand('foodVending').peak
+        : item.id.startsWith('vending') ? electricalDemand('drinkVending').peak
+        : item.id.startsWith('arcade') ? electricalDemand('arcade').peak : 0;
       return peak > this.powerHeadroomKw + .001
         ? `Power shortfall · needs ${peak.toFixed(2)} kW, ${this.powerHeadroomKw.toFixed(2)} kW available. Marginal equipment may stay offline.` : '';
     };
@@ -184,6 +198,10 @@ export class Game {
     if (import.meta.env.DEV) this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
     this.buildMenu = new BuildMenu(uiContainer, this.placementSystem, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
+    this.stationInspector.actualPower = id => this.actualPowerKw.get(id) ?? 0;
+    this.stationInspector.actualServerUnits = id => this.serverUnitsByDevice.get(id) ?? 0;
+    this.stationInspector.serverHeadroom = () => this.serverHeadroom;
+    this.stationInspector.powerHeadroom = () => this.powerHeadroomKw;
     this.statsModal = new StatsModal(uiContainer, this.economySystem, this.staffSystem, this.placementSystem);
     this.floatingTextManager = new FloatingTextManager(uiContainer, this.cameraController.camera);
     this.workshop = new WorkshopSystem(this.restored?.workshop);
@@ -216,7 +234,7 @@ export class Game {
       return true;
     };
     this.neighborhoodUI = new NeighborhoodUI(uiContainer, this.neighborhood);
-    this.neighborhoodUI.onOpenCooling = () => this.openUtilities();
+    this.neighborhoodUI.onOpenCooling = () => this.openUtilities('cooling');
     this.neighborhoodUI.hasTournamentPass = () => this.workshop.couponCount('tournament') > 0;
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.neighborhoodUI.onArenaView = () => {
@@ -352,6 +370,8 @@ export class Game {
     this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, this.placementSystem, () => this.ready &&
       this.cameraController.mode === 'lounge' && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
       !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
+    this.equipmentAlerts = new EquipmentAlerts(uiContainer);
+    this.equipmentAlerts.onOpenResource = key => this.openUtilities(key);
     this.stationInspector.workforce = this.workforce;
     this.statsModal.workforce = this.workforce;
     this.statsModal.onLocate = id => {
@@ -652,11 +672,11 @@ export class Game {
           }
 
           if (this.utilitySuite.group.visible && this.raycaster.intersectObject(this.utilitySuite.group, true).length) {
-            this.openUtilities();
+            this.openUtilities('power');
             return;
           }
           if (this.serverRoom.group.visible && this.raycaster.intersectObject(this.serverRoom.group, true).length) {
-            this.openUtilities(true);
+            this.openUtilities('internet');
             return;
           }
 
@@ -737,8 +757,9 @@ export class Game {
     this.exteriorEnvironmentSystem.setLighting(period);
     const arena = this.neighborhood.arena;
     this.refreshPower(deltaTime);
-    this.economySystem.powerKw = this.gameZoneKw + (arena ? arena.active ? 1.2 + arena.level * .22 : .12 : 0);
-    this.economySystem.update(deltaTime);
+    const arenaPower = arena && arenaElectricalDemand(arena.level);
+    this.economySystem.powerKw = this.gameZoneKw + (arena && arenaPower ? arena.active ? arenaPower.peak : arenaPower.idle : 0);
+    this.economySystem.update(deltaTime, this.gameZoneKw);
     if (this.isNight && this.customerSystem.isOpen) {
       this.customerSystem.setOpen(false);
       this.save();
@@ -749,6 +770,7 @@ export class Game {
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
     this.receptionUI.render(this.customerSystem, this.placementSystem, this.cameraController.camera);
+    this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts, this.cameraController.camera);
     this.stationInspector.updateStatus();
     this.staffSystem.update(deltaTime, this.customerSystem.isOpen);
     this.employeeRoom.setLocked(this.economySystem.level < EMPLOYEE_ROOM_LEVEL, this.staffSystem.employees.length > 0);
@@ -813,59 +835,111 @@ export class Game {
     const elapsed = this.powerElapsed;
     this.powerElapsed = 0;
     const state = this.infrastructure.snapshot();
-    const loads = gameZoneLoads(this.placementSystem);
+    const loads = [...gameZoneLoads(this.placementSystem, this.neighborhood.state.loungeDesign?.lighting ?? 1,
+      this.customerSystem.activeStationIds()),
+      ...infrastructureLoads(state)];
     const stock = waterStock(state.providers);
     const pumpKw = INFRASTRUCTURE_DEMAND.pump.activeKw;
     const drinks = [...this.placementSystem.facilities.values()].filter(machine => machine.type === 'vending' && machine.vendingProduct === 'drink');
-    const pumping = state.waterRefilling || (stock.capacity > 0 && stock.litres < stock.capacity * .30) ||
-      drinks.some(machine => machine.inUse && machine.group.visible);
+    const pumping = drinks.some(machine => machine.inUse && machine.group.visible);
     if (stock.capacity > 0) loads.push({ id: 'water-pump', currentKw: pumping ? pumpKw : 0, peakKw: pumpKw,
       priority: 0, commissionedOrder: 0 });
     const order = this.infrastructure.orderConsumers(loads.map(load => load.id));
     for (const load of loads) load.commissionedOrder = order.get(load.id)!;
     // Reserve peak capacity so an already authorized customer can start without displacing another station.
     const power = forecastGameZonePower(state, loads.map(load => ({ ...load, currentKw: load.peakKw })));
+    if (elapsed > 0) {
+      const shift = this.customerSystem.operations.shift;
+      if (power.availableKw > 0) {
+        shift.peakPowerPercent = Math.max(shift.peakPowerPercent ?? 0, power.peakKw / power.availableKw * 100);
+      }
+      if ([...this.placementSystem.facilities.values()].some(machine =>
+        machine.type === 'vending' && machine.group.visible && machine.servingsAvailable === 0)) {
+        shift.stockoutSeconds = (shift.stockoutSeconds ?? 0) + elapsed;
+      }
+    }
     const supplied = power.allocation.supplied;
-    this.gameZoneKw = 0;
+    const poweredIds = new Set<string>();
+    this.actualPowerKw.clear();
     this.offlinePower.clear();
     for (const load of loads) {
       const online = (supplied.get(load.id) ?? 0) + 1e-8 >= load.peakKw;
-      if (online) this.gameZoneKw += load.currentKw;
+      if (online) {
+        poweredIds.add(load.id);
+        this.actualPowerKw.set(load.id, load.currentKw);
+      }
       else this.offlinePower.add(load.id);
       const machine = this.placementSystem.stations.get(load.id) ?? this.placementSystem.facilities.get(load.id);
       if (machine) machine.powerAvailable = online;
     }
     const pumpPowered = stock.capacity > 0 && !this.offlinePower.has('water-pump');
+    const pumpRate = stock.tanks.reduce((total, tank) => total + tankPumpRate(tank.tier), 0);
+    const gameHours = elapsed / SECONDS_PER_GAME_HOUR;
     if (pumpPowered) {
-      this.infrastructure.refillWater(elapsed / SECONDS_PER_GAME_HOUR * WATER_REFILL_LITRES_PER_GAME_HOUR,
-        this.economySystem.cash, amount => this.economySystem.spend(amount, 'water'));
-      const flowPerSecond = 4 * stock.tanks.length;
-      this.drinkWaterFlow = Math.min(flowPerSecond, this.drinkWaterFlow + elapsed * flowPerSecond);
+      this.drinkWaterFlow = Math.min(Math.max(drinkWaterPerSale(5), pumpRate),
+        this.drinkWaterFlow + elapsed * pumpRate);
     } else this.drinkWaterFlow = 0;
     const peakHeadroom = Math.max(0, power.availableKw - power.peakKw);
-    const onlineStations = this.customerSystem.countOnlineSessions();
-    const counters = [...this.placementSystem.receptionDesks.values()].filter(desk =>
-      desk.group.visible && !this.offlinePower.has(desk.id)).length;
-    const devices = this.serverRoom.group.visible ? state.providers : [];
-    const forecast = (water: boolean) => networkForecast(devices, state.ispTier ?? 1, peakHeadroom,
-      water, this.cooling.backLeftTemperature, onlineStations, counters);
+    const onlinePCs = this.customerSystem.onlineStationIds();
+    const onlineStations = onlinePCs.size;
+    const poweredCounters = [...this.placementSystem.receptionDesks.values()].filter(desk =>
+      desk.group.visible && !this.offlinePower.has(desk.id));
+    const counters = poweredCounters.length;
+    const serverLoads = { pc: 0, reception: poweredCounters.reduce((sum, desk) =>
+      sum + serverUnitsFor('reception', desk.currentTier.level), 0), vr: 0, arcade: 0, sessions: onlineStations };
+    this.serverUnitsByDevice.clear();
+    for (const desk of poweredCounters) this.serverUnitsByDevice.set(desk.id, serverUnitsFor('reception', desk.currentTier.level));
+    for (const id of onlinePCs) {
+      const station = this.placementSystem.stations.get(id);
+      if (station?.group.visible) {
+        const demand = serverUnitsFor('pc', station.currentPC.level);
+        serverLoads.pc += demand;
+        this.serverUnitsByDevice.set(id, demand);
+      }
+    }
+    for (const facility of this.placementSystem.facilities.values()) {
+      const { type } = facility;
+      if (!facility.inUse || !facility.group.visible || !facility.powerAvailable || (type !== 'vr' && type !== 'arcade')) continue;
+      const demand = serverUnitsFor(type, facility.currentTier.level);
+      serverLoads[type] += demand;
+      if (demand) {
+        serverLoads.sessions++;
+        this.serverUnitsByDevice.set(facility.id, demand);
+      }
+    }
+    const devices = this.serverRoom.group.visible ? state.providers.filter(unit => poweredIds.has(unit.id)) : [];
+    const forecast = (water: boolean) => networkForecast(devices, state.ispTier ?? 1, Infinity,
+      water, this.cooling.backLeftTemperature, onlineStations, counters,
+      gameHours > 0 ? Math.min(pumpRate * SECONDS_PER_GAME_HOUR,
+        this.drinkWaterFlow / gameHours, this.infrastructure.waterLitres / gameHours) : pumpRate * SECONDS_PER_GAME_HOUR,
+      serverLoads);
     let network = forecast(pumpPowered && this.infrastructure.waterLitres > 0);
-    const coolingWater = network.waterPerHour * elapsed / SECONDS_PER_GAME_HOUR;
+    const coolingWater = network.waterPerHour * gameHours;
     if (coolingWater > 0) {
       if (this.drinkWaterFlow >= coolingWater && this.infrastructure.consumeWater(coolingWater)) {
         this.drinkWaterFlow -= coolingWater;
       } else network = forecast(false);
     }
-    const waterReady = pumpPowered && this.infrastructure.waterLitres >= DRINK_WATER_LITRES;
     for (const machine of drinks) {
-      machine.waterAvailable = waterReady;
+      machine.waterAvailable = pumpPowered && this.infrastructure.waterLitres >= drinkWaterPerSale(machine.currentTier.level);
       machine.drawDrinkWater = this.drawDrinkWater;
     }
     const currentWater = this.infrastructure.snapshot();
-    this.utilityPanel.updateWater(currentWater.providers, pumpPowered, currentWater.waterRefilling === true);
-    this.powerHeadroomKw = Math.max(0, peakHeadroom - network.power);
-    this.gameZoneKw += network.power + (network.waterPerHour > 0 && !pumping ? pumpKw : 0);
+    const vendingRate = drinks.reduce((total, machine) => machine.group.visible && machine.inUse
+      ? total + drinkWaterPerSale(machine.currentTier.level) * SECONDS_PER_GAME_HOUR / machine.vendingSpec.serviceSeconds : total, 0);
+    this.utilityPanel.updateWater(currentWater.providers, pumpPowered, this.workforce.hasAssignedJob('water-refill') ||
+      this.customerSystem.operations.manualTarget === 'water-refill', network.waterPerHour, vendingRate, pumpRate * SECONDS_PER_GAME_HOUR);
+    this.powerHeadroomKw = peakHeadroom;
+    if (network.waterPerHour > 0) this.actualPowerKw.set('water-pump', pumpKw);
+    for (const unit of devices) {
+      if (unit.kind === 'network' || (unit.kind === 'server' && network.runningServers.has(unit.id))) {
+        this.actualPowerKw.set(unit.id, electricalDemand(unit.kind, unit.tier).peak);
+      }
+    }
+    this.gameZoneKw = [...this.actualPowerKw.values()].reduce((total, kw) => total + kw, 0);
     this.customerSystem.onlineSessionRate = network.sessionRate;
+    this.customerSystem.facilityServerRate = network.serverRate;
+    this.serverHeadroom = Math.max(0, network.serverCapacity - network.serverDemand);
     this.customerSystem.receptionOnline = network.bandwidth > 0 && network.serverCapacity > 0 && network.sessionRate > 0;
     if (this.gameZoneKw > 0 && power.availableKw > 0) {
       const wear = elapsed * (this.gameZoneKw / power.availableKw) * .012;
@@ -899,18 +973,100 @@ export class Game {
       ];
       const outdoor = { day: 31, evening: 27, night: 22 }[lightPeriod(this.economySystem.timeMinutes)];
       const cooling = this.cooling.update(this.expansionSystem.currentBounds, state.providers,
-        outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed);
+        outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed, poweredIds);
       this.utilityPanel.updateCooling(cooling);
+      this.coolingHud = cooling;
       if (cooling.powered) this.infrastructure.wearEquipment('airConditioner', this.coolingElapsed * .004);
       this.coolingElapsed = 0;
     }
     this.utilityPanel.updateNetwork(network);
-    this.updateInfrastructureFeedback(state.providers, network, stock.level);
+    const water = waterStock(currentWater.providers);
+    const snacks = this.vendingTotals('food'), beverages = this.vendingTotals('drink');
+    const readings: ResourceReadings = {
+      power: { value: power.peakKw, capacity: power.availableKw, mode: 'demand',
+        detail: `Peak required · ${this.gameZoneKw.toFixed(2)} kW in use`, shortage: this.offlinePower.size > 0 },
+      water: { value: water.litres, capacity: water.capacity, mode: 'stock',
+        detail: !pumpPowered && water.capacity > 0 ? 'Pump offline'
+          : `${(network.waterPerHour + vendingRate).toFixed(1)} L/hr demand · Manual refill`,
+        shortage: !pumpPowered && water.capacity > 0 },
+      internet: { value: network.bandwidthDemand, capacity: network.bandwidth, mode: 'demand', detail: network.connectivity },
+      server: { value: network.serverDemand, capacity: network.serverCapacity, mode: 'demand', detail: network.serverStatus },
+      cooling: { value: this.coolingHud.powered, capacity: this.coolingHud.installed, mode: 'stock',
+        detail: `${this.coolingHud.ambient.toFixed(1)}°C · units supplied`, shortage: this.coolingHud.ambient >= 35,
+        warning: this.coolingHud.ambient >= 29 || this.coolingHud.powered < this.coolingHud.installed },
+      food: { value: snacks.stock, capacity: snacks.capacity, mode: 'stock', detail: snacks.detail, warning: snacks.empty > 0 },
+      drinks: { value: beverages.stock, capacity: beverages.capacity, mode: 'stock', detail: beverages.detail,
+        shortage: drinks.some(machine => machine.group.visible && !machine.waterAvailable), warning: beverages.empty > 0 },
+    };
+    this.topBar.updateResources(readings);
+    if (this.utilityPanel.isOpen) {
+      const groups = new Map<string, number>();
+      for (const [id, kw] of this.actualPowerKw) {
+        if (kw <= 0) continue;
+        const machine = this.placementSystem.facilities.get(id);
+        const kind = state.providers.find(unit => unit.id === id)?.kind;
+        const name = this.placementSystem.stations.has(id) ? 'PC stations' : this.placementSystem.receptionDesks.has(id) ? 'Reception'
+          : machine?.type === 'vending' ? machine.vendingProduct === 'food' ? 'Snacks' : 'Drinks'
+          : machine?.type === 'vr' ? 'VR' : machine?.type === 'arcade' ? 'Arcade'
+          : kind === 'airConditioner' ? 'AC' : kind === 'network' ? 'Routers' : kind === 'server' ? 'Servers'
+          : id === 'water-pump' ? 'Water pump' : 'Lighting';
+        groups.set(name, (groups.get(name) ?? 0) + kw);
+      }
+      const biggest = [...groups].sort((a, b) => b[1] - a[1]).slice(0, 4)
+        .map(([name, kw]) => name + ' ' + kw.toFixed(2) + ' kW').join(' · ');
+      this.utilityPanel.updateResources(readings, {
+        power: biggest ? 'Largest current loads · ' + biggest : 'No equipment is currently drawing power.',
+        water: `Drink vending and server cooling draw from these tanks. Servers use ${network.waterPerHour.toFixed(1)} L per game hour.`,
+        internet: `Demand from ${onlineStations} online PCs and ${counters} powered reception counters. Effective bandwidth is capped by your ISP and working routers.`,
+        server: `Demand breakdown · PCs ${serverLoads.pc} · Reception ${serverLoads.reception} · VR ${serverLoads.vr} · Arcade ${serverLoads.arcade} units. Capacity depends on power, cooling water, temperature and condition.`,
+        cooling: 'Working ACs cool nearby zones. Check generator capacity if installed units lose power.',
+        food: snacks.breakdown,
+        drinks: beverages.breakdown,
+      });
+    }
+    this.updateInfrastructureFeedback(state.providers, network, water.level, water.litres, pumpPowered,
+      power.availableKw, new Map(loads.map(load => [load.id, load.peakKw])));
+  }
+
+  private vendingTotals(product: 'food' | 'drink') {
+    const machines = [...this.placementSystem.facilities.values()].filter(machine =>
+      machine.group.visible && machine.type === 'vending' && machine.vendingProduct === product);
+    const empty = machines.filter(machine => machine.servingsAvailable === 0).length;
+    const servings = machines.reduce((total, machine) => total + machine.servingsAvailable, 0);
+    return { stock: machines.reduce((total, machine) => total + machine.stock, 0),
+      capacity: machines.reduce((total, machine) => total + machine.capacity, 0), empty,
+      detail: empty ? `${empty} need refill · ${servings} servings left` : machines.length ? `${servings} servings left` : 'No machines',
+      breakdown: machines.length ? machines.map((machine, index) =>
+        `Machine ${index + 1} · ${machine.stock}/${machine.capacity} units · ${machine.servingsAvailable} servings · ${machine.stockUnitsPerSale} units per sale`).join(' · ') : 'No machines installed.' };
   }
 
   private updateInfrastructureFeedback(providers: ReturnType<InfrastructureSystem['snapshot']>['providers'],
-    network: ReturnType<typeof networkForecast>, waterLevel: ReturnType<typeof waterStock>['level']): void {
+    network: ReturnType<typeof networkForecast>, waterLevel: ReturnType<typeof waterStock>['level'], litres: number,
+    pumpPowered: boolean, capacityKw: number, peakById: ReadonlyMap<string, number>): void {
     const issues: Activity[] = [], repairs: UtilityRepair[] = [];
+    const alerts: EquipmentAlert[] = [];
+    const onlineStations = this.customerSystem.onlineStationIds();
+    const powerFault = (id: string): ResourceFault => ({ resource: 'power', title: 'No electricity',
+      detail: `Needs ${(peakById.get(id) ?? 0).toFixed(2)} kW at peak. The grid has ${capacityKw.toFixed(2)} kW usable. Restore generator condition or add capacity.` });
+    const waterFault = (): ResourceFault => !pumpPowered && this.offlinePower.has('water-pump')
+      ? { resource: 'power', title: 'Water pump has no electricity', detail: 'Restore power to the pump to resume water delivery.' }
+      : { resource: 'water', title: 'Water unavailable',
+        detail: `The tanks have ${litres.toFixed(1)} L. Stand on the refill marker or have a stock refiller refill the tanks.` };
+    const connectionFaults = (): ResourceFault[] => {
+      const faults: ResourceFault[] = [];
+      if (network.bandwidth <= 0 || network.bandwidthDemand > network.bandwidth) faults.push({
+        resource: 'internet', title: 'Internet service interrupted',
+        detail: `${network.bandwidthDemand.toFixed(0)} Mbps required · ${network.bandwidth.toFixed(0)} Mbps available. Check router power and condition, then router and ISP capacity.`,
+      });
+      if (network.serverCapacity <= 0 || network.serverDemand > network.serverCapacity) faults.push({
+        resource: 'server', title: 'Server service interrupted',
+        detail: `${network.serverDemand.toFixed(0)} units required · ${network.serverCapacity.toFixed(0)} available. Check server power, cooling water, condition and capacity.`,
+      });
+      return faults;
+    };
+    const addAlert = (id: string, name: string, at: THREE.Vector3, height: number, faults: ResourceFault[]) => {
+      if (faults.length) alerts.push({ id, name, position: at.clone().add(new THREE.Vector3(0, height, 0)), faults });
+    };
     const issue = (id: string, position: THREE.Vector3, reasons: [string, string, string][]) => {
       const [first] = reasons;
       if (first) issues.push({ id: 'infra-' + id, position, label: first[0], icon: first[1],
@@ -922,36 +1078,75 @@ export class Game {
     for (const machine of machines) {
       if (!machine.group.visible) continue;
       const reasons: [string, string, string][] = [];
+      const faults: ResourceFault[] = [];
+      const name = 'vendingProduct' in machine ? machine.currentTier.name
+        : this.placementSystem.stations.has(machine.id) ? 'PC #' + machine.id.slice(-4).toUpperCase() : 'Reception counter';
       if (this.offlinePower.has(machine.id)) reasons.push(['No electricity', 'chart', 'Upgrade generator capacity or repair a failed generator']);
+      if (this.offlinePower.has(machine.id)) faults.push(powerFault(machine.id));
       if ('vendingProduct' in machine && machine.type === 'vending') {
         if (machine.vendingProduct === 'food') food += machine.stock;
         else drinks += machine.stock;
         if (!machine.waterAvailable) reasons.push(['Water unavailable', 'water-bottle', 'Check the water pump and tanks']);
-        if (!machine.stock) reasons.push(['Out of stock', 'box', 'Restock from paid supplies']);
+        if (!machine.servingsAvailable) reasons.push(['Out of stock', 'box', 'Restock from paid supplies']);
+        if (!machine.waterAvailable) faults.push(waterFault());
+        if (!machine.servingsAvailable) faults.push({ resource: machine.vendingProduct === 'food' ? 'food' : 'drinks',
+          title: 'Refill needed', detail: `${machine.stock} units left, ${machine.stockUnitsPerSale} needed for one sale. Stand on the refill marker or have a vending attendant restock.` });
       }
-      if ('needsService' in machine && machine.needsService) reasons.push(['Maintenance required', 'wrench', 'Repair at the machine']);
-      if (this.cooling.equipmentTemperature(machine.id) >= 75) reasons.push(['Equipment hot', 'sun', 'Improve cooling coverage']);
+      if (!this.offlinePower.has(machine.id) && ((onlineStations.has(machine.id) && network.sessionRate < 1) ||
+        (this.placementSystem.receptionDesks.has(machine.id) && !this.customerSystem.receptionOnline))) {
+        faults.push(...connectionFaults());
+      }
+      if ('inUse' in machine && 'type' in machine && (machine.type === 'vr' || machine.type === 'arcade') &&
+        machine.inUse && machine.powerAvailable && serverUnitsFor(machine.type, machine.currentTier.level) > 0 && network.serverRate < 1) {
+        faults.push({ resource: 'server', title: network.serverRate > 0 ? 'Server overloaded' : 'Server session interrupted',
+          detail: `${network.serverDemand} units needed · ${network.serverCapacity.toFixed(0)} available. Check server condition and cooling or add capacity.` });
+      }
+      if ('needsService' in machine && machine.needsService) {
+        reasons.push(['Maintenance required', 'wrench', 'Repair at the machine']);
+        faults.push({ icon: 'wrench', title: 'Maintenance required',
+          detail: 'Stand on the repair marker or have a technician service the machine.' });
+      }
+      const temperature = this.cooling.equipmentTemperature(machine.id);
+      if (temperature >= 75) {
+        reasons.push(['Equipment hot', 'sun', 'Improve cooling coverage']);
+        faults.push({ resource: 'cooling', title: 'Equipment hot',
+          detail: `Equipment temperature is ${Math.round(temperature)}°C. Check AC power and improve cooling near this machine.` });
+      }
       issue(machine.id, machine.group.position, reasons);
+      addAlert(machine.id, name, machine.group.position, 'vendingProduct' in machine ? 2.35 : 1.85, faults);
     }
-    if (waterLevel !== 'normal') issue('water', this.utilitySuite.group.position,
-      [[waterLevel === 'empty' ? 'Water empty' : 'Water low', 'water-bottle', 'Check pump power or refill the tanks']]);
+    if (waterLevel !== 'normal' || !pumpPowered) {
+      const title = waterLevel === 'empty' ? 'Water empty' : !pumpPowered ? 'Water pump offline' : 'Water low';
+      issue('water', this.utilitySuite.group.position, [[title, 'water-bottle', 'Check pump power or refill the tanks']]);
+      addAlert('water', 'Water supply', this.utilitySuite.group.position, 2.1, [!pumpPowered || waterLevel === 'empty'
+        ? waterFault() : { resource: 'water', title, detail: `${litres.toFixed(1)} L remain. A refill job becomes available when the supply runs dry.` }]);
+    }
     if (network.connectivity !== 'Smooth' || network.serverStatus !== 'Ready') {
       const reasons: [string, string, string][] = [];
       if (network.connectivity !== 'Smooth') reasons.push(['Internet · ' + network.connectivity, 'computer', 'Check router and ISP capacity']);
       if (network.serverStatus !== 'Ready') reasons.push(['Server · ' + network.serverStatus, 'computer', 'Check server capacity, cooling water and power']);
       issue('network', this.serverRoom.group.position, reasons);
+      const faults = connectionFaults();
+      if (!faults.length) faults.push({ resource: 'internet', title: 'Internet near capacity',
+        detail: `${network.bandwidthDemand.toFixed(0)} of ${network.bandwidth.toFixed(0)} Mbps reserved. Upgrade the router or ISP plan if demand rises.` });
+      addAlert('network', 'Network & Server', this.serverRoom.group.position, 2.35, faults);
     }
     const counts = { generator: 0, network: 0, server: 0, airConditioner: 0 };
     for (const unit of providers) {
       const { kind } = unit;
       if (kind === 'waterTank') continue;
       const index = counts[kind]++;
-      if (unit.condition >= 80) continue;
       if (kind === 'airConditioner') {
         const mount = acMount(this.expansionSystem.currentBounds, unit.mount!);
         const facing = new THREE.Vector3(mount.x, 0, mount.z);
         const point = new THREE.Vector3(mount.x + .9 * Math.sin(mount.angle), 0, mount.z + .9 * Math.cos(mount.angle));
         const label = 'AC ' + (index + 1);
+        const faults: ResourceFault[] = [];
+        if (this.offlinePower.has(unit.id)) faults.push(powerFault(unit.id));
+        if (unit.condition < 80) faults.push({ resource: 'cooling', icon: 'wrench', title: 'AC needs service',
+          detail: `Condition ${Math.floor(unit.condition)}%. Repair the unit to restore cooling capacity.` });
+        addAlert(unit.id, label, facing, 2.55, faults);
+        if (unit.condition >= 80) continue;
         const id = 'provider-' + unit.id;
         issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
         repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
@@ -963,15 +1158,49 @@ export class Game {
       const facing = room.group.localToWorld(new THREE.Vector3(slot.x, 0, slot.z));
       const point = room.group.localToWorld(new THREE.Vector3(3.27, 0, slot.z));
       const label = (kind === 'network' ? 'Router' : kind === 'server' ? 'Server' : 'Generator') + ' ' + (index + 1);
+      const faults: ResourceFault[] = [];
+      if (this.offlinePower.has(unit.id)) faults.push(powerFault(unit.id));
+      if (kind === 'server' && unit.condition > 0 && !this.offlinePower.has(unit.id) && !network.runningServers.has(unit.id)) {
+        faults.push(litres <= 0 || !pumpPowered ? waterFault() : { resource: 'water', title: 'Not enough cooling-water flow',
+          detail: 'Upgrade the tanks or add another tank to increase pump delivery.' });
+      }
+      if (unit.condition < 80) faults.push({ resource: kind === 'generator' ? 'power' : kind === 'server' ? 'server' : 'internet',
+        icon: 'wrench', title: label + (unit.condition <= 0 ? ' broken' : ' worn'),
+        detail: `Condition ${Math.floor(unit.condition)}%. A technician or manual repair restores capacity.` });
+      addAlert(unit.id, label, facing, kind === 'server' ? 1 + unit.tier * .32 : 1 + unit.tier * .15, faults);
+      if (unit.condition >= 80) continue;
       const id = 'provider-' + unit.id;
       issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
       repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
     }
-    this.customerSystem.infrastructureActivities = issues.filter(row => !row.id.startsWith('infra-provider-') &&
-      row.label !== 'Maintenance required' && row.label !== 'Out of stock');
+    if (this.economySystem.cash >= WATER_PRICE_PER_LITRE && waterStock(providers).capacity > 0 &&
+      this.waterRefillNeeded(litres, network.runningServers.size)) {
+      const facing = this.utilitySuite.group.localToWorld(new THREE.Vector3(4.82, 0, 1.5));
+      const point = this.utilitySuite.group.localToWorld(new THREE.Vector3(3.36, 0, 1.5));
+      repairs.push({ id: 'water-refill', kind: 'refill', label: 'Water tanks', point, facing,
+        complete: () => this.completeWaterRefill() });
+    }
+    this.resourceAlerts = alerts;
     this.customerSystem.operations.utilityRepairs = repairs;
     const satisfaction = this.customerSystem.averageSatisfaction;
     this.utilityPanel.updateOverview(`Popularity ${this.economySystem.reputation.toFixed(1)}% · Satisfaction ${satisfaction === undefined ? '—' : Math.round(satisfaction) + '%'} · Snacks ${food} · Drinks ${drinks} · ${issues.length} affected targets`, issues);
+  }
+
+  private waterRefillNeeded(litres: number, runningServers: number): boolean {
+    const drinkMachines = [...this.placementSystem.facilities.values()].filter(machine =>
+      machine.group.visible && machine.type === 'vending' && machine.vendingProduct === 'drink');
+    const minimumDrink = Math.min(...drinkMachines.map(machine => drinkWaterPerSale(machine.currentTier.level)));
+    return litres < 1e-6 || (runningServers === 0 && litres < Math.min(minimumDrink, drinkWaterPerSale(5)));
+  }
+
+  private completeWaterRefill(): void {
+    const draft = new InfrastructureSystem(this.infrastructure.snapshot());
+    let cost = 0;
+    if (!draft.refillWater(this.economySystem.cash, amount => { cost = amount; return true; })) return;
+    const business = structuredClone(this.economySystem.business);
+    business.today.water = (business.today.water ?? 0) + cost;
+    if (this.infrastructure.commit(draft.snapshot(), state => this.save(undefined, undefined, -cost, 0,
+      business, undefined, undefined, undefined, state))) this.economySystem.spend(cost, 'water');
   }
 
   private restoreUtilityCondition(id: string): void {
@@ -983,19 +1212,19 @@ export class Game {
       undefined, undefined, undefined, undefined, draft));
   }
 
-  private openUtilities(network = false): void {
+  private openUtilities(resource?: ResourceKey): void {
     if (!this.ready || this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.placementSystem.activeItem || this.viewingArena) return;
     this.stationInspector.closeAll();
     this.statsModal.close();
     const state = this.infrastructure.snapshot();
-    this.utilityPanel.open(state.providers, state.ispTier, network);
+    this.utilityPanel.open(state.providers, state.ispTier, resource === 'internet' || resource === 'server', resource);
     this.refreshPower(0);
   }
 
-  private readonly drawDrinkWater = (): boolean => {
-    if (this.offlinePower.has('water-pump') || this.drinkWaterFlow < DRINK_WATER_LITRES ||
-      !this.infrastructure.consumeWater(DRINK_WATER_LITRES)) return false;
-    this.drinkWaterFlow -= DRINK_WATER_LITRES;
+  private readonly drawDrinkWater = (litres: number): boolean => {
+    if (this.offlinePower.has('water-pump') || this.drinkWaterFlow < litres ||
+      !this.infrastructure.consumeWater(litres)) return false;
+    this.drinkWaterFlow -= litres;
     return true;
   };
 
@@ -1009,11 +1238,6 @@ export class Game {
       if (tier >= 5) return;
       cost = ISP_UPGRADE_PRICES[tier];
       state.ispTier = tier + 1;
-    } else if (action === 'refill-water') {
-      const water = waterStock(state.providers);
-      if (!water.capacity || water.litres >= water.capacity * .8) return;
-      state.waterRefilling = true;
-      cost = 0;
     } else if (action === 'buy-ac' || action === 'move-ac') {
       const existing = airConditioners.find(provider => provider.id === id);
       if (action === 'move-ac' && !existing) return;

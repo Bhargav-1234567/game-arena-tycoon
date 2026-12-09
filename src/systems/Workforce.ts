@@ -222,7 +222,7 @@ export class Workforce {
     const sites: JobSite[] = [];
     for (const job of this.ops.utilityRepairs) {
       this.siteNames.set(job.id, job.label);
-      if (job.id !== this.ops.manualTarget) sites.push({ ...job, kind: 'repair' });
+      if (job.id !== this.ops.manualTarget) sites.push({ ...job, kind: job.kind ?? 'repair' });
     }
     let pc=0,counter=0;
     const counts={sofa:0,arcade:0,vending:0,vr:0};
@@ -231,7 +231,7 @@ export class Workforce {
       const label=facility ? facility.type.charAt(0).toUpperCase()+facility.type.slice(1)+' '+(++counts[facility.type]) : 'PC '+(++pc);
       this.siteNames.set(m.id,label);
       if (!m.group.visible || m.isUpgrading || ('isOccupied' in m ? m.isOccupied : m.reservedBy) || m.id===this.ops.manualTarget) continue;
-      const refill=facility?.type === 'vending' && !facility.needsService && facility.stock <= 1 && this.ops.restockCash() >= facility.supplyPrice;
+      const refill=facility?.type === 'vending' && !facility.needsService && facility.needsRestock && this.ops.restockCash() >= facility.supplyPrice;
       if (!m.needsService && !refill) continue;
       let approach = 'getApproachPosition' in m ? m.getApproachPosition() : m.getTechnicianPosition();
       if ('getTechnicianPosition' in m && this.placement.collisionSystem.isPointBlocked(approach.x,approach.z,.32)) {
@@ -314,7 +314,7 @@ export class Workforce {
     w.blocked=undefined;
     for (const site of options) {
       if (!this.route(at,site.point).length) { w.blocked=site.label; continue; }
-      e.job={kind,target:site.id,stage:kind==='refill'?'supply':'work',elapsed:0};
+      e.job={kind,target:site.id,stage:kind==='refill' && !site.complete ? 'supply' : 'work',elapsed:0};
       return;
     }
     if (e.bagItems) this.scheduleBagDisposal(e);

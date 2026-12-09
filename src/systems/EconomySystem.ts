@@ -11,6 +11,7 @@ export interface BusinessDay {
   foodVending?: number;
   wages: number;
   electricity: number;
+  gameZoneElectricity?: number;
   water?: number;
   supplies: number;
   purchases: number;
@@ -41,7 +42,7 @@ export function validateBusiness(value: BusinessState): void {
     !Number.isFinite(value.electricityDue) || value.electricityDue < 0) throw new Error('Invalid business progress.');
   for (const day of [value.today, value.previous]) {
     if (day === undefined && day !== value.today) continue;
-    if (!day || [day.arenaTickets ?? 0, day.arenaSponsors ?? 0, day.arenaPrizes ?? 0, day.water ?? 0, day.foodVending ?? 0].some(amount => !Number.isFinite(amount) || amount < 0) || (day.vr !== undefined && (!Number.isFinite(day.vr) || day.vr < 0)) || !Number.isSafeInteger(day.day) || day.day < 1 ||
+    if (!day || [day.arenaTickets ?? 0, day.arenaSponsors ?? 0, day.arenaPrizes ?? 0, day.water ?? 0, day.foodVending ?? 0, day.gameZoneElectricity ?? 0].some(amount => !Number.isFinite(amount) || amount < 0) || (day.vr !== undefined && (!Number.isFinite(day.vr) || day.vr < 0)) || !Number.isSafeInteger(day.day) || day.day < 1 ||
       Object.keys(businessDay(1)).some(key => !Number.isFinite(day[key as keyof BusinessDay]) || day[key as keyof BusinessDay]! < 0)) throw new Error('Invalid financial report.');
   }
 }
@@ -93,6 +94,10 @@ export class EconomySystem {
   }
   public static revenueTotal(day: BusinessDay): number { return day.pc + day.arcade + day.vending + (day.foodVending ?? 0) + (day.vr ?? 0) + (day.arenaTickets ?? 0) + (day.arenaSponsors ?? 0); }
   public static costs(day: BusinessDay): number { return day.wages + day.electricity + (day.water ?? 0) + day.supplies + (day.arenaPrizes ?? 0); }
+  public static cashFlow(day: BusinessDay): number {
+    return EconomySystem.revenueTotal(day) + day.otherIncome - day.wages - day.supplies -
+      (day.water ?? 0) - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
+  }
   private settleBills(): void {
     const paid = Math.min(this.cash, this.business.electricityDue);
     if (paid <= 0) return;
@@ -146,14 +151,16 @@ export class EconomySystem {
     this.notify();
   }
 
-  public update(deltaTime: number) {
+  public update(deltaTime: number, gameZoneKw = this.powerKw) {
     if (!Number.isFinite(deltaTime) || deltaTime <= 0) return;
     let minutes = deltaTime * GAME_MINUTES_PER_SECOND;
     while (minutes > 0) {
       const step = Math.min(minutes, 1440 - this.timeMinutes);
       const kwh = this.powerKw * step / 60;
+      const zoneElectricity = this.business.today.gameZoneElectricity ?? this.business.today.electricity;
       this.business.today.kwh += kwh;
       this.business.today.electricity += kwh * .25;
+      this.business.today.gameZoneElectricity = zoneElectricity + gameZoneKw * step / 60 * .25;
       this.timeMinutes += step;
       minutes -= step;
       if (this.timeMinutes >= 1440) {

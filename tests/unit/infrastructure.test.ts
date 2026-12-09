@@ -41,7 +41,7 @@ test('Game Zone snapshots own their provider records and reject invalid tiers or
   const system = new InfrastructureSystem(state);
   const snapshot = system.snapshot();
   snapshot.providers[0].tier = 4;
-  assert.equal(system.installedCapacity('powerKw'), 12);
+  assert.equal(system.installedCapacity('powerKw'), 8);
   assert.equal(system.installedCapacity('waterLitres'), 0);
   assert.throws(() => new InfrastructureSystem({ ...state, providers: [provider, provider] }), /Invalid/);
   assert.throws(() => new InfrastructureSystem({ ...state, providers: [{ ...provider, tier: 6 }] }), /Invalid/);

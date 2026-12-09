@@ -13,6 +13,7 @@ import type { ReceptionDesk } from './ReceptionDesk.ts';
 import type { FacilityEntity } from './FacilityEntity.ts';
 import { GridSystem } from '../systems/GridSystem.ts';
 import { CustomerNeeds } from '../systems/CustomerNeeds.ts';
+import { serverUnitsFor } from '../data/infrastructure.ts';
 
 export type CustomerState =
   | 'SPAWNING'
@@ -48,6 +49,7 @@ export class Customer {
   public gameTitle?: string;
   public onlineGame = false;
   public onlineRate = 1;
+  public facilityServerRate = 1;
   readonly needs = new CustomerNeeds();
   public refreshmentWait = 0;
   readonly failedVendors = new Set<string>();
@@ -238,7 +240,20 @@ export class Customer {
           return;
         }
         this.powerWait = 0;
-        this.updateFacility(deltaTime);
+        const facility = this.facility;
+        const connected = facility?.inUse && (facility.type === 'vr' || facility.type === 'arcade') &&
+          serverUnitsFor(facility.type, facility.currentTier.level) > 0;
+        if (connected && this.facilityServerRate <= 0) {
+          this.onlineWait += deltaTime;
+          if (this.onlineWait >= 10) {
+            const payment = Math.round(facility.payment * this.facilityProgress);
+            if (payment > 0) this.onFacilityPayment?.(payment, facility);
+            this.leave();
+          }
+          return;
+        }
+        this.onlineWait = 0;
+        this.updateFacility(deltaTime * (connected ? this.facilityServerRate : 1));
         return;
       }
       if (this.state === 'SEATING' || this.state === 'UNSEATING') {

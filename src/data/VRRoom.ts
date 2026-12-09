@@ -34,7 +34,7 @@ export const VR_EQUIPMENT = [
   { name: 'Headset', benefit: 'Session income +$10', price: 320 },
   { name: 'Tracking sensors', benefit: 'Session income +$6', price: 260 },
   { name: 'Haptic controllers', benefit: 'Session income +$8', price: 300 },
-  { name: 'Charging dock', benefit: 'Active power -0.02 kW', price: 230 },
+  { name: 'Charging dock', benefit: 'Low-power charging · +0.005 kW peak', price: 230 },
   { name: 'Sanitizing station', benefit: 'Turnaround 0.5 s faster', price: 200 },
   { name: 'Spectator display', benefit: 'Guest satisfaction +3', price: 280 },
   { name: 'Safety partitions', benefit: 'Guest satisfaction +2', price: 240 }

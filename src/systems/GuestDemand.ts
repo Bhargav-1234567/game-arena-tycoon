@@ -48,9 +48,13 @@ export class GuestDemand {
   }
 
   arrive(reputation: number, random = Math.random): GuestProfile {
-    if (this.returning.length && random() < .3) return this.returning.shift()!;
+    return this.arriveVisit(reputation, random).profile;
+  }
+
+  arriveVisit(reputation: number, random = Math.random): { profile: GuestProfile; returning: boolean } {
+    if (this.returning.length && random() < .3) return { profile: this.returning.shift()!, returning: true };
     const available = reputation >= 95 ? 7 : reputation >= 60 ? 6 : reputation >= 40 ? 5 : 3;
-    return PROFILES[Math.floor(random() * available)];
+    return { profile: PROFILES[Math.floor(random() * available)], returning: false };
   }
 
   remember(profile: GuestProfile, satisfaction: number, random = Math.random): void {

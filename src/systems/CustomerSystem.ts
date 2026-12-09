@@ -2,13 +2,14 @@ import type { Workforce } from './Workforce.ts';
 import type { Litter } from '../data/employees.ts';
 import * as THREE from 'three';
 import { BASE_CHECK_IN_SECONDS } from '../data/simulation.ts';
+import { serverUnitsFor } from '../data/infrastructure.ts';
 import { NAVIGATION } from '../data/world-layout.ts';
 import { Customer } from '../entities/Customer.ts';
 import { PlacementSystem } from './PlacementSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
 import { Receptionist } from '../entities/Receptionist.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
-import { LoungeOperations } from './LoungeOperations.ts';
+import { LoungeOperations, shiftVisits } from './LoungeOperations.ts';
 import type { Activity } from './LoungeOperations.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { CollisionSystem } from './CollisionSystem.ts';
@@ -47,12 +48,18 @@ export class CustomerSystem {
     if (!visit || visit.settled) return;
     visit.settled = true;
     const satisfaction = customer.needs.satisfaction;
+    const totals = shiftVisits(this.operations.shift);
+    totals[customer.needs.mood === 'Happy' ? 'happy' : customer.needs.mood === 'Angry' ? 'angry' : 'neutral']++;
+    totals.satisfaction += satisfaction;
     if (visit.completed) {
+      totals.completed++;
       this.economySystem.applyVisitSatisfaction(satisfaction);
       if (visit.profile) this.demand?.remember(visit.profile, satisfaction);
     } else {
       this.operations.shift.lost++;
       this.economySystem.lostCustomer();
+      const reason = visit.cause ?? 'Visit ended without service';
+      totals.lossReasons[reason] = (totals.lossReasons[reason] ?? 0) + 1;
     }
     this.recentVisits.push({ profile: visit.profile?.name ?? 'Casual gamer', paid: visit.paid, satisfaction,
       cause: visit.cause ?? (visit.completed ? undefined : 'Visit ended without service'), secondary: visit.secondary });
@@ -62,11 +69,19 @@ export class CustomerSystem {
   private admitPhysicalGuest(): boolean {
     if (!this.demand || this.customers.size + this.loadingGuests < Math.min(48,
       Math.max(12, this.placementSystem.stations.size * 3 + this.placementSystem.facilities.size * 2))) return true;
+    this.recordTurnaway('Lounge at capacity');
+    return false;
+  }
+
+  private recordTurnaway(cause: string): void {
+    const totals = shiftVisits(this.operations.shift);
+    totals.arrivals++;
+    totals.turnedAway++;
+    totals.lossReasons[cause] = (totals.lossReasons[cause] ?? 0) + 1;
     this.operations.shift.lost++;
     this.economySystem.lostCustomer();
-    this.recentVisits.push({ profile: 'Turnaway', paid: 0, satisfaction: 0, cause: 'Lounge at capacity' });
+    this.recentVisits.push({ profile: 'Turnaway', paid: 0, satisfaction: 0, cause });
     if (this.recentVisits.length > 64) this.recentVisits.shift();
-    return false;
   }
   private acceptingGuests = true;
 
@@ -130,9 +145,9 @@ export class CustomerSystem {
   public receptionHasPower: (id: string) => boolean = () => true;
   public receptionOnline = true;
   public onlineSessionRate = 1;
+  public facilityServerRate = 1;
   public roomTemperature: (x: number, z: number) => number = () => 24;
   public equipmentTemperature: (id: string) => number = () => 0;
-  public infrastructureActivities: Activity[] = [];
 
   get averageSatisfaction(): number | undefined {
     const guests = [...this.customers.values()].filter(guest => !['SPAWNING', 'WALKING_TO_ENTRANCE', 'LEAVING', 'DESPAWNED'].includes(guest.state));
@@ -140,12 +155,20 @@ export class CustomerSystem {
   }
   public selectStationGame?: (stationId: string) => { name: string; requiresOnline: boolean } | undefined;
 
-  countOnlineSessions(): number {
-    let count = 0;
+  onlineStationIds(): ReadonlySet<string> {
+    const ids = new Set<string>();
     for (const guest of this.customers.values()) {
-      if (guest.state === 'GAMING' && guest.onlineGame && guest.assignedStation?.powerAvailable) count++;
+      if (guest.state === 'GAMING' && guest.onlineGame && guest.assignedStation?.powerAvailable) ids.add(guest.assignedStation.id);
     }
-    return count;
+    return ids;
+  }
+
+  activeStationIds(): ReadonlySet<string> {
+    const ids = new Set<string>();
+    for (const guest of this.customers.values()) {
+      if (guest.state === 'GAMING' && guest.assignedStation) ids.add(guest.assignedStation.id);
+    }
+    return ids;
   }
   private serviceTimers = new Map<string, { customerId: string; elapsed: number }>();
   private observedLayout = -1;
@@ -255,7 +278,7 @@ export class CustomerSystem {
   }
 
   public activities(): Activity[] {
-    const rows: Activity[] = [...this.operations.maintenanceActivities, ...(this.workforce?.activities() ?? []), ...this.infrastructureActivities];
+    const rows: Activity[] = [...this.operations.maintenanceActivities, ...(this.workforce?.activities() ?? [])];
     for (const c of this.customers.values()) {
       if (['LEAVING','DESPAWNED','UNSEATING','WALKING_TO_ENTRANCE'].includes(c.state)) continue;
       const type = c.facility?.type;
@@ -263,11 +286,8 @@ export class CustomerSystem {
       const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
-      const offline = c.assignedStation?.powerAvailable === false || c.facility?.powerAvailable === false;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
-      if (c.state === 'GAMING') label = c.onlineGame && c.onlineRate < 1
-        ? c.onlineRate <= 0 ? 'Online session interrupted' : 'Online session lag'
-        : c.gameTitle ?? (c.performanceBonus ? 'Gaming +25%' : 'Gaming');
+      if (c.state === 'GAMING') label = c.gameTitle ?? (c.performanceBonus ? 'Gaming +25%' : 'Gaming');
       if (c.waitingForReception) label = 'Waiting for reception';
       if (c.state === 'WAITING_CHECKIN' && c.targetDesk) {
         const timer = this.serviceTimers.get(c.targetDesk.id);
@@ -276,9 +296,7 @@ export class CustomerSystem {
           progress = timer.elapsed * c.targetDesk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
         }
       }
-      if (offline) label = 'Waiting for power';
-      else if (c.facility?.waterAvailable === false) label = 'Waiting for water';
-      else if (c.state === 'WAITING_REFRESHMENT') label = c.needs.preferredProduct(70) === 'food' ? 'Waiting for snacks' : 'Waiting for a drink';
+      if (c.state === 'WAITING_REFRESHMENT') label = c.needs.preferredProduct(70) === 'food' ? 'Waiting for snacks' : 'Waiting for a drink';
       if (c.needs.mood === 'Angry') label += ' · Upset';
       const waited = this.waitTimers.get(c.id);
       const need = c.needs.preferredProduct(70);
@@ -352,6 +370,7 @@ export class CustomerSystem {
       if (queued && customer.targetDesk && !customer.targetDesk.group.visible) continue;
       this.updateNeeds(customer, deltaTime, (crowd.get(area(customer)) ?? 1) - 1);
       customer.onlineRate = this.onlineSessionRate;
+      customer.facilityServerRate = this.facilityServerRate;
       customer.update(deltaTime);
       if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
@@ -452,10 +471,7 @@ export class CustomerSystem {
   private async spawnCustomer(): Promise<void> {
     if (!this.admitPhysicalGuest()) return;
     if (!this.placementSystem.facilities.size && !(this.placementSystem.stations.size && this.placementSystem.receptionDesks.size)) {
-      if (this.demand) {
-        this.operations.shift.lost++;
-        this.economySystem.lostCustomer();
-      }
+      if (this.demand) this.recordTurnaway('No services available');
       return;
     }
     const x = Math.random() > .5 ? NAVIGATION.spawnLeft : NAVIGATION.spawnRight;
@@ -509,6 +525,7 @@ export class CustomerSystem {
         .some(machine => machine.type === profile.activity &&
           machine.payment * this.economySystem.business.priceMultiplier <= profile.budget && guest.visitFacility(machine));
       if (!direct && !(hasReception ? this.assignVisit(guest) : this.assignAmenity(guest))) break;
+      shiftVisits(this.operations.shift).admitted++;
       guest.waitingForReception = false;
       this.waitingSpots.delete(guest.id);
       this.arrivals.shift();
@@ -589,16 +606,18 @@ export class CustomerSystem {
     const station = customer.assignedStation, machine = customer.facility;
     const { x, z } = customer.group.position;
     const poweredOff = station?.powerAvailable === false || machine?.powerAvailable === false;
+    const facilityIssue = machine?.inUse && (machine.type === 'arcade' || machine.type === 'vr') &&
+      serverUnitsFor(machine.type, machine.currentTier.level) > 0 && this.facilityServerRate < 1;
     const onlineIssue = customer.state === 'GAMING' && customer.onlineGame && this.onlineSessionRate < 1;
     const temperature = station ? this.equipmentTemperature(station.id) : machine ? this.equipmentTemperature(machine.id) : 0;
     const disruption = Math.max(poweredOff ? 35 : 0,
-      onlineIssue ? (this.onlineSessionRate < .7 ? 25 : 5) : 0,
+      onlineIssue || facilityIssue ? (Math.min(this.onlineSessionRate, this.facilityServerRate) < .7 ? 25 : 5) : 0,
       temperature >= 85 ? 25 : temperature >= 75 ? 10 : 0,
       station?.needsService || machine?.needsService ? 25 : 0,
       machine?.waterAvailable === false ? 10 : 0);
     const visit = this.visits.get(customer);
     if (visit && disruption && (station || machine)) {
-      const cause = poweredOff ? 'Power interruption' : onlineIssue ? 'Online service interruption'
+      const cause = poweredOff ? 'Power interruption' : facilityIssue ? 'Server interruption' : onlineIssue ? 'Online service interruption'
         : temperature >= 75 ? 'Equipment heat' : machine?.waterAvailable === false ? 'Water unavailable' : 'Equipment service';
       if (!visit.cause) visit.cause = cause;
       else if (cause !== visit.cause && !visit.secondary) visit.secondary = cause;
@@ -664,7 +683,11 @@ export class CustomerSystem {
   }
 
   private addCustomer(customer: Customer): void {
-    const profile = this.demand?.arrive(this.economySystem.reputation);
+    const arrival = this.demand?.arriveVisit(this.economySystem.reputation);
+    const profile = arrival?.profile;
+    const totals = shiftVisits(this.operations.shift);
+    totals.arrivals++;
+    if (arrival?.returning) totals.returning++;
     const visit: Visit = { profile, paid: 0, completed: false, settled: false };
     this.visits.set(customer, visit);
     if (profile) customer.gamingDuration = profile.sessionSeconds;

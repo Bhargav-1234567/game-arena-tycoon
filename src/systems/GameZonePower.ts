@@ -1,8 +1,40 @@
 import { generatorSlot } from '../entities/GeneratorModels.ts';
-import { conditionFactor, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, INFRASTRUCTURE_TIER_DEMAND } from '../data/infrastructure.ts';
+import { conditionFactor, electricalDemand, INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import { allocateResource } from './InfrastructureSystem.ts';
 import type { InfrastructureState, ResourceAllocation, ResourceRequest } from './InfrastructureSystem.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
+import type { GamingStation } from '../entities/GamingStation.ts';
+import type { FacilityEntity } from '../entities/FacilityEntity.ts';
+
+export const STATION_POWER_COMPONENTS = {
+  currentMonitor: .025, currentChair: .008, currentDesk: .012, currentKeyboard: .008,
+  currentMouse: .005, currentSpeaker: .018, currentHeadphones: .006,
+} as const;
+
+export function stationDemand(station: GamingStation, upgrade?: keyof typeof STATION_POWER_COMPONENTS | 'currentPC') {
+  let accessories = 0;
+  for (const key of Object.keys(STATION_POWER_COMPONENTS) as (keyof typeof STATION_POWER_COMPONENTS)[]) {
+    accessories += (station[key].level - 1 + Number(key === upgrade)) * STATION_POWER_COMPONENTS[key];
+  }
+  return electricalDemand('pc', station.currentPC.level + Number(upgrade === 'currentPC'), accessories);
+}
+
+export function facilityDemand(facility: FacilityEntity, level = facility.currentTier.level, componentUpgrade?: number) {
+  const kind = facility.type === 'vending' ? facility.vendingProduct === 'food' ? 'foodVending' : 'drinkVending' : facility.type;
+  if (kind === 'sofa') return { idle: 0, peak: 0 };
+  const accessories = kind === 'vr' ? facility.vrEquipment.reduce((sum, tier, index) =>
+    sum + (tier - 1 + Number(index === componentUpgrade)) * (index === 3 ? .005 : .025), 0) : 0;
+  return electricalDemand(kind, level, accessories);
+}
+
+export function infrastructureLoads(state: InfrastructureState): PowerLoad[] {
+  return state.providers.flatMap((unit): PowerLoad[] => {
+    if (unit.condition <= 0 || unit.kind === 'generator' || unit.kind === 'waterTank') return [];
+    const { peak } = electricalDemand(unit.kind, unit.tier);
+    return [{ id: unit.id, currentKw: unit.kind === 'airConditioner' ? peak : 0, peakKw: peak,
+      priority: unit.kind === 'network' ? 4 : unit.kind === 'server' ? 5 : 6, commissionedOrder: unit.commissionedOrder }];
+  });
+}
 
 export interface PowerLoad extends Omit<ResourceRequest, 'demand'> {
   currentKw: number;
@@ -36,22 +68,23 @@ export function forecastGameZonePower(state: InfrastructureState, loads: readonl
   return { installedKw, availableKw, peakKw, allocation: allocateResource(availableKw, requests) };
 }
 
-export function gameZoneLoads(placement: PlacementSystem): PowerLoad[] {
+export function gameZoneLoads(placement: PlacementSystem, lighting = 1, activeStations?: ReadonlySet<string>): PowerLoad[] {
   const loads: PowerLoad[] = [];
   const add = (id: string, currentKw: number, peakKw: number, priority: number) =>
     loads.push({ id, currentKw, peakKw, priority, commissionedOrder: loads.length });
-  add('lounge-lighting', .15, .15, 0);
+  const lightingDemand = electricalDemand('lighting', lighting);
+  add('lounge-lighting', lightingDemand.idle, lightingDemand.peak, 0);
   for (const desk of placement.receptionDesks.values()) if (desk.group.visible) {
-    add(desk.id, .15, .15, 0);
+    const demand = electricalDemand('reception', desk.currentTier.level);
+    add(desk.id, demand.idle, demand.peak, 0);
   }
   for (const station of placement.stations.values()) if (station.group.visible) {
-    const peak = INFRASTRUCTURE_DEMAND.pc.activeKw * INFRASTRUCTURE_TIER_DEMAND[station.currentPC.level - 1];
-    add(station.id, station.isOccupied ? peak : INFRASTRUCTURE_DEMAND.pc.idleKw, peak, station.isOccupied ? 1 : 3);
+    const { idle, peak } = stationDemand(station);
+    const active = activeStations?.has(station.id) ?? station.isOccupied;
+    add(station.id, active ? peak : idle, peak, station.isOccupied ? 1 : 3);
   }
   for (const facility of placement.facilities.values()) if (facility.group.visible && facility.type !== 'sofa') {
-    const demand = INFRASTRUCTURE_DEMAND[facility.type === 'vending' ? (facility.vendingProduct === 'food' ? 'foodVending' : 'drinkVending') : facility.type];
-    const peak = demand.activeKw * INFRASTRUCTURE_TIER_DEMAND[facility.currentTier.level - 1];
-    const idle = 'idleKw' in demand ? demand.idleKw : peak * .4;
+    const { idle, peak } = facilityDemand(facility);
     add(facility.id, facility.inUse ? peak : idle, peak, facility.reservedBy ? 1 : 3);
   }
   return loads;
