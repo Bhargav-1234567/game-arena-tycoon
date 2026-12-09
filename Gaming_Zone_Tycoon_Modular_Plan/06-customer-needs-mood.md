@@ -46,3 +46,9 @@ Mood: angry 0–39, neutral 40–74, happy 75–100. Use delayed threshold trans
 - Do not start the next phase automatically.
 
 **Next:** [Arrivals, popularity and repeat visits](07-arrivals-popularity.md).
+
+## Game Zone implementation
+
+Guests track individual hunger, thirst, satisfaction and delayed mood. Heat accelerates thirst. Guests can seek refreshments after PC play and try another vending machine when service fails. Severe unmet needs and angry customers affect refreshment feedback and queue patience.
+
+Satisfaction uses existing prices, waiting, PC quality and litter with additional temperature, crowding, service and interruption effects. Concurrent equipment interruptions use the strongest penalty, which fades as service recovers. This phase uses existing arrival, check-in, payment and utility systems. Visual verification of badges and guest routing is manual.

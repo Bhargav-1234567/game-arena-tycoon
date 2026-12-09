@@ -103,28 +103,24 @@ export class LoungeFixtures {
       box(this.interior, floorAccent, .055, .006, Math.min(3.2, maxZ - minZ - 1), x, .009, doorZ - 2.12);
     }
     for (let x = minX + 1; x < maxX; x += 2) {
-      box(this.interior, accent, 1.78, walls >= 3 ? 1.37 : .73, .085, x, 1.13, minZ + .08);
+      box(this.interior, accent, 1.78, walls >= 3 ? 1.37 : .73, .085, x, 1.04, minZ + .20);
       if (walls >= 4) for (let slat = -3; slat <= 3; slat++) {
-        box(this.interior, frame, .045, 1.29, .035, x + slat * .19, 1.13, minZ + .142);
+        box(this.interior, frame, .045, 1.29, .035, x + slat * .19, 1.04, minZ + .255);
       }
-      if (walls >= 5) box(this.interior, cool, 1.72, .045, .04, x, .45, minZ + .154);
+      if (walls >= 5) box(this.interior, cool, 1.72, .045, .04, x, .45, minZ + .265);
     }
 
     const lightCount = lighting >= 3 ? 3 : 2;
     for (let i = 0; i < lightCount; i++) {
       const x = minX + 1.15 + i * (span - 2.3) / (lightCount - 1);
-      box(this.interior, frame, lighting >= 3 ? 1.48 : .57, .19, .28, x, 2.66, minZ + .16);
-      box(this.interior, i === 0 ? warm : cool, lighting >= 3 ? 1.29 : .42, .055, .28, x, 2.54, minZ + .18);
+      box(this.interior, frame, lighting >= 3 ? 1.48 : .57, .19, .28, x, 1.9, minZ + .23);
+      box(this.interior, i === 0 ? warm : cool, lighting >= 3 ? 1.29 : .42, .055, .28, x, 1.78, minZ + .25);
       const light = new THREE.PointLight(i === 0 ? 0xffc783 : 0x89c8ff, 7 + lighting * 2, 9);
       light.position.set(x, 2.6, minZ + .66);
       this.interior.add(light);
     }
-    box(this.interior, frame, span - .22, .1, .14, mid, 2.94, minZ + .16);
-    box(this.interior, cool, span - .4, lighting >= 4 ? .05 : .025, .035, mid, 2.925, minZ + .24);
-    const sideStrip = box(this.interior, cool, Math.max(0, maxZ - minZ - .32), .025, .045,
-      minX + .16, 2.925, (minZ + maxZ) / 2);
-    sideStrip.rotation.y = Math.PI / 2;
-    if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .12, 2.88, maxZ - 2.04);
+    if (lighting >= 4) box(this.interior, cool, span - .4, .025, .035, mid, 2.12, minZ + .19);
+    if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .17, 1.91, maxZ - 2.04);
 
     const posterColors = ['#7e49a2', '#2e74aa', '#bc6539'];
     const posterTitles = ['AFTER DARK', 'NEON CIRCUIT', 'HIGH SCORE'];

@@ -4,7 +4,7 @@ import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
 import { makeBin, makeLitter, makeCrate } from '../entities/StaffProps.ts';
 import { CLEANER_BAG_CAPACITY, efficiency, JOB_SECONDS, ROLE_JOB } from '../data/employees.ts';
 import type { Employee, JobType, Litter, SavedWorkforce } from '../data/employees.ts';
-import { loungeRoute } from './Navigation.ts';
+import { findNavigationPath, loungeRoute } from './Navigation.ts';
 import type { StaffSystem } from './StaffSystem.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
 import type { Activity, LoungeOperations } from './LoungeOperations.ts';
@@ -17,6 +17,7 @@ type Machine = FacilityEntity | GamingStation;
 interface JobSite {
   id: string; label: string; kind: JobType; point: THREE.Vector3; facing: THREE.Vector3;
   machine?: Machine; dirt?: Litter;
+  complete?: () => void;
 }
 interface Worker {
   avatar: EmployeeAvatar; status: string; progress?: number; arrived: boolean; duty: boolean;
@@ -52,6 +53,12 @@ export class Workforce {
   }
 
   private route(start: THREE.Vector3, end: THREE.Vector3) {
+    const collision = this.placement.collisionSystem, annex = collision.utilityEntrance;
+    if (annex && (start.x >= annex.minX || end.x >= annex.minX)) {
+      const room = collision.roomBounds;
+      return findNavigationPath(start, end, { ...room, maxX: annex.maxX, maxZ: Math.max(room.maxZ, annex.maxZ),
+        minZ: Math.min(room.minZ, annex.minZ) }, collision.createNavigationQuery());
+    }
     return loungeRoute(start,end,this.placement.gridSystem,this.placement.collisionSystem);
   }
 
@@ -213,6 +220,10 @@ export class Workforce {
 
   private sites(receptionOpen: boolean) {
     const sites: JobSite[] = [];
+    for (const job of this.ops.utilityRepairs) {
+      this.siteNames.set(job.id, job.label);
+      if (job.id !== this.ops.manualTarget) sites.push({ ...job, kind: 'repair' });
+    }
     let pc=0,counter=0;
     const counts={sofa:0,arcade:0,vending:0,vr:0};
     for (const m of [...this.placement.stations.values(),...this.placement.facilities.values()]) {
@@ -429,6 +440,7 @@ export class Workforce {
         if (job.kind === 'refill') machine.restock(this.ops.restockCash(), this.ops.payForRestock);
         else machine.playsSinceService=0;
       }
+      site?.complete?.();
       if (machine) machine.serviceOwner=undefined;
       this.finish(e,w);
       this.targets=this.targets.filter(s=>s.id!==job.target);

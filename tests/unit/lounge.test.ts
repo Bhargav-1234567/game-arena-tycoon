@@ -703,6 +703,21 @@ test('player movement stops at furniture and walls but can leave through the ent
   player.update(.1,collision); assert.ok(player.group.position.equals(before));
 });
 
+test('manual utility repair uses the normal service marker and completion timing', () => {
+  const { scene, placement, economy } = setup();
+  const { operations } = new CustomerSystem(scene, placement, economy);
+  const point = new Vector3(1, 0, 1);
+  let completed = 0;
+  operations.utilityRepairs = [{ id: 'provider-router-1', label: 'Router 1', point, facing: point.clone(),
+    complete: () => { completed++; operations.utilityRepairs = []; } }];
+  assert.equal(operations.update(1, placement, point)?.pose, 'Repair');
+  assert.equal(operations.manualTarget, 'provider-router-1');
+  assert.equal(completed, 0);
+  operations.update(10, placement, point);
+  operations.update(10, placement, point);
+  assert.equal(completed, 1);
+});
+
 
 test('cleaners reserve separate reachable jobs and retry blocked litter when a route opens', () => {
   const {scene,placement,economy}=setup(), staff=new StaffSystem(economy);

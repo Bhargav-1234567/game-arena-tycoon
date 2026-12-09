@@ -141,6 +141,12 @@ export class InfrastructureSystem {
     }
   }
 
+  wearEquipment(kind: 'network' | 'server' | 'airConditioner', amount: number): void {
+    for (const provider of this.state.providers) if (provider.kind === kind) {
+      provider.condition = Math.max(0, provider.condition - amount / (1 + (provider.tier - 1) * .18));
+    }
+  }
+
   get waterLitres(): number {
     return waterStock(this.state.providers).litres;
   }

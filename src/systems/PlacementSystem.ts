@@ -1,3 +1,4 @@
+import { buildWallModel } from '../entities/BuildWallModel.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
 import { VRWing, vrWingWalls } from './VRWing.ts';
 import * as THREE from 'three';
@@ -538,7 +539,7 @@ export class PlacementSystem {
         model = facility.group;
       } else {
         const assetMgr = AssetManager.getInstance();
-        model = await assetMgr.loadModel(this.activeItem.modelPath);
+        model = buildWallModel(this.activeItem) ?? await assetMgr.loadModel(this.activeItem.modelPath);
       }
     } catch (error) {
       if (currentToken === this.ghostLoadToken && this.activeItem) {
@@ -646,7 +647,7 @@ export class PlacementSystem {
         facility = new FacilityEntity(id, type, x, z, rotation, 1, item.id.startsWith('vending_food') ? 'food' : 'drink');
         await facility.build(); group = facility.group;
       } else {
-        group = await AssetManager.getInstance().loadRequiredModel(item.modelPath);
+        group = buildWallModel(item) ?? await AssetManager.getInstance().loadRequiredModel(item.modelPath);
         const building = item.category === 'building';
         const box = geometry.solids[0];
         Object.assign(group.userData, { item, persistentId: id, gridX: x, gridZ: z, rotationIndex: rotation,
@@ -814,7 +815,7 @@ export class PlacementSystem {
     for (const entry of saved.objects ?? []) {
       const item = BUILDABLE_ITEMS.find((candidate) => candidate.id === entry.itemId);
       if (!item) throw new Error(`Saved building item ${entry.itemId} is not in the catalog.`);
-      const model = await AssetManager.getInstance().loadModel(item.modelPath);
+      const model = buildWallModel(item) ?? await AssetManager.getInstance().loadModel(item.modelPath);
       const offset = this.getBuildingWallOffset(item, entry.rotationIndex);
       const building = item.category === 'building';
       if (building) model.traverse((child) => {

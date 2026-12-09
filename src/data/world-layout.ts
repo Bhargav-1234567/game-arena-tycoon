@@ -122,5 +122,5 @@ export function overlaps(a: WorldBounds, b: WorldBounds): boolean {
 
 export function lightPeriod(minutes: number): 'day' | 'evening' | 'night' {
   const time = ((minutes % 1440) + 1440) % 1440;
-  return time >= 7 * 60 && time < 17 * 60 ? 'day' : time >= 17 * 60 && time < 20 * 60 ? 'evening' : 'night';
+  return time >= 6 * 60 && time < 19 * 60 ? 'day' : time >= 19 * 60 && time < 23 * 60 ? 'evening' : 'night';
 }

@@ -30,6 +30,15 @@ export interface Activity {
   label: string;
   progress?: number;
   patience?: number;
+  icon?: string;
+  detail?: string;
+}
+export interface UtilityRepair {
+  id: string;
+  label: string;
+  point: Vector3;
+  facing: Vector3;
+  complete: () => void;
 }
 export interface ManualWork {
   pose: WorkerPose;
@@ -54,6 +63,7 @@ const MANUAL_RADIUS = .60;
 export const PLAYER_SERVICE_OWNER = 'player';
 
 export class LoungeOperations {
+  public utilityRepairs: UtilityRepair[] = [];
   public payForRestock: (amount: number) => boolean = () => false;
   public restockCash: () => number = () => 0;
   shift = newShift(1);
@@ -90,6 +100,13 @@ export class LoungeOperations {
       this.cleaningRingMaterial.opacity = .74 - .26 * Math.cos(this.cleaningPulseTime / 1.7 * Math.PI * 2);
     }
     const sites: ManualSite[] = [];
+    for (const job of this.utilityRepairs) {
+      const crew = workforce?.serviceProgress(job.id);
+      this.maintenanceActivities.push({ id: 'utility-repair-' + job.id, position: job.facing,
+        label: (crew === undefined ? 'Repair · ' : 'Repairing · ') + job.label, icon: 'wrench',
+        progress: crew ?? (this.elapsed.get(job.id) ?? 0) / JOB_SECONDS.repair });
+      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: 'Repair', duration: JOB_SECONDS.repair, radius: MANUAL_RADIUS });
+    }
     const machines = [...placement.stations.values(), ...placement.facilities.values()];
     for (const machine of machines) {
       if (machine.serviceOwner === PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
@@ -133,6 +150,7 @@ export class LoungeOperations {
     const outstanding = new Set([
       ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.type === 'vending' && machine.stock <= 1)).map(machine => machine.id),
       ...(workforce?.litter.map(dirt => dirt.id) ?? []),
+      ...this.utilityRepairs.map(job => job.id),
     ]);
     for (const id of this.elapsed.keys()) if (!outstanding.has(id)) this.elapsed.delete(id);
     let work: ManualWork | undefined;

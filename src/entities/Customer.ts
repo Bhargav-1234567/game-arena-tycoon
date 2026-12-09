@@ -12,6 +12,7 @@ import { CUSTOMER_RADIUS, NAVIGATION_RADIUS, SECONDS_PER_GAME_HOUR, CHAIR_ENTRY_
 import type { ReceptionDesk } from './ReceptionDesk.ts';
 import type { FacilityEntity } from './FacilityEntity.ts';
 import { GridSystem } from '../systems/GridSystem.ts';
+import { CustomerNeeds } from '../systems/CustomerNeeds.ts';
 
 export type CustomerState =
   | 'SPAWNING'
@@ -22,6 +23,7 @@ export type CustomerState =
   | 'WALKING_TO_BIN'
   | 'USING_BIN'
   | 'WAITING_PC'
+  | 'WAITING_REFRESHMENT'
   | 'WAITING_CHECKIN'
   | 'WALKING_TO_STATION'
   | 'WALKING_TO_FACILITY'
@@ -46,6 +48,11 @@ export class Customer {
   public gameTitle?: string;
   public onlineGame = false;
   public onlineRate = 1;
+  readonly needs = new CustomerNeeds();
+  public refreshmentWait = 0;
+  readonly failedVendors = new Set<string>();
+  public serviceBonus = 0;
+  public onVendingFailure?: (facility: FacilityEntity) => boolean;
   private onlineWait = 0;
   public facility?: FacilityEntity;
   public binStop?: { stop: THREE.Vector3; center: THREE.Vector3 };
@@ -226,7 +233,7 @@ export class Customer {
               const payment = Math.round(this.facility.payment * this.facilityProgress);
               if (payment > 0) this.onFacilityPayment?.(payment, this.facility);
             }
-            this.leave();
+            if (this.facility.type !== 'vending' || !this.retryVending()) this.leave();
           }
           return;
         }
@@ -535,7 +542,7 @@ export class Customer {
       if (facility.type === 'vending' && payment === 0 && facility.inUse) {
         this.facilityTime = previous;
         this.vendingWait += delta;
-        if (this.vendingWait >= 8) this.leave();
+        if (this.vendingWait >= 8 && !this.retryVending()) this.leave();
         return;
       }
       if (facility.type === 'sofa' && this.sofaDeparture === undefined) this.onSofaFinished?.();
@@ -568,6 +575,20 @@ export class Customer {
     }
     this.exitX = Math.random() > .5 ? NAVIGATION.exitLeft : NAVIGATION.exitRight;
     this.moveTo(new THREE.Vector3(this.exitX, 0, NAVIGATION.sidewalkZ), 'LEAVING');
+  }
+
+  public waitForRefreshment(): void {
+    this.state = 'WAITING_REFRESHMENT';
+    this.refreshmentWait = 0;
+    this.playAction(this.idleAction);
+  }
+
+  private retryVending(): boolean {
+    const facility = this.facility;
+    if (!facility) return false;
+    facility.release(this.id);
+    this.facility = undefined;
+    return this.onVendingFailure?.(facility) ?? false;
   }
 
   private despawn(): void {

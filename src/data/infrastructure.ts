@@ -1,5 +1,9 @@
 export const GAME_ZONE = 'GAME_ZONE';
 
+export function conditionFactor(condition: number): number {
+  return condition >= 80 ? 1 : condition >= 40 ? .9 : condition > 0 ? .7 : 0;
+}
+
 export const INFRASTRUCTURE_CATALOG = {
   generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 12, 25, 50, 100] },
   waterTank: { maxUnits: 5, resource: 'waterLitres', capacities: [500, 1200, 2500, 5000, 10000] },

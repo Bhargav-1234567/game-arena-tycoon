@@ -7,7 +7,7 @@ import { GridSystem } from './GridSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
-import { AssetManager } from '../services/AssetManager.ts';
+import { SERVICE_ROOM_ENTRY_WALL_HEIGHT } from '../data/world-layout.ts';
 import { CollisionSystem } from './CollisionSystem.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { MAX_LOUNGE_EXPANSIONS, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../data/world-layout.ts';
@@ -90,8 +90,10 @@ export class ExpansionSystem {
   private expanding = false;
 
   // Building Kit Models Cache
-  private wallSolidModel?: THREE.Group;
-  private wallWindowModel?: THREE.Group;
+  private wallsReady = false;
+  private readonly wallBody = new THREE.MeshStandardMaterial({ color: 0x3b3e50 });
+  private readonly wallBand = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
+  private readonly wallTrim = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
   private readonly fixtures = new LoungeFixtures();
   private loungeDesign: LoungeDesign = {};
 
@@ -107,6 +109,7 @@ export class ExpansionSystem {
   private markerCanvas?: HTMLCanvasElement;
   private markerTexture?: THREE.CanvasTexture;
   private previewMesh?: THREE.Mesh;
+  private annexBounds?: WorldBounds;
   private previewLines?: THREE.LineSegments;
 
   private isHovered: boolean = false;
@@ -200,30 +203,7 @@ export class ExpansionSystem {
   }
 
   public async setup() {
-    const assetMgr = AssetManager.getInstance();
-
-    const [wallSolid, wallWindow] = await Promise.all([
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall.glb'),
-      assetMgr.loadModel('/assets/models/game creation/Building Kit/Wall Window Square.glb')
-    ]);
-
-    // Make window glass transparent
-    wallWindow.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        for (const m of mats) {
-          if (m && m.name === 'glass') {
-            m.transparent = true;
-            m.opacity = 0.35;
-            m.depthWrite = false;
-          }
-        }
-      }
-    });
-
-    this.wallSolidModel = wallSolid;
-    this.wallWindowModel = wallWindow;
+    this.wallsReady = true;
 
     // Restore save if available
     const save = SaveManager.getInstance().load();
@@ -275,35 +255,28 @@ export class ExpansionSystem {
    * All 4 walls seamlessly enclose the room with clean 90-degree corners.
    */
   public rebuildWalls() {
-    if (!this.wallSolidModel) return;
+    if (!this.wallsReady) return;
 
-    // Clear existing walls
-    while (this.wallsGroup.children.length > 0) {
-      const child = this.wallsGroup.children[0];
-      this.wallsGroup.remove(child);
+    for (const wall of this.wallsGroup.children) {
+      if (wall instanceof THREE.Mesh) wall.geometry.dispose();
     }
-
+    this.wallsGroup.clear();
     const { minX, maxX, minZ, maxZ } = this.currentBounds;
-
-    // 1. Back Wall (along Z = minZ, from minX to maxX) - Clean solid walls
-    for (let x = minX; x < maxX; x += 2) {
-      const wall = this.wallSolidModel.clone();
-      wall.position.set(x + 1.0, 0, minZ);
-      wall.rotation.y = Math.PI / 2;
-      this.wallsGroup.add(wall);
-    }
-
-    // 2. Left Wall (along X = minX, from minZ to maxZ) - Solid walls with only 1 centered window
-    const leftMidZ = Math.floor((minZ + maxZ) / 4) * 2;
-    for (let z = minZ; z < maxZ; z += 2) {
-      const isWindow = (z === leftMidZ);
-      const model = (isWindow && this.wallWindowModel ? this.wallWindowModel : this.wallSolidModel).clone();
-      model.position.set(minX, 0, z + 1.0);
-      model.rotation.y = 0;
-      this.wallsGroup.add(model);
-    }
-
-    // The utility annex supplies the right wall and its doorway.
+    const height = SERVICE_ROOM_ENTRY_WALL_HEIGHT;
+    const add = (material: THREE.Material, width: number, h: number, depth: number, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), material);
+      mesh.position.set(x, y, z);
+      this.wallsGroup.add(mesh);
+    };
+    const solid = (x: number, z: number, width: number, depth: number) => {
+      const alongX = width > depth;
+      const skinWidth = width + (alongX ? 0 : .02), skinDepth = depth + (alongX ? .02 : 0);
+      add(this.wallBody, width, height, depth, x, height / 2, z);
+      add(this.wallBand, skinWidth, height * .29, skinDepth, x, height * .49, z);
+      add(this.wallTrim, skinWidth, .024, skinDepth, x, height - .1, z);
+    };
+    solid((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16);
+    solid(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16);
 
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
 
@@ -313,7 +286,7 @@ export class ExpansionSystem {
   public setLoungeDesign(design: LoungeDesign): void {
     if (JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
     this.loungeDesign = { ...design };
-    if (!this.wallSolidModel) return;
+    if (!this.wallsReady) return;
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
   }
 
@@ -323,10 +296,6 @@ export class ExpansionSystem {
 
   public setCutaway(cutaway: boolean): void {
     this.cutaway = cutaway;
-    for (const child of this.wallsGroup.children) {
-      // Keep the foreground wall visible as a low boundary in the playable view.
-      if (child.position.x >= this.currentBounds.maxX - .15) child.scale.y = cutaway ? .22 : 1;
-    }
     this.markerGroup.visible = cutaway && this.currentStage < this.maxStage;
     this.previewGroup.visible = cutaway && this.currentStage < this.maxStage;
   }
@@ -339,9 +308,13 @@ export class ExpansionSystem {
     while (this.markerGroup.children.length > 0) {
       this.markerGroup.remove(this.markerGroup.children[0]);
     }
-    while (this.previewGroup.children.length > 0) {
-      this.previewGroup.remove(this.previewGroup.children[0]);
-    }
+    this.previewMesh?.geometry.dispose();
+    (this.previewMesh?.material as THREE.Material | undefined)?.dispose();
+    this.previewLines?.geometry.dispose();
+    (this.previewLines?.material as THREE.Material | undefined)?.dispose();
+    this.previewGroup.clear();
+    this.previewMesh = undefined;
+    this.previewLines = undefined;
 
     const nextStage = this.getCurrentStageDef();
     if (!nextStage) {
@@ -424,50 +397,40 @@ export class ExpansionSystem {
     this.markerGroup.add(hitMesh);
 
     // 6. Zone preview highlight overlay for the tiles about to be added (visibly tinted)
-    const pb = nextStage.previewBounds;
-    const pWidth = pb.maxX - pb.minX;
-    const pDepth = pb.maxZ - pb.minZ;
-    const pCenterX = (pb.minX + pb.maxX) / 2;
-    const pCenterZ = (pb.minZ + pb.maxZ) / 2;
-
-    const planeGeo = new THREE.PlaneGeometry(pWidth, pDepth);
-    planeGeo.rotateX(-Math.PI / 2);
-    planeGeo.computeBoundingBox();
-    planeGeo.computeBoundingSphere();
-    const planeMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
-      transparent: true,
-      opacity: 0.22, // Visibly tinted by default!
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    this.previewMesh = new THREE.Mesh(planeGeo, planeMat);
-    this.previewMesh.position.set(pCenterX, 0.015, pCenterZ);
+    const preview = nextStage.previewBounds;
+    const cut = this.annexBounds;
+    const x1 = cut ? Math.max(preview.minX, cut.minX) : 0, x2 = cut ? Math.min(preview.maxX, cut.maxX) : 0;
+    const z1 = cut ? Math.max(preview.minZ, cut.minZ) : 0, z2 = cut ? Math.min(preview.maxZ, cut.maxZ) : 0;
+    const areas = x2 > x1 && z2 > z1 ? [
+      { ...preview, maxX: x1 }, { ...preview, minX: x2 },
+      { minX: x1, maxX: x2, minZ: preview.minZ, maxZ: z1 },
+      { minX: x1, maxX: x2, minZ: z2, maxZ: preview.maxZ },
+    ] : [preview];
+    const faces: number[] = [], lines: number[] = [];
+    for (const { minX, maxX, minZ, maxZ } of areas) {
+      if (maxX <= minX || maxZ <= minZ) continue;
+      const a = [minX, .015, minZ], b = [maxX, .015, minZ];
+      const c = [maxX, .015, maxZ], d = [minX, .015, maxZ];
+      faces.push(...a, ...b, ...c, ...c, ...d, ...a);
+      lines.push(...a, ...b, ...b, ...c, ...c, ...d, ...d, ...a);
+    }
+    const plane = new THREE.BufferGeometry();
+    plane.setAttribute('position', new THREE.Float32BufferAttribute(faces, 3));
+    this.previewMesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({
+      color: 0x10b981, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false,
+    }));
     this.previewMesh.userData = { isFloorExpansionPreview: true };
     this.previewGroup.add(this.previewMesh);
-
-    // Preview boundary outline
-    const halfW = pWidth / 2;
-    const halfD = pDepth / 2;
-    const linePositions = [
-      -halfW, 0.02, -halfD,   halfW, 0.02, -halfD,
-       halfW, 0.02, -halfD,   halfW, 0.02,  halfD,
-       halfW, 0.02,  halfD,  -halfW, 0.02,  halfD,
-      -halfW, 0.02,  halfD,  -halfW, 0.02, -halfD
-    ];
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0x34d399,
-      transparent: true,
-      opacity: 0.70, // Visibly outlined by default!
-      linewidth: 2,
-      depthWrite: false
-    });
-    this.previewLines = new THREE.LineSegments(lineGeo, lineMat);
-    this.previewLines.position.set(pCenterX, 0, pCenterZ);
+    const outline = new THREE.BufferGeometry();
+    outline.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+    this.previewLines = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({
+      color: 0x34d399, transparent: true, opacity: .70, depthWrite: false,
+    }));
     this.previewGroup.add(this.previewLines);
 
+    if (cut && this.markerGroup.position.z + 1.8 >= cut.minZ && this.markerGroup.position.z - 1.8 <= cut.maxZ) {
+      this.markerGroup.position.x = Math.min(this.markerGroup.position.x, cut.minX - 2);
+    }
     this.markerGroup.updateMatrixWorld(true);
     this.previewGroup.updateMatrixWorld(true);
   }
@@ -540,11 +503,10 @@ export class ExpansionSystem {
     return targets;
   }
 
-  public moveMarkerX(x: number): void {
-    const stage = this.getCurrentStageDef();
-    if (!stage) return;
-    stage.markerPos.x = x;
-    this.markerGroup.position.x = x;
+  public setUtilityAnnexBounds(bounds: WorldBounds | undefined): void {
+    this.annexBounds = bounds;
+    this.createFloorMarker();
+    this.setCutaway(this.cutaway);
   }
 
   public extendUtilityFloor(extraDepth: number, rebuild = true): void {

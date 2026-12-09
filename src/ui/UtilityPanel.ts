@@ -6,6 +6,7 @@ import { AC_NAMES, AC_PRICES } from '../systems/GameZoneCooling.ts';
 import type { CoolingReadout } from '../systems/CoolingSystem.ts';
 import { ISP_PLANS, ISP_UPGRADE_PRICES, NETWORK_NAMES, NETWORK_PRICES } from '../systems/GameZoneNetwork.ts';
 import type { networkForecast } from '../systems/GameZoneNetwork.ts';
+import type { Activity } from '../systems/LoungeOperations.ts';
 
 export const GENERATOR_PRICES = [800, 1400, 2800, 5600, 10000] as const;
 export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'refill-water' | 'upgrade-isp' | 'buy-router' | 'buy-server';
@@ -16,9 +17,14 @@ export class UtilityPanel {
   private readonly waterStatus = document.createElement('output');
   private readonly coolingStatus = document.createElement('output');
   private readonly networkStatus = document.createElement('output');
+  private readonly overview = document.createElement('output');
+  private readonly issues = document.createElement('div');
+  private readonly navigation = document.createElement('nav');
+  private issueKey = '';
   private readonly units = document.createElement('div');
   private readonly error = document.createElement('p');
   onAction?: (action: UtilityAction, id?: string) => void;
+  onLocate?: (issue: Activity) => void;
 
   constructor(parent: HTMLElement) {
     this.dialog.className = 'utility-panel stats-modal-card';
@@ -33,7 +39,7 @@ export class UtilityPanel {
       }
     });
     this.error.setAttribute('role', 'alert');
-    this.dialog.append(this.status, this.waterStatus, this.coolingStatus, this.networkStatus, this.units, this.error);
+    this.dialog.append(this.navigation, this.overview, this.status, this.waterStatus, this.coolingStatus, this.networkStatus, this.issues, this.units, this.error);
     parent.append(this.dialog);
   }
 
@@ -62,11 +68,32 @@ export class UtilityPanel {
   }
 
   updateNetwork(readout: ReturnType<typeof networkForecast>): void {
-    if (!this.isOpen || this.networkStatus.hidden) return;
+    if (!this.isOpen) return;
     this.networkStatus.textContent = `Internet · ${readout.bandwidthDemand}/${readout.bandwidth.toFixed(0)} Mbps · ${readout.connectivity}. Server · ${readout.serverDemand}/${readout.serverCapacity.toFixed(0)} units · ${readout.serverStatus}. Affected · ${readout.bandwidthLimited} internet / ${readout.serverLimited} server sessions. Draw · ${readout.power.toFixed(2)} kW · ${readout.waterPerHour.toFixed(1)} L/game hour.`;
   }
 
-  renderUnits(providers: InfrastructureProvider[], ispTier = 1, network = !this.networkStatus.hidden): void {
+  updateOverview(summary: string, issues: Activity[]): void {
+    if (!this.isOpen) return;
+    this.overview.textContent = summary;
+    const key = issues.map(issue => issue.id + issue.label).join('|');
+    if (key === this.issueKey) return;
+    this.issueKey = key;
+    this.issues.replaceChildren();
+    for (const issue of issues.slice(0, 12)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'staff-action-btn';
+      button.textContent = issue.label;
+      button.title = issue.detail ?? '';
+      button.onclick = () => { this.dialog.close(); this.onLocate?.(issue); };
+      this.issues.append(button);
+    }
+  }
+
+  private networkTab = false;
+
+  renderUnits(providers: InfrastructureProvider[], ispTier = 1, network = this.networkTab): void {
+    this.networkTab = network;
     const generators = providers.filter(provider => provider.kind === 'generator');
     const button = (label: string, action: UtilityAction, id?: string) => {
       const element = document.createElement('button');
@@ -79,10 +106,18 @@ export class UtilityPanel {
       return element;
     };
     this.units.replaceChildren();
-    this.dialog.querySelector('h3')!.textContent = network ? 'Internet & Server' : 'Power & Utilities';
-    this.dialog.setAttribute('aria-label', network ? 'Internet and server' : 'Game Zone power and utilities');
-    this.networkStatus.hidden = !network;
-    for (const output of [this.status, this.waterStatus, this.coolingStatus]) output.hidden = network;
+    this.dialog.querySelector('h3')!.textContent = 'Game Zone Infrastructure';
+    this.dialog.setAttribute('aria-label', 'Game Zone Infrastructure');
+    this.navigation.replaceChildren();
+    for (const [label, selected] of [['Power, water & AC', false], ['Internet & server', true]] as const) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'staff-action-btn';
+      tab.textContent = label;
+      tab.setAttribute('aria-pressed', String(network === selected));
+      tab.onclick = () => this.renderUnits(providers, ispTier, selected);
+      this.navigation.append(tab);
+    }
     if (network) {
       const plan = document.createElement('section');
       plan.className = 'finance-report utility-generator';
@@ -152,6 +187,7 @@ export class UtilityPanel {
       title.textContent = `AC ${index + 1} · ${AC_NAMES[unit.tier - 1]} · Tier ${unit.tier} · Mount ${unit.mount! + 1}`;
       row.append(title);
       if (unit.tier < 5) row.append(button(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id));
+      if (unit.condition < 100) row.append(button('Restore condition', 'repair', unit.id));
       if (ac.length < INFRASTRUCTURE_CATALOG.airConditioner.maxUnits) row.append(button('Move to next free mount', 'move-ac', unit.id));
       this.units.append(row);
     }

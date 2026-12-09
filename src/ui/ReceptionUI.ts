@@ -116,16 +116,27 @@ export class ReceptionUI {
       el.style.left = (this.point.x+1)*50+'%'; el.style.top = (1-this.point.y)*50+'%';
       const title = el.children[0] as HTMLElement, bar = el.children[1] as HTMLProgressElement, patience = el.children[2] as HTMLElement;
       const icon = icons[row.label.split(' ')[0]] ?? (row.label.includes('PC') ? '🖥' : '◷');
-      const label = icon+' '+row.label;
-      if (title.dataset.label !== label) { title.dataset.label = label; title.textContent = label; }
+      const label = row.icon ? row.label : icon+' '+row.label;
+      if (title.dataset.label !== label || title.dataset.icon !== (row.icon ?? '')) {
+        title.dataset.label = label;
+        title.dataset.icon = row.icon ?? '';
+        title.textContent = label;
+        if (row.icon) {
+          const img = document.createElement('img');
+          img.src = '/assets/icons/game-icons/' + row.icon + '.svg';
+          img.width = img.height = 13;
+          img.alt = '';
+          title.prepend(img, ' ');
+        }
+      }
       bar.hidden = row.progress === undefined;
       if (row.progress !== undefined) { bar.setAttribute('aria-label', row.label); bar.value = row.progress; }
       patience.hidden = row.patience === undefined;
       if (row.patience !== undefined) {
         patience.style.width = Math.round(row.patience*100)+'%';
         patience.style.background = row.patience > .5 ? '#7ee7aa' : row.patience > .2 ? '#ffc65d' : '#ff756e';
-        el.title = 'Patience '+Math.ceil(row.patience*100)+'%';
       }
+      el.title = [row.detail, row.patience === undefined ? undefined : 'Patience ' + Math.ceil(row.patience * 100) + '%'].filter(Boolean).join(' · ');
     }
     for (const [id, el] of this.labels) if (!visible.has(id)) { el.remove(); this.labels.delete(id); }
   }

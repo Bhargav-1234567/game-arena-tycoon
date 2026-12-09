@@ -39,3 +39,9 @@ Use interpolation or smoothing to avoid abrupt spawn changes. Do not apply the o
 - Do not start the next phase automatically.
 
 **Next:** [Maintenance, indicators and management UI](08-maintenance-ui.md).
+
+## Game Zone implementation
+
+Street demand and bus batches share a bounded budget. The 80% bus threshold and cadence are retained. Popularity, pricing, time, frontage, property expansion, amenities, installed titles, café partnership and a current neighborhood event affect demand. Full lounges record turnaways before building a character.
+
+Guest profiles influence activity preference, direct-facility budget, patience and PC play time. Guests can fall back to reception or existing amenity routes. Cash and XP are posted per service. Popularity settles once per guest at departure, and the latest visit reports retain causes and final satisfaction. Repeat profiles and recent visit reports are kept in memory during the running game session. Tournament Plaza is outside this rollout.

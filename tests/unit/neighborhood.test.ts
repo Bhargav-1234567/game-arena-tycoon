@@ -83,7 +83,8 @@ test('invalid names, insufficient cash and persistence failures cannot change up
   assert.throws(() => system.partnerCafe(), /Could not save/); assert.deepEqual(system.state, before);
 });
 test('lighting cycle and visitor demand follow bounded rules', () => {
-  assert.deepEqual([lightPeriod(8 * 60), lightPeriod(18 * 60), lightPeriod(23 * 60)], ['day', 'evening', 'night']);
+  assert.deepEqual([359, 360, 1139, 1140, 1379, 1380, 1440].map(lightPeriod),
+    ['night', 'day', 'day', 'evening', 'evening', 'night', 'night']);
   const { system } = setup(); assert.ok(system.getSpawnInterval(100) < system.getSpawnInterval(0));
   system.setLighting('auto'); assert.equal(system.getLighting(19 * 60), 'evening');
   const invalid = newNeighborhoodState(); invalid.frontageLevel = 4;

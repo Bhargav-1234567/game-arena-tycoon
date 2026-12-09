@@ -50,7 +50,7 @@ export class CollisionSystem {
     const area = this.utilityEntrance;
     const door = this.utilityDoor;
     if (!area) return false;
-    if (door && Math.abs(z - door.z) <= door.width / 2 - radius && Math.abs(x - area.minX) <= radius) return true;
+    if (door && Math.abs(z - door.z) <= door.width / 2 - radius && Math.abs(x - area.minX) <= radius + .21) return true;
     return x >= area.minX + radius && x <= area.maxX && z >= area.minZ && z <= area.maxZ;
   }
 

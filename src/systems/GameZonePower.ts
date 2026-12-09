@@ -1,5 +1,5 @@
 import { generatorSlot } from '../entities/GeneratorModels.ts';
-import { INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, INFRASTRUCTURE_TIER_DEMAND } from '../data/infrastructure.ts';
+import { conditionFactor, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, INFRASTRUCTURE_TIER_DEMAND } from '../data/infrastructure.ts';
 import { allocateResource } from './InfrastructureSystem.ts';
 import type { InfrastructureState, ResourceAllocation, ResourceRequest } from './InfrastructureSystem.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
@@ -24,8 +24,7 @@ export function forecastGameZonePower(state: InfrastructureState, loads: readonl
     if (provider.kind !== 'generator') continue;
     const capacity = capacities[provider.tier - 1];
     installedKw += capacity;
-    const condition = provider.condition;
-    availableKw += capacity * (condition >= 80 ? 1 : condition >= 40 ? .9 : condition > 0 ? .7 : 0);
+    availableKw += capacity * conditionFactor(provider.condition);
   }
   let peakKw = 0;
   const requests = loads.map(({ currentKw, peakKw: peak, ...request }) => {

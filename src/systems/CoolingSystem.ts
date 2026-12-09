@@ -30,6 +30,13 @@ export class CoolingSystem {
 
   get backLeftTemperature(): number { return this.ambient[0]; }
 
+  temperatureAt(bounds: WorldBounds, x: number, z: number): number {
+    return this.ambient[Number(x >= (bounds.minX + bounds.maxX) / 2) +
+      2 * Number(z >= (bounds.minZ + bounds.maxZ) / 2)];
+  }
+
+  equipmentTemperature(id: string): number { return this.equipment.get(id) ?? 0; }
+
   update(bounds: WorldBounds, providers: InfrastructureProvider[], outdoor: number, headroom: number,
     people: readonly { x: number; z: number }[], equipment: readonly HeatSource[], seconds: number): CoolingReadout {
     const catalog = INFRASTRUCTURE_CATALOG.airConditioner;

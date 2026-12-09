@@ -1,4 +1,4 @@
-import { INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, INFRASTRUCTURE_TIER_DEMAND } from '../data/infrastructure.ts';
+import { conditionFactor, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, INFRASTRUCTURE_TIER_DEMAND } from '../data/infrastructure.ts';
 import type { InfrastructureProvider } from './InfrastructureSystem.ts';
 
 export const ISP_PLANS = [100, 300, 1000, 2500, 10000] as const;
@@ -21,7 +21,7 @@ export function networkForecast(providers: readonly InfrastructureProvider[], is
       const kw = INFRASTRUCTURE_DEMAND[kind].activeKw * INFRASTRUCTURE_TIER_DEMAND[unit.tier - 1];
       if (unit.condition <= 0 || power + kw > headroom + 1e-8) continue;
       power += kw;
-      const capacity = INFRASTRUCTURE_CATALOG[kind].capacities[unit.tier - 1] * unit.condition / 100;
+      const capacity = INFRASTRUCTURE_CATALOG[kind].capacities[unit.tier - 1] * conditionFactor(unit.condition);
       if (kind === 'network') bandwidth += capacity;
       else {
         serverCapacity += capacity * Math.max(0, Math.min(1, (45 - roomTemperature) / 13));

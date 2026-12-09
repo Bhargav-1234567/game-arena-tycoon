@@ -12,16 +12,16 @@ export function buildAirConditioner(tier: number): THREE.Group {
     model.add(mesh);
   };
   if (tier === 3) {
-    box(white, .92, .16, .92, 0, 2.94, .61);
-    box(metal, .41, .025, .41, 0, 2.845, .61);
+    box(white, .92, .16, .92, 0, 2.08, .61);
+    box(metal, .41, .025, .41, 0, 1.985, .61);
     for (const offset of [-.34, .34]) {
-      box(vent, .66, .025, .07, 0, 2.845, .61 + offset);
-      box(vent, .07, .025, .56, offset, 2.845, .61);
+      box(vent, .66, .025, .07, 0, 1.985, .61 + offset);
+      box(vent, .07, .025, .56, offset, 1.985, .61);
     }
   } else {
     const duct = tier >= 4;
     const length = [1.12, 1.44, 1.45, 2.7, 3.2][tier - 1];
-    const y = duct ? 2.91 : 2.24;
+    const y = duct ? 2.02 : 1.98;
     box(duct ? metal : white, length, duct ? .29 : .33, .30, 0, y, 0);
     for (let slot = 0; slot < 4; slot++) {
       box(vent, length * .78, .018, .025, 0, y - .10 + slot * .039, .165);

@@ -48,3 +48,9 @@ Condition model: excellent 100% effective capacity, worn 90%, poor 70%, broken 0
 - Do not start the next phase automatically.
 
 **Next:** [Independent Tournament Plaza](09-tournament-plaza.md).
+
+## Game Zone implementation
+
+The Infrastructure panel combines live utility readings with popularity, guest satisfaction, stock and issue locations. The scene reuses the activity badges and manual service markers. Guest badge tooltips expose mood, hunger, thirst and patience.
+
+Technicians and the player can service worn generators, routers, servers and ACs. Jobs use existing reservation and repair progress. Worn assets lose capacity and severe server conditions increase wear. Capacity shortages use upgrade guidance. Visual and live route verification remains manual.

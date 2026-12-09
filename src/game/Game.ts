@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
+import { GuestDemand, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
@@ -28,6 +29,7 @@ import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
 import { Workforce } from '../systems/Workforce.ts';
 import { ReceptionUI } from '../ui/ReceptionUI.ts';
 import { newShift } from '../systems/LoungeOperations.ts';
+import type { Activity, UtilityRepair } from '../systems/LoungeOperations.ts';
 import { ORIGINAL_CHARACTERS } from '../data/characters.ts';
 import * as THREE from 'three';
 import { SceneManager } from './SceneManager.ts';
@@ -148,6 +150,8 @@ export class Game {
     this.workforce.idleRoomPosition = (index) => this.employeeRoom.idlePosition(index);
     this.customerSystem.workforce = this.workforce;
     this.customerSystem.receptionHasPower = id => !this.offlinePower.has(id);
+    this.customerSystem.roomTemperature = (x, z) => this.cooling.temperatureAt(this.expansionSystem.currentBounds, x, z);
+    this.customerSystem.equipmentTemperature = id => this.cooling.equipmentTemperature(id);
     this.customerSystem.getCashierMultiplier = desk => this.workforce.cashierRate(desk);
     this.staffSystem.onWages = amount => {
       const shift = this.customerSystem.operations.shift; shift.wages = (shift.wages ?? 0) + amount;
@@ -169,6 +173,7 @@ export class Game {
     this.topBar = new TopBar(uiContainer, this.economySystem);
     this.utilityPanel = new UtilityPanel(uiContainer);
     this.utilityPanel.onAction = (action, id) => this.changeUtility(action, id);
+    this.utilityPanel.onLocate = issue => this.cameraController.setCenter(issue.position.clone().setY(0));
     this.topBar.onOpenUtilities = () => this.openUtilities();
     this.placementSystem.getBuildWarning = item => {
       const peak = item.category === 'station' ? .35 : item.id.startsWith('vending') ? .35 : item.id.startsWith('arcade') ? .30 : 0;
@@ -249,16 +254,27 @@ export class Game {
     this.neighborhood.onBusArrival = () => {
       const hour = this.economySystem.timeMinutes / 60;
       const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
-      this.exteriorEnvironmentSystem.busPassengerCount = Math.min(12, Math.max(1, Math.round(
-        (peak ? 8 : 4) * (.3 + this.economySystem.reputation / 100) / this.economySystem.business.priceMultiplier +
-        Math.min(2, this.placementSystem.stations.size / 3))));
+      this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(Math.min(12,
+        (peak ? 8 : 4) + Math.min(2, Math.round(this.placementSystem.stations.size / 3))));
       this.exteriorEnvironmentSystem.arriveBus();
     };
     this.exteriorEnvironmentSystem.onBusPassenger = async (index) => {
       if (this.neighborhood.allowsBusArrivals()) await this.customerSystem.spawnBusPassenger(index);
     };
     this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0;
-    this.customerSystem.getSpawnInterval = () => this.neighborhood.getSpawnInterval(this.economySystem.reputation) * this.economySystem.business.priceMultiplier;
+    this.customerSystem.demand = new GuestDemand();
+    this.customerSystem.getSpawnInterval = () => {
+      const state = this.neighborhood.state;
+      const hour = this.economySystem.timeMinutes / 60;
+      const peak = hour >= 12 && hour < 14 || hour >= 17 && hour < 21;
+      const variety = new Set([...this.placementSystem.facilities.values()].map(item => item.type)).size;
+      const titles = new Set(this.workshop.gameLicenses().filter(copy => copy.stationId).map(copy => copy.gameId)).size;
+      const appeal = 1 + state.frontageLevel * .08 + this.expansionSystem.currentStage * .025 +
+        variety * .055 + Math.min(.2, titles * .025) + (state.cafePartner ? .06 : 0) +
+        (state.event?.status === 'active' ? .12 : 0);
+      return 10 * this.economySystem.business.priceMultiplier /
+        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1));
+    };
     this.customerSystem.onCustomerServed = () => {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
     };
@@ -780,6 +796,7 @@ export class Game {
     this.serverRoom.move(rooms.server, servers, routers, true);
     this.utilityAnnex.move(rooms.server, rooms.power, bounds,
       Math.abs(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH - bounds.maxX) < .001);
+    this.expansionSystem.setUtilityAnnexBounds(this.utilityAnnex.entrance);
     const collision = this.placementSystem.collisionSystem;
     collision.utilityEntrance = this.utilityAnnex.entrance;
     collision.utilityDoor = { z: this.utilityAnnex.doorZ, width: this.utilityAnnex.doorWidth };
@@ -854,6 +871,10 @@ export class Game {
       const wear = elapsed * (this.gameZoneKw / power.availableKw) * .012;
       this.infrastructure.wearGenerators(wear);
     }
+    if (network.power > 0) this.infrastructure.wearEquipment('network', elapsed * .004);
+    if (network.waterPerHour > 0) this.infrastructure.wearEquipment('server',
+      elapsed * (.006 + Math.max(0, this.cooling.backLeftTemperature - 29) * .002 +
+        (network.serverStatus === 'Overloaded' ? .008 : 0)));
     this.utilityPanel.update(power, this.gameZoneKw, this.offlinePower.size);
     this.utilitySuite.update(state.providers);
     this.serverRoom.update(state.providers);
@@ -877,11 +898,89 @@ export class Game {
         })),
       ];
       const outdoor = { day: 31, evening: 27, night: 22 }[lightPeriod(this.economySystem.timeMinutes)];
-      this.utilityPanel.updateCooling(this.cooling.update(this.expansionSystem.currentBounds, state.providers,
-        outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed));
+      const cooling = this.cooling.update(this.expansionSystem.currentBounds, state.providers,
+        outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed);
+      this.utilityPanel.updateCooling(cooling);
+      if (cooling.powered) this.infrastructure.wearEquipment('airConditioner', this.coolingElapsed * .004);
       this.coolingElapsed = 0;
     }
     this.utilityPanel.updateNetwork(network);
+    this.updateInfrastructureFeedback(state.providers, network, stock.level);
+  }
+
+  private updateInfrastructureFeedback(providers: ReturnType<InfrastructureSystem['snapshot']>['providers'],
+    network: ReturnType<typeof networkForecast>, waterLevel: ReturnType<typeof waterStock>['level']): void {
+    const issues: Activity[] = [], repairs: UtilityRepair[] = [];
+    const issue = (id: string, position: THREE.Vector3, reasons: [string, string, string][]) => {
+      const [first] = reasons;
+      if (first) issues.push({ id: 'infra-' + id, position, label: first[0], icon: first[1],
+        detail: reasons.map(([, , hint]) => hint).join(' · ') });
+    };
+    const machines = [...this.placementSystem.stations.values(), ...this.placementSystem.facilities.values(),
+      ...this.placementSystem.receptionDesks.values()];
+    let food = 0, drinks = 0;
+    for (const machine of machines) {
+      if (!machine.group.visible) continue;
+      const reasons: [string, string, string][] = [];
+      if (this.offlinePower.has(machine.id)) reasons.push(['No electricity', 'chart', 'Upgrade generator capacity or repair a failed generator']);
+      if ('vendingProduct' in machine && machine.type === 'vending') {
+        if (machine.vendingProduct === 'food') food += machine.stock;
+        else drinks += machine.stock;
+        if (!machine.waterAvailable) reasons.push(['Water unavailable', 'water-bottle', 'Check the water pump and tanks']);
+        if (!machine.stock) reasons.push(['Out of stock', 'box', 'Restock from paid supplies']);
+      }
+      if ('needsService' in machine && machine.needsService) reasons.push(['Maintenance required', 'wrench', 'Repair at the machine']);
+      if (this.cooling.equipmentTemperature(machine.id) >= 75) reasons.push(['Equipment hot', 'sun', 'Improve cooling coverage']);
+      issue(machine.id, machine.group.position, reasons);
+    }
+    if (waterLevel !== 'normal') issue('water', this.utilitySuite.group.position,
+      [[waterLevel === 'empty' ? 'Water empty' : 'Water low', 'water-bottle', 'Check pump power or refill the tanks']]);
+    if (network.connectivity !== 'Smooth' || network.serverStatus !== 'Ready') {
+      const reasons: [string, string, string][] = [];
+      if (network.connectivity !== 'Smooth') reasons.push(['Internet · ' + network.connectivity, 'computer', 'Check router and ISP capacity']);
+      if (network.serverStatus !== 'Ready') reasons.push(['Server · ' + network.serverStatus, 'computer', 'Check server capacity, cooling water and power']);
+      issue('network', this.serverRoom.group.position, reasons);
+    }
+    const counts = { generator: 0, network: 0, server: 0, airConditioner: 0 };
+    for (const unit of providers) {
+      const { kind } = unit;
+      if (kind === 'waterTank') continue;
+      const index = counts[kind]++;
+      if (unit.condition >= 80) continue;
+      if (kind === 'airConditioner') {
+        const mount = acMount(this.expansionSystem.currentBounds, unit.mount!);
+        const facing = new THREE.Vector3(mount.x, 0, mount.z);
+        const point = new THREE.Vector3(mount.x + .9 * Math.sin(mount.angle), 0, mount.z + .9 * Math.cos(mount.angle));
+        const label = 'AC ' + (index + 1);
+        const id = 'provider-' + unit.id;
+        issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
+        repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
+        continue;
+      }
+      const room = kind === 'generator' ? this.utilitySuite : this.serverRoom;
+      room.group.updateMatrixWorld(true);
+      const slot = kind === 'generator' ? generatorSlot(index) : networkSlot(kind, index);
+      const facing = room.group.localToWorld(new THREE.Vector3(slot.x, 0, slot.z));
+      const point = room.group.localToWorld(new THREE.Vector3(3.27, 0, slot.z));
+      const label = (kind === 'network' ? 'Router' : kind === 'server' ? 'Server' : 'Generator') + ' ' + (index + 1);
+      const id = 'provider-' + unit.id;
+      issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
+      repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
+    }
+    this.customerSystem.infrastructureActivities = issues.filter(row => !row.id.startsWith('infra-provider-') &&
+      row.label !== 'Maintenance required' && row.label !== 'Out of stock');
+    this.customerSystem.operations.utilityRepairs = repairs;
+    const satisfaction = this.customerSystem.averageSatisfaction;
+    this.utilityPanel.updateOverview(`Popularity ${this.economySystem.reputation.toFixed(1)}% · Satisfaction ${satisfaction === undefined ? '—' : Math.round(satisfaction) + '%'} · Snacks ${food} · Drinks ${drinks} · ${issues.length} affected targets`, issues);
+  }
+
+  private restoreUtilityCondition(id: string): void {
+    const state = this.infrastructure.snapshot();
+    const unit = state.providers.find(provider => provider.id === id);
+    if (!unit || unit.condition >= 100) return;
+    unit.condition = 100;
+    this.infrastructure.commit(state, draft => this.save(undefined, undefined, 0, 0,
+      undefined, undefined, undefined, undefined, draft));
   }
 
   private openUtilities(network = false): void {
@@ -947,7 +1046,9 @@ export class Game {
       const provider = state.providers.find(item => item.id === id);
       if (!provider) return;
       if (action === 'repair') {
-        if ((provider.kind !== 'generator' && provider.kind !== 'server' && provider.kind !== 'network') || provider.condition >= 100) return;
+        if (provider.kind === 'waterTank' || provider.condition >= 100) return;
+        if (this.workforce.hasAssignedJob('provider-' + provider.id) ||
+          this.customerSystem.operations.manualTarget === 'provider-' + provider.id) throw new Error('Repair already in progress.');
         provider.condition = 100;
         cost = 0;
       } else {

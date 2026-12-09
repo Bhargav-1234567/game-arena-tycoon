@@ -52,8 +52,10 @@ export class VRWing {
     this.count = count;
     if (!count) return;
     const frame = new THREE.MeshStandardMaterial({ color: 0x272b42, roughness: .72 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0xa7badb, transparent: true, opacity: .12, depthWrite: false });
-    const glow = new THREE.MeshBasicMaterial({ color: 0x9d92ff });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
+    const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
+    const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
+    const glow = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
     const cyan = new THREE.MeshBasicMaterial({ color: 0x59dbe7 });
     const box = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -64,10 +66,11 @@ export class VRWing {
     for (const wall of walls) {
       const w = wall.maxX - wall.minX, d = wall.maxZ - wall.minZ;
       const x = (wall.minX + wall.maxX) / 2, z = (wall.minZ + wall.maxZ) / 2;
-      box(frame, w, .38, d, x, .19, z);
-      box(glow, w + .007, .019, d + .007, x, .376, z);
-      box(glass, w, 1.18, d, x, .98, z);
-      box(frame, w, .052, d, x, 1.57, z);
+      const horizontal = w > d;
+      box(cladding, w, .47, d, x, .235, z);
+      box(timber, horizontal ? w : .145, .045, horizontal ? .145 : d, x, .478, z);
+      box(glass, horizontal ? w : .035, .87, horizontal ? .035 : d, x, .93, z);
+      box(glow, horizontal ? w : .128, .019, horizontal ? .128 : d, x, .12, z);
     }
     const first = vrBaySlot(0, legacy), doorX = first.gridX + (legacy ? 2 : 4), doorZ = first.gridZ + (legacy ? 4 : 3.1);
     for (const side of [-1, 1]) {

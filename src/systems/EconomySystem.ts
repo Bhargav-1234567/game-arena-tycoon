@@ -69,16 +69,20 @@ export class EconomySystem {
     this.notify();
     return true;
   }
-  public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number, prepaidStock = false): number {
+  public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number,
+    prepaidStock = false, settleReputation = true): number {
     const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier));
     this.earn(paid);
     this.business.today[source] = (this.business.today[source] ?? 0) + paid;
     this.business.lifetimeRevenue += paid;
     this.business.today.served++;
     this.business.xp += source === 'pc' ? 20 : 8;
-    this.addReputation((Math.max(0, Math.min(100, satisfaction)) - this.reputation) * .025);
+    if (settleReputation) this.applyVisitSatisfaction(satisfaction);
     if (source === 'vending' && !prepaidStock) this.charge(Math.round(paid * .3), 'supplies');
     return paid;
+  }
+  public applyVisitSatisfaction(satisfaction: number): void {
+    this.addReputation((Math.max(0, Math.min(100, satisfaction)) - this.reputation) * .025);
   }
   public lostCustomer(): void {
     this.business.today.lost++;
