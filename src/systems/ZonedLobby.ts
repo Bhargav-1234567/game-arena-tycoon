@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LOBBY_PARTITIONS, LOBBY_PORTALS, WAITING_FIXTURES, receptionRearZ } from '../data/world-layout.ts';
+import { EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES, receptionRearZ } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -17,7 +17,7 @@ export class ZonedLobby {
     const neon = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
     const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
     const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
-    const waitingRear = new THREE.MeshStandardMaterial({ color: 0x424650, roughness: .77 });
+    const waitingRear = new THREE.MeshStandardMaterial({ color: sharesEmployeeWall ? 0x3b3e50 : 0x424650 });
     const ceramic = new THREE.MeshStandardMaterial({ color: 0xd4c8b7, roughness: .5 });
     const shade = new THREE.MeshBasicMaterial({ color: 0xffe2ad });
     const box = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, parent = this.group) => {
@@ -34,17 +34,20 @@ export class ZonedLobby {
       const alongX = panel.axis === 'z';
       const length = panel.end - panel.start;
       const center = (panel.start + panel.end) / 2;
-      const x = alongX ? center : panel.fixed, z = alongX ? panel.fixed : center;
+      const joinsEmployeeEntry = sharesEmployeeWall && alongX && panel.fixed === 2.9;
+      const x = alongX ? center : panel.fixed;
+      const z = alongX ? joinsEmployeeEntry ? EMPLOYEE_ENTRY_WALL_Z : panel.fixed : center;
       const horizontal = (material: THREE.Material, h: number, thickness: number, y: number) =>
         box(material, alongX ? length : thickness, h, alongX ? thickness : length, x, y, z);
       if (panel.axis === 'z' && panel.fixed === 2.9) {
-        horizontal(waitingRear, 2.55, .12, 1.275);
-        horizontal(cladding, .75, .145, 1.25);
-        horizontal(neon, .025, .145, 2.42);
+        horizontal(waitingRear, SERVICE_ROOM_ENTRY_WALL_HEIGHT, joinsEmployeeEntry ? .16 : .12, SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2);
+        horizontal(cladding, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .29, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .49);
+        horizontal(neon, .024, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT - .1);
       } else if (!(sharesEmployeeWall && panel.axis === 'x' && panel.fixed === 8)) {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);
-        horizontal(glass, .87, .035, .93);
+        const top = panel.axis === 'x' && panel.fixed >= 2.55 ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : 1.365;
+        horizontal(glass, top - .495, .035, (top + .495) / 2);
         horizontal(neon, .019, .128, .12);
       }
       this.obstacles.push({ id: `lobby-wall-${index}`, type: 'wall',

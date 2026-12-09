@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
+import { SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { InfrastructureProvider } from './InfrastructureSystem.ts';
@@ -14,11 +14,18 @@ import { buildNetworkEquipment } from '../entities/NetworkEquipmentModels.ts';
 export const UTILITY_SUITE_ID = 'utility-suite';
 export const SERVER_ROOM_ID = 'server-room';
 const WIDTH = 6;
-const WALL_HEIGHT = 2.32;
+const WALL_HEIGHT = SERVICE_ROOM_ENTRY_WALL_HEIGHT;
 const WALL_THICKNESS = .16;
+export const UTILITY_AISLE_WIDTH = 1;
 
 export function utilityDepth(generators: number): number {
   return Math.max(1, generators) + 2;
+}
+
+export function annexRooms(bounds: WorldBounds, count: number): { power: WorldBounds; server: WorldBounds } {
+  const x = bounds.maxX + UTILITY_AISLE_WIDTH, front = bounds.maxZ;
+  const power = { minX: x, maxX: x + utilityDepth(count), minZ: front - WIDTH, maxZ: front };
+  return { power, server: { ...power, minZ: power.minZ - WIDTH, maxZ: power.minZ } };
 }
 
 export function cornerRoom(bounds: WorldBounds, room: 'power' | 'server', generators = 1): WorldBounds {
@@ -54,14 +61,15 @@ export class UtilitySuite {
     this.group.add(this.structure, this.machines);
   }
 
-  move(area: WorldBounds | undefined, count = 1, tanks = 0): void {
+  move(area: WorldBounds | undefined, count = 1, tanks = 0, annex = false): void {
     this.group.visible = !!area;
     this.obstacles.length = 0;
     if (!area) return;
-    this.group.position.set(area.minX, 0, area.minZ);
+    this.group.position.set(annex ? area.maxX : area.minX, 0, area.minZ);
+    this.group.rotation.y = annex ? -Math.PI / 2 : 0;
     this.disposeMeshes(this.structure);
-    const depth = area.maxZ - area.minZ;
-    const width = area.maxX - area.minX;
+    const depth = annex ? area.maxX - area.minX : area.maxZ - area.minZ;
+    const width = annex ? area.maxZ - area.minZ : area.maxX - area.minX;
     const center = width / 2;
     const wall = new THREE.MeshStandardMaterial({ color: 0x3b3e50 });
     const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
@@ -73,8 +81,10 @@ export class UtilitySuite {
     };
     const solid = (x: number, z: number, w: number, d: number) => this.obstacles.push({
       id: (this.room === 'power' ? UTILITY_SUITE_ID : SERVER_ROOM_ID) + '-' + this.obstacles.length, type: 'wall',
-      minX: area.minX + x - w / 2, maxX: area.minX + x + w / 2,
-      minZ: area.minZ + z - d / 2, maxZ: area.minZ + z + d / 2,
+      minX: annex ? area.maxX - z - d / 2 : area.minX + x - w / 2,
+      maxX: annex ? area.maxX - z + d / 2 : area.minX + x + w / 2,
+      minZ: annex ? area.minZ + x - w / 2 : area.minZ + z - d / 2,
+      maxZ: annex ? area.minZ + x + w / 2 : area.minZ + z + d / 2,
     });
     const partition = (x: number, z: number, w: number, d: number, height = WALL_HEIGHT) => {
       const alongX = w > d;
@@ -85,37 +95,29 @@ export class UtilitySuite {
       solid(x, z, w, d);
     };
     const sideLength = depth - WALL_THICKNESS * 2;
-    partition(.08, depth / 2, WALL_THICKNESS, sideLength);
-    if (this.room === 'power') {
-      partition(width - .08, depth / 2, WALL_THICKNESS, sideLength, SERVICE_ROOM_LOW_WALL_HEIGHT);
-    } else {
-      const x = width - .08;
-      const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
-      const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
-      box(cladding, x, .235, depth / 2, .12, .47, sideLength);
-      box(timber, x, .478, depth / 2, .145, .045, sideLength);
-      box(glass, x, .93, depth / 2, .035, .87, sideLength);
-      box(trim, x, .12, depth / 2, .128, .019, sideLength);
-      solid(x, depth / 2, WALL_THICKNESS, sideLength);
+    if (!annex) partition(.08, depth / 2, WALL_THICKNESS, sideLength);
+    if (!annex || this.room === 'server') partition(width - .08, depth / 2, WALL_THICKNESS, sideLength,
+      annex ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
+    partition(center, .08, width, WALL_THICKNESS, annex ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
+    if (!annex) {
+      const doorZ = depth - .08;
+      const opening = 1.72;
+      const clearance = 2.1;
+      const section = (width - opening) / 2;
+      partition(section / 2, doorZ, section, WALL_THICKNESS);
+      partition(width - section / 2, doorZ, section, WALL_THICKNESS);
+      const lintel = WALL_HEIGHT - clearance;
+      box(wall, center, clearance + lintel / 2, doorZ, opening, lintel, WALL_THICKNESS);
+      box(trim, center, WALL_HEIGHT - .1, doorZ, opening, .024, WALL_THICKNESS + .02);
+      const sign = loungeArtwork(opening, .18, (ctx, aspect) => {
+        ctx.fillStyle = '#142737'; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#a5ffde'; ctx.font = '900 254px system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        drawFittedText(ctx, aspect, this.room === 'power' ? 'POWER & WATER' : 'INTERNET & SERVER', 256, 265, 475);
+      });
+      sign.position.set(center, clearance + .09, doorZ + .095);
+      this.structure.add(sign);
     }
-    partition(center, .08, width, WALL_THICKNESS);
-    const doorZ = depth - .08;
-    const opening = 1.72;
-    const clearance = 2.1;
-    const section = (width - opening) / 2;
-    partition(section / 2, doorZ, section, WALL_THICKNESS);
-    partition(width - section / 2, doorZ, section, WALL_THICKNESS);
-    const lintel = WALL_HEIGHT - clearance;
-    box(wall, center, clearance + lintel / 2, doorZ, opening, lintel, WALL_THICKNESS);
-    box(trim, center, WALL_HEIGHT - .1, doorZ, opening, .024, WALL_THICKNESS + .02);
-    const sign = loungeArtwork(opening, .18, (ctx, aspect) => {
-      ctx.fillStyle = '#142737'; ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = '#a5ffde'; ctx.font = '900 254px system-ui';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      drawFittedText(ctx, aspect, this.room === 'power' ? 'POWER & WATER' : 'INTERNET & SERVER', 256, 265, 475);
-    });
-    sign.position.set(center, clearance + .09, doorZ + .095);
-    this.structure.add(sign);
     if (this.room === 'power') for (let index = 0; index < count; index++) {
       const slot = generatorSlot(index);
       solid(slot.x, slot.z, 1.66, .96);

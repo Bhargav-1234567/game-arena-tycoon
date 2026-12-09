@@ -2,6 +2,7 @@ import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
 import * as THREE from 'three';
+import { annexRooms } from './UtilitySuite.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { BUS_PASSENGERS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
@@ -92,7 +93,7 @@ export class NeighborhoodScene {
   private ground(room: WorldBounds): void {
     this.disposeGroup(this.cityGround);
     const ground = this.cityGround;
-    const { bounds: { minX, maxX, minZ, maxZ }, workshopX, cafeX, parkingX, rearZ } = districtLayout(room);
+    const { bounds: { minX, maxX, minZ, maxZ }, workshopX, parkingX, rearZ } = districtLayout(room);
     const width = maxX - minX, depth = maxZ - minZ, centerZ = (minZ + maxZ) / 2;
     const centerX = (minX + maxX) / 2;
     this.box(ground, width + 3, .7, depth + 3, centerX, -.5, centerZ, 0x3d625a);
@@ -101,7 +102,6 @@ export class NeighborhoodScene {
     this.box(ground, width, .15, 5, centerX, -.04, NAVIGATION.sidewalkZ, 0xb6b9a8);
     this.box(ground, width, .15, 12, centerX, -.04, 25, 0xb0b5a3);
     this.box(ground, 8.8, .12, 14, workshopX, -.06, 3, 0xa4aea0);
-    this.box(ground, 9.4, .12, 14, cafeX, -.06, 3, 0xa4aea0);
     this.box(ground, width - 4, .08, 2.1, centerX, -.06, rearZ + 2.9, 0xa4aea0);
     const stripeCount = Math.floor(width / 3.3);
     const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, .02, .12), new THREE.MeshBasicMaterial({ color: 0xf2d38c }), stripeCount);
@@ -112,7 +112,8 @@ export class NeighborhoodScene {
     for (const z of [12.9, 18.6]) this.box(ground, width, .18, .2, centerX, .04, z, 0xd8dacb);
     this.box(ground, 6.5, .08, 11, parkingX, -.01, 4, 0x52646a);
     for (let z = 0; z <= 9; z += 3) this.box(ground, 5.4, .02, .09, parkingX, .05, z, 0xe9e6d8);
-    for (const x of [room.minX - 2.25, room.maxX + 2.25]) {
+    const annexEdge = annexRooms(room, 5).power.maxX;
+    for (const x of [room.minX - 2.25, annexEdge + 1.2]) {
       const walkStart = rearZ + 2.9;
       this.box(ground, 1.6, .08, 9 - walkStart, x, -.06, (9 + walkStart) / 2, 0xaeb5a1);
       for (let z = walkStart + 2.5; z < -2; z += 4.5) {
@@ -267,7 +268,8 @@ export class NeighborhoodScene {
       this.room = { ...bounds };
       const { workshopX, cafeX, parkingX, rearZ } = districtLayout(bounds);
       this.workshop.position.x = workshopX;
-      this.cafe.position.x = cafeX;
+      this.cafe.position.set(cafeX, .09, 27);
+      this.cafe.rotation.y = Math.PI;
       this.parking.position.x = parkingX;
       this.rearBlock.position.z = rearZ;
       const centerX = (bounds.minX + bounds.maxX) / 2;

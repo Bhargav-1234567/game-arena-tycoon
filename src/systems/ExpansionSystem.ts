@@ -303,15 +303,7 @@ export class ExpansionSystem {
       this.wallsGroup.add(model);
     }
 
-    // 3. Right Wall (along X = maxX, from minZ to maxZ) - Solid walls with only 1 centered window
-    const rightMidZ = Math.floor((minZ + maxZ) / 4) * 2;
-    for (let z = minZ; z < maxZ; z += 2) {
-      const isWindow = (z === rightMidZ);
-      const model = (isWindow && this.wallWindowModel ? this.wallWindowModel : this.wallSolidModel).clone();
-      model.position.set(maxX, 0, z + 1.0);
-      model.rotation.y = Math.PI;
-      this.wallsGroup.add(model);
-    }
+    // The utility annex supplies the right wall and its doorway.
 
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
 

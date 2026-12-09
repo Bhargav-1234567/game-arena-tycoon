@@ -678,7 +678,7 @@ test('waiting on a sofa keeps the PC reservation through standing and pays one m
   assert.deepEqual(payments,[Math.round(pc.getHourlyRevenue()*20/15*1.25)]);
 });
 
-test('player movement stops at the counter, the entrance boundary, and while controls are suspended', () => {
+test('player movement stops at furniture and walls but can leave through the entrance', () => {
   const {scene,placement,economy,collision} = setup();
   const system = new CustomerSystem(scene,placement,economy);
   const desk = new ReceptionDesk('test_counter',-2,2);
@@ -695,7 +695,10 @@ test('player movement stops at the counter, the entrance boundary, and while con
   assert.ok(player.group.position.z < desk.group.position.z);
   player.group.position.set(0,0,7);
   for(let i=0;i<30;i++) player.update(.05,collision);
-  assert.ok(player.group.position.z <= collision.roomBounds.maxZ-.23);
+  assert.ok(player.group.position.z > collision.roomBounds.maxZ);
+  player.group.position.set(2,0,7);
+  for(let i=0;i<30;i++) player.update(.05,collision);
+  assert.ok(player.group.position.z < collision.roomBounds.maxZ);
   const before=player.group.position.clone(); player.onDuty=false; player.input.set(1,0);
   player.update(.1,collision); assert.ok(player.group.position.equals(before));
 });

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
@@ -8,7 +9,7 @@ import { vendingStockOnLoad } from '../data/vending.ts';
 import { getPart } from '../data/parts.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, initialGenerators } from '../systems/GameZonePower.ts';
-import { canPlaceCornerRoom, cornerRoom, SERVER_ROOM_ID, UtilitySuite, UTILITY_SUITE_ID, utilityDepth } from '../systems/UtilitySuite.ts';
+import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
 import { DRINK_WATER_LITRES, tankCapacity, tankSlot, WATER_REFILL_LITRES_PER_GAME_HOUR, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import type { UtilityAction } from '../ui/UtilityPanel.ts';
 import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
@@ -70,7 +71,7 @@ export class Game {
   private readonly cooling = new CoolingSystem();
   private coolingElapsed = 0;
   private readonly serverRoom = new UtilitySuite('server');
-  private utilityAreas: Partial<Record<'power' | 'server', WorldBounds>> = {};
+  private readonly utilityAnnex = new UtilityAnnex();
   private readonly utilityPanel: UtilityPanel;
   private gameZoneKw = 0;
   private powerElapsed = 0;
@@ -160,12 +161,7 @@ export class Game {
       this.particleSystem,
       this.lobbyLayout === 'zoned', roomRight
     );
-    const infrastructureLayout = this.infrastructure.snapshot();
-    const utilityFloorExtension = Math.max(infrastructureLayout.utilityFloorExtension ?? 0,
-      utilityDepth(Math.max(this.generatorCount, this.tankCount, this.utilityCount('server'), this.utilityCount('network'))) - 1);
-    infrastructureLayout.utilityFloorExtension = utilityFloorExtension;
-    this.infrastructure.commit(infrastructureLayout, () => true);
-    this.expansionSystem.extendUtilityFloor(utilityFloorExtension, false);
+    this.expansionSystem.extendUtilityFloor(this.infrastructure.snapshot().utilityFloorExtension ?? 0, false);
     this.expansionSystem.collisionSystem = this.customerSystem.collisionSystem;
     this.exteriorEnvironmentSystem = new ExteriorEnvironmentSystem(this.sceneManager.scene);
 
@@ -319,10 +315,6 @@ export class Game {
       this.floatingTextManager.spawn(text, pos, color);
     };
 
-    this.expansionSystem.validateExpansion = bounds => {
-      const rooms = this.utilityLocations(bounds, true);
-      return rooms.power && rooms.server ? '' : 'Clear both back corners and their entrances before expanding.';
-    };
     this.expansionSystem.onExpansionChanged = (_stage, nextPrice) => {
       this.placeUtilitySuite(this.expansionSystem.currentBounds);
       this.save();
@@ -462,7 +454,7 @@ export class Game {
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
     this.sceneManager.scene.add(this.employeeRoom.group);
-    this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.cooling.group);
+    this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
     ];
@@ -507,10 +499,7 @@ export class Game {
     if (!infrastructure.providers.some(provider => provider.kind === 'generator')) {
       const peakKw = gameZoneLoads(this.placementSystem).reduce<number>((sum, load) => sum + load.peakKw, INFRASTRUCTURE_DEMAND.pump.activeKw);
       infrastructure.providers.push(...initialGenerators(peakKw));
-      const priorExtension = infrastructure.utilityFloorExtension ?? 0;
-      infrastructure.utilityFloorExtension = Math.max(priorExtension, utilityDepth(infrastructure.providers.length) - 1);
       this.infrastructure.commit(infrastructure, () => true);
-      this.expansionSystem.extendUtilityFloor(infrastructure.utilityFloorExtension - priorExtension);
     }
     const waterState = this.infrastructure.snapshot();
     if (!waterState.providers.some(provider => provider.kind === 'waterTank')) {
@@ -703,6 +692,7 @@ export class Game {
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
+    this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.neighborhoodUI.update(this.cameraController.camera);
     document.body.dataset.cameraMoving = String(this.cameraController.isTransitioning);
     document.body.dataset.streetCustomers = String(this.customerSystem.getStreetCount());
@@ -782,46 +772,20 @@ export class Game {
     return this.infrastructure.snapshot().providers.filter(provider => provider.kind === kind).length;
   }
 
-  private utilityLocations(bounds: WorldBounds, includePeople: boolean,
-    count = Math.max(this.generatorCount, this.tankCount, this.utilityCount('server'), this.utilityCount('network'))) {
-    const occupied = this.placementSystem.getPlacedGeometries().flatMap(item => [item.reserved, ...item.solids]);
-    occupied.push({ minX: this.employeeRoom.x, maxX: this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH, minZ: 3, maxZ: 8 });
-    const people = includePeople ? this.placementSystem.getCustomerBodies().map(({ x, z }) =>
-      ({ minX: x - .35, maxX: x + .35, minZ: z - .35, maxZ: z + .35 })) : [];
-    const candidate = (room: 'power' | 'server') => {
-      const area = cornerRoom(bounds, room, count);
-      const current = this.utilityAreas[room];
-      if (current && current.minX === area.minX && current.minZ === area.minZ && current.maxZ === area.maxZ) return current;
-      if (canPlaceCornerRoom(area, bounds, occupied, people)) return area;
-    };
-    return { power: candidate('power'), server: candidate('server') };
-  }
-
-  private placeUtilitySuite(bounds: WorldBounds, planned?: ReturnType<Game['utilityLocations']>): void {
-    const rooms = planned ?? this.utilityLocations(bounds, this.ready);
-    for (const { kind, room, id } of [
-      { kind: 'power', room: this.utilitySuite, id: UTILITY_SUITE_ID },
-      { kind: 'server', room: this.serverRoom, id: SERVER_ROOM_ID },
-    ] as const) {
-      const area = rooms[kind];
-      if (area !== this.utilityAreas[kind] || !area || planned) {
-        this.gridSystem.releaseOwner(id);
-        room.move(area, kind === 'power' ? this.generatorCount : this.utilityCount('server'),
-          kind === 'power' ? this.tankCount : this.utilityCount('network'));
-        if (area) this.gridSystem.setOccupied(area.minX, area.minZ,
-          area.maxX - area.minX, area.maxZ - area.minZ, true, id);
-      }
-      if (!area) continue;
-      const marker = this.expansionSystem.getCurrentStageDef()?.markerPos;
-      if (marker && marker.x >= area.minX - .7 && marker.x <= area.maxX + .7 &&
-        marker.z >= area.minZ - .7 && marker.z <= area.maxZ + .7) {
-        this.expansionSystem.moveMarkerX(kind === 'power' ? area.minX - 1.35 : area.maxX + 1.35);
-      }
-    }
-    this.utilityAreas = rooms;
-    this.placementSystem.collisionSystem.fixedObstacles = [
+  private placeUtilitySuite(bounds: WorldBounds): void {
+    const generators = this.generatorCount, tanks = this.tankCount;
+    const servers = this.utilityCount('server'), routers = this.utilityCount('network');
+    const rooms = annexRooms(bounds, Math.max(generators, tanks, servers, routers));
+    this.utilitySuite.move(rooms.power, generators, tanks, true);
+    this.serverRoom.move(rooms.server, servers, routers, true);
+    this.utilityAnnex.move(rooms.server, rooms.power, bounds,
+      Math.abs(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH - bounds.maxX) < .001);
+    const collision = this.placementSystem.collisionSystem;
+    collision.utilityEntrance = this.utilityAnnex.entrance;
+    collision.utilityDoor = { z: this.utilityAnnex.doorZ, width: this.utilityAnnex.doorWidth };
+    collision.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
-      ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles,
+      ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles,
     ];
     this.placementSystem.refreshLayout();
   }
@@ -939,9 +903,7 @@ export class Game {
   private changeUtility(action: UtilityAction, id?: string): void {
     const state = this.infrastructure.snapshot();
     let cost: number;
-    let planned: ReturnType<Game['utilityLocations']> | undefined;
-    let extraDepth = 0;
-    const tanks = state.providers.filter(provider => provider.kind === 'waterTank');
+    let annexChanged = false;
     const airConditioners = state.providers.filter(provider => provider.kind === 'airConditioner');
     if (action === 'upgrade-isp') {
       const tier = state.ispTier ?? 1;
@@ -975,16 +937,7 @@ export class Game {
         'generator' | 'waterTank' | 'network' | 'server';
       const index = state.providers.filter(provider => provider.kind === kind).length;
       if (index >= INFRASTRUCTURE_CATALOG[kind].maxUnits) return;
-      const units = Math.max(index + 1, this.generatorCount, tanks.length, this.utilityCount('server'), this.utilityCount('network'));
-      const priorExtension = state.utilityFloorExtension ?? 0;
-      // Add space behind the suites so the longer rooms keep their front doors in place.
-      const currentUnits = Math.max(this.generatorCount, tanks.length, this.utilityCount('server'), this.utilityCount('network'));
-      state.utilityFloorExtension = Math.max(priorExtension, utilityDepth(units) - 1,
-        Math.min(6, priorExtension + units - currentUnits));
-      extraDepth = state.utilityFloorExtension - priorExtension;
-      const bounds = this.expansionSystem.currentBounds;
-      planned = this.utilityLocations({ ...bounds, minZ: bounds.minZ - extraDepth }, true, units);
-      if (!planned.power || !planned.server) throw new Error('Clear both back corners and their entrances before enlarging the utility room.');
+      annexChanged = true;
       const position = kind === 'generator' ? generatorSlot(index) : kind === 'waterTank' ? tankSlot(index) : networkSlot(kind, index);
       state.providers.push({ id: crypto.randomUUID(), kind, tier: 1, condition: 100, commissionedOrder: index,
         position, ...(kind === 'waterTank' ? { waterLitres: 0 } : {}) });
@@ -1009,12 +962,7 @@ export class Game {
     if (!this.infrastructure.commit(state, draft => this.save(undefined, undefined, -cost, 0,
       undefined, undefined, undefined, undefined, draft))) throw new Error('Could not save the utility change.');
     if (cost) this.economySystem.spend(cost);
-    if (planned) {
-      this.expansionSystem.extendUtilityFloor(extraDepth);
-      this.placeUtilitySuite(this.expansionSystem.currentBounds, planned);
-      this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, this.neighborhood.state, true);
-      this.applyView(this.neighborhood.state.view);
-    }
+    if (annexChanged) this.placeUtilitySuite(this.expansionSystem.currentBounds);
     this.utilityPanel.renderUnits(state.providers, state.ispTier);
     this.refreshPower(0);
   }
@@ -1163,7 +1111,7 @@ export class Game {
     }
     const lobby = this.zonedLobby ? new ZonedLobby(count + 1, this.employeeRoom.x === EMPLOYEE_ROOM_X) : undefined;
     try {
-      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles, ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles], (desk, price, reputation) =>
+      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles, ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles], (desk, price, reputation) =>
         this.save(undefined, undefined, -price, reputation, undefined, undefined, desk));
     } catch (error) {
       lobby?.dispose();

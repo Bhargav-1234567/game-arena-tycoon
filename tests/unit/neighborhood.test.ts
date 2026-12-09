@@ -23,11 +23,12 @@ test('neighborhood blocks move out with the lounge without placing buildings ins
   for (const footprints of [ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS]) {
     const first = districtLayout(footprints[0]), last = districtLayout(footprints.at(-1)!);
     assert.ok(last.workshopX < first.workshopX && last.parkingX < first.parkingX);
-    assert.ok(last.cafeX > first.cafeX && last.rearZ < first.rearZ);
+    assert.equal(last.cafeX, first.cafeX);
+    assert.ok(last.rearZ < first.rearZ);
     for (const room of footprints) {
       const district = districtLayout(room);
       assert.ok(district.workshopX + 4.3 < room.minX);
-      assert.ok(district.cafeX - 4.35 > room.maxX);
+      assert.ok(district.bounds.minX <= district.cafeX - 4.35);
       assert.ok(district.rearZ + 2.2 < room.minZ);
       assert.ok(district.bounds.minZ >= DISTRICT_BOUNDS.minZ);
       assert.ok(district.bounds.minX <= district.parkingX - 3.25);

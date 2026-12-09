@@ -30,9 +30,10 @@ export class Receptionist {
     if (this.onDuty && this.input.lengthSq() > .001) {
       const { x, y } = this.input.clone().clampLength(0, 1);
       const speed = delta * 2.8 * Math.SQRT1_2;
+      const blocked = collision.createNavigationQuery(.23, undefined, undefined, true);
       for (const [dx, dz] of [[(x+y)*speed, 0], [0, (y-x)*speed]]) {
         const next = p.clone().set(p.x + dx, 0, p.z + dz);
-        if (next.z <= collision.roomBounds.maxZ - .25 && !collision.isSegmentBlocked(p, next, .23)) p.copy(next);
+        if (!blocked(p, next)) p.copy(next);
       }
     }
     this.moving = before.distanceToSquared(p) > 1e-8;

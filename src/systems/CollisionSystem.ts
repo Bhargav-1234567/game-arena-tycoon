@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NAVIGATION } from '../data/world-layout.ts';
+import { NAVIGATION, type WorldBounds } from '../data/world-layout.ts';
 import { circleOverlaps } from './LayoutGeometry.ts';
 import { NAVIGATION_RADIUS } from '../data/simulation.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
@@ -16,6 +16,8 @@ export interface SolidObstacle {
 export class CollisionSystem {
   public fixedObstacles: SolidObstacle[] = [];
   public vrWalls: SolidObstacle[] = [];
+  public utilityEntrance?: WorldBounds;
+  public utilityDoor?: { z: number; width: number };
   private placementSystem: PlacementSystem;
   public roomBounds = { minX: -5.8, maxX: 5.8, minZ: -1.8, maxZ: 7.8 };
 
@@ -35,22 +37,43 @@ export class CollisionSystem {
 
   public isOutsideWorld(x: number, z: number, radius: number): boolean {
     const room = this.roomBounds;
+    if (this.insideUtility(x, z, radius)) return false;
     if (z <= room.maxZ + .2) {
       return x < room.minX + radius || x > room.maxX - radius || z < room.minZ + radius ||
         (z > room.maxZ - radius && Math.abs(x) > .95 - radius);
     }
-    return x < -24 || x > 28 || z > NAVIGATION.busStopZ + .8 ||
+    return x < -24 || x > Math.max(28, this.utilityEntrance?.maxX ?? 28) || z > NAVIGATION.busStopZ + .8 ||
       (z > 12.8 && z < 18.8 && Math.abs(x) > 1.3 - radius);
   }
 
+  private insideUtility(x: number, z: number, radius: number): boolean {
+    const area = this.utilityEntrance;
+    const door = this.utilityDoor;
+    if (!area) return false;
+    if (door && Math.abs(z - door.z) <= door.width / 2 - radius && Math.abs(x - area.minX) <= radius) return true;
+    return x >= area.minX + radius && x <= area.maxX && z >= area.minZ && z <= area.maxZ;
+  }
+
   /** Capture geometry once for a whole route search, including both segment endpoints. */
-  public createNavigationQuery(radius = NAVIGATION_RADIUS, ignoreChairId?: string, supplied?: SolidObstacle[]): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
+  public createNavigationQuery(radius = NAVIGATION_RADIUS, ignoreChairId?: string, supplied?: SolidObstacle[],
+    playerMovement = false): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
     const obstacles = supplied ? [...this.fixedObstacles, ...this.vrWalls, ...supplied] : this.getObstacles(ignoreChairId);
+    if (playerMovement) {
+      const { minX, maxX, minZ, maxZ } = this.roomBounds;
+      const wall = (left: number, right: number, back: number, front: number): SolidObstacle =>
+        ({ id: 'lounge-perimeter', type: 'wall', minX: left, maxX: right, minZ: back, maxZ: front });
+      obstacles.push(wall(minX - .08, minX + .08, minZ, maxZ),
+        wall(minX, maxX, minZ - .08, minZ + .08),
+        wall(minX, NAVIGATION.doorX - .95, maxZ - .08, maxZ + .08),
+        wall(NAVIGATION.doorX + .95, maxX, maxZ - .08, maxZ + .08));
+      if (!this.utilityDoor) obstacles.push(wall(maxX - .08, maxX + .08, minZ, maxZ));
+    }
     return (a, b) => {
       const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .12));
       for (let index = 0; index <= steps; index++) {
         const t = index / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
-        if (this.isOutsideWorld(x, z, radius) || obstacles.some((obstacle) => circleOverlaps({ x, z }, radius, obstacle))) return true;
+        if ((!playerMovement && this.isOutsideWorld(x, z, radius)) ||
+          obstacles.some((obstacle) => circleOverlaps({ x, z }, radius, obstacle))) return true;
       }
       return false;
     };
@@ -104,6 +127,7 @@ export class CollisionSystem {
     }
 
     // 2. Room Outer Perimeter Walls & Exterior Sidewalk Boundaries
+    if (this.insideUtility(pos.x, pos.z, radius)) return pos;
     if (pos.z <= this.roomBounds.maxZ + 0.20) {
       // Inside room bounds
       pos.x = Math.max(this.roomBounds.minX + radius, Math.min(this.roomBounds.maxX - radius, pos.x));
@@ -117,7 +141,7 @@ export class CollisionSystem {
       }
     } else {
       // Exterior sidewalk & forecourt bounds (X: [-24, 28], Z: [8.0, 12.8] before roadway curb)
-      pos.x = Math.max(-24.0, Math.min(28.0, pos.x));
+      pos.x = Math.max(-24, Math.min(Math.max(28, this.utilityEntrance?.maxX ?? 28), pos.x));
       if (pos.z >= 18.8) pos.z = Math.min(NAVIGATION.busStopZ + .8, pos.z);
       else if (pos.z > 12.8) pos.x = Math.max(-1.3 + radius, Math.min(1.3 - radius, pos.x));
       else pos.z = Math.max(this.roomBounds.maxZ, pos.z);

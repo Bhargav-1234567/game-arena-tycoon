@@ -22,6 +22,8 @@ export const EMPLOYEE_ROOM_LEVEL = 5;
 export const EMPLOYEE_ROOM_X = 8;
 export const EMPLOYEE_ROOM_WIDTH = 5;
 export const SERVICE_ROOM_LOW_WALL_HEIGHT = .92;
+export const SERVICE_ROOM_ENTRY_WALL_HEIGHT = 2.18;
+export const EMPLOYEE_ENTRY_WALL_Z = 3.08;
 
 export const MAX_LOUNGE_EXPANSIONS = ROOM_FOOTPRINTS.length - 1;
 export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[MAX_LOUNGE_EXPANSIONS];
@@ -31,17 +33,18 @@ export const ZONED_ROOM_FOOTPRINTS = ROOM_FOOTPRINTS.map((bounds) => ({
   minZ: Math.min(bounds.minZ, -4)
 }));
 export const DISTRICT_BOUNDS: WorldBounds = { minX: -40, maxX: 40, minZ: -48, maxZ: 36 };
+export const PIXEL_BITES_LOT = { x: -20, z: 25 } as const;
 
 export function districtLayout(room: WorldBounds) {
   const workshopX = room.minX - 7.5;
-  const cafeX = room.maxX + 7.5;
+  const cafeX = PIXEL_BITES_LOT.x;
   const parkingX = workshopX - 7.5;
   return {
     workshopX, cafeX, parkingX,
     rearZ: room.minZ - 8,
     bounds: {
       minX: Math.min(-29, parkingX - 6),
-      maxX: Math.max(29, cafeX + 9),
+      maxX: Math.max(29, room.maxX + 14),
       minZ: room.minZ - 12,
       maxZ: 34
     }
@@ -104,7 +107,7 @@ export const DISTRICT_PLACES: DistrictPlace[] = [
   { id: 'lounge', label: 'Your Gaming Lounge', x: 0, z: 8.3, y: 4.6 },
   { id: 'workshop', label: 'Build & Boot Workshop', x: -18, z: 2, y: 5.3,
     footprint: { minX: -22, maxX: -14, minZ: -2, maxZ: 6 } },
-  { id: 'cafe', label: 'Pixel Bites Café', x: 21, z: 2, y: 5.6,
+  { id: 'cafe', label: 'Pixel Bites Café', ...PIXEL_BITES_LOT, y: 5.6,
     footprint: { minX: 17, maxX: 25, minZ: -2, maxZ: 6 } },
   { id: 'plaza', label: 'Tournament Plaza', x: 12, z: 25, y: 3,
     footprint: ARENA_BOUNDS },
