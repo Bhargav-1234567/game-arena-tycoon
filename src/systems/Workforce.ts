@@ -56,8 +56,16 @@ export class Workforce {
     const collision = this.placement.collisionSystem, annex = collision.utilityEntrance;
     if (annex && (start.x >= annex.minX || end.x >= annex.minX)) {
       const room = collision.roomBounds;
-      return findNavigationPath(start, end, { ...room, maxX: annex.maxX, maxZ: Math.max(room.maxZ, annex.maxZ),
-        minZ: Math.min(room.minZ, annex.minZ) }, collision.createNavigationQuery());
+      const inside = point(0, 7);
+      const fromStreet = start.z > 8, toStreet = end.z > 8;
+      const route = findNavigationPath(fromStreet ? inside : start, toStreet ? inside : end,
+        { ...room, maxX: annex.maxX, maxZ: Math.max(room.maxZ, annex.maxZ),
+          minZ: Math.min(room.minZ, annex.minZ) }, collision.createNavigationQuery());
+      if (!route.length) return [];
+      const entry = fromStreet ? loungeRoute(start, inside, this.placement.gridSystem, collision) : [];
+      const exit = toStreet ? loungeRoute(inside, end, this.placement.gridSystem, collision) : [];
+      if (fromStreet && !entry.length || toStreet && !exit.length) return [];
+      return [...entry, ...route, ...exit];
     }
     return loungeRoute(start,end,this.placement.gridSystem,this.placement.collisionSystem);
   }
@@ -175,9 +183,11 @@ export class Workforce {
 
   drop(kind: Litter['kind'], origin: THREE.Vector3) {
     if (this.litter.length>=24 || this.litter.filter(l => Math.hypot(l.x-origin.x,l.z-origin.z)<2).length>=2) return;
-    for (const [dx,dz] of [[.34,.24],[-.36,.20],[.1,-.35],[0,0]]) {
-      const x=origin.x+dx,z=origin.z+dz;
-      if (this.placement.collisionSystem.isPointBlocked(x,z,.32)) continue;
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const angle = Math.random() * Math.PI * 2, distance = .45 + Math.random() * 1.3;
+      const x = origin.x + Math.cos(angle) * distance, z = origin.z + Math.sin(angle) * distance;
+      if (this.placement.collisionSystem.isPointBlocked(x,z,.32) ||
+        this.litter.some(item => Math.hypot(item.x - x, item.z - z) < .65)) continue;
       this.litter.push({id:'litter_'+crypto.randomUUID(),kind,x,z,delay:1.5+Math.random()*1.5});
       return;
     }
@@ -314,7 +324,7 @@ export class Workforce {
     w.blocked=undefined;
     for (const site of options) {
       if (!this.route(at,site.point).length) { w.blocked=site.label; continue; }
-      e.job={kind,target:site.id,stage:kind==='refill' && !site.complete ? 'supply' : 'work',elapsed:0};
+      e.job={kind,target:site.id,stage:kind==='refill' ? 'supply' : 'work',elapsed:0};
       return;
     }
     if (e.bagItems) this.scheduleBagDisposal(e);
@@ -385,6 +395,10 @@ export class Workforce {
       if (machine) machine.serviceOwner=e.id;
       let destination = site?.point ?? w.avatar.group.position, walk: WorkerPose = e.bagItems ? 'CarryBag' : 'Walk';
       let label = 'Walking to ' + site?.label;
+      if (job.target === 'water-refill' && job.stage === 'supply') {
+        job.stage = 'work';
+        job.elapsed = 0;
+      }
       if (job.stage==='supply') { destination=stockroom; label='Collecting crate'; }
       else if (job.stage==='dispose') {
         const stops=[...this.binStops().map(b=>b.stop),stockroom];
@@ -393,7 +407,7 @@ export class Workforce {
         destination=stops.find(p=>w.goal && w.goal.distanceToSquared(p)<.001 && w.path.length>0 && !changed) ??
           stops.sort((a,b)=>a.distanceToSquared(at)-b.distanceToSquared(at)).find(p=>this.route(at,p).length) ?? stockroom;
         walk='CarryBag'; label = `Taking litter to bin${e.bagItems ? ' · ' + e.bagItems + '/' + CLEANER_BAG_CAPACITY : ''}`;
-      } else if (job.kind==='refill') walk='CarryCrate';
+      } else if (job.kind==='refill' && job.target !== 'water-refill') walk='CarryCrate';
       if (!this.navigate(e,w,destination,dt,walk,label)) {
         if (w.status.startsWith('Blocked') && job.stage!=='dispose') {
           e.job=undefined; w.goal=undefined; w.retry=1;
@@ -416,8 +430,8 @@ export class Workforce {
       const duration=job.stage==='work' ? (site?.dirt?.kind==='spill'?4:JOB_SECONDS[job.kind]) : 1.4;
       job.elapsed+=dt*speed; w.progress=Math.min(1,job.elapsed/duration); w.duty=true;
       const pose: WorkerPose=job.stage==='dispose'?'Dispose':job.stage==='supply'?'Collect':
-        job.kind==='repair'?'Repair':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
-      const action={Dispose:'Emptying bag',Collect:'Loading crate',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
+        job.kind==='repair'?'Repair':job.target==='water-refill'?'FillWater':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
+      const action={Dispose:'Emptying bag',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
       w.status = site ? action + ' · ' + site.label : action;
       const facility=machine && 'type' in machine ? machine : undefined;
       w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);

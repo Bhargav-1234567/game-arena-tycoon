@@ -55,7 +55,6 @@ export class BuildMenu {
           <button class="tab-btn active" data-cat="all">All</button>
           <button class="tab-btn" data-cat="station">Stations</button>
           <button class="tab-btn" data-cat="facility">Facilities</button>
-          <button class="tab-btn" data-cat="building">Building</button>
           <button class="tab-btn" data-cat="decor">Decor</button>
         </div>
         <div id="build-items-grid" class="build-items-grid"></div>
@@ -70,7 +69,9 @@ export class BuildMenu {
     grid.innerHTML = '';
 
     const filtered = BUILDABLE_ITEMS.filter(
-      (item) => !['reception_counter', 'vr_room'].includes(item.id) && (this.activeCategory === 'all' || item.category === this.activeCategory)
+      (item) => item.category !== 'building' &&
+        !['reception_counter', 'vr_room'].includes(item.id) &&
+        (this.activeCategory === 'all' || item.category === this.activeCategory)
     );
 
     filtered.forEach((item) => {

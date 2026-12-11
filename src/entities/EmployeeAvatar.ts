@@ -7,7 +7,7 @@ import { AssetManager } from '../services/AssetManager.ts';
 import type { FacilityEntity } from './FacilityEntity.ts';
 import { makeTools } from './StaffProps.ts';
 
-export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CarryCrate' | 'Restock';
+export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CarryCrate' | 'Restock' | 'FillWater';
 const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1', receptionist: '#704b80' };
 
 export class EmployeeAvatar {
@@ -125,6 +125,9 @@ export class EmployeeAvatar {
       const lift = pose === 'Dispose' ? reachPhase : 0;
       rig.workPose(this.left.set(-.24 + lift * .10, .73 + lift * .31, .10 + lift * .29),
         undefined, 0, lift * .19, blend);
+    } else if (pose === 'FillWater') {
+      const reach = THREE.MathUtils.smoothstep(progress, 0, .14) * (1 - THREE.MathUtils.smoothstep(progress, .20, .34));
+      rig.workPose(undefined, this.right.set(.15, .79 + .33 * reach, .13 + .37 * reach), 0, .11 * reach, blend);
     } else if (pose === 'CarryCrate' || pose === 'Restock') {
       const [height, reach] = machine?.layout.controls ?? [1.06, .36];
       const loading = pose === 'Restock' ? Math.sin(t * 3.4) * .5 + .5 : 0;

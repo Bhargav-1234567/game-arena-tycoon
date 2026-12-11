@@ -67,3 +67,4 @@ artifacts/gameplay/
 .netlify/
 game-icons.net.svg
 android
+temp

@@ -299,8 +299,8 @@ export class CustomerSystem {
       if (c.state === 'WAITING_REFRESHMENT') label = c.needs.preferredProduct(70) === 'food' ? 'Waiting for snacks' : 'Waiting for a drink';
       if (c.needs.mood === 'Angry') label += ' · Upset';
       const waited = this.waitTimers.get(c.id);
-      const need = c.needs.preferredProduct(70);
-      rows.push({ id: c.id, position: c.group.position, label, progress, icon: need === 'food' ? 'food' : need ? 'water-bottle' : undefined,
+      const need = type === 'vending' ? c.facility?.vendingProduct : c.needs.preferredProduct(70);
+      rows.push({ id: c.id, position: c.group.position, label, progress, icon: need === 'food' ? 'sandwich' : need ? 'water-bottle' : undefined,
         detail: `${c.needs.mood} · Satisfaction ${Math.round(c.needs.satisfaction)}% · Hunger ${Math.round(c.needs.hunger)}% · Thirst ${Math.round(c.needs.thirst)}%`,
         patience: waited === undefined ? undefined : Math.max(0, 1 - waited / this.patienceLimit(c)) });
     }
@@ -640,8 +640,7 @@ export class CustomerSystem {
       }
       customer.leave();
     } else if (Math.floor(customer.refreshmentWait / 2) !== Math.floor((customer.refreshmentWait - seconds) / 2)) {
-      const product = customer.needs.preferredProduct(70);
-      if (product) this.findRefreshment(customer, product);
+      customer.needs.refreshmentChoices().some(product => this.findRefreshment(customer, product));
     }
   }
 
@@ -652,15 +651,12 @@ export class CustomerSystem {
   }
 
   private assignAmenity(customer: Customer, paidOnly = false): boolean {
-    const preferred = customer.needs.preferredProduct(70);
-    if (preferred && this.findRefreshment(customer, preferred)) return true;
-    const facilities = [...this.placementSystem.facilities.values()].filter(f => !paidOnly || f.type !== 'sofa');
+    if (!paidOnly && customer.needs.refreshmentChoices().some(product => this.findRefreshment(customer, product))) return true;
+    const facilities = [...this.placementSystem.facilities.values()].filter(f => f.type !== 'vending' && (!paidOnly || f.type !== 'sofa'));
     for (let offset = 0; offset < facilities.length; offset++) {
       const index = (this.nextFacility + offset) % facilities.length;
       const chosen = facilities[index];
-      if (chosen.type === 'vending') {
-        if (customer.needs.need(chosen.vendingProduct) < 40 || !this.findRefreshment(customer, chosen.vendingProduct)) continue;
-      } else if (!customer.visitFacility(chosen)) continue;
+      if (!customer.visitFacility(chosen)) continue;
       this.nextFacility = (index + 1) % facilities.length;
       return true;
     }
@@ -701,11 +697,10 @@ export class CustomerSystem {
     };
     customer.onPcDeparture = () => {
       if (!this.isOpen) return false;
-      const urgent = customer.needs.preferredProduct(70);
-      if (urgent) {
-        if (!this.findRefreshment(customer, urgent)) {
-          customer.waitForRefreshment();
-        }
+      const choices = customer.needs.refreshmentChoices();
+      if (choices.some(product => this.findRefreshment(customer, product))) return true;
+      if (choices.some(product => customer.needs.need(product) >= 70)) {
+        customer.waitForRefreshment();
         return true;
       }
       this.nextArrivalUsesAmenity = !this.nextArrivalUsesAmenity;
@@ -730,7 +725,6 @@ export class CustomerSystem {
       amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', customer.needs.satisfaction, false, false);
       visit.paid += amount;
       visit.completed = true;
-      waste('cup',customer.assignedStation?.getApproachWorldPosition());
       this.operations.shift.pc += amount;
       this.operations.shift.served++;
       this.onCustomerServed?.();

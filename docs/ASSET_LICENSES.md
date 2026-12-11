@@ -82,6 +82,7 @@ Employees reuse the project-authored modular human rigs with seeded uniforms and
 The storefront icon (public/assets/icons/game-icons/store.svg) is original project artwork.
 
 The electricity bolt and network signal icons (public/assets/icons/game-icons/electricity.svg and network.svg) are original project artwork.
+The illuminated repair wrench (public/assets/icons/game-icons/repair-light.svg) is original project artwork.
 
 ### Cooking Rush food art
 
@@ -90,3 +91,5 @@ The electricity bolt and network signal icons (public/assets/icons/game-icons/el
 Generation prompt:
 
 > Use case: stylized-concept. Create a single square sprite atlas for a polished hand-painted mobile cooking game, 4 columns by 4 rows of evenly spaced square cells, on a genuinely transparent background. Original food game art. Soft upper-left kitchen lighting, real food textures, mildly exaggerated volume, three-quarter overhead angle, clean silhouettes. Exactly one isolated food object per cell, centered with clear transparent gutters, fully contained in its own cell; no grid lines, no props outside specified items, no words or labels. Row 1 left to right: two overlapping toasted bread slices; a golden sesame burger bun with its two halves; seared round burger patty with grill marks; two overlapping triangular yellow cheese slices. Row 2: stack of juicy tomato slices with visible seeds; sliced purple onion rings; crisp green lettuce leaves; a russet potato. Row 3: small glass salt shaker; a red squeeze bottle of sauce; golden French fries in a red paper carton; a complete vegetable toast sandwich with visible lettuce, cheese and tomato layers. Row 4: a finished sesame cheeseburger with beef patty and melted cheese; a finished vegetable burger with lettuce and tomato; a finished deluxe grilled sandwich with onion and cheese; one empty cell.
+
+The playable avatar at `public/assets/models/characters/playable-custom.glb` uses the user-supplied `Untitled.glb` mesh and the project-authored Aarav rig, animations, and accessories. The supplied mesh has no embedded license metadata.

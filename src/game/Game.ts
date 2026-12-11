@@ -83,6 +83,7 @@ export class Game {
   private readonly offlinePower = new Set<string>();
   private powerHeadroomKw = 0;
   private readonly actualPowerKw = new Map<string, number>();
+  private waterRefillRequested = false;
   private readonly serverUnitsByDevice = new Map<string, number>();
   private serverHeadroom = 0;
   private coolingHud = { powered: 0, installed: 0, ambient: 24 };
@@ -769,6 +770,8 @@ export class Game {
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
+    this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
+      this.workforce.serviceProgress('water-refill'));
     this.receptionUI.render(this.customerSystem, this.placementSystem, this.cameraController.camera);
     this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts, this.cameraController.camera);
     this.stationInspector.updateStatus();
@@ -817,7 +820,7 @@ export class Game {
     this.utilitySuite.move(rooms.power, generators, tanks, true);
     this.serverRoom.move(rooms.server, servers, routers, true);
     this.utilityAnnex.move(rooms.server, rooms.power, bounds,
-      Math.abs(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH - bounds.maxX) < .001);
+      Math.abs(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH - bounds.maxX) < .001, tanks);
     this.expansionSystem.setUtilityAnnexBounds(this.utilityAnnex.entrance);
     const collision = this.placementSystem.collisionSystem;
     collision.utilityEntrance = this.utilityAnnex.entrance;
@@ -925,6 +928,8 @@ export class Game {
       machine.drawDrinkWater = this.drawDrinkWater;
     }
     const currentWater = this.infrastructure.snapshot();
+    const meterStock = waterStock(currentWater.providers);
+    this.utilityAnnex.setWaterMeter(meterStock.litres, meterStock.capacity, Math.floor(this.economySystem.cash / WATER_PRICE_PER_LITRE));
     const vendingRate = drinks.reduce((total, machine) => machine.group.visible && machine.inUse
       ? total + drinkWaterPerSale(machine.currentTier.level) * SECONDS_PER_GAME_HOUR / machine.vendingSpec.serviceSeconds : total, 0);
     this.utilityPanel.updateWater(currentWater.providers, pumpPowered, this.workforce.hasAssignedJob('water-refill') ||
@@ -1173,10 +1178,10 @@ export class Game {
       issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
       repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
     }
-    if (this.economySystem.cash >= WATER_PRICE_PER_LITRE && waterStock(providers).capacity > 0 &&
-      this.waterRefillNeeded(litres, network.runningServers.size)) {
-      const facing = this.utilitySuite.group.localToWorld(new THREE.Vector3(4.82, 0, 1.5));
-      const point = this.utilitySuite.group.localToWorld(new THREE.Vector3(3.36, 0, 1.5));
+    if (this.economySystem.cash >= WATER_PRICE_PER_LITRE && waterStock(providers).capacity - litres >= 1 &&
+      (this.waterRefillRequested || this.waterRefillNeeded(litres, network.runningServers.size))) {
+      const facing = this.utilityAnnex.waterPanelPosition;
+      const point = this.waterRefillPoint();
       repairs.push({ id: 'water-refill', kind: 'refill', label: 'Water tanks', point, facing,
         complete: () => this.completeWaterRefill() });
     }
@@ -1193,6 +1198,10 @@ export class Game {
     return litres < 1e-6 || (runningServers === 0 && litres < Math.min(minimumDrink, drinkWaterPerSale(5)));
   }
 
+  private waterRefillPoint(): THREE.Vector3 {
+    return this.utilityAnnex.waterPanelPosition.clone().add(new THREE.Vector3(.48, 0, 0));
+  }
+
   private completeWaterRefill(): void {
     const draft = new InfrastructureSystem(this.infrastructure.snapshot());
     let cost = 0;
@@ -1200,7 +1209,10 @@ export class Game {
     const business = structuredClone(this.economySystem.business);
     business.today.water = (business.today.water ?? 0) + cost;
     if (this.infrastructure.commit(draft.snapshot(), state => this.save(undefined, undefined, -cost, 0,
-      business, undefined, undefined, undefined, state))) this.economySystem.spend(cost, 'water');
+      business, undefined, undefined, undefined, state))) {
+      this.economySystem.spend(cost, 'water');
+      this.waterRefillRequested = false;
+    }
   }
 
   private restoreUtilityCondition(id: string): void {
@@ -1230,6 +1242,16 @@ export class Game {
 
   private changeUtility(action: UtilityAction, id?: string): void {
     const state = this.infrastructure.snapshot();
+    if (action === 'request-water-refill') {
+      if (this.economySystem.cash < WATER_PRICE_PER_LITRE) throw new Error('Not enough cash to buy water.');
+      const { capacity, litres } = waterStock(state.providers);
+      if (capacity - litres < 1) return;
+      this.waterRefillRequested = true;
+      this.utilityPanel.close();
+      this.cameraController.setCenter(this.waterRefillPoint());
+      this.refreshPower(0);
+      return;
+    }
     let cost: number;
     let annexChanged = false;
     const airConditioners = state.providers.filter(provider => provider.kind === 'airConditioner');

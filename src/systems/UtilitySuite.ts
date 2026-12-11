@@ -168,6 +168,7 @@ export class UtilitySuite {
         const model = buildNetworkEquipment(device.kind, device.tier);
         const slot = networkSlot(device.kind, slots[device.kind]++);
         model.position.set(slot.x, 0, slot.z);
+        model.rotation.y = Math.PI;
         this.machines.add(model);
       }
       return;
@@ -182,12 +183,14 @@ export class UtilitySuite {
       const model = buildGeneratorModel(generator.tier, generator.condition > 0);
       const slot = generatorSlot(index);
       model.position.set(slot.x, 0, slot.z);
+      model.rotation.y = Math.PI;
       this.machines.add(model);
     }
     for (const [index, tank] of tanks.entries()) {
       const model = buildWaterTank(tank.tier);
       const slot = tankSlot(index);
       model.position.set(slot.x, 0, slot.z);
+      model.rotation.y = Math.PI;
       this.machines.add(model);
     }
   }

@@ -90,6 +90,9 @@ export class LoungeOperations {
   shift = newShift(1);
   previous?: ShiftResult;
   manualTarget?: string;
+  get waterPanelProgress(): number | undefined {
+    return this.manualTarget === 'water-refill' ? (this.elapsed.get('water-refill') ?? 0) / JOB_SECONDS.refill : undefined;
+  }
   private elapsed = new Map<string, number>();
   private scene?: Scene;
   private readonly markers = new Map<string, Mesh<RingGeometry, MeshBasicMaterial>>();
@@ -127,7 +130,7 @@ export class LoungeOperations {
       const progress = crew ?? (this.elapsed.get(job.id) ?? 0) / duration;
       if (progress > 0 || crew !== undefined) this.maintenanceActivities.push({ id: 'utility-repair-' + job.id, position: job.facing,
         label: (job.kind ? 'Refilling · ' : 'Repairing · ') + job.label, icon: job.kind ? 'water-bottle' : 'wrench', progress });
-      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: job.kind ? 'Restock' : 'Repair', duration, radius: MANUAL_RADIUS });
+      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: job.id === 'water-refill' ? 'FillWater' : job.kind ? 'Restock' : 'Repair', duration, radius: MANUAL_RADIUS });
     }
     const machines = [...placement.stations.values(), ...placement.facilities.values()];
     for (const machine of machines) {

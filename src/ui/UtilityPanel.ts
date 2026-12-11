@@ -11,7 +11,7 @@ import type { Activity } from '../systems/LoungeOperations.ts';
 import { RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export const GENERATOR_PRICES = [800, 1400, 2800, 5600, 10000] as const;
-export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'upgrade-isp' | 'buy-router' | 'buy-server';
+export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'upgrade-isp' | 'buy-router' | 'buy-server' | 'request-water-refill';
 
 export class UtilityPanel {
   private readonly dialog = document.createElement('dialog');
@@ -57,6 +57,8 @@ export class UtilityPanel {
 
   get isOpen(): boolean { return this.dialog.open; }
 
+  close(): void { this.dialog.close(); }
+
   open(providers: InfrastructureProvider[], ispTier = 1, network = false, selected?: ResourceKey): void {
     this.selected = selected;
     this.error.textContent = '';
@@ -95,6 +97,8 @@ export class UtilityPanel {
     if (!this.isOpen) return;
     const { litres, capacity, level } = waterStock(providers);
     const state = !powered ? 'Pump offline' : refilling ? 'Refill in progress' : level;
+    const request = this.units.querySelector<HTMLButtonElement>('[data-request-water]');
+    if (request) request.disabled = capacity - litres < 1;
     this.waterStatus.textContent = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L.
       Per game hour · ${(serverDemand + drinkDemand).toFixed(1)} L demand (${serverDemand.toFixed(1)} server cooling + ${drinkDemand.toFixed(1)} active drinks)
       · ${powered ? pumpRate : 0} L pump delivery.`;
@@ -231,7 +235,11 @@ export class UtilityPanel {
     waterHeading.textContent = 'Water tanks';
     this.units.append(waterHeading);
     if (tanks.length) this.units.append('Water pump ', this.powerRow('water-pump', 'pump', 1, false));
-    if (tanks.length) this.units.append('When the supply runs dry, stand on the tank refill marker or let a stock refiller handle it.');
+    if (tanks.length) {
+      const request = button('Request water refill', 'request-water-refill');
+      request.dataset.requestWater = '';
+      this.units.append(request, 'Stand on the refill marker or let a stock refiller complete the job. $0.05 per litre added.');
+    }
     for (const [index, tank] of tanks.entries()) {
       const row = document.createElement('section');
       row.className = 'finance-report utility-generator';

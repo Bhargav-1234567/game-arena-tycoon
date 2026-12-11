@@ -923,14 +923,18 @@ body, html {
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 2px 2px #071725) drop-shadow(0 0 4px #ffd575ba);
+  filter: brightness(1.3) drop-shadow(0 2px 2px #071725) drop-shadow(0 0 4px #ffe7a0) drop-shadow(0 0 10px #ffbd50);
   animation: equipment-alert-glow 1.65s ease-in-out infinite alternate;
 }
 .equipment-alert-icon:focus-visible { outline: 2px solid #ffd878; }
+.equipment-alert-icon.equipment-alert-repair { padding: 4px; }
+.equipment-alert-icon.equipment-alert-repair img {
+  filter: drop-shadow(0 1px 1px #512b0c) drop-shadow(0 0 4px #ffd95e) drop-shadow(0 0 9px #ffae33);
+}
 .equipment-alert-icon:hover img, .equipment-alert-icon[aria-expanded=true] img { opacity: 1; animation: none; }
 @keyframes equipment-alert-glow {
-  from { opacity: .55; transform: scale(.91); }
-  to { opacity: 1; transform: scale(1.09); }
+  from { opacity: .85; transform: scale(.97); }
+  to { opacity: 1; transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: reduce) { .equipment-alert-icon img { animation: none; } }
 .equipment-alert-panel {

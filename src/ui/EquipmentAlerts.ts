@@ -109,7 +109,8 @@ export class EquipmentAlerts {
       }
       const img = button.querySelector('img')!;
       const icon = fault.icon ?? (fault.resource ? RESOURCE_METERS[fault.resource].icon : 'wrench');
-      const path = '/assets/icons/game-icons/' + icon + '.svg';
+      button.classList.toggle('equipment-alert-repair', icon === 'wrench');
+      const path = '/assets/icons/game-icons/' + (icon === 'wrench' ? 'repair-light' : icon) + '.svg';
       if (img.getAttribute('src') !== path) img.src = path;
       img.alt = '';
       const label = alert.name + ' · ' + fault.title;

@@ -4,6 +4,19 @@ import { CustomerNeeds } from '../../src/systems/CustomerNeeds.ts';
 
 const comfortable = { baseline: 88, temperature: 24, crowd: 0, disruption: 0, serviceBonus: 0 };
 
+test('guests can pick food, pick drinks, or skip refreshments with the same needs', () => {
+  const choices = (purchase: number, product: number) => {
+    const rolls = [.5, .5, purchase, product];
+    const guest = new CustomerNeeds(() => rolls.shift()!);
+    guest.hunger = 74;
+    guest.thirst = 88;
+    return guest.refreshmentChoices();
+  };
+  assert.deepEqual(choices(.2, .1), ['food', 'drink']);
+  assert.deepEqual(choices(.2, .9), ['drink', 'food']);
+  assert.deepEqual(choices(.95, .5), []);
+});
+
 test('heat raises thirst faster, and successful vending only reduces the served need', () => {
   const cool = new CustomerNeeds(() => .5), warm = new CustomerNeeds(() => .5);
   cool.update(30, comfortable);

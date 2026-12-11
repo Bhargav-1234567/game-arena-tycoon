@@ -52,7 +52,74 @@ export function buildFacilityModel(id: string): THREE.Group {
     group.add(artwork);
   };
 
-  if (type === 'vending') {
+  if (food) {
+    const height = [1.69, 1.83, 1.94, 1.85, 2.04][level - 1];
+    const front = halfDepth - .028;
+    const curved = level >= 3 ? .065 : .018;
+    const bay = width * (level === 5 ? .87 : .69);
+    const center = level === 5 ? 0 : -width * .09;
+    const rows = [3, 4, 3, 4, 4][level - 1];
+    const bayBottom = level === 5 ? .52 : .65;
+    const bayTop = height - .25;
+    const bayHeight = bayTop - bayBottom;
+    const bayY = (bayTop + bayBottom) / 2;
+    const shelf = paint(level >= 3 ? 0x687780 : 0x45424c);
+    const warm = light(0xffdb9b);
+    const packages = [paint(0xd68b3f), paint(0xd14c54), paint(0x6ba259), paint(0x627fbd)];
+    const paper = paint(0xf2ddba);
+    box(dark, width * .91, .09, depth * .92, 0, .045, 0, .02);
+    box(body, width, height - .09, depth * .46, 0, (height + .09) / 2, -depth * .27, curved);
+    box(dark, bay, bayHeight, .045, center, bayY, front - .20, .013);
+    for (const side of [-1, 1]) {
+      const rail = halfWidth - bay / 2 - side * center;
+      const edge = side * (halfWidth - rail / 2);
+      box(body, rail, height - .13, depth * .52, edge, (height + .13) / 2, front - depth * .26, curved);
+    }
+    box(body, width, bayBottom - .09, depth * .52, 0, (bayBottom + .09) / 2, front - depth * .26, curved);
+    box(body, width, height - bayTop, depth * .54, 0, (height + bayTop) / 2, front - depth * .26, curved);
+    label(['SNACKS', 'CRUNCH STOP', 'FRESH BITES', 'SNACK MARKET', 'GOURMET BITES'][level - 1],
+      ['COIN VENDOR', 'CHIPS & TREATS', 'CHILLED FOOD', 'SELF-SERVICE', 'LIFT DELIVERY'][level - 1],
+      width * .84, .14, 0, height - .12, front + .006);
+    for (let row = 0; row < rows; row++) {
+      const y = bayBottom + .026 + row * (bayHeight - .06) / rows;
+      box(shelf, bay * .97, .026, .15, center, y, front - .10, .007);
+      const columns = level === 3 ? 3 : 4;
+      const pitch = bay / columns;
+      for (let column = 0; column < columns; column++) {
+        const x = center + (column + .5 - columns / 2) * pitch;
+        const fresh = level === 3 || (level === 5 && row < 2);
+        const packetHeight = fresh ? .07 : .128;
+        const z = front - .09;
+        box(packages[(row + column) % packages.length], pitch * .68, packetHeight, .075,
+          x, y + .013 + packetHeight / 2, z, .009);
+        box(paper, pitch * .44, fresh ? .035 : .022, .008, x, y + .058, z + .039, .003);
+        if (level <= 2) box(trim, pitch * .47, .013, .018, x, y + .021, front - .043, .004);
+      }
+    }
+    box(glass, bay * 1.025, bayHeight, .017, center, bayY, front, curved);
+    if (level >= 2) box(warm, bay * .94, .016, .027, center, bayTop - .024, front - .031);
+    const readerX = width * .38;
+    if (level <= 2) {
+      box(trim, .09, .12, .026, readerX, controls![0], front, .012);
+      box(dark, .045, .012, .01, readerX, controls![0] + .024, front + .016);
+      if (level === 2) for (let key = 0; key < 4; key++) {
+        box(paper, .03, .021, .012, readerX, controls![0] - .09 - key * .031, front + .014, .004);
+      }
+    } else if (level === 3) {
+      box(trim, .055, bayHeight * .66, .023, width * .30, bayY, front + .017, .01);
+      box(glow, .08, .045, .019, readerX, controls![0], front + .02, .006);
+    } else if (level === 4) {
+      box(dark, width * .21, .39, .043, readerX, controls![0], front - .003, .022);
+      box(glow, width * .15, .29, .017, readerX, controls![0] + .023, front + .024, .01);
+    } else {
+      box(dark, width * .69, .12, .039, 0, .43, front, .016);
+      box(glow, width * .61, .058, .018, 0, .43, front + .021, .01);
+      for (const side of [-1, 1]) box(warm, .018, bayHeight * .91, .022, side * bay * .46, bayY, front - .032);
+    }
+    const pickupY = level === 5 ? .24 : .39;
+    box(dark, bay * (level <= 2 ? .71 : .90), .17, .034, center, pickupY, front, .02);
+    box(level >= 4 ? warm : trim, bay * .60, .023, .028, center, pickupY - .07, front + .009, .006);
+  } else if (type === 'vending') {
     const height = 1.72 + level * .058;
     const front = halfDepth - .026;
     const bay = width * .68, center = -width * .11;
@@ -60,10 +127,9 @@ export function buildFacilityModel(id: string): THREE.Group {
     box(body, width, height - .079, depth - .13, 0, (height + .079) / 2, -.065, .026);
     box(dark, bay, .93, .021, center, 1.14, front - .14, .015);
     box(body, width * .22, height * .76, .11, width * .38, height * .46, front - .057, .018);
-    const names = food ? ['SNACKS', 'SNACK STATION', 'FRESH BITES', 'SNACK MARKET', 'GOURMET BITES']
-      : ['COLD DRINKS', 'SODA STATION', 'HOT BREW', 'DRINK MARKET', 'REFRESH BAR'];
-    label(names[level - 1], food ? 'FOOD VENDING' : 'DRINK VENDING', width * .91, .18, 0, height - .13, front + .013);
-    if (level === 3 && !food) {
+    const names = ['COLD DRINKS', 'SODA STATION', 'HOT BREW', 'DRINK MARKET', 'REFRESH BAR'];
+    label(names[level - 1], 'DRINK VENDING', width * .91, .18, 0, height - .13, front + .013);
+    if (level === 3) {
       box(trim, bay * .71, .13, .105, center, 1.34, front - .085, .012);
       cylinder(trim, .028, .095, center, 1.255, front - .073);
       box(dark, bay * .75, .044, .14, center, .91, front - .066, .009);
@@ -78,7 +144,7 @@ export function buildFacilityModel(id: string): THREE.Group {
         for (let column = 0; column < columns; column++) {
           const x = center + (column + .5 - columns / 2) * bay / columns;
           const material = stock[(row + column + level) % stock.length];
-          if (!food && (level === 1 || row % 2 === 0)) {
+          if (level === 1 || row % 2 === 0) {
             cylinder(material, .032, .109, x, y + .068, front - .061);
             cylinder(trim, .022, .012, x, y + .127, front - .061);
           } else box(material, .067, .104, .042, x, y + .065, front - .064, .007);

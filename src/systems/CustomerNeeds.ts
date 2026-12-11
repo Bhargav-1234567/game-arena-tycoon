@@ -21,10 +21,14 @@ export class CustomerNeeds {
   private pendingMood: Mood = 'Happy';
   private moodSeconds = 0;
   private premiumBonus = 0;
+  private readonly purchaseRoll: number;
+  private readonly productRoll: number;
 
   constructor(random: () => number = Math.random) {
     this.hunger = 12 + random() * 44;
     this.thirst = 12 + random() * 44;
+    this.purchaseRoll = random();
+    this.productRoll = random();
   }
 
   need(product: VendingProduct): number {
@@ -34,6 +38,15 @@ export class CustomerNeeds {
   preferredProduct(minimum: number): VendingProduct | undefined {
     if (Math.max(this.hunger, this.thirst) < minimum) return;
     return this.hunger > this.thirst ? 'food' : 'drink';
+  }
+
+  refreshmentChoices(): VendingProduct[] {
+    const food = Math.max(0, this.hunger - 39), drink = Math.max(0, this.thirst - 39);
+    const chance = Math.max(this.hunger, this.thirst) >= 70 ? .8 : .38;
+    if (!food && !drink || this.purchaseRoll >= chance) return [];
+    const first = this.productRoll * (food + drink) < food ? 'food' : 'drink';
+    const second = first === 'food' ? 'drink' : 'food';
+    return this.need(second) >= 40 ? [first, second] : [first];
   }
 
   serve(product: VendingProduct, tier: number): void {

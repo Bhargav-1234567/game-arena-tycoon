@@ -3,6 +3,7 @@ import type { SolidObstacle } from './CollisionSystem.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
+import { tankSlot } from './GameZoneWater.ts';
 import { UTILITY_AISLE_WIDTH } from './UtilitySuite.ts';
 
 export class UtilityAnnex {
@@ -14,7 +15,28 @@ export class UtilityAnnex {
   doorZ = 0;
   readonly doorWidth = 2;
 
-  move(server: WorldBounds, power: WorldBounds, lounge: WorldBounds, sharesEmployeeWall: boolean): void {
+  readonly waterPanelPosition = new THREE.Vector3();
+  private waterGauge?: THREE.Mesh;
+  private waterFlow: { light: THREE.Mesh; route: THREE.CurvePath<THREE.Vector3>; offset: number }[] = [];
+
+  private storedFraction = 0;
+  private deliveryFraction = 0;
+
+  setWaterMeter(litres: number, capacity: number, affordableLitres: number): void {
+    this.storedFraction = capacity > 0 ? litres / capacity : 0;
+    this.deliveryFraction = capacity > 0 ? Math.min(capacity - litres, affordableLitres) / capacity : 0;
+  }
+
+  animateWater(progress?: number): void {
+    const fill = THREE.MathUtils.clamp(((progress ?? 0) - .16) / .81, 0, 1);
+    if (this.waterGauge) this.waterGauge.scale.x = Math.max(.012, this.storedFraction + fill * this.deliveryFraction);
+    for (const pulse of this.waterFlow) {
+      pulse.light.visible = fill > 0 && fill < 1;
+      if (pulse.light.visible) pulse.route.getPointAt((fill * 3 + pulse.offset) % 1, pulse.light.position);
+    }
+  }
+
+  move(server: WorldBounds, power: WorldBounds, lounge: WorldBounds, sharesEmployeeWall: boolean, tanks = 1): void {
     const minX = server.minX - UTILITY_AISLE_WIDTH, minZ = server.minZ, maxX = power.maxX, front = power.maxZ;
     const width = maxX - minX, center = (minX + maxX) / 2;
     const doorZ = front - 7;
@@ -31,6 +53,8 @@ export class UtilityAnnex {
       material.dispose();
     }
     this.group.clear();
+    this.waterFlow = [];
+    this.waterGauge = undefined;
     this.obstacles.length = 0;
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432 });
     const timber = new THREE.MeshStandardMaterial({ color: 0xb47542 });
@@ -87,10 +111,67 @@ export class UtilityAnnex {
     };
     if (!sharesEmployeeWall) {
       meter('POWER METER', minX + .07, doorZ + 3.6, Math.PI / 2, .76, '#ffc471');
-      meter('BREAKER PANEL', minX + .07, doorZ + 1.7, Math.PI / 2, .92, '#ffad67');
+      meter('BREAKER PANEL', minX + .07, doorZ + 2.65, Math.PI / 2, .92, '#ffad67');
     } else {
       meter('POWER METER', minX + 1.15, front - .13, Math.PI, .76, '#ffc471', .59);
       meter('BREAKER PANEL', minX + 2.3, front - .13, Math.PI, .92, '#ffad67', .59);
+    }
+    if (tanks > 0) {
+      const panel = new THREE.Group();
+      const panelZ = doorZ + 1.55;
+      panel.position.set(minX + .08, 1.22, panelZ);
+      panel.rotation.y = Math.PI / 2;
+      this.group.add(panel);
+      this.waterPanelPosition.set(minX + .22, 0, panelZ);
+      const cyan = new THREE.MeshBasicMaterial({ color: 0x55edff });
+      box(frame, .82, .54, .14, 0, 0, 0, panel);
+      box(sideWall, .65, .105, .025, 0, -.015, .081, panel);
+      const gauge = new THREE.Mesh(new THREE.BoxGeometry(.61, .06, .018).translate(.305, 0, 0), cyan);
+      gauge.position.set(-.305, -.015, .10);
+      panel.add(gauge);
+      this.waterGauge = gauge;
+      const caption = loungeArtwork(.64, .16, (ctx, aspect) => {
+        ctx.fillStyle = '#142735'; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#abf7ff'; ctx.font = 'bold 220px system-ui'; ctx.textAlign = 'center';
+        drawFittedText(ctx, aspect, 'WATER FILL', 256, 325, 465);
+      });
+      caption.position.set(0, .146, .078);
+      panel.add(caption);
+      const button = new THREE.Mesh(new THREE.CylinderGeometry(.069, .074, .044, 16),
+        new THREE.MeshBasicMaterial({ color: 0x80ee93 }));
+      button.rotation.x = Math.PI / 2;
+      button.position.set(-.15, -.10, .097);
+      panel.add(button);
+
+      const steel = new THREE.MeshStandardMaterial({ color: 0x5395a2, metalness: .45, roughness: .35 });
+      const first = tankSlot(0);
+      const railZ = power.minZ + first.x + .48;
+      const railX = minX + .15;
+      const pipe = (points: THREE.Vector3[]) => {
+        const route = new THREE.CurvePath<THREE.Vector3>();
+        for (let i = 1; i < points.length; i++) {
+          const segment = new THREE.LineCurve3(points[i - 1], points[i]);
+          route.add(segment);
+          this.group.add(new THREE.Mesh(new THREE.TubeGeometry(segment, 1, .044, 8, false), steel));
+        }
+        for (let i = 0; i < Math.ceil(route.getLength() / .7); i++) {
+          const light = new THREE.Mesh(new THREE.SphereGeometry(.051, 8, 6), cyan);
+          light.visible = false;
+          this.group.add(light);
+          this.waterFlow.push({ light, route, offset: i / Math.ceil(route.getLength() / .7) });
+        }
+      };
+      const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      let previousX = railX;
+      pipe([v(railX, .97, panelZ), v(railX, .12, panelZ), v(railX, .12, railZ)]);
+      for (let i = tanks - 1; i >= 0; i--) {
+        const slot = tankSlot(i);
+        const tankX = power.maxX - slot.z;
+        pipe([v(previousX, .12, railZ), v(tankX, .12, railZ)]);
+        pipe([v(tankX, .12, railZ), v(tankX, .38, railZ), v(tankX, .38, power.minZ + slot.x + .31)]);
+        previousX = tankX;
+      }
+      this.animateWater();
     }
     meter('NETWORK STATUS', minX + 1.05, minZ + .23, 0, .85, '#62dcff');
     meter('SERVER LOAD', server.minX + 1.25, minZ + .23, 0, .96, '#7aebc1');
