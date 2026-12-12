@@ -650,10 +650,10 @@ export class WorkshopUI {
       <canvas class="city-canvas" aria-label="City Rush street"></canvas>
       <div class="city-hud">
         ${renderGameHUD([
-          { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-city-score' },
-          { label: 'Distance', value: `${Math.floor(eng.distance)}m`, accent: 'green', dataAttr: 'data-city-dist' },
-          { label: 'Coins', value: eng.coins, accent: 'gold', dataAttr: 'data-city-coins' },
-        ])}
+      { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-city-score' },
+      { label: 'Distance', value: `${Math.floor(eng.distance)}m`, accent: 'green', dataAttr: 'data-city-dist' },
+      { label: 'Coins', value: eng.coins, accent: 'gold', dataAttr: 'data-city-coins' },
+    ])}
         <span class="city-pu-badge" data-city-pu hidden></span>
         ${target ? `<label class="city-milestone">Milestone · ${target.distance.toLocaleString()} m
           <progress data-city-progress value="${Math.floor(eng.distance)}" max="${target.distance}"></progress></label>` : ''}
@@ -875,11 +875,11 @@ export class WorkshopUI {
     return `<div class="cook-service">
       <div class="cook-kitchen-metrics">
         ${renderGameHUD([
-          { label: 'Shift', value: `${level.number} · ${level.name}`, accent: 'gold' },
-          { label: 'Orders', value: `${eng.completed} / ${level.targetOrders}`, accent: 'green', dataAttr: 'data-cook-orders' },
-          { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-cook-score' },
-          { label: 'Missed', value: `${eng.missed} / ${level.maxMissed}`, accent: 'purple', dataAttr: 'data-cook-missed' },
-        ])}
+      { label: 'Shift', value: `${level.number} · ${level.name}`, accent: 'gold' },
+      { label: 'Orders', value: `${eng.completed} / ${level.targetOrders}`, accent: 'green', dataAttr: 'data-cook-orders' },
+      { label: 'Score', value: eng.score, accent: 'cyan', dataAttr: 'data-cook-score' },
+      { label: 'Missed', value: `${eng.missed} / ${level.maxMissed}`, accent: 'purple', dataAttr: 'data-cook-missed' },
+    ])}
       </div>
       <div data-cook-counter></div>
       ${eng.status === 'playing' || eng.status === 'paused' ? `<button class="workshop-secondary cook-camera-toggle" data-action="cook-camera" aria-expanded="${this.cookingCameraOpen}">Kitchen camera</button>` : ''}
@@ -1039,9 +1039,9 @@ export class WorkshopUI {
         <strong>Level ${level.number}: ${escapeHtml(level.name)}</strong>
       </div>
       ${renderGameHUD([
-        { label: 'Collisions', value: `${board.collisions} / ${MAX_SNAKE_COLLISIONS}`, accent: board.collisions >= MAX_SNAKE_COLLISIONS ? 'purple' : 'cyan' },
-        { label: 'Escaped', value: `${board.escapedIds.length} / ${level.snakes.length}`, accent: 'green' },
-      ])}
+      { label: 'Collisions', value: `${board.collisions} / ${MAX_SNAKE_COLLISIONS}`, accent: board.collisions >= MAX_SNAKE_COLLISIONS ? 'purple' : 'cyan' },
+      { label: 'Escaped', value: `${board.escapedIds.length} / ${level.snakes.length}`, accent: 'green' },
+    ])}
       <label class="snake-level-select">Level <select id="snake-level-picker" aria-label="Select Snake Escape level">
         ${SNAKE_LEVELS.filter((l) => l.number <= unlockedMax).map((l) => `<option value="${l.number}" ${l.number === level.number ? 'selected' : ''}>${l.number} · ${l.name}</option>`).join('')}
       </select></label>
@@ -1113,7 +1113,7 @@ export class WorkshopUI {
       ${session.status === 'won' ? `<div class="result-actions"><button class="workshop-primary" data-action="next">${session.level === 100 ? 'Play Again' : 'Next Puzzle →'}</button>
       <button class="workshop-secondary" data-action="inventory">Open Inventory</button>
       <label class="replay-label">Replay level <select id="replay-level" aria-label="Replay level">${PUZZLE_LEVELS.filter((entry) => entry.number <= state.highestUnlocked).map((entry) => `<option value="${entry.number}">${entry.number}</option>`).join('')}</select></label><button class="workshop-secondary" data-action="replay">Play</button></div>`
-      : '<button class="workshop-primary" data-action="retry">Retry puzzle</button>'}</div>` : ''}`;
+          : '<button class="workshop-primary" data-action="retry">Retry puzzle</button>'}</div>` : ''}`;
   }
 
   private lifelinesContent(playing: boolean): string {
@@ -1128,18 +1128,18 @@ export class WorkshopUI {
     const cells = this.visualCells ?? this.system.state.session!.board.cells;
     return `<div class="puzzle-board ${this.busy ? 'board-resolving' : ''} ${this.booster ? `targeting-${this.booster}` : ''} phase-${this.phase} effect-${this.effect ?? 'none'}" data-animation-phase="${this.phase}" role="grid" aria-label="Hardware match-three board" aria-busy="${this.busy}">
       ${cells.map((cell, index) => {
-        const falling = this.phase === 'drop' ? this.animationStep?.falling.find((item) => item.toRow * 7 + item.column === index) : undefined;
-        const moving = falling && falling.toRow !== falling.fromRow;
-        const pairIndex = this.swapPair.indexOf(index), other = this.swapPair[1 - pairIndex];
-        const swap = this.phase === 'swap' && pairIndex >= 0 ? `--swap-x:${other % 7 - index % 7};--swap-y:${Math.floor(other / 7) - Math.floor(index / 7)};` : '';
-        return `<button role="gridcell" class="puzzle-tile tile-${cell.piece} hazard-${cell.obstacle} special-${cell.special} ${this.selected === index ? 'tile-selected' : ''} ${this.hint.includes(index) ? 'tile-hint' : ''} ${this.effectTargets.includes(index) ? 'effect-target' : ''} ${this.animationStep?.cleared.includes(index) ? 'match-target' : ''} ${moving ? 'falling-tile' : ''} ${swap ? 'swapping-tile' : ''}"
+      const falling = this.phase === 'drop' ? this.animationStep?.falling.find((item) => item.toRow * 7 + item.column === index) : undefined;
+      const moving = falling && falling.toRow !== falling.fromRow;
+      const pairIndex = this.swapPair.indexOf(index), other = this.swapPair[1 - pairIndex];
+      const swap = this.phase === 'swap' && pairIndex >= 0 ? `--swap-x:${other % 7 - index % 7};--swap-y:${Math.floor(other / 7) - Math.floor(index / 7)};` : '';
+      return `<button role="gridcell" class="puzzle-tile tile-${cell.piece} hazard-${cell.obstacle} special-${cell.special} ${this.selected === index ? 'tile-selected' : ''} ${this.hint.includes(index) ? 'tile-hint' : ''} ${this.effectTargets.includes(index) ? 'effect-target' : ''} ${this.animationStep?.cleared.includes(index) ? 'match-target' : ''} ${moving ? 'falling-tile' : ''} ${swap ? 'swapping-tile' : ''}"
         data-cell="${index}" data-piece="${cell.piece}" style="grid-row:${Math.floor(index / 7) + 1};grid-column:${index % 7 + 1};--hit-order:${Math.max(0, this.effectTargets.indexOf(index))};${swap}${moving ? `--fall-rows:${falling.toRow - falling.fromRow};--fall-delay:${falling.column * 8}ms;` : ''}" aria-label="Row ${Math.floor(index / 7) + 1} column ${index % 7 + 1} ${PIECE_LABELS[cell.piece]}${cell.special !== 'none' ? ` ${cell.special === 'line' ? 'line blaster' : 'RGB core'} special` : ''}${cell.obstacle !== 'none' ? ` ${cell.obstacle}` : ''}" aria-selected="${this.selected === index}" ${!playing || this.busy ? 'disabled' : ''}>
         ${partIcon(cell.piece)}${cell.special !== 'none' ? `<span class="tile-special">${cell.special === 'rgb' ? 'RGB' : '✛'}</span>` : ''}
         ${cell.obstacle !== 'none' ? '<span class="tile-hazard" aria-hidden="true"><i></i></span>' : ''}</button>`;
-      }).join('')}
+    }).join('')}
       ${this.phase === 'special' ? (this.animationStep?.activations ?? []).map((activation) => activation.kind === 'line'
-        ? `<span class="power-beam beam-row" aria-hidden="true" style="grid-row:${Math.floor(activation.origin / 7) + 1};grid-column:1/-1"></span><span class="power-beam beam-column" aria-hidden="true" style="grid-column:${activation.origin % 7 + 1};grid-row:1/-1"></span>`
-        : `<span class="rgb-burst" aria-hidden="true" style="grid-row:${Math.floor(activation.origin / 7) + 1};grid-column:${activation.origin % 7 + 1}">RGB</span>${activation.affected.map((index) => `<span class="rgb-hit" aria-hidden="true" style="grid-row:${Math.floor(index / 7) + 1};grid-column:${index % 7 + 1}"></span>`).join('')}`).join('') : ''}
+      ? `<span class="power-beam beam-row" aria-hidden="true" style="grid-row:${Math.floor(activation.origin / 7) + 1};grid-column:1/-1"></span><span class="power-beam beam-column" aria-hidden="true" style="grid-column:${activation.origin % 7 + 1};grid-row:1/-1"></span>`
+      : `<span class="rgb-burst" aria-hidden="true" style="grid-row:${Math.floor(activation.origin / 7) + 1};grid-column:${activation.origin % 7 + 1}">RGB</span>${activation.affected.map((index) => `<span class="rgb-hit" aria-hidden="true" style="grid-row:${Math.floor(index / 7) + 1};grid-column:${index % 7 + 1}"></span>`).join('')}`).join('') : ''}
       ${this.phase === 'charge' || this.phase === 'cooling' ? `<span class="booster-effect-label" data-booster-effect="${this.effect}">${this.effect ? LIFELINES[this.effect].name : ''}</span>` : ''}
       ${this.animationStep && this.phase === 'match' ? `<span class="cascade-badge">${this.animationStep.cascade > 1 ? `CASCADE ×${this.animationStep.cascade}` : this.animationStep.cascade === 1 ? 'CIRCUIT MATCH' : 'SYSTEM ACTIVATED'}</span>` : ''}</div>`;
   }
@@ -1186,13 +1186,13 @@ export class WorkshopUI {
         <p class="inv-stock-line">${available.length} available · ${matching.length - available.length} installed ·
         ${matching.filter((copy) => copy.expiresAt === undefined).length} owned</p>
         ${matching.filter((copy) => copy.expiresAt !== undefined).map((copy) =>
-          `<small>Rental · <span data-rental-countdown="${copy.expiresAt}">${Math.ceil((copy.expiresAt! - Date.now()) / 60000)}</span> min left</small>`).join('')}
+        `<small>Rental · <span data-rental-countdown="${copy.expiresAt}">${Math.ceil((copy.expiresAt! - Date.now()) / 60000)}</span> min left</small>`).join('')}
         ${nextCopy && usable.length ? `<label>Install on PC<select data-copy-target="${game.id}">${usable.map((station) =>
           `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
           <button class="workshop-primary" data-install-license="${escapeHtml(nextCopy.id)}" data-copy-game="${game.id}">Install copy</button>`
           : nextCopy ? '<small>No compatible PC without this title.</small>' : ''}
         ${matching.filter((copy) => copy.stationId !== null).map((copy) =>
-          `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === copy.stationId)?.name ?? 'PC')}${copy.expiresAt ? ' · Rental' : ''}</span>
+            `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === copy.stationId)?.name ?? 'PC')}${copy.expiresAt ? ' · Rental' : ''}</span>
           <button class="workshop-secondary" data-uninstall-license="${escapeHtml(copy.id)}" data-station="${escapeHtml(copy.stationId!)}">Uninstall</button></div>`).join('')}
         </div></article>`;
     }).join('') || '<div class="inventory-empty"><h3>No game copies yet</h3><button class="workshop-primary" data-action="store">Open Store</button></div>'}</div>`;
@@ -1209,20 +1209,20 @@ export class WorkshopUI {
       <button class="workshop-secondary" data-action="exchange">Hardware Exchange</button></div><div class="inventory-summary"><div class="inv-stat-total"><strong>${state.parts.length}</strong><span>Total owned</span></div><div class="inv-stat-avail"><strong>${available}</strong><span>Available</span></div><div class="inv-stat-equipped"><strong>${state.parts.length - available}</strong><span>Installed</span></div></div>
       <p class="workshop-muted">Earn parts in Game Lab, then socket them into any PC. View equipped parts in the Rig Inspector, or detach them anytime.</p>
       ${!state.parts.length ? '<div class="inventory-empty"><span>▣</span><h3>Your next upgrade is waiting.</h3><p>Clear Game Lab levels to unlock parts on the pass.</p><button class="workshop-primary" data-action="hub">Open Game Lab →</button></div>' : `<div class="inventory-grid">${HARDWARE_PARTS.filter((definition) => state.parts.some((part) => part.partId === definition.id)).map((definition) => {
-        const copies = state.parts.filter((part) => part.partId === definition.id);
-        const free = copies.filter((part) => !part.stationId);
-        return `<article class="inventory-card tier-${definition.tier}"><div class="inv-card-top">${partArtwork(definition)}<span class="inv-tier-pill">TIER ${definition.tier}</span></div><span class="workshop-eyebrow">${definition.detail}</span><h3>${definition.name}</h3>
+      const copies = state.parts.filter((part) => part.partId === definition.id);
+      const free = copies.filter((part) => !part.stationId);
+      return `<article class="inventory-card tier-${definition.tier}"><div class="inv-card-top">${partArtwork(definition)}<span class="inv-tier-pill">TIER ${definition.tier}</span></div><span class="workshop-eyebrow">${definition.detail}</span><h3>${definition.name}</h3>
         <p class="inv-stock-line"><b>${free.length}</b> available · ${copies.length - free.length} installed · ${copies.length} owned</p>
         ${free.length && stations.length ? `<label>Attach to PC<select data-equip-station="${definition.id}">${stations.map((station) => `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
         <button class="workshop-primary" data-attach="${escapeHtml(free[0].id)}" data-part="${definition.id}" data-slot="${definition.slot}">Attach part</button><small class="equip-note" data-note="${definition.id}"></small>` : `<p class="workshop-muted">${!stations.length ? 'Build a PC to install this part.' : 'All copies are installed.'}</p>`}
         ${this.system.couponCount('maxUpgrade') && definition.tier < 5 ? `<label>Max Upgrade target
           <select data-max-target="${definition.id}">${copies.map((part, index) => `<option value="${escapeHtml(part.id)}">${part.stationId
-            ? escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'Installed PC')
-            : 'Available copy ' + (index + 1)}</option>`).join('')}</select></label>
+        ? escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'Installed PC')
+        : 'Available copy ' + (index + 1)}</option>`).join('')}</select></label>
           <button class="workshop-secondary" data-max-model="${definition.id}">Upgrade selected copy to Tier 5</button>` : ''}
         ${copies.filter((part) => part.stationId).map((part) => `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'PC')}</span>
         <button class="workshop-secondary" data-detach="${escapeHtml(part.id)}" data-station="${escapeHtml(part.stationId!)}">Detach</button></div>`).join('')}</article>`;
-      }).join('')}</div>`}`;
+    }).join('')}</div>`}`;
   }
 
   private updateEquipButton(): void {

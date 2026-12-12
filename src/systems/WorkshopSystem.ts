@@ -96,12 +96,12 @@ export function newLivesState(): LivesState {
 export function syncLivesState(raw: LivesState | undefined, now = Date.now()): { state: LivesState; changed: boolean } {
   const base: LivesState = raw
     ? {
-        current: Math.max(0, Math.min(raw.max, raw.current)),
-        max: raw.max,
-        recoveryIntervalMs: raw.recoveryIntervalMs,
-        nextRecoveryAt: raw.nextRecoveryAt,
-        ...(raw.lastConsumedKey ? { lastConsumedKey: raw.lastConsumedKey } : {}),
-      }
+      current: Math.max(0, Math.min(raw.max, raw.current)),
+      max: raw.max,
+      recoveryIntervalMs: raw.recoveryIntervalMs,
+      nextRecoveryAt: raw.nextRecoveryAt,
+      ...(raw.lastConsumedKey ? { lastConsumedKey: raw.lastConsumedKey } : {}),
+    }
     : newLivesState();
   let changed = !raw;
 
@@ -136,9 +136,11 @@ const integer = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value 
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
 export function newWorkshopState(): WorkshopState {
-  return { diamonds: STARTING_DIAMONDS, highestUnlocked: 1, completed: [], wins: 0, parts: [],
+  return {
+    diamonds: STARTING_DIAMONDS, highestUnlocked: 1, completed: [], wins: 0, parts: [],
     boosters: { gpu: 2, cpu: 2, mouse: 2, cooling: 2 }, charge: 0, lifelinesEarned: 0, session: null,
-    lives: newLivesState() };
+    lives: newLivesState()
+  };
 }
 
 /** One owner per part; every money/reward/equipment operation is persisted before publication. */
