@@ -47,6 +47,14 @@ export class ResourceMeters {
     }
   }
 
+  setSelected(selected?: ResourceKey): void {
+    for (const [key, card] of this.cards) {
+      const active = key === selected;
+      card.button.dataset.selected = String(active);
+      card.button.setAttribute('aria-pressed', String(active));
+    }
+  }
+
   update(readings: ResourceReadings): void {
     const format = (number: number) => number.toLocaleString(undefined, { maximumFractionDigits: 1 });
     for (const [key, card] of this.cards) {

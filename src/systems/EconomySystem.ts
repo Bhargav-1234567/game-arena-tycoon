@@ -1,3 +1,4 @@
+import { DAWN_MINUTE, EVENING_MINUTE, NIGHT_MINUTE } from '../data/world-layout.ts';
 import { GAME_MINUTES_PER_SECOND } from '../data/simulation.ts';
 export interface BusinessDay {
   day: number;
@@ -153,16 +154,23 @@ export class EconomySystem {
 
   public update(deltaTime: number, gameZoneKw = this.powerKw) {
     if (!Number.isFinite(deltaTime) || deltaTime <= 0) return;
-    let minutes = deltaTime * GAME_MINUTES_PER_SECOND;
-    while (minutes > 0) {
-      const step = Math.min(minutes, 1440 - this.timeMinutes);
+    let remaining = deltaTime;
+    while (remaining > 0) {
+      const time = this.timeMinutes;
+      const phaseEnd = time < DAWN_MINUTE ? DAWN_MINUTE : time < EVENING_MINUTE ? EVENING_MINUTE :
+        time < NIGHT_MINUTE ? NIGHT_MINUTE : 1440;
+      const rate = GAME_MINUTES_PER_SECOND * (time < DAWN_MINUTE || time >= NIGHT_MINUTE ? 1.25 :
+        time < EVENING_MINUTE ? 1 / 3 : 1);
+      const secondsToBoundary = (phaseEnd - time) / rate;
+      const reachesBoundary = remaining >= secondsToBoundary;
+      const step = reachesBoundary ? phaseEnd - time : remaining * rate;
       const kwh = this.powerKw * step / 60;
       const zoneElectricity = this.business.today.gameZoneElectricity ?? this.business.today.electricity;
       this.business.today.kwh += kwh;
       this.business.today.electricity += kwh * .25;
       this.business.today.gameZoneElectricity = zoneElectricity + gameZoneKw * step / 60 * .25;
-      this.timeMinutes += step;
-      minutes -= step;
+      this.timeMinutes = reachesBoundary ? phaseEnd : time + step;
+      remaining = reachesBoundary ? remaining - secondsToBoundary : 0;
       if (this.timeMinutes >= 1440) {
 
         this.business.electricityDue += this.business.today.electricity;

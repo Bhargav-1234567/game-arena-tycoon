@@ -4,6 +4,7 @@ import { Scene, Vector3, Group } from 'three';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
+import { SECONDS_PER_GAME_HOUR } from '../../src/data/simulation.ts';
 import { StaffSystem } from '../../src/systems/StaffSystem.ts';
 import { Workforce } from '../../src/systems/Workforce.ts';
 import { CustomerSystem } from '../../src/systems/CustomerSystem.ts';
@@ -233,12 +234,12 @@ test('L17/L18: technicians and cashier/counter upgrades apply the advertised ben
   desk.currentTier = RECEPTION_TIERS[1]; assert.equal(system.getCheckInSeconds(desk), 2 / (1.35 * 1.25));
 });
 
-test('L19: session billing follows the displayed clock and pays exactly once', () => {
-  const station = new GamingStation('billing', 0, 0), customer = new Customer('paid'), economy = new EconomySystem();
+test('L19: session billing uses service time and pays exactly once', () => {
+  const station = new GamingStation('billing', 0, 0), customer = new Customer('paid');
   customer.assignedStation = station; station.isOccupied = true; station.currentGamerId = customer.id; customer.state = 'GAMING';
   const payments: number[] = []; customer.onPayment = (amount) => payments.push(amount);
-  const start = economy.timeMinutes; economy.update(20); customer.finishSession(); customer.finishSession();
-  assert.deepEqual(payments, [Math.round(station.getHourlyRevenue() * (economy.timeMinutes - start) / 60)]);
+  customer.finishSession(); customer.finishSession();
+  assert.deepEqual(payments, [Math.round(station.getHourlyRevenue() * 20 / SECONDS_PER_GAME_HOUR)]);
   assert.equal(customer.state, 'UNSEATING'); assert.equal(station.isOccupied, true);
   customer.update(.7); assert.equal(station.isOccupied, true);
   customer.update(1.3); assert.equal(station.isOccupied, false);

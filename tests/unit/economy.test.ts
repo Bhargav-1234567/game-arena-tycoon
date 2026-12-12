@@ -26,7 +26,7 @@ test('midnight electricity bills charge once and legacy rent balances are ignore
   const economy = new EconomySystem();
   economy.cash = 0;
   economy.powerKw = 2;
-  economy.update(15);
+  economy.update(45);
   assert.equal(economy.business.today.kwh, 2);
   assert.equal(economy.business.today.electricity, .5);
   const restored = new EconomySystem();
@@ -36,7 +36,7 @@ test('midnight electricity bills charge once and legacy rent balances are ignore
   Object.assign(restored.business, { rentDue: 50 });
   Object.assign(restored.business.today, { rent: 30 });
   restored.powerKw = 2;
-  restored.update((1440 - restored.timeMinutes) / 4);
+  restored.update((19 * 60 - restored.timeMinutes) / (4 / 3) + 240 / 4 + 60 / 5);
   assert.equal(restored.day, 2);
   assert.equal(restored.business.electricityDue, 7.5);
   assert.equal(EconomySystem.costs(restored.business.previous!), 7.5);
@@ -67,7 +67,7 @@ test('operating profit counts electricity when incurred while cash flow counts t
   economy.revenue(100, 'pc', 90);
   economy.spend(3, 'water');
   economy.spend(20);
-  economy.update(15, 3);
+  economy.update(12, 3);
   const prior = economy.business.previous!;
   assert.equal(prior.gameZoneElectricity, .75);
   assert.equal(prior.electricity, 1);
@@ -90,4 +90,14 @@ test('current and previous visit reports survive save and reload without resetti
   const restored = new SaveManager(storage).load()!;
   assert.deepEqual(restored.shift, shift);
   assert.deepEqual(restored.previousShift, previousShift);
+});
+
+test('daylight lasts three times as long and night crosses dawn at the faster rate', () => {
+  const economy = new EconomySystem();
+  economy.timeMinutes = 360;
+  economy.update(585);
+  assert.equal(economy.timeMinutes, 1140);
+  economy.update(60 + 84 + 3);
+  assert.equal(economy.day, 2);
+  assert.equal(economy.timeMinutes, 364);
 });

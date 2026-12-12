@@ -120,7 +120,11 @@ export function overlaps(a: WorldBounds, b: WorldBounds): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 }
 
+export const DAWN_MINUTE = 6 * 60;
+export const EVENING_MINUTE = 19 * 60;
+export const NIGHT_MINUTE = 23 * 60;
+
 export function lightPeriod(minutes: number): 'day' | 'evening' | 'night' {
   const time = ((minutes % 1440) + 1440) % 1440;
-  return time >= 6 * 60 && time < 19 * 60 ? 'day' : time >= 19 * 60 && time < 23 * 60 ? 'evening' : 'night';
+  return time >= DAWN_MINUTE && time < EVENING_MINUTE ? 'day' : time >= EVENING_MINUTE && time < NIGHT_MINUTE ? 'evening' : 'night';
 }
