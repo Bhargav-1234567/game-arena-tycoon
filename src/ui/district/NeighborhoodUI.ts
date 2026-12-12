@@ -1,15 +1,15 @@
-import { arenaElectricalDemand } from '../data/infrastructure.ts';
-import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
-import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
-import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../data/TournamentArena.ts';
-import type { ArenaState } from '../data/TournamentArena.ts';
+import { arenaElectricalDemand } from '../../data/infrastructure.ts';
+import { BUS_MIN_REPUTATION } from '../../systems/NeighborhoodSystem.ts';
+import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../../data/LoungeDesign.ts';
+import { ARENA_EQUIPMENT, ARENA_ROUND_SECONDS, ARENA_PRICES, arenaTeams, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer, arenaScore } from '../../data/TournamentArena.ts';
+import type { ArenaState } from '../../data/TournamentArena.ts';
 import * as THREE from 'three';
-import { DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS } from '../data/world-layout.ts';
-import type { WorldLocation } from '../data/world-layout.ts';
-import { CAFE_PRICE, EVENT_GOAL, FRONTAGE_NAMES, FRONTAGE_PRICES } from '../systems/NeighborhoodSystem.ts';
-import type { NeighborhoodSystem, WorldLighting, WorldView } from '../systems/NeighborhoodSystem.ts';
-import { escapeHtml } from './html.ts';
-import { VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION, VR_UNLOCK_WING } from '../data/VRRoom.ts';
+import { DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS } from '../../data/world-layout.ts';
+import type { WorldLocation } from '../../data/world-layout.ts';
+import { CAFE_PRICE, EVENT_GOAL, FRONTAGE_NAMES, FRONTAGE_PRICES } from '../../systems/NeighborhoodSystem.ts';
+import type { NeighborhoodSystem, WorldLighting, WorldView } from '../../systems/NeighborhoodSystem.ts';
+import { escapeHtml } from '../html.ts';
+import { VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION, VR_UNLOCK_WING } from '../../data/VRRoom.ts';
 
 export class NeighborhoodUI {
   private root: HTMLDivElement;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { meterState } from '../../src/ui/ResourceMeters.ts';
+import { meterState } from '../../src/ui/resources/ResourceMeters.ts';
 
 test('demand meters mark actual shortfalls and distinguish exact capacity from overload', () => {
   const reading = { value: 0, capacity: 5, mode: 'demand' as const, detail: '' };

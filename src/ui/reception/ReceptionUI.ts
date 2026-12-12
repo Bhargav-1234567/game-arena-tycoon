@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Camera } from 'three';
-import type { CustomerSystem } from '../systems/CustomerSystem.ts';
-import type { PlacementSystem } from '../systems/PlacementSystem.ts';
+import type { CustomerSystem } from '../../systems/CustomerSystem.ts';
+import type { PlacementSystem } from '../../systems/PlacementSystem.ts';
 
 const icons: Record<string, string> = { PC: '🖥', Gaming: '🖥', Drink: '🥤', Arcade: '🕹', Sofa: '🛋', Bus: '🚌', Performance: '⚡' };
 

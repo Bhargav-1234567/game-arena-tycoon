@@ -1,8 +1,12 @@
 import './style.css';
-import './workshop.css';
-import './puzzle.css';
-import './neighborhood.css';
+import './ui/build/BuildMenu.css';
+import './ui/equipment/StationInspector.css';
+import './ui/gamelab/GameLab.css';
+import './ui/gamelab/Puzzle.css';
+import './ui/district/Neighborhood.css';
 import './arcade-ui.css';
+import './ui/management/ManagementModal.css';
+import './ui/infrastructure/UtilityPanel.css';
 import { installGameIcons } from './ui/GameIcons.ts';
 import { Game } from './game/Game.ts';
 
@@ -38,4 +42,5 @@ window.addEventListener('DOMContentLoaded', async () => {
     panel.append(heading, detail, retry, reset); uiContainer.append(panel);
   }
 });
+
 

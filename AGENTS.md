@@ -34,3 +34,8 @@ Upstream history uses concise `feat:` messages. Use focused, action-oriented com
 Persist workshop changes through `WorkshopSystem`. Preserve version-1 migration and PC IDs. Save rewards, completion, and diamond changes together. Never silently overwrite corrupt or unsupported saves.
 
 Neighborhood purchases use `NeighborhoodSystem`. Share routes through `world-layout.ts`; respect reserved expansion land. Recordings belong in ignored `artifacts/gameplay/`.
+
+
+## UI Feature Structure
+
+Organize sidebar features under `src/ui/<feature>/`, keeping each feature's TypeScript, CSS, and feature-specific components together. Place only genuinely reusable styles and components in shared locations. Preserve existing behavior and desktop and mobile layouts. Do not introduce inline styles in markup or TypeScript. Validate the TypeScript build after each feature migration.

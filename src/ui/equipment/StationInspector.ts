@@ -1,33 +1,33 @@
-import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
-import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
-import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/vending.ts';
-import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
-import { partArtwork } from './WorkshopCatalogUI.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
+import { electricalDemand, serverUnitsFor } from '../../data/infrastructure.ts';
+import { drinkWaterPerSale } from '../../systems/GameZoneWater.ts';
+import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../../data/vending.ts';
+import { facilityDemand, stationDemand } from '../../systems/GameZonePower.ts';
+import { partArtwork } from '../gamelab/WorkshopCatalogUI.ts';
+import { STORE_GAMES } from '../../data/GameStore.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
-  VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
-import type { Workforce } from '../systems/Workforce.ts';
-import { GamingStation } from '../entities/GamingStation.ts';
-import { ReceptionDesk, RECEPTION_TIERS } from '../entities/ReceptionDesk.ts';
-import { FacilityEntity } from '../entities/FacilityEntity.ts';
-import { EconomySystem } from '../systems/EconomySystem.ts';
-import { ParticleSystem } from '../services/ParticleSystem.ts';
-import { SoundManager } from '../services/SoundManager.ts';
-import { pcUpgrades } from '../data/pc-upgrades.ts';
-import { chairUpgrades } from '../data/chair-upgrades.ts';
-import { monitorUpgrades } from '../data/monitor-upgrades.ts';
-import { deskUpgrades } from '../data/desk-upgrades.ts';
-import { getPart, PART_SLOTS, SLOT_LABELS } from '../data/parts.ts';
-import type { PartSlot } from '../data/parts.ts';
-import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
-import { escapeHtml } from './html.ts';
-import { MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
+  VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../../data/VRRoom.ts';
+import type { Workforce } from '../../systems/Workforce.ts';
+import { GamingStation } from '../../entities/GamingStation.ts';
+import { ReceptionDesk, RECEPTION_TIERS } from '../../entities/ReceptionDesk.ts';
+import { FacilityEntity } from '../../entities/FacilityEntity.ts';
+import { EconomySystem } from '../../systems/EconomySystem.ts';
+import { ParticleSystem } from '../../services/ParticleSystem.ts';
+import { SoundManager } from '../../services/SoundManager.ts';
+import { pcUpgrades } from '../../data/pc-upgrades.ts';
+import { chairUpgrades } from '../../data/chair-upgrades.ts';
+import { monitorUpgrades } from '../../data/monitor-upgrades.ts';
+import { deskUpgrades } from '../../data/desk-upgrades.ts';
+import { getPart, PART_SLOTS, SLOT_LABELS } from '../../data/parts.ts';
+import type { PartSlot } from '../../data/parts.ts';
+import type { WorkshopSystem } from '../../systems/WorkshopSystem.ts';
+import { escapeHtml } from '../html.ts';
+import { MAX_RECEPTION_COUNTERS } from '../../data/world-layout.ts';
 import {
   keyboardUpgrades,
   mouseUpgrades,
   speakerUpgrades,
   headphoneUpgrades
-} from '../data/peripheral-upgrades.ts';
+} from '../../data/peripheral-upgrades.ts';
 
 export class StationInspector {
   private workshop?: WorkshopSystem;
@@ -263,15 +263,15 @@ export class StationInspector {
     this.element.innerHTML = `
       <div class="inspector-header">
         <div class="inspector-title">
-          <span class="inspector-badge" style="background: #0284c7;">RECEPTION</span>
+          <span class="inspector-badge" data-detail-style="equipment-detail-style-1">RECEPTION</span>
           <h3>LEVEL ${r.currentTier.level}/4</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
+        <div data-detail-style="equipment-detail-style-2">
           <button id="close-inspector-btn" class="close-btn">✕</button>
         </div>
       </div>
 
-      <div class="inspector-status-card" style="background: rgba(14, 165, 233, 0.15); color: #38bdf8;">
+      <div class="inspector-status-card" data-detail-style="equipment-detail-style-3">
         <span class="status-dot"></span>
         <span class="status-text">${r.currentTier.name} 🎫</span>
       </div>
@@ -287,9 +287,9 @@ export class StationInspector {
         </div>
       </div>
 
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;">
-        <span class="component-tag" style="color: #38bdf8; font-weight: 700;">Desktop Items (Lvl ${r.currentTier.level}):</span>
-        <p style="font-size: 12px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;">${r.currentTier.desktopItems}</p>
+      <div class="prop-info-card" data-detail-style="equipment-detail-style-4">
+        <span class="component-tag" data-detail-style="equipment-detail-style-5">Desktop Items (Lvl ${r.currentTier.level}):</span>
+        <p data-detail-style="equipment-detail-style-6">${r.currentTier.desktopItems}</p>
       </div>
 
       <label class="counter-assignment">Assigned receptionist
@@ -427,10 +427,10 @@ export class StationInspector {
     this.element.innerHTML = `
       <div class="inspector-header">
         <div class="inspector-title">
-          <span class="inspector-badge" style="background: ${typeConfig.badgeBg};">${typeConfig.badgeText}</span>
+          <span class="inspector-badge" data-facility-color="${f.type}">${typeConfig.badgeText}</span>
           <h3>LEVEL ${f.currentTier.level}/${tiers.length}</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
+        <div data-detail-style="equipment-detail-style-2">
           ${!f.vrWing ? `<button id="move-item-btn" class="move-item-btn" title="Reposition this facility (M)">
             <span>📦 Move (M)</span>
           </button>` : ''}
@@ -438,8 +438,8 @@ export class StationInspector {
         </div>
       </div>
 
-      <div class="inspector-status-card" style="background: rgba(15, 23, 42, 0.7); color: #f8fafc; border: 1px solid var(--border-color);">
-        <span class="status-dot" style="background: ${typeConfig.badgeBg};"></span>
+      <div class="inspector-status-card" data-detail-style="equipment-detail-style-7">
+        <span class="status-dot" data-facility-color="${f.type}"></span>
         <span class="status-text">${f.currentTier.name} ${typeConfig.icon}</span>
       </div>
 
@@ -454,9 +454,9 @@ export class StationInspector {
         </div>
       </div>
 
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;">
-        <span class="component-tag" style="color: ${typeConfig.badgeBg}; font-weight: 700;">Features & Perks:</span>
-        <p style="font-size: 12px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;">${f.currentTier.perkDescription}</p>
+      <div class="prop-info-card" data-detail-style="equipment-detail-style-4">
+        <span class="component-tag equipment-feature-color" data-facility-color="${f.type}">Features & Perks:</span>
+        <p data-detail-style="equipment-detail-style-6">${f.currentTier.perkDescription}</p>
       </div>
 
       ${f.type === 'sofa' ? '' : this.powerDetails(f.id, facilityDemand(f))}
@@ -569,7 +569,7 @@ export class StationInspector {
           <span class="inspector-badge">STATION</span>
           <h3>#${s.id.slice(-4).toUpperCase()}</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
+        <div data-detail-style="equipment-detail-style-2">
           <button id="move-item-btn" class="move-item-btn" title="Reposition this gaming station (M)">
             <span>📦 Move (M)</span>
           </button>
@@ -855,10 +855,10 @@ export class StationInspector {
     this.element.innerHTML = `
       <div class="inspector-header">
         <div class="inspector-title">
-          <span class="inspector-badge" style="background: #475569;">${category}</span>
-          <h3 style="font-size: 15px;">${name}</h3>
+          <span class="inspector-badge" data-detail-style="equipment-detail-style-8">${category}</span>
+          <h3 data-detail-style="equipment-detail-style-9">${name}</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
+        <div data-detail-style="equipment-detail-style-2">
           <button id="move-item-btn" class="move-item-btn" title="Reposition this item (M)">
             <span>📦 Move (M)</span>
           </button>
@@ -866,13 +866,13 @@ export class StationInspector {
         </div>
       </div>
 
-      <div class="inspector-status-card" style="background: rgba(15, 23, 42, 0.7); color: #f8fafc; border: 1px solid var(--border-color);">
-        <span class="status-dot" style="background: #38bdf8;"></span>
+      <div class="inspector-status-card" data-detail-style="equipment-detail-style-7">
+        <span class="status-dot" data-detail-style="equipment-detail-style-10"></span>
         <span class="status-text">${item?.description || 'Placed in your gaming lounge.'}</span>
       </div>
 
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; margin-top: 14px;">
-        <p style="font-size: 13px; color: #cbd5e1; line-height: 1.5;">Press <b>M</b> or click <b>📦 Move</b> to pick up this item, rotate with <b>R</b>, and place it in any open floor spot.</p>
+      <div class="prop-info-card" data-detail-style="equipment-detail-style-11">
+        <p data-detail-style="equipment-detail-style-12">Press <b>M</b> or click <b>📦 Move</b> to pick up this item, rotate with <b>R</b>, and place it in any open floor spot.</p>
       </div>
     `;
 
@@ -938,3 +938,4 @@ export class StationInspector {
       <p class="hardware-error" role="alert">${escapeHtml(this.hardwareError)}</p></section>`;
   }
 }
+

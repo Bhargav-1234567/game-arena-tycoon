@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
-import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
-import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
+import type { ResourceKey, ResourceReadings } from '../ui/resources/ResourceMeters.ts';
+import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/alerts/EquipmentAlerts.ts';
 import { GuestDemand, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
@@ -14,8 +14,8 @@ import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
 import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
 import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
-import type { UtilityAction } from '../ui/UtilityPanel.ts';
-import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
+import type { UtilityAction } from '../ui/infrastructure/UtilityPanel.ts';
+import { GENERATOR_PRICES, UtilityPanel } from '../ui/infrastructure/UtilityPanel.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
@@ -29,7 +29,7 @@ import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
 import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
 import { Workforce } from '../systems/Workforce.ts';
-import { ReceptionUI } from '../ui/ReceptionUI.ts';
+import { ReceptionUI } from '../ui/reception/ReceptionUI.ts';
 import { newShift } from '../systems/LoungeOperations.ts';
 import type { Activity, UtilityRepair } from '../systems/LoungeOperations.ts';
 import { ORIGINAL_CHARACTERS } from '../data/characters.ts';
@@ -48,20 +48,20 @@ import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
 import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
-import { TopBar } from '../ui/TopBar.ts';
-import { BuildMenu } from '../ui/BuildMenu.ts';
-import { StationInspector } from '../ui/StationInspector.ts';
-import { StatsModal } from '../ui/StatsModal.ts';
-import { FloatingTextManager } from '../ui/FloatingTextManager.ts';
+import { TopBar } from '../ui/hud/TopBar.ts';
+import { BuildMenu } from '../ui/build/BuildMenu.ts';
+import { StationInspector } from '../ui/equipment/StationInspector.ts';
+import { StatsModal } from '../ui/management/StatsModal.ts';
+import { FloatingTextManager } from '../ui/feedback/FloatingTextManager.ts';
 import { BUILDABLE_ITEMS } from '../data/assets.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import type { GameSaveState } from '../services/SaveManager.ts';
 import { STARTING_DIAMONDS, WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
-import { WorkshopUI } from '../ui/WorkshopUI.ts';
+import { WorkshopUI } from '../ui/gamelab/WorkshopUI.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState, WorldView } from '../systems/NeighborhoodSystem.ts';
-import { NeighborhoodUI } from '../ui/NeighborhoodUI.ts';
+import { NeighborhoodUI } from '../ui/district/NeighborhoodUI.ts';
 
 export class Game {
   public neighborhood: NeighborhoodSystem;

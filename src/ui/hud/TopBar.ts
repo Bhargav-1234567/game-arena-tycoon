@@ -1,6 +1,6 @@
-import { EconomySystem } from '../systems/EconomySystem.ts';
-import { SoundManager } from '../services/SoundManager.ts';
-import { ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
+import { EconomySystem } from '../../systems/EconomySystem.ts';
+import { SoundManager } from '../../services/SoundManager.ts';
+import { ResourceMeters, type ResourceKey, type ResourceReadings } from '../resources/ResourceMeters.ts';
 
 export class TopBar {
   private element: HTMLElement;

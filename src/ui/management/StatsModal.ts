@@ -1,14 +1,14 @@
-import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
-import type { Workforce } from '../systems/Workforce.ts';
-import { JOB_SECONDS, MAX_RAISES, ROLE_JOB, efficiency, wage } from '../data/employees.ts';
-import type { Employee } from '../data/employees.ts';
-import { escapeHtml } from './html.ts';
-import type { LoungeOperations, ShiftResult } from '../systems/LoungeOperations.ts';
-import { EconomySystem } from '../systems/EconomySystem.ts';
-import { StaffSystem } from '../systems/StaffSystem.ts';
-import { PlacementSystem } from '../systems/PlacementSystem.ts';
-import { SaveManager } from '../services/SaveManager.ts';
-import { SoundManager } from '../services/SoundManager.ts';
+import { EMPLOYEE_ROOM_LEVEL } from '../../data/world-layout.ts';
+import type { Workforce } from '../../systems/Workforce.ts';
+import { JOB_SECONDS, MAX_RAISES, ROLE_JOB, efficiency, wage } from '../../data/employees.ts';
+import type { Employee } from '../../data/employees.ts';
+import { escapeHtml } from '../html.ts';
+import type { LoungeOperations, ShiftResult } from '../../systems/LoungeOperations.ts';
+import { EconomySystem } from '../../systems/EconomySystem.ts';
+import { StaffSystem } from '../../systems/StaffSystem.ts';
+import { PlacementSystem } from '../../systems/PlacementSystem.ts';
+import { SaveManager } from '../../services/SaveManager.ts';
+import { SoundManager } from '../../services/SoundManager.ts';
 
 export class StatsModal {
   public operations?: LoungeOperations;
@@ -321,7 +321,7 @@ export class StatsModal {
         </div>
 
         </div><div class="management-section" data-section="settings"><p class="icon-credits">Icons by Delapouite and Lorc, <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>, licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Colors and backgrounds modified.</p><p id="save-toast" class="save-toast" role="status" hidden></p>
-        <div class="manage-actions-row" style="margin-top: 18px;">
+        <div class="manage-actions-row management-actions-spaced">
           <button id="save-game-btn" class="modal-action-btn primary-action-btn">
             💾 Save Progress
           </button>

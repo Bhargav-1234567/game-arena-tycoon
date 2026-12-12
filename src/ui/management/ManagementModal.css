@@ -1,0 +1,129 @@
+.stats-modal-card {
+  width:760px; max-width:min(94vw,760px); max-height:92dvh; padding:0 24px 25px;
+  color:#ebf5ff; background:#101a31; border:3px solid #4c628b; border-radius:20px;
+  box-shadow:0 7px 0 #080e20, 0 0 0 1px #111a30, 0 22px 64px #020514cc;
+}
+.stats-modal-card .modal-header {
+  position:sticky; top:0; z-index:4; margin:0 -24px; padding:18px 24px;
+  background:linear-gradient(110deg,#1c2c55 0%,#183858 65%,#194459 100%);
+  border-bottom:2px solid #4d6589; border-radius:16px 16px 0 0; color:#fff;
+}
+.stats-modal-card .modal-title-wrap { display:flex; align-items:center; gap:14px; }
+.stats-modal-card .modal-eyebrow { color:#72dedf; font-size:10px; font-weight:900; letter-spacing:.16em; }
+.stats-modal-card .modal-header h3 { font-size:25px; line-height:1.1; letter-spacing:.04em; color:#fff; text-shadow:0 2px 0 #14203f; }
+.stats-modal-card .close-btn { min-width:42px; min-height:42px; color:#fff; background:linear-gradient(#e37c92,#b74b69); border:2px solid #f9b8c5; border-radius:11px; box-shadow:0 4px 0 #6b2c4c; }
+.stats-modal-card .management-tabs {
+  position:sticky; top:92px; z-index:3; gap:7px; margin:0 -24px 18px; padding:12px 24px 15px;
+  background:#101a31; border-bottom:1px solid #2c3c5d;
+}
+.stats-modal-card .management-tabs button {
+  min-height:48px; min-width:0; display:flex; align-items:center; justify-content:center; gap:7px;
+  background:linear-gradient(#293b5d,#202d49); color:#bbcee8; border:2px solid #435679;
+  border-radius:10px; box-shadow:0 4px 0 #10192e; font-size:11px; font-weight:900; letter-spacing:.03em; text-transform:uppercase;
+}
+.stats-modal-card .management-tabs button img { width:20px; height:20px; filter:brightness(0) invert(.83); opacity:.85; }
+.stats-modal-card .management-tabs button[aria-pressed=true] {
+  color:#102b38; background:linear-gradient(#96f1df,#52d4bd); border-color:#c8fff0;
+  box-shadow:0 4px 0 #248577,0 0 18px #57ecd333;
+}
+.stats-modal-card .management-tabs button[aria-pressed=true] img { filter:brightness(0) saturate(1); opacity:.7; }
+.stats-modal-card .shift-report, .stats-modal-card .finance-report {
+  margin:0 0 15px; padding:17px; color:#e7efff; background:#1c2944;
+  border:2px solid #394e71; border-radius:14px; box-shadow:0 4px 0 #0b1428,inset 0 1px #ffffff12;
+}
+.stats-modal-card .shift-report-head h4, .stats-modal-card .finance-report h4 { color:#f4f7ff; font-size:18px; font-weight:900; }
+.stats-modal-card .shift-day-pill, .stats-modal-card .finance-report header > span {
+  padding:5px 9px; border-radius:8px; color:#a8fff0; background:#235859; border:1px solid #498b87;
+  font-size:10px; font-weight:900; letter-spacing:.06em;
+}
+.stats-modal-card .shift-score-grid { gap:10px; }
+.stats-modal-card .shift-score-tile {
+  position:relative; display:flex; flex-direction:column; gap:5px; min-height:104px; padding:15px 10px 11px 55px;
+  background:linear-gradient(145deg,#293b5b,#23324e); border:1px solid #485f82; border-radius:11px; box-shadow:inset 0 1px #ffffff0c,0 3px 0 #121d34;
+}
+.stats-modal-card .shift-score-tile:before { content:""; position:absolute; left:10px; top:12px; width:36px; height:36px; border-radius:10px; background:#172842; border:1px solid #536789; }
+.stats-modal-card .shift-score-tile > img { position:absolute; z-index:1; left:16px; top:18px; width:24px; height:24px; }
+.stats-modal-card .shift-score-tile span { color:#a8bedb; font-size:10px; font-weight:900; letter-spacing:.04em; text-transform:uppercase; }
+.stats-modal-card .shift-score-tile b { color:#f7faff; font-size:17px; line-height:1.2; }
+.stats-modal-card .shift-score-tile small { color:#acbed2; font-size:11px; line-height:1.35; }
+.stats-modal-card .dashboard-grid { gap:10px; margin-top:12px; }
+.stats-modal-card .dash-card {
+  padding:13px; background:linear-gradient(150deg,#263955,#1d2c46); border:1px solid #415a7a;
+  border-top:3px solid #6d9db6; border-radius:10px; box-shadow:0 3px 0 #0c162a;
+}
+.stats-modal-card .dash-accent-teal { border-top-color:#57d7c3; }
+.stats-modal-card .dash-accent-amber { border-top-color:#ffc972; }
+.stats-modal-card .dash-accent-purple { border-top-color:#b398f2; }
+.stats-modal-card .dash-label { color:#a8bed4; font-weight:800; }
+.stats-modal-card .dash-val { color:#eef8ff; }
+.stats-modal-card .text-teal { color:#72e9cc !important; }
+.stats-modal-card .text-amber { color:#ffcc7a !important; }
+.stats-modal-card .text-red, .stats-modal-card .negative { color:#ff9c9c !important; }
+.stats-modal-card .business-hero { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.stats-modal-card .business-hero > div {
+  display:grid; gap:5px; padding:15px; background:linear-gradient(145deg,#283959,#202e49);
+  border:1px solid #4a6080; border-top:3px solid #a38bef; border-radius:11px; box-shadow:0 3px 0 #0c1528;
+}
+.stats-modal-card .business-hero > div+div { border-top-color:#60dbc1; }
+.stats-modal-card .business-hero span, .stats-modal-card .business-hero small, .stats-modal-card .utility-card small { color:#b0c4d9; font-size:10px; font-weight:800; }
+.stats-modal-card .business-hero strong { color:#d7ccff; font-size:20px; }
+.stats-modal-card .business-hero > div+div strong { color:#80eacc; }
+.stats-modal-card .utility-card { display:flex; align-items:center; gap:11px; padding:13px; margin-bottom:14px; background:#3a3442; border:1px solid #826c5d; border-radius:12px; box-shadow:0 3px 0 #101426; }
+.stats-modal-card .utility-card > img { width:38px; height:38px; }
+.stats-modal-card .utility-card > div { flex:1; display:grid; gap:3px; min-width:0; }
+.stats-modal-card .utility-card > div strong { color:#ffe3aa; }
+.stats-modal-card .utility-card > div span { color:#d8cbbb; font-size:12px; }
+.stats-modal-card .utility-card > b { color:#ffcf7c; font-size:15px; text-align:right; }
+.stats-modal-card .utility-card > b small { display:block; }
+.stats-modal-card .finance-report header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.stats-modal-card .finance-summary, .stats-modal-card .finance-columns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.stats-modal-card .finance-summary > div { display:grid; gap:5px; padding:12px; background:#273b50; border:1px solid #426274; border-radius:9px; }
+.stats-modal-card .finance-summary small { color:#a6c3ca; font-size:10px; font-weight:900; }
+.stats-modal-card .finance-summary strong { color:#83e9c9; font-size:18px; }
+.stats-modal-card .finance-columns { margin-top:16px; }
+.stats-modal-card .finance-columns h5 { color:#8fb3d2; font-size:11px; text-transform:uppercase; margin:0 0 7px; }
+.stats-modal-card .finance-row { display:flex; justify-content:space-between; gap:8px; padding:5px 0; color:#bbcbe0; font-size:12px; }
+.stats-modal-card .finance-row strong { color:#f1f7ff; text-align:right; }
+.stats-modal-card .finance-foot { border-top:1px solid #40516b; margin-top:10px; padding-top:7px; }
+.stats-modal-card [data-finances] > .finance-note { color:#b8c8d7; font-size:11px; line-height:1.5; margin:12px 0; }
+.stats-modal-card .pricing-control { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px; background:#233750; border:1px solid #45627e; border-radius:10px; }
+.stats-modal-card .pricing-control span { display:grid; gap:3px; color:#e6f4ff; }
+.stats-modal-card .pricing-control small { color:#b0c8d7; }
+.stats-modal-card #business-pricing, .stats-modal-card .employee-select-label select { color:#f2f7ff; background:#14243e; border:1px solid #657e9c; border-radius:8px; padding:8px; }
+.stats-modal-card .section-title { color:#dce9ff; }
+.stats-modal-card .employee-card, .stats-modal-card .staff-card, .stats-modal-card .player-crew-banner {
+  color:#ecf5ff; background:#24354f; border:1px solid #4a6180; border-radius:11px; box-shadow:0 3px 0 #10192d;
+}
+.stats-modal-card .employee-status-line, .stats-modal-card .staff-desc { color:#bdd0e3; }
+.stats-modal-card .employee-locate, .stats-modal-card .staff-name { color:#f0f7ff; }
+.stats-modal-card .employee-avatar, .stats-modal-card .staff-icon-badge { background:#1a2d49; border:2px solid #526a8b; }
+.stats-modal-card .staff-action-btn, .stats-modal-card .modal-action-btn { border-radius:9px; font-weight:800; }
+.stats-modal-card .icon-credits { color:#b3c8db; }
+.stats-modal-card .icon-credits a { color:#7be8db; }
+.stats-modal-card.management-panel{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;display:flex!important;flex-direction:column;gap:12px;box-sizing:border-box;width:min(680px,calc(100vw - 24px));max-width:100%;height:auto;max-height:90vh;max-height:90dvh;padding:12px;background:#142036;color:#f5f8ff;border:1px solid #354e70;border-radius:18px;box-shadow:0 18px 60px #0008;overflow:hidden;animation:management-in .2s ease-out;font:14px/1.4 system-ui,sans-serif;}
+.stats-modal-card.management-panel { width:min(600px,calc(100vw - 24px)); padding:12px; gap:8px; border-radius:14px; }
+.stats-modal-card.management-panel .modal-header { padding:0; margin:0; min-height:32px; }
+.stats-modal-card.management-panel .hq-emblem { width:25px; height:25px; }
+.stats-modal-card.management-panel .modal-header h3 { font-size:17px; }
+.stats-modal-card.management-panel .management-tabs { gap:5px; padding:0 0 7px; margin:0; }
+.stats-modal-card.management-panel .management-tabs button { flex-direction:row; min-height:40px; height:40px; padding:5px 8px; gap:6px; font-size:12px; }
+.stats-modal-card.management-panel .management-tabs button svg { width:19px; height:19px; flex:none; }
+.stats-modal-card.management-panel .shift-report, .stats-modal-card.management-panel .finance-report { background:transparent; padding:0; margin:0 0 8px; border:0; box-shadow:none; }
+.stats-modal-card.management-panel .shift-report-head { margin:4px 0 7px; }
+.stats-modal-card.management-panel .shift-score-grid, .stats-modal-card.management-panel .dashboard-grid { gap:6px; margin:0 0 7px; }
+.stats-modal-card.management-panel .shift-score-tile { display:grid; grid-template-columns:24px minmax(0,1fr); grid-template-rows:auto auto; column-gap:8px; row-gap:2px; align-content:center; min-height:54px; padding:7px 8px; background:#223650; }
+.stats-modal-card.management-panel .shift-score-tile>img, .stats-modal-card.management-panel .mood-icon { grid-column:1; grid-row:1/3; align-self:center; width:24px; height:24px; position:static; font-size:22px; color:#ffd166; }
+.stats-modal-card.management-panel .shift-score-tile>span:not(.mood-icon), .stats-modal-card.management-panel .shift-score-tile>b { grid-column:2; }
+.stats-modal-card.management-panel .shift-score-tile>span { font-size:10px; text-transform:none; letter-spacing:0; }
+.stats-modal-card.management-panel .shift-score-tile>b, .stats-modal-card.management-panel .dash-val { font-size:14px; line-height:1.2; }
+.stats-modal-card.management-panel .dash-card { padding:8px 10px; gap:3px; min-height:0; background:#223650; }
+.stats-modal-card.management-panel .management-details { margin:4px 0; }
+.stats-modal-card.management-panel .management-details summary { padding:7px 8px; }
+.stats-modal-card.management-panel .completed-shift { background:#1c2e46; border-radius:8px; margin:6px 0 10px; }
+.stats-modal-card.management-panel .completed-shift[open] { padding:0 8px 8px; }
+.stats-modal-card.management-panel .shift-breakdown>div { display:grid; gap:3px; padding:5px 8px; }
+.stats-modal-card.management-panel .shift-breakdown small { color:#b2c4dd; font-size:11px; }
+.stats-modal-card.management-panel .shift-breakdown .shift-score-tile { display:block; }
+.stats-modal-card.management-panel .business-hero, .stats-modal-card.management-panel .finance-summary { gap:6px; margin-bottom:8px; }
+.stats-modal-card.management-panel .business-hero>div, .stats-modal-card.management-panel .finance-summary>div { padding:8px; gap:3px; }
+.stats-modal-card .management-actions-spaced { margin-top: 18px; }

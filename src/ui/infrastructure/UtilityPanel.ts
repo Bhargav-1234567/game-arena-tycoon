@@ -1,14 +1,14 @@
-import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
-import type { PowerForecast } from '../systems/GameZonePower.ts';
-import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
-import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
-import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
-import { AC_NAMES, AC_PRICES } from '../systems/GameZoneCooling.ts';
-import type { CoolingReadout } from '../systems/CoolingSystem.ts';
-import { ISP_PLANS, ISP_UPGRADE_PRICES, NETWORK_NAMES, NETWORK_PRICES } from '../systems/GameZoneNetwork.ts';
-import type { networkForecast } from '../systems/GameZoneNetwork.ts';
-import type { Activity } from '../systems/LoungeOperations.ts';
-import { ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
+import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../../data/infrastructure.ts';
+import type { PowerForecast } from '../../systems/GameZonePower.ts';
+import type { InfrastructureProvider } from '../../systems/InfrastructureSystem.ts';
+import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../../systems/GameZoneWater.ts';
+import { SECONDS_PER_GAME_HOUR } from '../../data/simulation.ts';
+import { AC_NAMES, AC_PRICES } from '../../systems/GameZoneCooling.ts';
+import type { CoolingReadout } from '../../systems/CoolingSystem.ts';
+import { ISP_PLANS, ISP_UPGRADE_PRICES, NETWORK_NAMES, NETWORK_PRICES } from '../../systems/GameZoneNetwork.ts';
+import type { networkForecast } from '../../systems/GameZoneNetwork.ts';
+import type { Activity } from '../../systems/LoungeOperations.ts';
+import { ResourceMeters, type ResourceKey, type ResourceReadings } from '../resources/ResourceMeters.ts';
 
 export const GENERATOR_PRICES = [800, 1400, 2800, 5600, 10000] as const;
 export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'upgrade-isp' | 'buy-router' | 'buy-server' | 'request-water-refill';

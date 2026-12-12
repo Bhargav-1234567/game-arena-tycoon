@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { RESOURCE_METERS, type ResourceKey } from './ResourceMeters.ts';
+import { RESOURCE_METERS, type ResourceKey } from '../resources/ResourceMeters.ts';
 
 export interface ResourceFault {
   resource?: ResourceKey;
