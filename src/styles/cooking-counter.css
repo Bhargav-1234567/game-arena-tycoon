@@ -1,0 +1,494 @@
+/* Game #4 — Cooking Rush (Side-View 2D/2.5D Kitchen Simulator) */
+.arcade-cooking-shell {
+  width: min(100%, 1040px);
+}
+
+.cook-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.cook-scene {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid #f9731666;
+  background: linear-gradient(180deg, #2d1810 0%, #3d2117 42%, #24140e 42%, #1a0f0b 100%);
+  padding: 14px 16px 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.cook-backdrop {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 44%;
+  pointer-events: none;
+  background-image: radial-gradient(#ffffff0a 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.cook-lamps {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 10%;
+}
+
+.cook-lamps span {
+  width: 44px;
+  height: 14px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, #9a3412, #f97316);
+  box-shadow: 0 8px 26px #fb923c66;
+}
+
+.cook-menu-sign {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #451a03cc;
+  border: 1px solid #fb923c66;
+  color: #fed7aa;
+}
+
+/* Area A: Customer Queue */
+.cook-area-customers {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 16px;
+  min-height: 158px;
+  padding-top: 22px;
+}
+
+.cook-queue-wait {
+  color: #fdba74;
+  font-size: 13px;
+  padding-bottom: 42px;
+}
+
+.cook-cust-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 6px 10px 2px;
+  min-width: 112px;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.cook-cust-slot.slot-selected {
+  border-color: #fb923c;
+  background: #43140766;
+}
+
+.cook-order-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #451a03;
+  box-shadow: 0 6px 16px #00000066;
+}
+
+.cook-dish-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.cook-bubble-ings {
+  display: flex;
+  gap: 3px;
+}
+
+.cook-bubble-ings .cook-svg-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cook-cust-patience {
+  width: 84px;
+}
+
+.cook-char-wrap {
+  width: 60px;
+  height: 70px;
+  animation: cook-bob 1.8s ease-in-out infinite;
+}
+
+.cook-char-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 6px #00000080);
+}
+
+.cook-cust-slot.mood-ready .cook-char-wrap {
+  animation: cook-happy .6s ease-in-out infinite alternate;
+}
+
+.cook-cust-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffedd5;
+}
+
+@keyframes cook-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes cook-happy {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-5px) scale(1.04); }
+}
+
+/* Area B: Side-View Cooking Counter */
+.cook-area-counter {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #78350f 0%, #451a03 100%);
+  border-top: 4px solid #b45309;
+  box-shadow: inset 0 2px 6px #ffffff24, 0 8px 20px #00000066;
+}
+
+.cook-station {
+  background: #1c120d;
+  border: 1px solid #7c2d12;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cook-station-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  color: #fdba74;
+}
+
+.cook-chopping-board {
+  min-height: 66px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #d97706, #b45309);
+  border: 2px solid #f59e0b;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+
+.cook-board-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fef3c7;
+  text-align: center;
+}
+
+.cook-board-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.cook-board-items .cook-svg-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.cook-station-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.cook-station-btns > :first-child {
+  flex: 1;
+}
+
+.cook-pan-area {
+  flex: 1;
+  min-height: 82px;
+  border-radius: 10px;
+  background: radial-gradient(circle, #334155 0%, #0f172a 75%);
+  border: 2px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.cook-pan-area.pan-sizzling {
+  border-color: #f97316;
+  box-shadow: inset 0 0 18px #f973164d;
+}
+
+.cook-pan-idle,
+.cook-plate-empty {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.cook-pan-active {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+}
+
+.cook-steam {
+  position: absolute;
+  top: -8px;
+  display: flex;
+  gap: 6px;
+}
+
+.cook-steam i {
+  width: 6px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff66;
+  animation: cook-steam-rise 1s ease-out infinite;
+}
+
+.cook-steam i:last-child {
+  animation-delay: .4s;
+}
+
+@keyframes cook-steam-rise {
+  from { transform: translateY(0) scale(0.8); opacity: .7; }
+  to { transform: translateY(-10px) scale(1.2); opacity: 0; }
+}
+
+.cook-plates-row {
+  flex: 1;
+  min-height: 82px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: #140d0a;
+  padding: 6px;
+}
+
+.cook-plate-ready {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: radial-gradient(circle, #f8fafc 0%, #cbd5e1 100%);
+  color: #0f172a;
+  border: 2px solid #34d399;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 0 16px #34d39955;
+}
+
+.cook-plate-ready:hover {
+  transform: scale(1.05);
+}
+
+/* Area C: Ingredient Storage Crates */
+.cook-area-storage {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cook-crate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #2b1a12, #1b100b);
+  border: 1px solid #7c2d12;
+  color: #ffedd5;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cook-crate .cook-svg-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.cook-crate.crate-picked {
+  border-color: #f97316;
+  background: linear-gradient(145deg, #5c2410, #38160c);
+  box-shadow: 0 0 12px #f973164d;
+}
+
+.cook-toast-line {
+  text-align: center;
+  font-size: 12px;
+  color: #fed7aa;
+  min-height: 18px;
+}
+
+.cook-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #17233b;
+  overflow: hidden;
+}
+
+.cook-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width .1s linear;
+}
+
+.bar-ok { background: #34d399; }
+.bar-warn { background: #fbbf24; }
+.bar-crit { background: #ef4444; }
+.bar-prep { background: linear-gradient(90deg, #f97316, #fbbf24); }
+.cook-prep-track { width: 100%; }
+
+@media (max-width: 760px) {
+  .cook-area-counter {
+    grid-template-columns: 1fr;
+  }
+
+  .cook-area-storage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+.cook-3d-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(360px, 60vh, 520px);
+  margin-top: 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #f9731666;
+  background: #1e162b;
+}
+
+.cook-3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cook-edge-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.cook-status-toast {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #090d16d9;
+  border: 1px solid #f9731666;
+  color: #fed7aa;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.workshop-hub-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: center;
+  margin: .75rem;
+}
+
+.workshop-track-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding: .8rem 1rem;
+  border: 1px solid #31556d;
+  border-radius: .75rem;
+  background: linear-gradient(135deg, #112b40, #10203a);
+}
+
+.workshop-track-banner h3,
+.workshop-catalog h3,
+.workshop-catalog h4 {
+  margin: .2rem 0;
+}
+
+.track-summary {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.track-summary progress {
+  width: 100%;
+  max-width: 22rem;
+  accent-color: #5de7c3;
+}
+
+.workshop-part-art {
+  display: block;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+  border-radius: .4rem;
+}
+
+.hardware-slot .workshop-part-art {
+  width: 3rem;
+  height: 3rem;
+}
+
+.rig-library {
+  margin-top: .75rem;
+}
+

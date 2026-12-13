@@ -220,3 +220,74 @@
   flex-shrink: 0;
 }
 
+
+@media (max-width: 900px) {
+  .workshop-dialog {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .workshop-backdrop {
+    padding: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-dialog {
+    max-height: calc(100dvh - 12px);
+    border-radius: 14px;
+    padding: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-header {
+    padding-bottom: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-header h2 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-eyebrow {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-header-actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-header-actions .diamond-pill {
+    padding: 7px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .workshop-footer {
+    font-size: 9px;
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 600px) {
+  .workshop-launcher {
+    gap: 5px;
+  }
+}
+@media (max-width: 600px) {
+  .workshop-launcher .diamond-pill {
+    padding: 6px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workshop-dialog button {
+    transition: none;
+  }
+}

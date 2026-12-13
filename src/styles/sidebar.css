@@ -96,3 +96,5 @@
 .district-hero .game-icon { width:48px; height:48px; }
 .icon-credits { color:#a6bfd2; font-size:12px; line-height:1.5; margin:12px 0; }
 .icon-credits a { color:#62dfd0; }
+
+@media (pointer:coarse) and (orientation:landscape) { .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 18px); left:calc(env(safe-area-inset-left) + 70px); } }

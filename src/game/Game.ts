@@ -608,10 +608,25 @@ export class Game {
 
   private setupPointerEvents(canvas: HTMLCanvasElement) {
     let pointerDownPos = new THREE.Vector2();
+    let activePointer: number | undefined;
+    const touches = new Set<number>();
+    let multiTouch = false;
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        touches.add(e.pointerId);
+        if (touches.size > 1) multiTouch = true;
+      }
       if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen) return;
+      if (activePointer !== undefined) return;
+      activePointer = e.pointerId;
       pointerDownPos.set(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointercancel', (e) => {
+      touches.delete(e.pointerId);
+      if (activePointer === e.pointerId) activePointer = undefined;
+      if (!touches.size) multiTouch = false;
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -643,26 +658,54 @@ export class Game {
     });
 
     canvas.addEventListener('pointerup', async (e) => {
+      const isTap = activePointer === e.pointerId && !multiTouch;
+      if (activePointer === e.pointerId) activePointer = undefined;
+      touches.delete(e.pointerId);
+      if (!touches.size) multiTouch = false;
+      if (!isTap) return;
       if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 10) return; // Allow small mouse movement during click
+      if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
 
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
 
       if (this.placementSystem.activeItem) {
-        if (e.button === 0) {
+        if (e.pointerType === 'touch' || e.button === 0) {
           await this.placementSystem.tryPlace();
         } else if (e.button === 2) {
           this.placementSystem.setBuildItem(undefined);
           this.buildMenu.showBuildControls(false);
         }
       } else {
-        if (e.button === 0) {
+        if (e.pointerType === 'touch' || e.button === 0) {
           if (this.raycaster.intersectObject(this.entranceSign.group, true).length) {
             this.toggleLounge();
             return;
+          }
+          if (this.raycaster.intersectObject(this.utilityAnnex.terminal, true).length) {
+            this.openUtilities('power');
+            return;
+          }
+          if (e.pointerType === 'touch') {
+            const floorPoint = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
+            if (floorPoint) {
+              const employee = this.employeeRoom;
+              if (floorPoint.x >= employee.x && floorPoint.x <= employee.x + EMPLOYEE_ROOM_WIDTH &&
+                  floorPoint.z >= 3 && floorPoint.z <= 8) {
+                this.stationInspector.closeAll();
+                this.statsModal.openEmployeeRoom();
+                return;
+              }
+              const annex = this.utilityAnnex.entrance;
+              if (annex && floorPoint.x >= annex.minX && floorPoint.x <= annex.maxX &&
+                  floorPoint.z >= annex.minZ && floorPoint.z <= annex.maxZ) {
+                const local = this.serverRoom.group.worldToLocal(floorPoint.clone());
+                this.openUtilities(local.x >= 0 && local.x <= 6 ? 'internet' : 'power');
+                return;
+              }
+            }
           }
           // 1. Check if clicked the floor expansion marker or preview zone
           const expansionTargets = this.expansionSystem.getRaycastTargets();

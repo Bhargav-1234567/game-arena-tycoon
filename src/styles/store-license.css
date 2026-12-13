@@ -1,0 +1,13 @@
+.store-category { display: inline-flex; align-items: center; gap: .4rem; color: #d5f3ff; }
+.store-inventory-tabs { display: flex; gap: .5rem; margin: .6rem 0; }
+.store-inventory-tabs [aria-pressed="true"] { border-color: #5de7c3; color: #5de7c3; }
+
+.license-card {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: .65rem;
+}
+.license-copy { display: grid; min-width: 0; justify-items: start; gap: .3rem; }
+.license-copy h3, .license-copy p { margin: 0; }
+.license-copy label, .license-copy select, .license-copy .installed-copy { max-width: 100%; }
+

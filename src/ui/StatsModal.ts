@@ -15,7 +15,6 @@ export class StatsModal {
   public workforce?: Workforce;
   public onLocate?: (id: string) => void;
   private refreshTime = 0;
-  private crewRoom = false;
   private activeTab: 'overview' | 'finances' | 'staff' | 'settings' = 'overview';
 
   public update(dt: number) {
@@ -174,10 +173,9 @@ export class StatsModal {
   }
 
   public open(crewRoom = false) {
-    this.crewRoom = crewRoom;
     if (crewRoom) this.activeTab = 'staff';
     else {
-      if (this.activeTab === 'staff') this.activeTab = 'overview';
+      this.activeTab = 'overview';
       this.notice?.remove();
     }
     this.isOpen = true;
@@ -224,22 +222,22 @@ export class StatsModal {
     const netHourly = totalStationRev - wages;
     const valuation = Math.round(this.economy.cash + this.placement.stations.size * 1200 + this.economy.reputation * 30);
 
-    const locked = this.crewRoom && this.economy.level < EMPLOYEE_ROOM_LEVEL;
+    const locked = this.economy.level < EMPLOYEE_ROOM_LEVEL;
     this.element.innerHTML = `
-      <div class="stats-modal-card management-panel" role="dialog" aria-modal="true" aria-label="${this.crewRoom ? 'Employee Room' : 'Lounge management'}">
+      <div class="stats-modal-card management-panel" role="dialog" aria-modal="true" aria-label="Lounge management">
         <div class="management-handle" aria-hidden="true"></div><div class="modal-header">
           <div class="modal-title-wrap">
-            <span class="hq-emblem">${this.managementIcon(this.crewRoom ? 'group' : 'gamepad')}</span>
+            <span class="hq-emblem">${this.managementIcon('gamepad')}</span>
             <div>
               
-              <h3>${this.crewRoom ? 'Employee Room' : 'Management'}</h3><span class="hq-subtitle">${this.crewRoom ? (locked ? 'Locked' : 'Crew roster & recruitment') : tier.name + ' <b>' + tier.badge + '</b>'}</span>
+              <h3>Management</h3><span class="hq-subtitle">${tier.name} <b>${tier.badge}</b></span>
             </div>
           </div>
           <button id="close-stats-btn" class="close-btn game-close-btn" aria-label="Close dialog">✕</button>
         </div>
 
-        <nav class="management-tabs" aria-label="Management sections" ${this.crewRoom ? 'hidden' : ''}>${([["overview", "Overview", "gamepad"], ["finances", "Finances", "cash"], ["settings", "Settings", "wrench"]] as const).map(([id, label, icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}">${this.managementIcon(icon)}<span>${label}</span></button>`).join("")}</nav>
-        <div class="management-body">${locked ? `<section class="finance-report"><header><h4>Unlock requirements</h4><span>LOCKED</span></header><p>Reach business level <strong>${EMPLOYEE_ROOM_LEVEL}</strong> to recruit and manage crew.</p><p>Current business level <strong>${this.economy.level}</strong></p></section>` : ''}
+        <nav class="management-tabs" aria-label="Management sections">${([["overview", "Overview", "gamepad"], ["finances", "Finances", "cash"], ["staff", "Staff", "group"], ["settings", "Settings", "wrench"]] as const).map(([id, label, icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}">${this.managementIcon(icon)}<span>${label}</span></button>`).join("")}</nav>
+        <div class="management-body">${locked ? `<section class="finance-report management-section" data-section="staff"><header><h4>Unlock requirements</h4><span>LOCKED</span></header><p>Reach business level <strong>${EMPLOYEE_ROOM_LEVEL}</strong> to recruit and manage crew.</p><p>Current business level <strong>${this.economy.level}</strong></p></section>` : ''}
         <div class="management-section" data-section="staff"><nav class="management-links" aria-label="Staff management">
           <button type="button" class="staff-action-btn jump-pill" data-jump="roster">Crew Roster</button>
           <button type="button" class="staff-action-btn jump-pill" data-jump="hiring">Recruit Staff</button>
@@ -334,10 +332,9 @@ export class StatsModal {
     `;
 
     this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
-      if ((section.dataset.section === 'staff') !== this.crewRoom || locked) section.remove();
+      if (locked && section.dataset.section === 'staff' && !section.classList.contains('finance-report')) section.remove();
       else section.hidden = section.dataset.section !== this.activeTab;
     });
-    if (this.crewRoom) this.element.querySelector('.management-tabs')?.remove();
     this.element.querySelectorAll<HTMLButtonElement>('[data-management-tab]').forEach(button => {
       button.onclick = () => {
         this.activeTab = button.dataset.managementTab as typeof this.activeTab;

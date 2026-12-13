@@ -1,0 +1,14 @@
+/* Compact Store and Inventory layouts */
+.compact-catalog-shell .catalog-view-toolbar {display:flex;align-items:center;gap:8px;justify-content:space-between;margin:4px 0 8px;min-width:0}
+.compact-catalog-shell .catalog-view-toggle {display:flex;gap:3px;margin-left:auto;background:#1c2e46;padding:3px;border-radius:8px;flex:none}
+.compact-catalog-shell .catalog-view-toggle button {width:32px;height:32px;padding:6px;background:transparent;border:1px solid transparent;border-radius:5px;color:#b5cce9;box-shadow:none}
+.compact-catalog-shell .catalog-view-toggle button[aria-pressed=true] {background:#354e70;border-color:#ffd166;color:#ffd166}
+.compact-catalog-shell .catalog-view-toggle svg {width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2}
+.compact-catalog-shell :is(.inventory-grid,.store-game-grid) {display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin:0!important}
+.compact-catalog-shell[data-catalog-mode=list] :is(.inventory-grid,.store-game-grid) {grid-template-columns:minmax(0,1fr)!important}
+.compact-catalog-shell :is(.inventory-card,.store-game-card) {display:block!important;position:relative;min-width:0;min-height:0!important;padding:8px!important;background:#223650!important;border:0!important;border-radius:10px!important;box-shadow:none!important}
+.compact-catalog-shell .catalog-card-main {display:flex;flex-direction:column;gap:6px;min-width:0}
+.compact-catalog-shell .catalog-card-meta {display:grid;gap:3px;min-width:0;padding-right:20px}
+.compact-catalog-shell .catalog-card-meta :is(h3,h4) {font-size:13px!important;line-height:1.2;margin:0!important;overflow-wrap:anywhere}
+.compact-catalog-shell .catalog-stock {font-size:11px;color:#83e59a}
+.compact-catalog-shell .catalog-card-main > :is(.store-poster,.inv-card-top) {width:100%!important;height:110px!important;min-width:0;object-fit:contain;background:#192b43;border-radius:6px;margin:0!important}

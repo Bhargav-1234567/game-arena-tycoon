@@ -6,3 +6,10 @@
 [data-finances] .shift-report { margin:12px 0; padding:14px; }
 [data-finances] .shift-report h4 { color:#73f0d9; margin:0 0 9px; }
 [data-finances] .shift-report p { margin:5px 0; line-height:1.4; }
+
+@media (max-width:750px) {
+ .management-tabs { top:62px; overflow-x:auto; } }
+@media (max-width:750px) {
+ .management-tabs button { min-width:75px; font-size:11px; } }
+@media (max-width:750px) {
+ .shift-notice { bottom:140px; max-width:92vw; } }

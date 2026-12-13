@@ -84,3 +84,8 @@ body[data-world-view=neighborhood] .brand-badge { background: #5d926e; }
 .arena-equipment > div { display:grid; gap:5px; padding:9px; border:1px solid #3d5880; border-radius:8px; }
 .arena-equipment small { color:#c2d2e3; }
 .arena-equipment button { justify-self:start; }
+
+@media (max-width:750px) {
+ .district-ui[data-view=lounge] .district-toolbar { width:235px; bottom:90px; } }
+@media (max-width:750px) {
+ .district-toolbar { width:235px; } }

@@ -1,3 +1,36 @@
 #business-pricing, .district-tools select, .employee-select-label select, .district-dialog input { color:#e7f7ff; background:#122b43; border:1px solid #4b7189; border-radius:7px; padding:8px; }
 button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible { outline:3px solid #ffcf67; outline-offset:2px; }
 button:disabled { filter:grayscale(.55); opacity:.55; cursor:not-allowed; }
+
+@media (max-width: 900px) {
+  .reward-copy h3 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .reward-copy h3 {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hint-btn {
+    margin: 0;
+    align-self: center;
+    font-size: 10px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .time-pill {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .startup-error {
+    inset: 10% 5%;
+    padding: 20px;
+  }
+}

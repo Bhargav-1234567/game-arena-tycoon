@@ -8,6 +8,7 @@ import { UTILITY_AISLE_WIDTH } from './UtilitySuite.ts';
 
 export class UtilityAnnex {
   readonly group = new THREE.Group();
+  readonly terminal = new THREE.Group();
   readonly obstacles: SolidObstacle[] = [];
   entrance?: WorldBounds;
   private leaves: THREE.Group[] = [];
@@ -89,6 +90,23 @@ export class UtilityAnnex {
       if (length <= 0) continue;
       wall(minX - .08, (start + end) / 2, .16, length, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
     }
+    // Terminal faces into the annex beside the entrance.
+    this.terminal.clear();
+    this.terminal.position.set(minX + .12, 1.25, doorZ + 1.45);
+    this.terminal.rotation.y = Math.PI / 2;
+    this.group.add(this.terminal);
+    box(frame, .68, .49, .13, 0, 0, 0, this.terminal);
+    const screen = loungeArtwork(.56, .36, (ctx, aspect) => {
+      ctx.fillStyle = '#122737'; ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#8bf4dd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 145px system-ui';
+      drawFittedText(ctx, aspect, 'UTILITIES', 256, 190, 465);
+      ctx.font = '700 90px system-ui';
+      drawFittedText(ctx, aspect, 'TAP TO MANAGE', 256, 340, 465);
+    });
+    screen.position.z = .071;
+    this.terminal.add(screen);
+    box(trim, .57, .025, .025, 0, -.19, .078, this.terminal);
     const meter = (label: string, x: number, z: number, angle: number, width: number, color: string, height = 1.33) => {
       const panel = new THREE.Group();
       panel.position.set(x, height, z);

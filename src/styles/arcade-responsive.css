@@ -1,9 +1,0 @@
-@media (max-width:750px) {
- .topbar { gap:4px; }
- .level-pill { min-width:75px; }
- .district-ui[data-view=lounge] .district-toolbar { width:235px; bottom:90px; }
- .district-toolbar { width:235px; }
- .management-tabs { top:62px; overflow-x:auto; }
- .management-tabs button { min-width:75px; font-size:11px; }
- .shift-notice { bottom:140px; max-width:92vw; }
-}

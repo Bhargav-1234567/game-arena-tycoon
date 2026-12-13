@@ -567,3 +567,191 @@
   width: 62px;
 }
 
+
+@media (max-width: 900px) {
+  .puzzle-layout {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .puzzle-reward {
+    gap: 10px;
+    padding: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .puzzle-reward {
+    flex-wrap: wrap;
+    margin: 14px 0;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-reward > button {
+    width: 100%;
+    padding: 9px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-reward .part-chip {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .puzzle-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-objectives {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-objectives > .workshop-eyebrow {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-objectives h3 {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .objective-card {
+    padding: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .objective-card strong {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+}
+@media (max-width: 600px) {
+  .objective-card strong small {
+    font-size: 15px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-metrics {
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-metrics > div {
+    padding: 10px 4px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-metrics strong {
+    font-size: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .hazard-info {
+    padding: 3px;
+  }
+}
+@media (max-width: 600px) {
+  .hazard-info p {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .puzzle-board {
+    gap: 4px;
+    padding: 7px;
+    border-radius: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-tile {
+    border-radius: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .tile-art b {
+    font-size: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .tile-art {
+    border-width: 1px;
+  }
+}
+@media (max-width: 600px) {
+  .tile-art i:first-child {
+    top: -4px;
+  }
+}
+@media (max-width: 600px) {
+  .tile-art i:last-child {
+    bottom: -4px;
+  }
+}
+@media (max-width: 600px) {
+  .tile-hazard {
+    font-size: 24px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-lifelines {
+    padding: 10px;
+    gap: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .lifeline-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .lifeline-buttons button {
+    font-size: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .reward-picker > div {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .reward-picker select {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .puzzle-welcome h3 {
+    font-size: 25px;
+  }
+}
+@media (max-width: 600px) {
+  .puzzle-feature-row {
+    gap: 12px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-hint, .board-resolving .puzzle-tile {
+    animation: none;
+  }
+}

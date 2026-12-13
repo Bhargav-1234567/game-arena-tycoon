@@ -1,0 +1,7 @@
+@media (max-width:750px){.compact-catalog-shell :is(.inventory-grid,.store-game-grid){grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media (max-width:750px){.compact-catalog-shell[data-catalog-mode=list] :is(.inventory-grid,.store-game-grid){grid-template-columns:minmax(0,1fr)!important}}@media (max-width:750px){.compact-catalog-shell .catalog-card-main > :is(.store-poster,.inv-card-top){height:100px!important}}@media (max-width:750px){.compact-catalog-shell .workshop-header-actions{gap:4px!important}}@media (max-width:750px){.compact-catalog-shell .workshop-header .workshop-eyebrow{display:none!important}}
+
+/* Compact catalog header: independent navigation and balance rows. */
+.compact-catalog-shell .catalog-view-toolbar {display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;align-items:center!important;gap:4px!important;width:100%;min-width:0;margin:4px 0!important;}
+.compact-catalog-shell .catalog-view-toolbar > :is(.store-inventory-tabs,.workshop-store-tabs) {flex:0 1 auto!important;min-width:0;margin:0!important;padding:0!important;}
+.compact-catalog-shell .catalog-view-toggle {flex:0 0 auto!important;margin-left:auto!important;}
+.compact-catalog-shell .catalog-view-toggle button {flex:0 0 32px!important;min-width:32px!important;max-width:32px!important;min-height:32px!important;max-height:32px!important;}

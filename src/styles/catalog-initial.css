@@ -1,0 +1,123 @@
+.workshop-catalog {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.workshop-catalog-section > h3 {
+  margin-bottom: .55rem;
+  color: #c4e8ff;
+}
+
+.pass-reward-grid,
+.store-game-grid {
+  display: grid;
+  gap: .65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.pass-reward {
+  display: grid;
+  justify-items: start;
+  gap: .2rem;
+  min-width: 0;
+}
+
+.pass-reward p,
+.store-game-info p {
+  margin: 0;
+}
+
+.pass-next {
+  border-color: #5de7c3;
+}
+
+.pass-unlocked {
+  border-color: #387d76;
+}
+
+.store-game-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+.store-game-card {
+  display: grid;
+  grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: .7rem;
+}
+
+.store-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  border-radius: .35rem;
+  background: #0d1728;
+}
+
+.store-game-info {
+  display: grid;
+  gap: .25rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.workshop-store-controls,
+.workshop-store-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: center;
+}
+
+.workshop-store-controls label {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  font-size: .8rem;
+}
+
+.workshop-store-controls select {
+  max-width: 100%;
+}
+
+.workshop-store-tabs [aria-pressed="true"],
+.store-owned {
+  color: #5de7c3;
+}
+
+@media (max-width: 540px) {
+  .workshop-hub-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workshop-track-banner {
+    padding: .6rem;
+  }
+
+  .workshop-catalog {
+    padding: .6rem;
+  }
+
+  .workshop-store-controls label {
+    flex: 1 1 10rem;
+  }
+}
+@media (max-width: 600px) {
+  .arcade-inv-shell .arcade-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .55rem;
+  }
+
+  .arcade-inv-shell .workshop-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .arcade-inv-shell .arcade-close-btn {
+    margin-left: auto;
+  }
+}
+

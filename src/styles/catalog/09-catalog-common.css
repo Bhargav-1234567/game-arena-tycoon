@@ -1,0 +1,20 @@
+
+
+/* Floating item information: independent of catalog grid sizing. */
+.compact-catalog-shell .catalog-detail-content[hidden] {display:none!important;}
+.compact-catalog-shell .catalog-info-trigger {position:absolute;top:8px;right:8px;z-index:1;display:grid;place-items:center;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;margin:0;border:0;border-radius:50%;background:#142036;color:#d1e2f5;font-size:17px;line-height:1;box-shadow:none;}
+.workshop-backdrop .catalog-info-overlay {position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:#050b1599;}
+.workshop-backdrop .catalog-info-panel {box-sizing:border-box;width:min(100%,360px);max-height:80vh;max-height:80dvh;overflow:auto;overscroll-behavior:contain;background:#142036;color:#e9f1f8;border:1px solid #415a7a;border-radius:12px;padding:12px;box-shadow:0 12px 40px #0009;}
+.catalog-info-head {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:15px;}
+.catalog-info-close {flex:0 0 32px;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:#b84455;color:white;font-size:22px;line-height:1;}
+.catalog-info-panel .catalog-detail-content {display:grid;gap:8px;font-size:12px;line-height:1.4;overflow-wrap:anywhere;}
+.catalog-info-panel .catalog-detail-content :is(p,small,label) {margin:0;}
+.catalog-info-panel .installed-copy {display:flex;align-items:center;gap:8px;margin:0;padding:8px;background:#223650;border:0;border-radius:8px;}
+.catalog-info-panel .installed-copy span {flex:1;min-width:0;overflow-wrap:anywhere;}
+.catalog-info-panel .installed-copy button {flex:0 0 auto;width:auto;min-width:64px;white-space:nowrap;overflow-wrap:normal;word-break:normal;padding:8px;font-size:12px;background:#345b91;color:white;border:0;border-radius:6px;box-shadow:none;}
+.catalog-info-panel select {max-width:100%;min-width:0;}
+.compact-catalog-shell :is(.inventory-grid,.store-game-grid) {min-width:0;width:100%;box-sizing:border-box;align-items:start;}
+.compact-catalog-shell :is(.inventory-card,.store-game-card) {width:100%;max-width:100%;box-sizing:border-box;}
+@media (max-width:750px) {.workshop-backdrop > .workshop-dialog.compact-catalog-shell {min-width:0!important;width:100%!important;max-width:100%!important;}}
+@media (max-width:750px) {.compact-catalog-shell > .arcade-header {width:100%;box-sizing:border-box;}}
+@media (max-width:750px) {.compact-catalog-shell .catalog-view-toolbar {max-width:100%;box-sizing:border-box;}}

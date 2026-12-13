@@ -1,0 +1,3 @@
+
+.compact-catalog-shell .workshop-store-controls {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}
+.compact-catalog-shell .workshop-store-controls select {width:100%;min-width:0;font-size:12px!important}

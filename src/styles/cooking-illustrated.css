@@ -1,0 +1,308 @@
+/* Illustrated main counter */
+.workshop-dialog.arcade-cooking-shell {
+  width: min(100%, 1120px);
+  background: linear-gradient(145deg, #30305c, #202136 72%);
+  border-color: #7c769d;
+}
+.arcade-cooking-shell .arcade-header h2 {
+  color: #ffcb62;
+  background: none;
+  -webkit-text-fill-color: #ffcb62;
+  text-shadow: 0 2px #8a3c20;
+}
+.cook-service [data-cook-counter] {
+  border: 1px solid #70628a;
+  border-radius: .7rem;
+  overflow: hidden;
+}
+.cook-dining-room {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: clamp(165px, 26vh, 245px);
+  padding: 1rem .6rem 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(#514675, #7d5273 70%, #a8646e 71%, #d18a72);
+  border-bottom: .62rem solid #a9603c;
+  box-shadow: inset 0 -.65rem #f5bd70;
+}
+.cook-cafe-windows,
+.cook-cafe-lights,
+.cook-cafe-booths { position: absolute; display: flex; pointer-events: none; }
+.cook-cafe-windows { z-index: -2; inset: .6rem 5% 24%; justify-content: space-between; gap: .7rem; }
+.cook-cafe-windows i {
+  flex: 1;
+  border: 5px solid #b98487;
+  border-radius: .72rem .72rem .36rem .36rem;
+  background: radial-gradient(ellipse at 20% 100%, #619c84 0 26%, transparent 27%),
+    radial-gradient(ellipse at 78% 100%, #7aad98 0 35%, transparent 36%),
+    linear-gradient(125deg, #73aee6 24%, #a4ddf3 25% 32%, #86c2ed 34%);
+  box-shadow: inset 0 0 0 3px #737fab9e;
+}
+.cook-cafe-lights { z-index: -1; inset: 0 8% auto; justify-content: space-around; }
+.cook-cafe-lights i {
+  width: 3.3rem;
+  height: 2.1rem;
+  border-radius: 3rem 3rem .45rem .45rem;
+  background: linear-gradient(#49405d 66%, #e99b60 68%, #ffdc9d);
+  box-shadow: 0 .5rem 1.35rem #ffe7a466;
+}
+.cook-cafe-booths { z-index: -1; inset: auto 3% .7rem; justify-content: space-around; }
+.cook-cafe-booths i {
+  width: 19%; height: 2.4rem;
+  border-radius: .65rem .65rem .25rem .25rem;
+  background: repeating-linear-gradient(90deg, #8b639e 0 22%, #776096 22% 25%);
+  border-bottom: .3rem solid #674766;
+  box-shadow: 0 .4rem #76546b;
+}
+.cook-dining-room .cook-tickets {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: clamp(.3rem, 3vw, 2rem);
+  margin: 0;
+  min-height: 10rem;
+}
+.cook-dining-room .cook-ticket {
+  justify-items: center;
+  align-content: end;
+  width: min(100%, 10rem);
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: .05rem;
+}
+.cook-order-bubble {
+  width: 100%;
+  display: grid;
+  gap: .18rem;
+  padding: .32rem;
+  border: 2px solid #c9c7e8;
+  border-radius: .78rem;
+  background: #fff8ef;
+  color: #2b2540;
+  box-shadow: 0 3px #3f315957;
+}
+.cook-ticket-selected .cook-order-bubble { border-color: #ffd681; }
+.cook-ticket-ready .cook-order-bubble { border-color: #94e19a; }
+.cook-order-bubble small { color: #524367; }
+.cook-order-bubble .cook-ticket-top { justify-content: center; }
+.cook-cafe-customer {
+  position: relative;
+  height: 5.35rem;
+  width: min(100%, 5.75rem);
+  display: grid;
+  justify-items: center;
+  align-items: end;
+}
+.cook-cafe-customer .cook-char-svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 3px #50334e66); }
+.cook-cafe-customer span {
+  position: absolute;
+  bottom: .2rem;
+  font-weight: 800;
+  font-size: .66rem;
+  color: #fff4ea;
+  text-shadow: 0 1px 3px #22172d;
+}
+.cook-dining-room .cook-empty-queue { align-self: center; background: #282541cf; padding: .5rem; border-radius: .5rem; }
+.cook-worktop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, .9fr);
+  gap: .5rem;
+  padding: .65rem;
+  align-items: stretch;
+  background: linear-gradient(#ded5e0, #a4a1c0 92%, #777493);
+  box-shadow: inset 0 .34rem #f0e6eb;
+}
+.cook-worktop .cook-ingredient-tray {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  padding: .32rem;
+  margin: 0;
+  background: #995b3e;
+  border-radius: .5rem;
+  box-shadow: inset 0 0 0 .15rem #dc9760, 0 .2rem #76536c;
+}
+.cook-worktop .cook-ingredient {
+  background: #653e36;
+  border-color: #b27550;
+  min-height: 2.35rem;
+}
+.cook-worktop .cook-prep-counter {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .28rem;
+  padding: .5rem;
+  background: repeating-linear-gradient(0deg, #c88650 0 17px, #d79b5e 18px, #e3a768 19px 38px);
+  border: 3px solid #a96339;
+  box-shadow: inset 0 0 0 2px #f5c983;
+  color: #3d261d;
+  text-align: center;
+}
+.cook-worktop .cook-prep-counter .workshop-eyebrow { color: #573422; }
+.cook-worktop .cook-recipe-checklist { justify-content: center; color: #fff1e1; }
+.cook-appliance, .cook-pass-station {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .3rem;
+  min-width: 0;
+  border-radius: .5rem;
+  padding: .38rem;
+  text-align: center;
+}
+.cook-appliance { background: linear-gradient(#66617c, #3d3b52); border: 2px solid #91879d; }
+.cook-pass-station { background: linear-gradient(#606e93, #454b71); border: 2px solid #91a3bd; }
+.cook-pan, .cook-pass-plate {
+  width: min(100%, 4.5rem);
+  aspect-ratio: 1.35;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.cook-pan { background: #292635; border: 4px solid #8d8499; box-shadow: 0 .3rem #242031, inset 0 0 .5rem #0d0b15; }
+.cook-burner-active .cook-pan { box-shadow: 0 .2rem .55rem #ff9038, inset 0 0 .45rem #ef9967; }
+.cook-pass-plate { background: #fff7ef; border: 4px solid #dbe1f4; box-shadow: 0 .2rem #919db4; }
+.cook-pass-ready { border-color: #9de784; box-shadow: inset 0 0 1rem #6ed37d6b; }
+.cook-appliance button, .cook-pass-station button { min-height: 2rem; padding: .26rem .42rem; font-size: .72rem; }
+.cook-camera-toggle { margin-top: .24rem; }
+@media (max-width: 600px) {
+  .cook-worktop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; padding: .4rem; }
+  .cook-dining-room { min-height: 10rem; }
+  .cook-dining-room .cook-tickets { gap: .28rem; min-height: 8rem; }
+  .cook-cafe-customer { height: 4rem; }
+  .cook-order-bubble .cook-ticket-top { flex-wrap: wrap; gap: .12rem; }
+  .cook-order-bubble .cook-ticket-top strong { font-size: .72rem; }
+}
+
+.cook-cafe-booths i { position: relative; }
+.cook-cafe-booths i::after {
+  content: '';
+  position: absolute;
+  inset: 42% 12% auto;
+  height: .55rem;
+  border-radius: 50%;
+  background: #d88a75;
+  box-shadow: 0 .18rem #975769;
+}
+.cook-pan { position: relative; }
+.cook-pan::after {
+  content: '';
+  position: absolute;
+  left: 92%;
+  top: 56%;
+  width: 34%;
+  height: .32rem;
+  border-radius: .3rem;
+  background: #282635;
+  transform: rotate(18deg);
+  transform-origin: left center;
+}
+.cook-appliance, .cook-pass-station { padding-inline: .52rem; }
+@media (min-width: 601px) {
+  .cook-cafe-customer { height: 6.8rem; width: min(100%, 7.8rem); }
+  .cook-pan, .cook-pass-plate { width: min(88%, 6.3rem); }
+  .workshop-dialog .cook-worktop .cook-ingredient .cook-svg-icon svg { width: 2.35rem; height: 2.35rem; }
+}
+
+.cook-food-sprite {
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  width: 2.25rem;
+  background-image: url('/assets/cooking/food-atlas.webp');
+  background-repeat: no-repeat;
+  background-size: 400% 400%;
+  filter: drop-shadow(0 2px 2px #21171065);
+}
+.cook-ticket-top .cook-food-dish { width: 2.85rem; }
+.cook-pan .cook-food-dish, .cook-pass-plate .cook-food-dish { width: 100%; }
+.cook-recipe-checklist .cook-food-ingredient { width: 1.45rem; }
+.workshop-dialog .cook-ingredient {
+  background: radial-gradient(ellipse at 48% 45%, #925b3f, #62382c 78%);
+  box-shadow: inset 0 2px 5px #38231c95;
+}
+.workshop-dialog .cook-ingredient .cook-food-ingredient { width: 2.95rem; max-width: 94%; }
+@media (max-width: 600px) {
+  .workshop-dialog .cook-ingredient .cook-food-ingredient { width: 2.5rem; }
+  .cook-ticket-top .cook-food-dish { width: 2.25rem; }
+}
+
+.cook-counter-deck {
+  position: relative;
+  isolation: isolate;
+  padding: .4rem 5.6% 1.35rem;
+  background: linear-gradient(#696683 8%, #4e4359 52%, #433442 53%, #302535);
+}
+.cook-counter-deck::after {
+  content: '';
+  position: absolute;
+  inset: 47% 1.2% .3rem;
+  z-index: -1;
+  border-radius: .35rem .35rem .7rem .7rem;
+  background: linear-gradient(#56465b 10%, #a46a49 11% 19%, #754631 20%, #38283d 78%);
+  box-shadow: 0 .4rem .65rem #1b142985, inset 0 -3px #242031;
+}
+.cook-counter-deck .cook-worktop {
+  transform: perspective(1400px) rotateX(27deg);
+  transform-origin: center top;
+  background: linear-gradient(#eee6ee, #c4bbd6 48%, #9793b4 92%, #706889 93%);
+  border-radius: .4rem .4rem .58rem .58rem;
+  border: 1px solid #bfb5d0;
+  box-shadow: 0 .5rem #5b4e68, 0 .76rem #403345, inset 0 .2rem #ffedf0;
+}
+.cook-worktop .cook-prep-counter {
+  border: 4px solid #b76f40;
+  border-bottom-width: 7px;
+  background: repeating-linear-gradient(0deg, #df9b5a 0 6px, #e6a763 8px 20px, #e0a05e 22px 24px);
+  box-shadow: inset 0 0 0 2px #f7cd88, 0 .28rem #7c4d40;
+}
+.cook-prep-surface {
+  display: flex;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .12rem .22rem;
+  width: min(100%, 14rem);
+  min-height: 4.8rem;
+  padding: .3rem;
+  border: 2px dashed #ffe2aa;
+  border-radius: .45rem;
+}
+.cook-prep-surface-filled { border-color: #f0c384; }
+.cook-prep-item { display: block; }
+.cook-prep-item .cook-food-ingredient { width: clamp(1.55rem, 4.2vw, 3.3rem); }
+.cook-ticket-ingredients { display: flex; flex-wrap: wrap; justify-content: center; gap: .14rem; }
+.cook-ticket-ingredients > span { padding: .05rem; border-radius: .22rem; }
+.cook-ticket-ingredients .cook-food-ingredient { width: 1.18rem; filter: none; }
+.cook-ticket-ingredients .cook-ticket-ingredient-picked { background: #c9edc5; box-shadow: inset 0 0 0 1px #83ae76; }
+.cook-pan-steam { position: absolute; inset: -10% 20% auto; display: flex; justify-content: space-around; pointer-events: none; }
+.cook-pan-steam i {
+  width: .42rem;
+  height: 1.45rem;
+  opacity: 0;
+  border-radius: 50%;
+  background: #ffe7c5;
+  filter: blur(2px);
+  animation: cook-steam-rise 1.35s ease-out infinite;
+}
+.cook-pan-steam i:nth-child(2) { animation-delay: .35s; }
+.cook-pan-steam i:nth-child(3) { animation-delay: .7s; }
+@keyframes cook-steam-rise {
+  20% { opacity: .55; }
+  100% { opacity: 0; transform: translateY(-1.1rem) scaleX(1.7); }
+}
+.cook-counter-feedback:empty { display: none; }
+@media (max-width: 600px) {
+  .cook-counter-deck { padding: .28rem 3.2% .85rem; }
+  .cook-counter-deck .cook-worktop { transform: perspective(1500px) rotateX(12deg); }
+  .cook-prep-surface { min-height: 3.65rem; padding: .15rem; }
+  .cook-ticket-ingredients .cook-food-ingredient { width: .93rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cook-pan-steam i { animation: none; opacity: .35; }
+}
+

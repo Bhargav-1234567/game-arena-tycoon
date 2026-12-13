@@ -1,7 +1,8 @@
 @import './common-1.css';
+@import './hud-base.css';
 @import './building.css';
 @import './equipment.css';
-@import './common-3.css';
+@import './hud-actions.css';
 @import './equipment-upgrades.css';
 @import './management-base.css';
 @import './common-overlays.css';

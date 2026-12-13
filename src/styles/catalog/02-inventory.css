@@ -1,0 +1,4 @@
+
+.compact-catalog-shell .inv-card-top {display:flex;justify-content:center;align-items:center;position:relative}
+.compact-catalog-shell .inv-card-top .workshop-part-art {width:100%!important;height:100%!important;object-fit:contain}
+.compact-catalog-shell .inv-tier-pill {position:absolute;left:4px;top:4px;font-size:9px}
