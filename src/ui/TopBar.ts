@@ -60,9 +60,11 @@ export class TopBar {
       status.hidden = !statusOpen;
       rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', String(districtOpen));
       rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', String(statusOpen));
-      const selectors: Record<string, string> = { build: '#btn-toggle-build', expand: '#btn-expand-room',
+      const selectors: Record<string, string> = {
+        build: '#btn-toggle-build', expand: '#btn-expand-room',
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
-        management: '#btn-stats-modal', sound: '#btn-sound-toggle' };
+        management: '#btn-stats-modal', sound: '#btn-sound-toggle'
+      };
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
     document.addEventListener('keydown', event => {
@@ -177,7 +179,7 @@ export class TopBar {
       const icon = statusButton.querySelector<HTMLElement>('.hud-icon');
       if (icon && icon.dataset.period !== period) {
         icon.dataset.period = period;
-      if (icon) icon.textContent = period === 'night' ? '\u263e' : period === 'evening' ? '\u25d2' : '\u2600';
+        if (icon) icon.textContent = period === 'night' ? '\u263e' : period === 'evening' ? '\u25d2' : '\u2600';
       }
     }
     const periodLabel = document.querySelector<HTMLElement>('.hud-period');

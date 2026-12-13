@@ -203,6 +203,8 @@ export class WorkshopUI {
       event.stopImmediatePropagation();
       if (event.key === 'Escape') {
         event.preventDefault();
+        const infoClose = this.backdrop.querySelector<HTMLButtonElement>('.catalog-info-close');
+        if (infoClose) { infoClose.click(); return; }
         if (this.booster && !this.busy) { this.booster = null; this.selected = null; this.message = 'Lifeline cancelled. No charge used.'; this.render(); }
         else if (this.showGuide || this.showMap) { this.showGuide = false; this.showMap = false; this.render(); }
         else if (this.view === 'snake' && this.snakeBoard?.status === 'playing') {
@@ -344,6 +346,7 @@ export class WorkshopUI {
       ${this.showOutOfLives ? this.outOfLivesOverlay() : ''}
       <footer class="workshop-footer"><span class="pause-dot"></span> Lounge paused · Progress saves automatically in this browser</footer>
     </section>`;
+    this.compactCatalog();
     if (this.view === 'pass') {
       const wallet = this.backdrop.querySelector<HTMLDetailsElement>('.pass-vault')!;
       wallet.open = walletOpen ?? false;
@@ -1169,6 +1172,90 @@ export class WorkshopUI {
         ? Math.abs(Math.floor(candidate / 7) - Math.floor(index / 7)) <= 1 && Math.abs(candidate % 7 - index % 7) <= 1
         : this.booster === 'cpu' ? cells[candidate].piece === cells[index].piece : candidate === index || candidate === this.selected);
       tile.classList.toggle('target-preview', included);
+    }
+  }
+
+  private compactCatalog(): void {
+    if (this.view !== 'store' && this.view !== 'inventory') return;
+    const shell = this.backdrop.querySelector<HTMLElement>('.workshop-dialog')!;
+    const key = 'tycoon.catalog.view.' + (this.view === 'store' ? 'store' : this.inventoryTab);
+    let mode = 'grid';
+    try { mode = localStorage.getItem(key) === 'list' ? 'list' : 'grid'; } catch { }
+    shell.classList.add('compact-catalog-shell');
+    shell.dataset.catalogMode = mode;
+    const tabs = shell.querySelector('.store-inventory-tabs, .workshop-store-tabs');
+    const toolbar = document.createElement('div');
+    toolbar.className = 'catalog-view-toolbar';
+    if (tabs) { tabs.before(toolbar); toolbar.append(tabs); }
+    else shell.querySelector('header')?.after(toolbar);
+    const toggle = document.createElement('div');
+    toggle.className = 'catalog-view-toggle';
+    for (const value of ['grid', 'list']) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.setAttribute('aria-label', value + ' view');
+      button.innerHTML = value === 'grid' ? '<svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>';
+      button.dataset.layout = value;
+      button.setAttribute('aria-pressed', String(mode === value));
+      button.addEventListener('click', (event) => {
+        event.stopPropagation(); shell.dataset.catalogMode = value;
+        try { localStorage.setItem(key, value); } catch { }
+        for (const b of toggle.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.layout === value));
+      });
+      toggle.append(button);
+    }
+    toolbar.append(toggle);
+    if (this.view === 'store') {
+      shell.classList.add('compact-store-shell');
+      const category = shell.querySelector<HTMLElement>('.store-category');
+      if (category && !category.querySelector('button')) {
+        category.classList.add('catalog-current-category');
+        category.setAttribute('aria-current', 'page');
+        toolbar.prepend(category);
+      }
+      const cash = Array.from(shell.querySelectorAll<HTMLElement>('.workshop-catalog *')).find(el => el.children.length === 0 && /\$[\d,.]+\s+available/i.test(el.textContent ?? ''));
+      if (cash) {
+        const strip = document.createElement('div');
+        strip.className = 'catalog-cash-strip';
+        const label = document.createElement('span'); label.textContent = 'Available cash';
+        strip.append(label, cash); toolbar.after(strip);
+      }
+    }
+    for (const card of shell.querySelectorAll<HTMLElement>('.inventory-card, .store-game-card')) {
+      const source = card.querySelector<HTMLElement>('.license-copy, .store-game-info') ?? card;
+      const art = card.querySelector<HTMLElement>('.inv-card-top, .store-poster');
+      const title = source.querySelector<HTMLElement>('h3,h4');
+      if (!art || !title) continue;
+      const main = document.createElement('div'); main.className = 'catalog-card-main';
+      const meta = document.createElement('div'); meta.className = 'catalog-card-meta';
+      const actions = document.createElement('div'); actions.className = 'catalog-card-actions';
+      const summary = document.createElement('button'); summary.type = 'button'; summary.className = 'catalog-info-trigger'; summary.textContent = 'ⓘ'; summary.setAttribute('aria-label', 'Item information'); summary.setAttribute('aria-haspopup', 'dialog');
+      const content = document.createElement('div'); content.className = 'catalog-detail-content';
+      const itemName = title.textContent ?? 'Item information';
+      summary.addEventListener('click', event => {
+        event.stopPropagation();
+        this.backdrop.querySelector<HTMLButtonElement>('.catalog-info-close')?.click();
+        const overlay = document.createElement('div'); overlay.className = 'catalog-info-overlay';
+        const panel = document.createElement('section'); panel.className = 'catalog-info-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', itemName);
+        const head = document.createElement('div'); head.className = 'catalog-info-head';
+        const heading = document.createElement('strong'); heading.textContent = itemName;
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'catalog-info-close'; close.textContent = '×'; close.setAttribute('aria-label', 'Close item information');
+        const dismiss = () => { content.hidden = true; card.append(content); overlay.remove(); shell.inert = false; summary.focus({ preventScroll: true }); };
+        close.addEventListener('click', e => { e.stopPropagation(); dismiss(); });
+        overlay.addEventListener('click', e => { if (e.target === overlay) { e.stopPropagation(); dismiss(); } });
+        content.hidden = false; head.append(heading, close); panel.append(head, content); overlay.append(panel); this.backdrop.append(overlay); shell.inert = true; close.focus();
+      });
+      const children = Array.from(source.children) as HTMLElement[];
+      meta.append(title);
+      for (const node of children) {
+        if (node === art || node === title) continue;
+        if (node.matches('.inv-stock-line')) {
+          const stock = document.createElement('span'); stock.className = 'catalog-stock'; stock.textContent = node.textContent?.split('·')[0].trim() ?? ''; meta.append(stock); content.append(node);
+        } else if (node.matches('label:has([data-equip-station]), label:has([data-copy-target]), button[data-attach], button[data-install-license], button[data-buy-game]')) actions.append(node);
+        else if (this.view === 'store' && (node.matches('button, select, label') || node.querySelector('button,select'))) actions.append(node);
+        else if (this.view === 'store' && /[$₹]/.test(node.textContent ?? '') && !node.querySelector('button')) meta.append(node);
+        else content.append(node);
+      }
+      main.append(art, meta, actions); content.hidden = true; card.replaceChildren(main, summary, content);
     }
   }
 
