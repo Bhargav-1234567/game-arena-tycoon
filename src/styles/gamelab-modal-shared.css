@@ -1,0 +1,85 @@
+/* Shared compact modal header — match Management and Utilities. */
+.workshop-backdrop .workshop-dialog > .workshop-header.arcade-header {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px 10px !important;
+  min-height: 32px !important;
+  padding: 0 40px 0 0 !important;
+  margin: 0 0 8px !important;
+  background: #142036 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.workshop-backdrop .workshop-dialog > .arcade-header > div:first-child { min-width: 0; padding: 0 !important; }
+.workshop-backdrop .workshop-dialog > .arcade-header h2 {
+  margin: 0 !important; font-size: 17px !important; line-height: 1.2 !important;
+  letter-spacing: 0 !important; background: none !important; color: #fff !important;
+  -webkit-text-fill-color: #fff !important; text-shadow: none !important;
+}
+.workshop-backdrop .workshop-dialog > .arcade-header .workshop-eyebrow { font-size: 10px; letter-spacing: 0; margin: 0 0 3px; }
+.workshop-backdrop .workshop-dialog > .arcade-header .workshop-header-actions {
+  position: static !important; display: flex !important; flex-wrap: wrap !important;
+  align-items: center !important; gap: 5px !important; min-width: 0;
+}
+.workshop-backdrop .workshop-dialog > .arcade-header button.arcade-close-btn {
+  position: absolute !important; top: 0 !important; right: 0 !important;
+  display: grid !important; place-items: center !important;
+  width: 32px !important; height: 32px !important;
+  min-width: 32px !important; min-height: 32px !important;
+  max-width: 32px !important; max-height: 32px !important;
+  margin: 0 !important; padding: 0 !important;
+  background: #b84455 !important; color: #fff !important;
+  border: 0 !important; border-radius: 8px !important;
+  box-shadow: none !important; text-shadow: none !important;
+  font-size: 20px !important; line-height: 1 !important; font-weight: 400 !important;
+}
+@media (max-width: 750px) {
+  /* Only non-playing screens use the half-height drawer. */
+  .workshop-backdrop:has(> .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)) {
+    align-items: flex-end !important; justify-content: center !important; padding: 0 !important;
+  }
+  .workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) {
+    box-sizing: border-box !important; width: 100% !important; max-width: none !important;
+    height: 50vh !important; min-height: 50vh !important; max-height: 50vh !important;
+    height: 50dvh !important; min-height: 50dvh !important; max-height: 50dvh !important;
+    margin: 0 !important; padding: 6px 10px max(12px, env(safe-area-inset-bottom)) !important;
+    border: 0 !important; border-radius: 16px 16px 0 0 !important;
+    background: #142036 !important; overflow-y: auto !important; overflow-x: hidden !important;
+    overscroll-behavior: contain; scrollbar-width: thin;
+  }
+  .workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) > .arcade-header {
+    position: sticky !important; top: -6px !important; z-index: 5;
+    padding-top: 18px !important; padding-bottom: 6px !important;
+  }
+  .workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) > .arcade-header::before {
+    content: ''; position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+    width: 38px; height: 4px; border-radius: 4px; background: #61718a;
+  }
+  .workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) > .arcade-header button.arcade-close-btn { top: 18px !important; }
+  .workshop-backdrop > .workshop-dialog > .arcade-header .workshop-header-actions { flex: 1 1 100%; }
+  .workshop-backdrop:not([hidden]):has(> .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)) { animation: workshop-compact-enter .22s ease-out both; }
+  @keyframes workshop-compact-enter { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .workshop-backdrop:not([hidden]) > .workshop-dialog { animation: none !important; } }
+}
+
+/* Shared Utilities-style fixed-width tab tiles. */
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) { display:flex!important; flex:0 0 auto!important; flex-wrap:nowrap!important; justify-content:flex-start!important; align-items:center!important; gap:4px!important; grid-template-columns:none!important; overflow-x:auto!important; overflow-y:hidden!important; scrollbar-width:none; padding:0 0 4px!important; margin:0 0 6px!important; background:transparent!important; border:0!important; border-radius:0!important; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs)::-webkit-scrollbar { display:none; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs)[hidden] { display:none!important; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button { box-sizing:border-box!important; display:flex!important; flex:0 0 72px!important; width:72px!important; min-width:72px!important; max-width:72px!important; height:72px!important; min-height:72px!important; max-height:72px!important; flex-direction:column!important; justify-content:center!important; align-items:center!important; gap:8px!important; padding:7px 2px!important; margin:0!important; background:#1c2e46!important; color:#fff!important; border:1px solid transparent!important; border-radius:8px!important; box-shadow:none!important; text-transform:none!important; letter-spacing:0!important; font:600 10px/1.1 system-ui,sans-serif!important; white-space:nowrap!important; --tab-icon-color:#b5cce9; --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M3%2010h18m-12-5v5%22%2F%3E%3C%2Fsvg%3E"); }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[aria-pressed=true], :is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[aria-selected=true] { background:#354e70!important; border-color:#ffd166!important; color:#fff!important; --tab-icon-color:#ffd166; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button > :is(svg,img) { display:none!important; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button::before { content:''; display:block!important; flex:0 0 22px!important; width:22px!important; height:22px!important; background:var(--tab-icon-color)!important; mask:var(--tab-icon) center/contain no-repeat; -webkit-mask:var(--tab-icon) center/contain no-repeat; }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button:focus-visible { outline:2px solid #ffd166; outline-offset:-3px; }
+@media(max-width:750px) { :is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button { flex-basis:56px!important; width:56px!important; min-width:56px!important; max-width:56px!important; height:56px!important; min-height:56px!important; max-height:56px!important; gap:5px!important; font-size:9px!important; } }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[data-management-tab="overview"] { --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2211%22%20rx%3D%225%22%2F%3E%3Cpath%20d%3D%22M7%2012h6m-3-3v6m6-3h.01m2%202h.01%22%2F%3E%3C%2Fsvg%3E"); }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[data-management-tab="finances"] { --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2215%22%20rx%3D%223%22%2F%3E%3Cpath%20d%3D%22M21%2010h-6v5h6m-3-2h.01%22%2F%3E%3C%2Fsvg%3E"); }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[data-management-tab="settings"] { --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M12%202v4m0%2012v4M2%2012h4m12%200h4M5%205l3%203m8%208%203%203M5%2019l3-3m8-8%203-3%22%2F%3E%3C%2Fsvg%3E"); }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[data-action="inventory-parts"] { --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%226%22%20height%3D%226%22%2F%3E%3Cpath%20d%3D%22M9%202v4m6-4v4M9%2018v4m6-4v4M2%209h4m-4%206h4m12-6h4m-4%206h4%22%2F%3E%3C%2Fsvg%3E"); }
+:is(.workshop-store-tabs.workshop-store-tabs,.store-inventory-tabs.store-inventory-tabs,.pc-tabs.pc-tabs) button[data-action="inventory-games"] { --tab-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%2218%22%20height%3D%2211%22%20rx%3D%225%22%2F%3E%3Cpath%20d%3D%22M7%2012h6m-3-3v6m6-3h.01m2%202h.01%22%2F%3E%3C%2Fsvg%3E"); }
+

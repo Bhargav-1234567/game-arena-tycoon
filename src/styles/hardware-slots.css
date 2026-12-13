@@ -1,0 +1,80 @@
+.hardware-slots {
+  margin: 18px 0;
+  padding: 14px;
+  background: #102839;
+  border: 1px solid #2e5567;
+  border-radius: 12px;
+}
+
+.hardware-slots h4 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.hardware-slots > p {
+  color: #9bb9c9;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hardware-slot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff12;
+}
+
+.hardware-slot > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.hardware-slot strong {
+  font-size: 12px;
+}
+
+.hardware-slot small {
+  color: #92afc4;
+  font-size: 10px;
+}
+
+.hardware-slot p {
+  font-size: 12px;
+  margin: 5px 0;
+  color: #cfebdf;
+}
+
+.hardware-slot select {
+  max-width: 100%;
+  width: 100%;
+  background: #172e42;
+  color: #d8e5ef;
+  border: 1px solid #41617a;
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 11px;
+  margin: 5px 0;
+}
+
+.hardware-slot button {
+  border: 1px solid #44657a;
+  background: #204153;
+  color: #d2f6ec;
+  border-radius: 6px;
+  padding: 6px 9px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.hardware-slot button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.hardware-error {
+  color: #ffb5ba;
+  font-size: 11px;
+  margin-top: 8px;
+}
+

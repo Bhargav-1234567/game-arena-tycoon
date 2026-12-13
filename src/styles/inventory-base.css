@@ -1,0 +1,119 @@
+.inventory-summary {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.inventory-summary > div {
+  flex: 1;
+  background: #172d40;
+  border: 1px solid #2c4b60;
+  border-radius: 12px;
+  padding: 18px;
+}
+
+.inventory-summary strong {
+  display: block;
+  font-size: 30px;
+  color: #98e4d2;
+  margin-bottom: 4px;
+}
+
+.inventory-summary span {
+  font-size: 12px;
+  color: #a6c1d2;
+}
+
+.inventory-empty {
+  text-align: center;
+  padding: 48px 12px;
+}
+
+.inventory-empty > span {
+  color: #6fafa6;
+  font-size: 55px;
+}
+
+.inventory-empty h3 {
+  font-size: 25px;
+  margin: 16px 0 8px;
+}
+
+.inventory-empty p {
+  color: #9fb5c7;
+  margin-bottom: 22px;
+  font-size: 14px;
+}
+
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.inventory-card {
+  padding: 18px;
+  border: 1px solid #30495f;
+  background: #14273a;
+  border-radius: 14px;
+}
+
+.inventory-card .part-chip {
+  margin-bottom: 16px;
+}
+
+.inventory-card h3 {
+  font-size: 17px;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.inventory-card p {
+  color: #a7c2d0;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+.inventory-card p b {
+  color: #81efd4;
+}
+
+.inventory-card label {
+  display: block;
+  font-size: 11px;
+  color: #a7c2d0;
+}
+
+.inventory-card select {
+  margin: 6px 0 10px;
+}
+
+.inventory-card > button {
+  width: 100%;
+}
+
+.equip-note {
+  display: block;
+  font-size: 10px;
+  color: #e0cda2;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+.installed-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 8px;
+  border-top: 1px solid #ffffff14;
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.installed-copy button {
+  padding: 7px 10px;
+  font-size: 11px;
+}
+

@@ -1,0 +1,27 @@
+.startup-error {
+  position: fixed;
+  inset: 12% 15%;
+  z-index: 200;
+  pointer-events: auto;
+  padding: 30px;
+  overflow: auto;
+  background: #12263a;
+  border: 1px solid #97715b;
+  border-radius: 20px;
+  box-shadow: 0 20px 100px #000b;
+}
+
+.startup-error h2 {
+  margin-bottom: 15px;
+}
+
+.startup-error p {
+  line-height: 1.7;
+  margin-bottom: 18px;
+}
+
+.startup-error button {
+  margin-right: 10px;
+  margin-top: 12px;
+}
+

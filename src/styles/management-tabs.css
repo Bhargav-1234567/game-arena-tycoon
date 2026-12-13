@@ -1,0 +1,8 @@
+.management-tabs { display:flex; gap:7px; margin:0 0 16px; position:sticky; top:70px; z-index:2; background:#101e35; padding:8px 0; }
+.management-tabs button { flex:1; min-height:42px; border:1px solid #365574; border-radius:8px; background:#1b2c48; color:#b8cde1; font-weight:800; cursor:pointer; }
+.management-tabs button[aria-pressed=true] { color:#071c2a; background:#56e5d2; border-color:#8dfff1; box-shadow:0 3px 0 #138b85; }
+.management-section[hidden] { display:none !important; }
+[data-finances] > p { margin:8px 0; color:#c8d9e7; line-height:1.45; }
+[data-finances] .shift-report { margin:12px 0; padding:14px; }
+[data-finances] .shift-report h4 { color:#73f0d9; margin:0 0 9px; }
+[data-finances] .shift-report p { margin:5px 0; line-height:1.4; }

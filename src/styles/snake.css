@@ -1,0 +1,257 @@
+/* Game #2 — Snake Escape */
+.arcade-snake-shell {
+  width: min(100%, 760px);
+}
+
+.snake-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 16px;
+}
+
+.snake-level-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snake-level-meta strong {
+  font-size: 16px;
+  color: #f1f5f9;
+}
+
+.snake-diff-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: .6px;
+}
+
+.diff-easy { background: #0f3d35; color: #6ee7b7; border: 1px solid #34d39988; }
+.diff-medium { background: #173459; color: #7dd3fc; border: 1px solid #38bdf888; }
+.diff-hard { background: #4a2c10; color: #fdba74; border: 1px solid #fb923c88; }
+.diff-expert { background: #4c1330; color: #f9a8d4; border: 1px solid #f472b688; }
+
+.snake-level-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.snake-level-select select {
+  width: auto;
+  min-width: 155px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.snake-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.snake-board-wrap {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 10px;
+  border-radius: 16px;
+  background: radial-gradient(circle at center, #08201e 0%, #050d12 100%);
+  border: 1px solid #2dd4bf4d;
+  box-shadow: 0 0 32px #10b9811a, inset 0 1px 14px #000c;
+  overflow: hidden;
+}
+
+.snake-board {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  touch-action: none;
+}
+
+.snake-svg-layer {
+  position: absolute;
+  inset: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.snake-hit {
+  background: transparent;
+  border: 0;
+  z-index: 3;
+  cursor: pointer;
+}
+
+.snake-svg-group {
+  filter: drop-shadow(0 4px 8px #00000080);
+}
+
+.snake-svg-blocked {
+  animation: snake-shake .28s ease-in-out;
+}
+
+.snake-cell {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.snake-empty {
+  background: #0c1b22;
+  border: 1px solid #163038;
+}
+
+.snake-wall {
+  background: linear-gradient(145deg, #273449, #151e2c);
+  border: 1px solid #3e506b;
+  box-shadow: inset 0 1px 2px #ffffff1f;
+}
+
+.snake-exit {
+  background: radial-gradient(circle, #10b98144 0%, #062c24 75%);
+  border: 2px dashed #34d399;
+  color: #a7f3d0;
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 0 14px #10b9814d;
+}
+
+.snake-seg {
+  border: 1px solid #ffffff33;
+  padding: 0;
+  color: #041d15;
+  font-weight: 900;
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+
+.snake-seg i {
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: #ffffff4d;
+}
+
+.snake-head {
+  box-shadow: inset 0 2px 3px #ffffff59;
+}
+
+.snake-arrow {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.snake-color-emerald { background: linear-gradient(145deg, #34d399, #059669); }
+.snake-color-cyan { background: linear-gradient(145deg, #22d3ee, #0284c7); }
+.snake-color-amber { background: linear-gradient(145deg, #fbbf24, #d97706); }
+.snake-color-violet { background: linear-gradient(145deg, #c084fc, #7e22ce); color: #fff; }
+.snake-color-rose { background: linear-gradient(145deg, #fb7185, #be123c); color: #fff; }
+.snake-color-sky { background: linear-gradient(145deg, #60a5fa, #2563eb); color: #fff; }
+
+.snake-selected {
+  outline: 3px solid #fef08a;
+  outline-offset: -1px;
+  transform: scale(0.95);
+  z-index: 2;
+}
+
+.snake-blocked {
+  animation: snake-shake .28s ease-in-out;
+}
+
+@keyframes snake-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.snake-move-bar {
+  margin-top: 6px;
+  width: min(100%, 420px);
+}
+
+.snake-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: #040914d9;
+  backdrop-filter: blur(6px);
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.snake-overlay-card {
+  width: min(100%, 380px);
+  padding: 22px;
+  border-radius: 16px;
+  background: #0d182c;
+  border: 1px solid #2dd4bf66;
+  text-align: center;
+  display: grid;
+  gap: 12px;
+}
+
+.snake-overlay-card h3 {
+  font-size: 22px;
+  color: #f8fafc;
+}
+
+.snake-overlay-card p {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.snake-overlay-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.arcade-reward-reveal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #102b33, #13223b);
+  border: 1px solid #34d39988;
+}
+
+.arcade-reward-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #fbbf2426;
+  color: #fde68a;
+  border: 1px solid #fbbf2466;
+  white-space: nowrap;
+}
+
+.arcade-reward-reveal strong {
+  display: block;
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.arcade-reward-reveal small {
+  font-size: 11px;
+  color: #a7f3d0;
+}
+
+

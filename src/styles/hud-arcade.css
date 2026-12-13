@@ -1,0 +1,9 @@
+.topbar { background: linear-gradient(180deg,#101b33f7,#0a1429f2); border-bottom: 2px solid #2a5975; box-shadow: 0 7px 24px #02071699; gap: 8px; }
+.brand-badge { background: linear-gradient(135deg,#36e3d1,#6683ff); color:#071322; border-radius:5px; box-shadow:0 2px 0 #087c86; }
+.brand-title { font-weight:800; letter-spacing:.02em; }
+.stat-pill, .topbar-btn { border:1px solid #355170; background:#13223b; box-shadow:0 3px 0 #07101f; border-radius:9px; }
+.cash-pill { border-color:#259d7d; color:#64f2b9; }
+.topbar-btn:hover, .district-tools button:hover, .build-controls-bar button:hover { filter:brightness(1.18); transform:translateY(-1px); }
+.level-pill { display:flex; flex-direction:column; align-items:stretch; gap:4px; min-width:105px; }
+.xp-track { height:4px; border-radius:5px; overflow:hidden; background:#303454; }
+#xp-fill { display:block; height:100%; background:linear-gradient(90deg,#8868ff,#d997ff); }

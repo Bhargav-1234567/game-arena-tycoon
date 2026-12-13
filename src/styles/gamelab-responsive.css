@@ -1,0 +1,248 @@
+@media (max-width: 1200px) {
+  .brand-title {
+    display: none;
+  }
+  .topbar {
+    gap: 8px;
+  }
+  .topbar .stats-group {
+    gap: 6px;
+  }
+  .topbar .stat-pill {
+    padding: 7px 9px;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .topbar .brand {
+    display: none;
+  }
+  .topbar .stats-group {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .workshop-dialog {
+    padding: 18px;
+  }
+  .inventory-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .puzzle-layout {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .puzzle-reward {
+    gap: 10px;
+    padding: 13px;
+  }
+  .reward-copy h3 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .workshop-backdrop {
+    padding: 6px;
+  }
+  .workshop-dialog {
+    max-height: calc(100dvh - 12px);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .workshop-header {
+    padding-bottom: 14px;
+  }
+  .workshop-header h2 {
+    font-size: 23px;
+  }
+  .workshop-eyebrow {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+  .workshop-header-actions {
+    gap: 6px;
+  }
+  .workshop-header-actions .diamond-pill {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .puzzle-reward {
+    flex-wrap: wrap;
+    margin: 14px 0;
+  }
+  .puzzle-reward > button {
+    width: 100%;
+    padding: 9px;
+  }
+  .puzzle-reward .part-chip {
+    width: 44px;
+    height: 44px;
+  }
+  .reward-copy h3 {
+    font-size: 15px;
+  }
+  .puzzle-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .puzzle-objectives {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+  }
+  .puzzle-objectives > .workshop-eyebrow {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+  .puzzle-objectives h3 {
+    grid-column: 1 / -1;
+    font-size: 15px;
+    margin: 0;
+  }
+  .objective-card {
+    padding: 10px;
+  }
+  .objective-card strong {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+  .objective-card strong small {
+    font-size: 15px;
+  }
+  .puzzle-metrics {
+    margin: 0;
+  }
+  .puzzle-metrics > div {
+    padding: 10px 4px;
+  }
+  .puzzle-metrics strong {
+    font-size: 20px;
+  }
+  .hazard-info {
+    padding: 3px;
+  }
+  .hazard-info p {
+    font-size: 10px;
+  }
+  .hint-btn {
+    margin: 0;
+    align-self: center;
+    font-size: 10px;
+    padding: 8px;
+  }
+  .puzzle-board {
+    gap: 4px;
+    padding: 7px;
+    border-radius: 12px;
+  }
+  .puzzle-tile {
+    border-radius: 6px;
+  }
+  .tile-art b {
+    font-size: 8px;
+  }
+  .tile-art {
+    border-width: 1px;
+  }
+  .tile-art i:first-child {
+    top: -4px;
+  }
+  .tile-art i:last-child {
+    bottom: -4px;
+  }
+  .tile-hazard {
+    font-size: 24px;
+  }
+  .puzzle-lifelines {
+    padding: 10px;
+    gap: 8px;
+  }
+  .lifeline-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .lifeline-buttons button {
+    font-size: 10px;
+  }
+  .reward-picker > div {
+    flex-wrap: wrap;
+  }
+  .reward-picker select {
+    flex-basis: 100%;
+  }
+  .inventory-grid {
+    grid-template-columns: 1fr;
+  }
+  .inventory-summary {
+    gap: 6px;
+  }
+  .inventory-summary > div {
+    padding: 12px;
+  }
+  .inventory-summary strong {
+    font-size: 25px;
+  }
+  .inventory-summary span {
+    font-size: 10px;
+  }
+  .puzzle-welcome h3 {
+    font-size: 25px;
+  }
+  .puzzle-feature-row {
+    gap: 12px;
+    font-size: 10px;
+  }
+  .workshop-footer {
+    font-size: 9px;
+    line-height: 1.5;
+  }
+  .topbar {
+    padding: 8px;
+  }
+  .topbar .stat-pill {
+    padding: 4px 7px;
+  }
+  .stat-pill .stat-val {
+    font-size: 11px;
+  }
+  .topbar .topbar-btn {
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+  .workshop-launcher {
+    gap: 5px;
+  }
+  .workshop-launcher .diamond-pill {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .time-pill {
+    display: none !important;
+  }
+  .startup-error {
+    inset: 10% 5%;
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-hint, .board-resolving .puzzle-tile {
+    animation: none;
+  }
+  .workshop-dialog button {
+    transition: none;
+  }
+}
+

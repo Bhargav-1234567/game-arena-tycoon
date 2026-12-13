@@ -1,8 +1,12 @@
-import './style.css';
-import './workshop.css';
-import './puzzle.css';
-import './neighborhood.css';
-import './arcade-ui.css';
+import './styles/common.css';
+import './styles/gamelab.css';
+import './styles/puzzle.css';
+import './styles/district.css';
+import './styles/common-arcade.css';
+import './styles/sidebar.css';
+import './styles/management.css';
+import './styles/gamelab-launcher.css';
+import './styles/management-overrides.css';
 import { installGameIcons } from './ui/GameIcons.ts';
 import { Game } from './game/Game.ts';
 

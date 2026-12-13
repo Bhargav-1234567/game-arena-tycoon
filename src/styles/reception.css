@@ -1,0 +1,35 @@
+.reception-ui { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.reception-ui [hidden], .reception-ui[hidden] { display:none; }
+.reception-panel { position:absolute; top:84px; left:14px; max-width:min(320px,70vw); padding:7px 11px; color:#d5fff1; background:#103434ee; border:1px solid #4c8076; border-radius:8px; font-size:12px; }
+.pc-choices { display:flex; flex-wrap:wrap; gap:5px; max-height:16vh; overflow:auto; pointer-events:auto; }
+.pc-choices button { margin-top:5px; min-height:34px; padding:3px 12px; color:#0b342e; background:#8cf2ce; border:0; border-radius:5px; font-weight:700; cursor:pointer; }
+.guest-activity { position:absolute; transform:translate(-50%,-100%); border-radius:5px; background:#102b35eb; color:#fff; padding:3px 5px; font-size:11px; line-height:1.3; white-space:nowrap; }
+.lounge-hours-button {
+  position: absolute;
+  right: 12px;
+  top: 72px;
+  z-index: 34;
+  pointer-events: auto;
+  border: 1px solid #6ca99a;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: #132d38;
+  color: #ddfff4;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lounge-hours-button:disabled { cursor: default; }
+.lounge-hours-prompt {
+  border-color: #ffd177;
+  color: #ffe4a6;
+  animation: lounge-hours-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes lounge-hours-glow {
+  to { box-shadow: 0 0 15px #ffd177a6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lounge-hours-prompt { animation: none; }
+}
+@media (max-width: 600px) {
+  .lounge-hours-button { top: auto; right: 8px; bottom: 72px; max-width: 170px; font-size: 11px; }
+}

@@ -1,0 +1,56 @@
+/* Shared Arcade HUD & Puzzle Polish */
+.arcade-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-hud-pill {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #0a1426;
+  border: 1px solid #22385c;
+}
+
+.arcade-hud-pill span {
+  display: block;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.arcade-hud-pill strong {
+  font-size: 15px;
+  color: #38bdf8;
+}
+
+.arcade-puzzle-shell .puzzle-board {
+  background: radial-gradient(circle at center, #0a1d2e 0%, #050c17 100%);
+  border-color: #22d3ee4d;
+  box-shadow: 0 0 36px #22d3ee14, inset 0 1px 14px #000c;
+}
+
+@media (max-width: 760px) {
+  .arcade-hero-content {
+    padding: 18px;
+  }
+
+  .arcade-hero-content h3 {
+    font-size: 22px;
+  }
+
+  .arcade-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-tile,
+  .arcade-tile-media svg,
+  .arcade-play-cta,
+  .arcade-nav-btn {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+

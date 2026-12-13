@@ -1,0 +1,40 @@
+/* Approved compact mobile equipment layout. Desktop remains unchanged. */
+.utility-panel .utility-mobile-details-toggle { display: none; }
+@media (max-width: 640px) {
+  .utility-panel .utility-equipment-detail .utility-unit-card,
+  .utility-panel .utility-equipment-detail .utility-unit-card[data-selected=false] {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    column-gap: 8px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 10px;
+  }
+  .utility-panel .utility-unit-card .utility-card-head { display: contents; }
+  .utility-panel .utility-unit-card .utility-card-icon {
+    grid-column: 1; grid-row: 1 / 4; width: 44px; height: 60px; align-self: center;
+  }
+  .utility-panel .utility-unit-card .utility-card-titles {
+    grid-column: 2; grid-row: 1 / 4; width: 100%; min-width: 0; gap: 4px; align-self: center;
+  }
+  .utility-panel .utility-unit-card .utility-card-titles strong { font-size: 13px; overflow-wrap: anywhere; }
+  .utility-panel .utility-unit-card .utility-level-bars { width: 100%; gap: 3px; margin: 0; }
+  .utility-panel .utility-unit-card .utility-level-bars i { flex: 1 1 0; height: 6px; }
+  .utility-panel .utility-unit-card .utility-condition { width: 100%; font-size: 10px; gap: 3px; }
+  .utility-panel .utility-unit-card .utility-condition-track { width: 100%; height: 5px; }
+  .utility-panel .utility-unit-card .utility-card-badges { grid-column: 3; grid-row: 1; max-width: none; align-self: center; justify-self: end; }
+  .utility-panel .utility-unit-card .utility-card-actions { grid-column: 3; grid-row: 2; gap: 4px; justify-content: flex-end; flex-wrap: wrap; max-width: 170px; }
+  .utility-panel .utility-unit-card .utility-card-actions .staff-action-btn { flex: 0 0 auto; min-width: 0; min-height: 36px; padding: 6px; font-size: 11px; border-radius: 6px; white-space: nowrap; }
+  .utility-panel .utility-unit-card .utility-mobile-details-toggle { display: block; grid-column: 3; grid-row: 3; justify-self: end; background: none; border: 0; box-shadow: none; color: #b2c4dd; font-size: 11px; padding: 3px 0; min-height: 24px; }
+  .utility-panel .utility-unit-card > .utility-details { grid-column: 1 / -1; grid-row: 4; }
+  .utility-panel .utility-unit-card > .utility-details > summary { display: none; }
+  .utility-panel .utility-unit-card > .utility-details:not([open]) { display: none; }
+}
+@media (max-width: 350px) {
+  .utility-panel .utility-equipment-detail .utility-unit-card { grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 5px; padding: 8px; }
+  .utility-panel .utility-unit-card .utility-card-icon { width: 34px; }
+  .utility-panel .utility-unit-card .utility-card-actions { max-width: 130px; }
+  .utility-panel .utility-unit-card .utility-card-actions .staff-action-btn { font-size: 10px; padding: 5px; }
+}
+

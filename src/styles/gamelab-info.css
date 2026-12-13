@@ -1,0 +1,122 @@
+/* Game Details Info Modal */
+.arcade-info-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #020611b8;
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.arcade-info-modal {
+  width: min(100%, 440px);
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0c1629;
+  border: 1px solid color-mix(in srgb, var(--game-accent) 50%, #223554);
+  box-shadow: 0 24px 70px #000000b3, 0 0 30px var(--game-glow);
+}
+
+.arcade-info-art {
+  position: relative;
+  height: 150px;
+}
+
+.arcade-info-art .arcade-art,
+.arcade-info-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcade-info-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #ffffff38;
+  background: #070e1cd9;
+  color: #f8fafc;
+  display: grid;
+  place-items: center;
+}
+
+.arcade-info-body {
+  padding: 18px 20px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.arcade-info-body h3 {
+  font-size: 22px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.arcade-info-body p {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.arcade-info-meta {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #08101f;
+  border: 1px solid #1d2f4d;
+  font-size: 12px;
+}
+
+.arcade-info-meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arcade-info-meta span {
+  color: #94a3b8;
+}
+
+.arcade-info-meta strong {
+  color: #e2e8f0;
+  text-align: right;
+}
+
+.arcade-info-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.arcade-info-actions > :first-child {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .arcade-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .arcade-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .arcade-icon-footer {
+    padding: 10px;
+  }
+
+  .arcade-icon-footer h4 {
+    font-size: 14px;
+  }
+}
+
+

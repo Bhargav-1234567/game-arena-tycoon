@@ -1,0 +1,54 @@
+/* Match the Management header; override legacy shared modal rules. */
+.stats-modal-card.utility-panel[open] .modal-header {
+  position: static !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.stats-modal-card.utility-panel[open] .modal-title-wrap {
+  display: flex; align-items: center; gap: 8px !important;
+}
+.stats-modal-card.utility-panel[open] .modal-header h3 {
+  margin: 0 !important; font-size: 17px !important;
+  line-height: 1.2 !important; letter-spacing: 0 !important;
+  text-shadow: none !important;
+}
+.stats-modal-card.utility-panel[open] .hq-emblem {
+  width: 25px !important; height: 25px !important;
+  flex: 0 0 25px; padding: 0 !important;
+  background: none !important; border: 0 !important;
+  box-shadow: none !important; transform: none !important;
+}
+.stats-modal-card.utility-panel[open] .close-btn {
+  display: grid !important; place-items: center !important;
+  flex: 0 0 32px !important;
+  width: 32px !important; height: 32px !important;
+  min-width: 32px !important; min-height: 32px !important;
+  max-width: 32px !important; max-height: 32px !important;
+  margin: 0 !important; padding: 0 !important;
+  background: #b84455 !important; color: #fff !important;
+  border: 0 !important; border-radius: 8px !important;
+  box-shadow: none !important; text-shadow: none !important;
+  font-size: 20px !important; line-height: 1 !important;
+  font-weight: 400 !important;
+}
+@media (max-width: 640px) {
+  .stats-modal-card.utility-panel[open] {
+    padding: 6px 10px max(12px, env(safe-area-inset-bottom)) !important;
+    gap: 7px !important;
+  }
+  .stats-modal-card.utility-panel[open] .utility-drawer-handle {
+    margin: 0 !important; min-height: 16px !important;
+  }
+}
+
+

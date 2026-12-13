@@ -1,0 +1,5 @@
+.district-toolbar { width:280px; padding:11px; }
+.district-options { margin-top:7px; }
+.district-options summary { cursor:pointer; color:#8fb4c8; font-size:11px; font-weight:800; padding:7px 3px; }
+.district-tools { flex-wrap:wrap; }
+.world-view-switch button[aria-pressed=true] { background:#42e3d0; color:#092139; box-shadow:0 3px 0 #138b85; }

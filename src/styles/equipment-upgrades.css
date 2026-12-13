@@ -1,0 +1,28 @@
+/* STATION INSPECTOR SCROLLABLE UPGRADES */
+.station-inspector {
+  position: absolute;
+  top: 76px;
+  right: 20px;
+  width: 340px;
+  max-width: 90vw;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 18px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  animation: slideLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 30;
+}
+
+.station-inspector::-webkit-scrollbar {
+  width: 6px;
+}
+
+.station-inspector::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+

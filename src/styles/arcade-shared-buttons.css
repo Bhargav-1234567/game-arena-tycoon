@@ -1,0 +1,2 @@
+.build-controls-bar button, .workshop-primary, .upgrade-action-btn, .buy-btn { border-radius:9px; font-weight:800; box-shadow:0 4px 0 #08766f; }
+.item-card, .district-card, .employee-card, .shift-report { background:linear-gradient(145deg,#172c48,#101e35); border:1px solid #365774; border-radius:10px; }

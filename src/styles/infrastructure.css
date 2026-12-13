@@ -1,0 +1,24 @@
+.stats-modal-card.utility-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  pointer-events: auto;
+  width: min(860px, calc(100vw - 24px));
+  max-height: 88dvh;
+  border: 2px solid #4c628b;
+  border-radius: 18px;
+  background: #101a31;
+  color: #f2fbff;
+  padding: 0 20px 22px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.utility-panel .modal-header { box-sizing: border-box; margin: 0 -20px 14px; padding: 16px 20px; }
+.utility-panel [hidden] { display: none; }
+.utility-panel::backdrop { background: #050d1cb8; }
+.utility-panel output { display: block; margin: 4px 0 0; color: #8af4cf; font-size: .82rem; font-weight: 700; }
+.utility-panel .utility-overview-line { margin: 0; color: #eef8ff; font-size: .84rem; font-weight: 800; }
+.utility-panel .utility-error { margin: 10px 0 0; color: #ffc3b9; font-weight: 700; }
+

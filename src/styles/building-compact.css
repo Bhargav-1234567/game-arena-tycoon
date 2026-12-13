@@ -1,0 +1,51 @@
+/* Compact Build Menu — scoped to avoid changing other panels */
+.compact-build [hidden] { display:none !important; }
+.compact-build { gap:8px; }
+.compact-build .build-controls-bar { gap:6px; }
+.compact-build .build-controls-bar button { padding:8px 12px; font-size:12px; border-radius:8px; }
+.compact-build #btn-expand-room { background:#25833e; color:white; border-color:#378e50; }
+.compact-build .build-panel { position:relative; flex-direction:column; width:min(620px,calc(100vw - 20px)); max-width:none; max-height:70dvh; min-height:0; padding:10px; gap:8px; background:#142036; border:1px solid #354e70; border-radius:14px; overflow:hidden; backdrop-filter:none; }
+.compact-build .build-header,.compact-build .build-info header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none; font-size:15px; }
+.compact-build .build-close { width:32px; height:32px; flex:0 0 32px; border:0; border-radius:8px; background:#b84455; color:white; font-size:22px; line-height:1; cursor:pointer; }
+.compact-build .build-drawer-handle { display:none; }
+.compact-build .build-toolbar { display:flex; align-items:center; justify-content:space-between; gap:6px; flex:none; min-width:0; border-bottom:1px solid #354e70; padding-bottom:8px; }
+.compact-build .build-tabs { display:flex; gap:4px; margin:0; padding:0; border:0; overflow:visible; }
+.compact-build .tab-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:54px; height:54px; flex:0 0 54px; padding:0; border:1px solid transparent; border-radius:7px; background:#1c2e46; color:#eaf3ff; font-size:10px; font-weight:700; letter-spacing:0; text-transform:none; }
+.compact-build .tab-btn svg { width:21px; height:21px; color:#b5cce9; }
+.compact-build .tab-btn.active,.compact-build .build-view-switch button[aria-pressed=true] { background:#354e70; border-color:#ffd166; color:#ffd166; }
+.compact-build .tab-btn.active svg { color:#ffd166; }
+.compact-build .build-view-switch { display:flex; gap:3px; flex:none; }
+.compact-build .build-view-switch button { display:grid; place-items:center; width:30px; height:32px; padding:0; border:1px solid transparent; border-radius:6px; background:#1c2e46; color:#b5cce9; cursor:pointer; }
+.compact-build .build-view-switch svg { width:18px; height:18px; }
+.compact-build .build-items-grid { flex:1 1 auto; min-height:0; max-height:none; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; padding:0; align-content:start; scrollbar-width:thin; scrollbar-color:#526782 transparent; }
+.compact-build .item-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; min-width:0; padding:7px; border:0; border-radius:9px; background:#223650; box-shadow:none; transform:none; align-items:center; }
+.compact-build .item-card:hover { background:#263c56; transform:none; box-shadow:none; }
+.compact-build .build-art { grid-column:1/-1; height:64px; display:grid; place-items:center; background:#192b43; border-radius:6px; color:#a8c5df; }
+.compact-build .build-art svg { width:40px; height:40px; }
+.compact-build .build-item-copy { min-width:0; display:grid; gap:3px; }
+.compact-build .item-name { font-size:12px; line-height:1.2; overflow-wrap:anywhere; }
+.compact-build .item-price { font-size:12px; color:#86e69c; overflow-wrap:anywhere; }
+.compact-build .build-info-btn { position:absolute; top:9px; right:9px; width:26px; height:26px; border:0; border-radius:5px; background:#142036; color:#d9e8f8; cursor:pointer; font-size:16px; }
+.compact-build .buy-btn { min-height:32px; padding:5px 10px; background:#25833e; border:0; border-radius:7px; box-shadow:none; color:white; white-space:nowrap; font-size:12px; }
+.compact-build .buy-btn:disabled { background:#475569; opacity:.65; }
+.compact-build .build-items-grid[data-view=list] { grid-template-columns:minmax(0,1fr); }
+.compact-build [data-view=list] .item-card { grid-template-columns:48px minmax(0,1fr) 28px auto; }
+.compact-build [data-view=list] .build-art { grid-column:auto; height:48px; }
+.compact-build [data-view=list] .build-art svg { width:30px; height:30px; }
+.compact-build [data-view=list] .build-info-btn { position:static; }
+.compact-build .build-info-overlay { position:absolute; inset:0; z-index:5; display:grid; place-items:center; padding:12px; background:#07111dbb; }
+.compact-build .build-info { width:min(340px,100%); max-height:100%; overflow:auto; display:grid; gap:10px; padding:12px; background:#223650; border:1px solid #526782; border-radius:12px; box-shadow:0 8px 24px #0008; }
+.compact-build .build-info-desc { font-size:13px; line-height:1.45; color:#c1d3e8; overflow-wrap:anywhere; }
+.compact-build .build-info-price { color:#86e69c; }
+.compact-build button:focus-visible { outline:2px solid #ffd166; outline-offset:1px; }
+@media(max-width:750px) {
+  .compact-build.build-open { position:fixed; inset:auto 0 0; width:100%; transform:none; z-index:90; }
+  .compact-build.build-open .build-controls-bar { display:none; }
+  .compact-build .build-panel { width:100%; height:50vh; height:50dvh; min-height:50vh; min-height:50dvh; max-height:50vh; max-height:50dvh; border:0; border-radius:16px 16px 0 0; padding:6px 10px max(10px,env(safe-area-inset-bottom)); gap:7px; animation:compactBuildUp .2s ease-out; }
+  .compact-build .build-drawer-handle { display:block; width:34px; height:4px; flex:none; background:#61718a; border-radius:4px; align-self:center; margin:3px 0; }
+  .compact-build .build-items-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .compact-build .placement-status { bottom:54px; }
+}
+@media(max-width:340px) { .compact-build .build-toolbar { flex-wrap:wrap; } }
+@keyframes compactBuildUp { from { opacity:0; transform:translateY(100%); } to { opacity:1; transform:translateY(0); } }
+@media(prefers-reduced-motion:reduce) { .compact-build .build-panel { animation:none; } }

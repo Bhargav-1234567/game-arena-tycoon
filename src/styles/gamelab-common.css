@@ -1,0 +1,222 @@
+.workshop-launcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-warning {
+  position: fixed;
+  bottom: 90px;
+  left: 10%;
+  right: 10%;
+  z-index: 50;
+  background: #543c22;
+  border: 1px solid #ac8548;
+  color: #ffe5b0;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  pointer-events: auto;
+  text-align: center;
+}
+
+.diamond-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a5e9ff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #102d45;
+  border: 1px solid #25516c;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.inventory-badge {
+  font-size: 11px;
+  border-radius: 6px;
+  background: #334155;
+  min-width: 20px;
+  padding: 2px 5px;
+}
+
+.puzzle-launch {
+  background: #123e43 !important;
+  border-color: #2a7975 !important;
+}
+
+.workshop-backdrop[hidden] {
+  display: none;
+}
+
+.workshop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #020912c9;
+  backdrop-filter: blur(9px);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+}
+
+.workshop-dialog {
+  width: min(100%, 1020px);
+  max-height: calc(100dvh - 44px);
+  overflow: auto;
+  color: #e9f1f8;
+  background: #0e1c2c;
+  border: 1px solid #31485c;
+  box-shadow: 0 28px 100px #0009;
+  border-radius: 22px;
+  padding: 26px;
+  scrollbar-color: #446174 #0e1c2c;
+}
+
+.workshop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #ffffff12;
+}
+
+.workshop-eyebrow {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  color: #7bb8bd;
+  margin-bottom: 6px;
+}
+
+.workshop-header h2 {
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: -.7px;
+}
+
+.workshop-header-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.workshop-dialog button, .workshop-dialog select {
+  font-family: inherit;
+}
+
+.workshop-dialog button {
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+
+.workshop-dialog button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.workshop-dialog button:focus-visible, .workshop-dialog select:focus-visible {
+  outline: 3px solid #6ee7d0;
+  outline-offset: 3px;
+}
+
+.workshop-icon-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #3b5064;
+  background: #1b2c40;
+  color: #e9f1f8;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+.workshop-primary, .workshop-secondary {
+  border-radius: 10px;
+  padding: 11px 15px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.workshop-primary {
+  border: 1px solid #53bca9;
+  background: #5ee0c0;
+  color: #062b29;
+}
+
+.workshop-primary:hover:not(:disabled) {
+  background: #87f0d9;
+}
+
+.workshop-secondary {
+  border: 1px solid #36506a;
+  background: #1a2d43;
+  color: #d3e2ef;
+}
+
+.workshop-secondary:hover:not(:disabled) {
+  background: #29455d;
+  border-color: #638c9c;
+}
+
+.workshop-dialog select {
+  display: block;
+  width: 100%;
+  background: #112235;
+  color: #e9f1f8;
+  border: 1px solid #416078;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 13px;
+}
+
+.workshop-dialog p {
+  line-height: 1.6;
+}
+
+.workshop-muted {
+  color: #91a9bc;
+  font-size: 13px;
+  margin: 14px 0;
+}
+
+.workshop-error {
+  color: #ffb5ba;
+  background: #55292e;
+  border: 1px solid #8d454c;
+  border-radius: 9px;
+  padding: 10px 14px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.workshop-error[hidden] {
+  display: none;
+}
+
+.workshop-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+  padding-top: 20px;
+  margin-top: 18px;
+  border-top: 1px solid #ffffff12;
+  font-size: 11px;
+  color: #8aa5ba;
+}
+
+.pause-dot {
+  width: 6px;
+  height: 6px;
+  background: #5ee0c0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+

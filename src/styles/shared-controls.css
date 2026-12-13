@@ -1,0 +1,26 @@
+/* Tactile 3D Game Buttons */
+.primary-action-btn,
+.secondary-btn,
+.danger-btn,
+.topbar-btn,
+.upgrade-action-btn,
+.move-item-btn,
+.buy-btn,
+.staff-action-btn {
+  border-bottom-width: 3px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+}
+
+.primary-action-btn:active:not(:disabled),
+.secondary-btn:active:not(:disabled),
+.danger-btn:active:not(:disabled),
+.topbar-btn:active:not(:disabled),
+.upgrade-action-btn:active:not(:disabled),
+.move-item-btn:active:not(:disabled),
+.buy-btn:active:not(:disabled),
+.staff-action-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
