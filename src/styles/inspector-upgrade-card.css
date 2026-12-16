@@ -1,0 +1,77 @@
+/* Equipment upgrade cards shared by the redesigned inspectors. */
+.utility-panel .utility-unit-card.inspector-upgrade-card {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "art info level"
+    "actions actions actions"
+    "details details details";
+  align-items: center;
+  gap: 9px 12px;
+}
+.utility-panel .utility-unit-card.inspector-upgrade-card[data-selected="false"] { display: none; }
+.inspector-card-art {
+  grid-area: art;
+  justify-self: center;
+  width: 48px;
+  height: 48px;
+}
+.inspector-card-info {
+  grid-area: info;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.inspector-card-info .upgrade-info { min-width: 0; }
+.inspector-card-info .utility-card-titles > span { display: block; }
+.inspector-card-level {
+  grid-area: level;
+  align-self: start;
+  color: #ffd166;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.utility-panel .inspector-upgrade-card .utility-card-actions {
+  grid-area: actions;
+  max-width: none;
+  justify-content: flex-start;
+}
+.inspector-card-details { grid-area: details; font-size: 11px; color: #c1d2e8; }
+.inspector-card-details summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: 4px;
+}
+.inspector-card-details .power-preview { display: block; white-space: normal; }
+.inspector-card-details .upgrade-error { color: #ff8585; }
+
+@media (max-width: 640px) {
+  .utility-panel .utility-unit-card.inspector-upgrade-card {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "art info level"
+      "art info actions"
+      "details details details";
+    gap: 3px 8px;
+    padding: 10px;
+  }
+  .utility-panel .utility-unit-card.inspector-upgrade-card[data-selected="false"] { display: grid; }
+  .inspector-card-art { width: 30px; height: 30px; }
+  .inspector-card-info .tier-pips i { height: 6px; }
+  .inspector-card-level { justify-self: end; }
+  .utility-panel .inspector-upgrade-card .utility-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+  .utility-panel .utility-unit-card.inspector-upgrade-card .utility-card-actions .staff-action-btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 6px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .inspector-card-details summary { margin-left: auto; }
+}

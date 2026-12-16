@@ -1,3 +1,4 @@
+import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
 import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/vending.ts';
@@ -29,18 +30,40 @@ import {
   headphoneUpgrades
 } from '../data/peripheral-upgrades.ts';
 
+const INSPECTOR_TAB_PATHS = {
+  chair: '<path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 18v3m14-3v3M3 12h4v4h10v-4h4v6H3z"/>',
+  coffee: '<path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zm13 1h2a2 2 0 0 1 0 4h-2M3 21h16M7 5V3m5 2V3"/>',
+  sandwich: '<path d="M3 11c0-4 4-7 9-7s9 3 9 7H3zm0 4h18M5 19h14"/>',
+  computer: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4m-4 0h8"/>',
+  gamepad: '<path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2H9l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3zM6 12h4m-2-2v4m8-2h.01m3 2h.01"/>',
+  build: '<path d="M4 20l8-8m-2-2 4 4m-3-5 4-5 5 5-5 4"/>',
+  expand: '<path d="m5 12 7-7 7 7M12 5v14"/>',
+  desk: '<path d="M3 12h18v4H3zM5 16v5m14-5v5M8 12V4h8v8M10 8h4"/>',
+  group: '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m5 0v-2a5 5 0 0 0-3-4.6M16 4a3 3 0 0 1 0 6"/>',
+  vr: '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M3 11H1m20 0h2M9 18l3-3 3 3M7 12h2m6 0h2"/>',
+} as const;
+
+function inspectorTabIcon(icon: keyof typeof INSPECTOR_TAB_PATHS): string {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${INSPECTOR_TAB_PATHS[icon]}</svg>`;
+}
+
 export class StationInspector {
   private workshop?: WorkshopSystem;
   private hardwareError = '';
   private upgradeError = '';
-  private pcTab: 'parts' | 'games' | 'upgrades' = 'parts';
+  private pcTab: 'parts' | 'games' | 'upgrades' = 'upgrades';
   private rentalExpiry = 0;
 
   public setWorkshop(workshop: WorkshopSystem): void {
     this.workshop = workshop;
     workshop.subscribe(() => { if (this.currentStation && !this.isUpgrading) this.renderStation(); });
   }
-  private element: HTMLElement;
+  private readonly element = document.createElement('dialog');
+  private selectedUpgrade = 0;
+  private receptionTab: 'counter' | 'staff' | 'vr' = 'counter';
+  private facilityDialogTab: 'system' | 'equipment' = 'system';
+  private selectedVRComponent = 0;
   private currentStation: GamingStation | null = null;
   private currentReception: ReceptionDesk | null = null;
   private currentFacility: FacilityEntity | null = null;
@@ -67,10 +90,14 @@ export class StationInspector {
   constructor(parent: HTMLElement, economySystem: EconomySystem, particleSystem?: ParticleSystem) {
     this.economySystem = economySystem;
     this.particleSystem = particleSystem;
-    this.element = document.createElement('div');
-    this.element.className = 'station-inspector';
-    this.element.style.display = 'none';
-    parent.appendChild(this.element);
+    this.element.className = 'utility-panel stats-modal-card';
+    parent.append(this.element);
+    this.element.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.closeAll();
+    });
+    dismissOnBackdrop(this.element, () => this.closeAll(),
+      event => isOutsideDialog(event, this.element));
 
     this.economySystem.subscribe(() => {
       if (this.isUpgrading) return;
@@ -94,68 +121,92 @@ export class StationInspector {
     this.currentReception = null;
     this.currentFacility = null;
     this.currentObject = null;
-    if (this.currentStation !== station) this.pcTab = 'parts';
+    if (this.currentStation !== station) {
+      this.pcTab = 'upgrades';
+      this.selectedUpgrade = 0;
+      this.element.replaceChildren();
+    }
     this.currentStation = station;
     if (!station) {
-      this.element.style.display = 'none';
+      this.element.close();
       return;
     }
 
-    this.element.style.display = 'block';
+    this.element.classList.remove('reception-counter-dialog', 'vr-system-dialog', 'arcade-cabinet-dialog', 'vending-machine-dialog', 'sofa-dialog', 'placed-item-dialog');
+    this.element.classList.add('gaming-station-dialog');
+    this.element.setAttribute('aria-label', 'Gaming Station');
     this.renderStation();
+    if (!this.element.open) this.element.showModal();
   }
 
   public inspectReception(reception: ReceptionDesk | null) {
-    this.element.classList.remove('pc-details');
+    if (this.currentReception !== reception) {
+      this.receptionTab = 'counter';
+      this.upgradeError = '';
+      this.element.replaceChildren();
+    }
     this.currentStation = null;
     this.currentFacility = null;
     this.currentObject = null;
     this.currentReception = reception;
     if (!reception) {
-      this.element.style.display = 'none';
+      this.element.close();
       return;
     }
 
-    this.element.style.display = 'block';
+    this.element.classList.remove('gaming-station-dialog', 'vr-system-dialog', 'arcade-cabinet-dialog', 'vending-machine-dialog', 'sofa-dialog', 'placed-item-dialog');
+    this.element.classList.add('reception-counter-dialog');
+    this.element.setAttribute('aria-label', 'Reception Counter');
     this.renderReception();
+    if (!this.element.open) this.element.showModal();
   }
 
   public inspectFacility(facility: FacilityEntity | null) {
-    this.element.classList.remove('pc-details');
+    if (this.currentFacility !== facility) {
+      this.facilityDialogTab = 'system';
+      this.selectedVRComponent = 0;
+      this.upgradeError = '';
+      this.element.replaceChildren();
+    }
     this.currentStation = null;
     this.currentReception = null;
     this.currentObject = null;
     this.currentFacility = facility;
     if (!facility) {
-      this.element.style.display = 'none';
+      this.element.close();
       return;
     }
-
-    this.element.style.display = 'block';
+    this.element.classList.remove('reception-counter-dialog', 'gaming-station-dialog', 'placed-item-dialog');
+    this.element.classList.toggle('vr-system-dialog', facility.type === 'vr');
+    this.element.classList.toggle('arcade-cabinet-dialog', facility.type === 'arcade');
+    this.element.classList.toggle('vending-machine-dialog', facility.type === 'vending');
+    this.element.classList.toggle('sofa-dialog', facility.type === 'sofa');
     this.renderFacility();
+    if (!this.element.open) this.element.showModal();
   }
 
   public inspectObject(obj: THREE.Object3D | null) {
-    this.element.classList.remove('pc-details');
     this.currentStation = null;
     this.currentReception = null;
     this.currentFacility = null;
     this.currentObject = obj;
     if (!obj) {
-      this.element.style.display = 'none';
+      this.element.close();
       return;
     }
 
-    this.element.style.display = 'block';
+    this.element.className = 'utility-panel stats-modal-card placed-item-dialog';
+    this.element.setAttribute('aria-label', 'Placed Item Details');
     this.renderGenericItem(obj);
+    if (!this.element.open) this.element.showModal();
   }
 
   public closeAll() {
+    this.element.close();
     this.currentStation = null;
     this.currentReception = null;
     this.currentFacility = null;
     this.currentObject = null;
-    this.element.style.display = 'none';
   }
 
   private celebrateUpgrade(pos: THREE.Vector3, colorHex: number = 0x0d9488) {
@@ -186,8 +237,8 @@ export class StationInspector {
   private powerPreview(current: { idle: number; peak: number }, next: { idle: number; peak: number }): string {
     const increase = next.peak - current.peak;
     const shortfall = increase - this.powerHeadroom();
-    return `<span class="component-name">Peak ${current.peak.toFixed(3)} → ${next.peak.toFixed(3)} kW · +${increase.toFixed(3)} kW</span>` +
-      (shortfall > .001 ? `<span class="upgrade-error">Peak shortfall ${shortfall.toFixed(2)} kW</span>` : '');
+    return `<span class="component-name power-preview">Peak ${current.peak.toFixed(3)} → ${next.peak.toFixed(3)} kW · +${increase.toFixed(3)} kW</span>` +
+      (shortfall > .001 ? `<span class="upgrade-error power-preview">Peak shortfall ${shortfall.toFixed(2)} kW</span>` : '');
   }
 
   private powerDetails(id: string, demand: { idle: number; peak: number }): string {
@@ -211,6 +262,8 @@ export class StationInspector {
       const label = this.element.querySelector('.status-text');
       const activity = facility.type === 'sofa' ? 'Visitor resting' : facility.type === 'arcade' ? 'Game in progress' : 'Visitor purchasing';
       const status = facility.serviceOwner ? 'Employee assigned' : facility.needsService ? 'Repair at the machine' : facility.type === 'vending' && facility.servingsAvailable === 0 ? 'Refill needed · no full servings' : facility.isCleaningVR && !facility.reservedBy ? 'Sanitizing equipment' : facility.inUse ? activity : facility.reservedBy ? 'Reserved for a visitor' : 'Available';
+      const vendingStatus = this.element.querySelector('[data-vending-status]');
+      if (vendingStatus && vendingStatus.textContent !== status) vendingStatus.textContent = status;
       const stock = facility.type === 'vending' ? ` · Stock ${facility.stock}/${facility.capacity} · ${facility.vendingSpec.quality} · Condition ${100 - facility.playsSinceService}%` : '';
       const text = `${facility.currentTier.name} · ${status}${stock}`;
       if (label && label.textContent !== text) label.textContent = text;
@@ -219,6 +272,11 @@ export class StationInspector {
         const remaining = facility.stock + ' units in stock · ' + facility.servingsAvailable + ' full servings';
         if (snackStock.textContent !== remaining) snackStock.textContent = remaining;
       }
+      const condition = this.element.querySelector('[data-vending-condition]');
+      const conditionValue = `${100 - facility.playsSinceService}%`;
+      if (condition && condition.textContent !== conditionValue) condition.textContent = conditionValue;
+      const meter = this.element.querySelector<HTMLProgressElement>('.vending-stock-meter');
+      if (meter && meter.value !== facility.stock) meter.value = facility.stock;
       const busy = !!facility.serviceOwner || facility.isUpgrading;
       this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => { button.disabled = busy; });
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
@@ -260,92 +318,111 @@ export class StationInspector {
     const vr = this.getVRWing();
     const vrReady = vrWingUnlocked(vr);
 
+    const scroll = this.element.querySelector('.utility-body')?.scrollTop ?? 0;
+    const detailsOpen = this.element.querySelector<HTMLDetailsElement>('#reception-details')?.open;
     this.element.innerHTML = `
-      <div class="inspector-header">
-        <div class="inspector-title">
-          <span class="inspector-badge" style="background: #0284c7;">RECEPTION</span>
-          <h3>LEVEL ${r.currentTier.level}/4</h3>
+      <div class="utility-drawer-handle" aria-hidden="true"></div>
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="hq-emblem"><img src="/assets/icons/game-icons/desk.svg" alt=""></div>
+          <h3>Reception Counter</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button id="close-inspector-btn" class="close-btn">✕</button>
-        </div>
-      </div>
-
-      <div class="inspector-status-card" style="background: rgba(14, 165, 233, 0.15); color: #38bdf8;">
-        <span class="status-dot"></span>
-        <span class="status-text">${r.currentTier.name} 🎫</span>
-      </div>
-
-      <div class="metrics-grid">
-        <div class="metric-item">
-          <span class="metric-label">Reputation Bonus</span>
-          <span class="metric-val text-teal">+${r.currentTier.reputationBonus} pts ⭐</span>
-        </div>
-        <div class="metric-item">
-          <span class="metric-label">Efficiency</span>
-          <span class="metric-val text-purple">+${r.currentTier.level * 25}% Speed</span>
-        </div>
-      </div>
-
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;">
-        <span class="component-tag" style="color: #38bdf8; font-weight: 700;">Desktop Items (Lvl ${r.currentTier.level}):</span>
-        <p style="font-size: 12px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;">${r.currentTier.desktopItems}</p>
-      </div>
-
-      <label class="counter-assignment">Assigned receptionist
-        <select id="counter-employee">
-          <option value="">Unassigned</option>
-          ${(this.workforce?.receptionists ?? []).map(e => `<option value="${escapeHtml(e.id)}" ${e.priority===r.id ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('')}
-        </select>
-      </label>
-      ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
-
-      ${this.powerDetails(r.id, electricalDemand('reception', r.currentTier.level))}
-      ${this.serverDetails(r.id, serverUnitsFor('reception', r.currentTier.level),
-        nextTier ? serverUnitsFor('reception', nextTier.level) : undefined)}
-      <h4 class="section-title">Front Counter Upgrade</h4>
-
-      <div class="upgrade-list">
-        <div class="upgrade-row">
-          <div class="upgrade-info">
-            <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/4` : 'Maximum Tier'}</span>
-            <span class="component-name">${nextTier ? nextTier.name : 'Fully Upgraded Arena Desk'}</span>
+        <button id="close-inspector-btn" class="close-btn" aria-label="Close Reception Counter">×</button>
+      </header>
+      <nav class="utility-tabs" aria-label="Reception details">
+        ${([['counter', 'Counter', 'desk'], ['staff', 'Staff', 'group'], ['vr', 'VR Wing', 'vr']] as const)
+          .map(([id, label, icon]) => `<button type="button" data-reception-tab="${id}" aria-pressed="${this.receptionTab === id}">
+            ${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+      </nav>
+      <div class="utility-body">
+        <section class="utility-units" data-reception-section="counter" ${this.receptionTab === 'counter' ? '' : 'hidden'}>
+          <div class="utility-telemetry-bar">
+            <div class="utility-summary"><strong>${r.currentTier.name}</strong><span>Level ${r.currentTier.level} / ${RECEPTION_TIERS.length}</span></div>
+            <details id="reception-details" class="utility-details" ${detailsOpen ? 'open' : ''}>
+              <summary>More information</summary>
+              <dl class="utility-specs">
+                <dt>Reputation bonus</dt><dd>+${r.currentTier.reputationBonus} pts</dd>
+                <dt>Efficiency</dt><dd>+${r.currentTier.level * 25}% speed</dd>
+                <dt>Desktop items</dt><dd>${r.currentTier.desktopItems}</dd>
+              </dl>
+              ${this.powerDetails(r.id, electricalDemand('reception', r.currentTier.level))}
+              ${this.serverDetails(r.id, serverUnitsFor('reception', r.currentTier.level),
+                nextTier ? serverUnitsFor('reception', nextTier.level) : undefined)}
+            </details>
+          </div>
+          <article class="utility-unit-card">
+            <div class="utility-card-titles"><strong>Front Counter Upgrade</strong>
+              <span>${nextTier ? nextTier.name : 'Fully Upgraded Arena Desk'}</span></div>
+            ${this.renderTierPips(r.currentTier.level, RECEPTION_TIERS.length)}
             ${nextTier ? this.powerPreview(electricalDemand('reception', r.currentTier.level), electricalDemand('reception', nextTier.level)) : ''}
-          </div>
-          ${
-            nextTier
-              ? `<button id="upgrade-reception-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>
-                  Upgrade ($${nextTier.price})
-                </button>`
-              : `<span class="max-badge">MAX</span>`
-          }
-        </div>
-      </div>
-      <h4 class="section-title">VR Wing · ${vr.count}/${VR_MAX_SYSTEMS} systems</h4>
-      <div class="upgrade-list">
-        ${!vrReady ? `<div class="upgrade-row"><div class="upgrade-info">
-          <span class="component-name">Expansion ${Math.min(vr.expansion, VR_UNLOCK_WING)} / ${VR_UNLOCK_WING}</span>
-          <span class="component-name">Experience Lv ${vr.experience} · requires Lv ${VR_UNLOCK_LEVEL}</span>
-          <span class="component-name">Reputation ${vr.reputation.toFixed(1)}% · requires ${VR_UNLOCK_REPUTATION}%</span>
-        </div></div>` : vr.count < VR_MAX_SYSTEMS ? `<div class="upgrade-row"><div class="upgrade-info">
-          <span class="component-name">${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</span></div>
-          <button id="add-vr-system" class="upgrade-action-btn">${vr.count ? 'Add VR System' : 'Open VR Wing'} ($${VR_ADDITIONAL_SYSTEM_PRICE.toLocaleString()})</button>
-        </div>` : '<div class="upgrade-row"><span class="max-badge">ALL BAYS BUILT</span></div>'}
-        ${vr.count ? '<button id="view-vr-wing" class="workshop-secondary">View VR Wing</button>' : ''}
-      </div>
-      <div class="upgrade-list">
-        <div class="upgrade-row">
-          <div class="upgrade-info">
-            <span class="component-tag">Reception capacity</span>
-            <span class="component-name">${counterCount} / ${MAX_RECEPTION_COUNTERS} counters</span>
-          </div>
-          ${counterCount < MAX_RECEPTION_COUNTERS
-            ? `<button id="add-reception-counter" class="upgrade-action-btn">Add Counter ($${RECEPTION_TIERS[0].price})</button>`
-            : '<span class="max-badge">MAX</span>'}
-        </div>
+            <div class="utility-card-actions">
+              ${nextTier ? `<button id="upgrade-reception-btn" class="staff-action-btn utility-btn-upgrade"
+                ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>Upgrade $${nextTier.price.toLocaleString()}</button>`
+                : '<span class="max-badge">MAX</span>'}
+            </div>
+          </article>
+          <article class="utility-unit-card">
+            <div class="utility-card-titles"><strong>Reception capacity</strong><span>${counterCount} / ${MAX_RECEPTION_COUNTERS} counters</span></div>
+            ${this.renderTierPips(counterCount, MAX_RECEPTION_COUNTERS)}
+            <div class="utility-card-actions">
+              ${counterCount < MAX_RECEPTION_COUNTERS
+                ? `<button id="add-reception-counter" class="staff-action-btn utility-btn-upgrade">Add Counter $${RECEPTION_TIERS[0].price.toLocaleString()}</button>`
+                : '<span class="max-badge">MAX</span>'}
+            </div>
+          </article>
+        </section>
+        <section class="utility-units" data-reception-section="staff" ${this.receptionTab === 'staff' ? '' : 'hidden'}>
+          <article class="utility-unit-card">
+            <label class="counter-assignment">Assigned receptionist
+              <select id="counter-employee">
+                <option value="">Unassigned</option>
+                ${(this.workforce?.receptionists ?? []).map(employee => `<option value="${escapeHtml(employee.id)}"
+                  ${employee.priority === r.id ? 'selected' : ''}>${escapeHtml(employee.name)}</option>`).join('')}
+              </select>
+            </label>
+            ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
+          </article>
+        </section>
+        <section class="utility-units" data-reception-section="vr" ${this.receptionTab === 'vr' ? '' : 'hidden'}>
+          <article class="utility-unit-card reception-vr-card">
+            <div class="reception-vr-header">
+              <span class="reception-vr-icon">${inspectorTabIcon('vr')}</span>
+              <div class="utility-card-titles"><strong>VR Wing</strong><span>System capacity</span></div>
+              <span class="reception-vr-count">${vr.count} / ${VR_MAX_SYSTEMS}</span>
+            </div>
+            ${this.renderTierPips(vr.count, VR_MAX_SYSTEMS)}
+            ${!vrReady ? `<dl class="utility-specs">
+              <dt>Expansion</dt><dd>${Math.min(vr.expansion, VR_UNLOCK_WING)} / ${VR_UNLOCK_WING}</dd>
+              <dt>Experience</dt><dd>Lv ${vr.experience} / ${VR_UNLOCK_LEVEL}</dd>
+              <dt>Reputation</dt><dd>${vr.reputation.toFixed(1)}% / ${VR_UNLOCK_REPUTATION}%</dd>
+            </dl>` : vr.count < VR_MAX_SYSTEMS ? `<p>${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</p>`
+              : '<span class="max-badge">ALL BAYS BUILT</span>'}
+            <div class="utility-card-actions">
+              ${vrReady && vr.count < VR_MAX_SYSTEMS ? `<button id="add-vr-system" class="staff-action-btn utility-btn-upgrade">
+                ${vr.count ? 'Add VR System' : 'Open VR Wing'} $${VR_ADDITIONAL_SYSTEM_PRICE.toLocaleString()}</button>` : ''}
+              ${vr.count ? '<button id="view-vr-wing" class="staff-action-btn utility-btn-repair">View VR Wing</button>' : ''}
+            </div>
+          </article>
+        </section>
       </div>
     `;
 
+    const body = this.element.querySelector<HTMLElement>('.utility-body')!;
+    body.scrollTop = scroll;
+    const tabs = this.element.querySelectorAll<HTMLButtonElement>('[data-reception-tab]');
+    const sections = this.element.querySelectorAll<HTMLElement>('[data-reception-section]');
+    for (const tab of tabs) tab.onclick = () => {
+      this.receptionTab = tab.dataset.receptionTab as typeof this.receptionTab;
+      for (const button of tabs) button.setAttribute('aria-pressed', String(button === tab));
+      for (const section of sections) section.hidden = section.dataset.receptionSection !== this.receptionTab;
+      body.scrollTop = 0;
+    };
+    const handle = this.element.querySelector<HTMLElement>('.utility-drawer-handle')!;
+    let startY = 0;
+    handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
+    handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectReception(null); };
+
+    this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['desk', 'group']);
     const assignment = this.element.querySelector<HTMLSelectElement>('#counter-employee')!;
     assignment.disabled = !this.workforce?.receptionists.length;
     assignment.addEventListener('change', () => this.workforce?.assignReceptionist(r.id, assignment.value || undefined));
@@ -392,120 +469,13 @@ export class StationInspector {
     const tiers = f.getTiers();
     const nextTier = tiers.find((t) => t.level === f.currentTier.level + 1);
 
-    const typeConfig = {
-      vr: { badgeText: 'VR ROOM', badgeBg: '#149c93', themeHex: 0x43e5d1, icon: '', title: 'VR Room',
-        metric2Label: 'Session income', metric2Val: `$${f.payment} / session` },
-      arcade: {
-        badgeText: 'ARCADE',
-        badgeBg: '#8b5cf6',
-        themeHex: 0x8b5cf6,
-        icon: '🕹️',
-        title: 'Retro Arcade Cabinet',
-        metric2Label: 'Completed game',
-        metric2Val: `$${f.currentTier.pricePerUse} / play`
-      },
-      vending: {
-        badgeText: 'VENDING',
-        badgeBg: '#10b981',
-        themeHex: 0x10b981,
-        icon: '🥤',
-        title: f.vendingProduct === 'food' ? 'Snack Vending' : 'Drink Vending',
-        metric2Label: 'Completed purchase',
-        metric2Val: `$${f.payment} / sale · ${f.vendingSpec.serviceSeconds}s`
-      },
-      sofa: {
-        badgeText: 'LOUNGE',
-        badgeBg: '#f59e0b',
-        themeHex: 0xf59e0b,
-        icon: '🛋️',
-        title: 'Lounge Seating',
-        metric2Label: 'Visitor seating',
-        metric2Val: 'Free'
-      }
-    }[f.type];
-
-    this.element.innerHTML = `
-      <div class="inspector-header">
-        <div class="inspector-title">
-          <span class="inspector-badge" style="background: ${typeConfig.badgeBg};">${typeConfig.badgeText}</span>
-          <h3>LEVEL ${f.currentTier.level}/${tiers.length}</h3>
-        </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          ${!f.vrWing ? `<button id="move-item-btn" class="move-item-btn" title="Reposition this facility (M)">
-            <span>📦 Move (M)</span>
-          </button>` : ''}
-          <button id="close-inspector-btn" class="close-btn">✕</button>
-        </div>
-      </div>
-
-      <div class="inspector-status-card" style="background: rgba(15, 23, 42, 0.7); color: #f8fafc; border: 1px solid var(--border-color);">
-        <span class="status-dot" style="background: ${typeConfig.badgeBg};"></span>
-        <span class="status-text">${f.currentTier.name} ${typeConfig.icon}</span>
-      </div>
-
-      <div class="metrics-grid">
-        <div class="metric-item">
-          <span class="metric-label">Reputation Bonus</span>
-          <span class="metric-val text-teal">+${f.currentTier.reputationBonus} pts ⭐</span>
-        </div>
-        <div class="metric-item">
-          <span class="metric-label">${typeConfig.metric2Label}</span>
-          <span class="metric-val text-purple">${typeConfig.metric2Val}</span>
-        </div>
-      </div>
-
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;">
-        <span class="component-tag" style="color: ${typeConfig.badgeBg}; font-weight: 700;">Features & Perks:</span>
-        <p style="font-size: 12px; margin-top: 4px; line-height: 1.4; color: #cbd5e1;">${f.currentTier.perkDescription}</p>
-      </div>
-
-      ${f.type === 'sofa' ? '' : this.powerDetails(f.id, facilityDemand(f))}
-      ${f.type === 'vr' || f.type === 'arcade' ? this.serverDetails(f.id, serverUnitsFor(f.type, f.currentTier.level),
-        nextTier ? serverUnitsFor(f.type, nextTier.level) : undefined, true) : ''}
-      ${f.type === 'vending' && f.vendingProduct === 'drink' ? `<div class="inspector-status-card">
-        Water · ${drinkWaterPerSale(f.currentTier.level)} L per completed drink
-        ${nextTier ? ' → ' + drinkWaterPerSale(nextTier.level) + ' L after upgrade' : ''}
-      </div>` : ''}
-      ${f.type === 'vending' && f.vendingProduct === 'food' ? `<div class="inspector-status-card">
-        <div><strong>Snack supplies</strong><div data-snack-stock></div>
-        <small>${f.stockUnitsPerSale} units per sale · ${f.capacity} unit capacity · $${FOOD_SUPPLY_UNIT_PRICE} per unit to restock</small>
-        ${nextTier ? `<div><small>After upgrade · ${foodUnitsPerSale(nextTier.level)} units per sale · ${vendingTier(nextTier.level).stock} unit capacity</small></div>` : ''}</div>
-      </div>` : ''}
-      <h4 class="section-title">${typeConfig.title} Upgrade</h4>
-
-      <div class="upgrade-list">
-        <div class="upgrade-row">
-          <div class="upgrade-info">
-            <span class="component-tag">${nextTier ? `Upgrade to Tier ${nextTier.level}/${tiers.length}` : 'Maximum Tier Reached'}</span>
-            <span class="component-name">${nextTier ? nextTier.name : 'Fully Maxed Out ' + typeConfig.icon}</span>
-            ${nextTier && f.type !== 'sofa' ? this.powerPreview(facilityDemand(f), facilityDemand(f, nextTier.level)) : ''}
-          </div>
-          ${
-            nextTier
-              ? `<button id="upgrade-facility-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>
-                  Upgrade ($${nextTier.price})
-                </button>`
-              : `<span class="max-badge">MAX</span>`
-          }
-        </div>
-      </div>
-      ${f.type === 'vr' ? `<h4 class="section-title">VR Equipment</h4><div class="upgrade-list">
-        ${VR_EQUIPMENT.map((component, index) => {
-          const level = f.vrEquipment[index];
-          const price = component.price * level;
-          return `<div class="upgrade-row"><div class="upgrade-info">
-            <span class="component-tag">${component.name} &middot; Level ${level}/5</span>
-            <span class="component-name">${component.benefit} per upgrade</span>
-            ${level < 5 ? this.powerPreview(facilityDemand(f), facilityDemand(f, f.currentTier.level, index)) : ''}</div>
-            ${level < 5 ? `<button class="upgrade-action-btn" data-vr-upgrade="${index}" data-price="${price}">Upgrade ($${price})</button>
-              ${this.workshop?.couponCount('vr') ? `<button class="upgrade-action-btn" data-vr-coupon="${index}">Use VR coupon</button>` : ''}` : '<span class="max-badge">MAX</span>'}</div>`;
-        }).join('')}</div>` : ''}
-    `;
+    const theme = { vr: 0x43e5d1, vending: 0x10b981, arcade: 0x8b5cf6, sofa: 0xf59e0b };
+    this.renderFacilityDialog(f, nextTier);
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
       button.onclick = () => {
         if (f.upgradeVRComponent(Number(button.dataset.vrUpgrade), price => this.economySystem.spend(price))) {
-          this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+          this.celebrateUpgrade(f.group.position, theme[f.type]);
           this.onUpgradeComplete?.();
           this.inspectFacility(f);
         }
@@ -516,7 +486,7 @@ export class StationInspector {
         const index = Number(button.dataset.vrCoupon);
         try {
           if (f.upgradeVRComponent(index, () => this.useVRRoomCoupon?.(f.id, index) ?? false)) {
-            this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+            this.celebrateUpgrade(f.group.position, theme[f.type]);
             this.inspectFacility(f);
           }
         } catch (error) {
@@ -539,13 +509,137 @@ export class StationInspector {
       const oldRep = f.currentTier.reputationBonus;
       await f.upgrade(nextTier, () => commit(nextTier.price));
       this.economySystem.addReputation(nextTier.reputationBonus - oldRep);
-      this.celebrateUpgrade(f.group.position, typeConfig.themeHex);
+      this.celebrateUpgrade(f.group.position, theme[f.type]);
     });
     this.renderUpgradeState();
   }
 
+  private renderFacilityDialog(facility: FacilityEntity, nextTier: ReturnType<FacilityEntity['getTiers']>[number] | undefined): void {
+    const previous = this.element.querySelector('.utility-body')?.scrollTop ?? 0;
+    const detailsOpen = this.element.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details')?.open;
+    const tiers = facility.getTiers().length;
+    const tier = facility.currentTier;
+    const price = (value: number) => '$' + value.toLocaleString();
+    const arcade = facility.type === 'arcade';
+    const sofa = facility.type === 'sofa';
+    const vr = facility.type === 'vr';
+    const vending = facility.type === 'vending';
+    const snacks = vending && facility.vendingProduct === 'food';
+    const title = vending ? (snacks ? 'Snack Vending Machine' : 'Drink Vending Machine')
+      : sofa ? 'Lounge Sofa' : arcade ? 'Arcade Cabinet' : 'VR System';
+    const icon = vending ? (snacks ? 'sandwich' : 'coffee') : sofa ? 'chair' : arcade ? 'gamepad' : 'vr';
+    const upgradeTitle = vending ? 'Machine Upgrade' : sofa ? 'Seating Upgrade' : arcade ? 'Cabinet Upgrade' : 'System Upgrade';
+    this.element.setAttribute('aria-label', title);
+    const tabsConfig = [['system', 'System', 'vr'], ['equipment', 'Equipment', 'build']] as const;
+    const upgradeCard = `
+          <article class="utility-unit-card">
+            <div class="utility-card-titles"><strong>${upgradeTitle}</strong><span>${nextTier ? nextTier.name : 'Maximum tier reached'}</span></div>
+            ${this.renderTierPips(tier.level, tiers)}
+            ${nextTier && !sofa ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, nextTier.level)) : ''}
+            <div class="utility-card-actions">
+              ${nextTier ? `<button id="upgrade-facility-btn" class="staff-action-btn utility-btn-upgrade"
+                ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>Upgrade ${price(nextTier.price)}</button>`
+                : '<span class="max-badge">MAX</span>'}
+            </div>
+          </article>
+    `;
+    this.element.innerHTML = `
+      <div class="utility-drawer-handle" aria-hidden="true"></div>
+      <header class="modal-header">
+        <div class="modal-title-wrap"><div class="hq-emblem">${inspectorTabIcon(icon)}</div><h3>${title}</h3></div>
+        <div class="facility-dialog-actions">
+          ${facility.vrWing ? '' : '<button id="move-item-btn" class="staff-action-btn" title="Reposition this facility (M)">Move (M)</button>'}
+          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
+        </div>
+      </header>
+      ${vr ? `<nav class="utility-tabs" aria-label="${title} sections">
+        ${tabsConfig.map(([key, label, icon]) =>
+          `<button type="button" data-vr-tab="${key}" aria-pressed="${this.facilityDialogTab === key}">${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+      </nav>` : ''}
+      <div class="utility-body">
+        <section class="utility-units" data-vr-section="system" ${!vr || this.facilityDialogTab === 'system' ? '' : 'hidden'}>
+          <div class="utility-telemetry-bar">
+            <div class="utility-summary"><strong>${tier.name}</strong><span>Level ${tier.level} / ${tiers}</span></div>
+            <details class="utility-details" ${detailsOpen ? 'open' : ''}>
+              <summary>More information</summary>
+              <dl class="utility-specs">
+                ${sofa ? '<dt>Visitor seating</dt><dd>Free</dd>' : `<dt>${vending ? 'Sale income' : arcade ? 'Completed game' : 'Session income'}</dt>
+                <dd>${price(facility.payment)} / ${vending ? 'sale' : arcade ? 'play' : 'session'}</dd>`}
+                <dt>Reputation bonus</dt><dd>+${tier.reputationBonus} pts</dd>
+                <dt>Features and perks</dt><dd>${tier.perkDescription}</dd>
+                ${vending ? `<dt>Service time</dt><dd>${facility.vendingSpec.serviceSeconds}s</dd>
+                  <dt>Product quality</dt><dd>${facility.vendingSpec.quality}</dd>
+                  <dt>Condition</dt><dd data-vending-condition>${100 - facility.playsSinceService}%</dd>` : ''}
+                ${snacks ? `<dt>Stock per sale</dt><dd>${facility.stockUnitsPerSale} units</dd>
+                  <dt>Restock cost</dt><dd>$${FOOD_SUPPLY_UNIT_PRICE} per unit</dd>
+                  ${nextTier ? `<dt>After upgrade</dt><dd>${foodUnitsPerSale(nextTier.level)} units per sale · ${vendingTier(nextTier.level).stock} unit capacity</dd>` : ''}`
+                  : vending ? `<dt>Water per sale</dt><dd>${drinkWaterPerSale(tier.level)} L
+                    ${nextTier ? ` → ${drinkWaterPerSale(nextTier.level)} L after upgrade` : ''}</dd>` : ''}
+              </dl>
+              ${sofa ? '' : this.powerDetails(facility.id, facilityDemand(facility))}
+              ${vending || sofa ? '' : this.serverDetails(facility.id, serverUnitsFor(arcade ? 'arcade' : 'vr', tier.level),
+                nextTier ? serverUnitsFor(arcade ? 'arcade' : 'vr', nextTier.level) : undefined, true)}
+            </details>
+          </div>
+          ${upgradeCard}
+          ${vending ? `<article class="utility-unit-card">
+            <div class="utility-card-titles"><strong>${snacks ? 'Snack stock' : 'Drink stock'}</strong>
+              <span data-vending-status></span></div>
+            <p data-snack-stock>${facility.stock} units in stock · ${facility.servingsAvailable} full servings</p>
+            <progress class="vending-stock-meter" max="${facility.capacity}" value="${facility.stock}"
+              aria-label="Vending stock"></progress>
+          </article>` : ''}
+        </section>
+        ${vr ? `<section class="utility-units" data-vr-section="equipment" ${this.facilityDialogTab === 'equipment' ? '' : 'hidden'}>
+          <div class="utility-equipment-list" aria-label="VR equipment">
+            ${VR_EQUIPMENT.map((component, index) => `<button type="button" class="utility-equipment-slot"
+              data-vr-component="${index}" aria-pressed="${this.selectedVRComponent === index}">
+              ${inspectorTabIcon('build')}<strong>${component.name}</strong><small>Lv. ${facility.vrEquipment[index]}</small></button>`).join('')}
+          </div>
+          ${VR_EQUIPMENT.map((component, index) => {
+            const level = facility.vrEquipment[index], cost = component.price * level;
+            return `<article class="utility-unit-card" data-vr-card="${index}" data-selected="${this.selectedVRComponent === index}">
+              <div class="utility-card-titles"><strong>${component.name} · Level ${level}/5</strong></div>
+              <p>${component.benefit} per upgrade</p>
+              ${this.renderTierPips(level, 5)}
+              ${level < 5 ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, tier.level, index)) : ''}
+              <div class="utility-card-actions">
+                ${level < 5 ? `<button class="staff-action-btn utility-btn-upgrade" data-vr-upgrade="${index}" data-price="${cost}">Upgrade ${price(cost)}</button>
+                  ${this.workshop?.couponCount('vr') ? `<button class="staff-action-btn utility-btn-repair" data-vr-coupon="${index}">Use VR coupon</button>` : ''}`
+                  : '<span class="max-badge">MAX</span>'}
+              </div>
+            </article>`;
+          }).join('')}
+        </section>` : ''}
+      </div>`;
+
+    this.layoutUpgradeCards('[data-vr-section="system"] .utility-unit-card:has(.tier-pips)', [icon]);
+    this.layoutUpgradeCards('[data-vr-card]', VR_EQUIPMENT.map(() => 'build'));
+    const body = this.element.querySelector<HTMLElement>('.utility-body')!;
+    body.scrollTop = previous;
+    const tabs = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-tab]');
+    const sections = this.element.querySelectorAll<HTMLElement>('[data-vr-section]');
+    for (const tab of tabs) tab.onclick = () => {
+      this.facilityDialogTab = tab.dataset.vrTab as typeof this.facilityDialogTab;
+      for (const button of tabs) button.setAttribute('aria-pressed', String(button === tab));
+      for (const section of sections) section.hidden = section.dataset.vrSection !== this.facilityDialogTab;
+      body.scrollTop = 0;
+    };
+    const components = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-component]');
+    const cards = this.element.querySelectorAll<HTMLElement>('[data-vr-card]');
+    for (const button of components) button.onclick = () => {
+      this.selectedVRComponent = Number(button.dataset.vrComponent);
+      for (const option of components) option.setAttribute('aria-pressed', String(option === button));
+      for (const card of cards) card.dataset.selected = String(Number(card.dataset.vrCard) === this.selectedVRComponent);
+    };
+    const handle = this.element.querySelector<HTMLElement>('.utility-drawer-handle')!;
+    let startY = 0;
+    handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
+    handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectFacility(null); };
+  }
+
   private renderTierPips(level: number, max: number = 4): string {
-    return `<span class="tier-pips" aria-label="Tier ${level} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`;
+    return `<span class="tier-pips" data-level="${level}" aria-label="Tier ${level} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`;
   }
 
   private renderStation() {
@@ -561,22 +655,28 @@ export class StationInspector {
     const nextSpeaker = speakerUpgrades.find((u) => u.level === s.currentSpeaker.level + 1);
     const nextHeadphones = headphoneUpgrades.find((u) => u.level === s.currentHeadphones.level + 1);
 
-    this.element.classList.add('pc-details');
     const tabScroll = this.element.querySelector('.pc-tab-content')?.scrollTop ?? 0;
+    const showDetails = this.element.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details')?.open;
     this.element.innerHTML = `
-      <div class="inspector-header">
-        <div class="inspector-title">
-          <span class="inspector-badge">STATION</span>
-          <h3>#${s.id.slice(-4).toUpperCase()}</h3>
+      <div class="utility-drawer-handle" aria-hidden="true"></div>
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="hq-emblem"><img src="/assets/icons/game-icons/computer.svg" alt=""></div>
+          <h3>Gaming Station #${s.id.slice(-4).toUpperCase()}</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button id="move-item-btn" class="move-item-btn" title="Reposition this gaming station (M)">
-            <span>📦 Move (M)</span>
-          </button>
-          <button id="close-inspector-btn" class="close-btn">✕</button>
+        <div class="station-dialog-actions">
+          <button id="move-item-btn" class="move-item-btn" title="Reposition this gaming station (M)">Move (M)</button>
+          <button id="close-inspector-btn" class="close-btn" aria-label="Close Gaming Station">×</button>
         </div>
-      </div>
+      </header>
 
+      <nav class="utility-tabs" aria-label="PC details">
+        ${([['parts', 'Parts', 'computer'], ['games', 'Games', 'gamepad'], ['upgrades', 'Upgrades', 'expand']] as const)
+          .map(([key, label, icon]) => `<button type="button" data-pc-tab="${key}" aria-pressed="${this.pcTab === key}">
+            ${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+      </nav>
+      <div class="pc-tab-content utility-body">
+        <div class="utility-telemetry-bar">
       <div class="inspector-status-card ${s.isOccupied ? 'occupied' : 'idle'}">
         <span class="status-dot"></span>
         <span class="status-text">${!s.powerAvailable ? 'Offline: insufficient power' : s.accessIssue ? `Unavailable: ${escapeHtml(s.accessIssue)}` : s.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers'}</span>
@@ -593,14 +693,13 @@ export class StationInspector {
         </div>
       </div>
 
-      ${this.powerDetails(s.id, stationDemand(s))}
-      ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
-        this.pcTab === 'upgrades' && nextPC ? serverUnitsFor('pc', nextPC.level) : undefined, true)}
-      <nav class="pc-tabs" aria-label="PC details">
-        ${(['Parts', 'Games', 'Upgrades'] as const).map((label) => `<button type="button" data-pc-tab="${label.toLowerCase()}"
-          aria-pressed="${this.pcTab === label.toLowerCase()}">${label}</button>`).join('')}
-      </nav>
-      <div class="pc-tab-content">
+      <details class="utility-details" ${showDetails ? 'open' : ''}>
+        <summary>More information</summary>
+        ${this.powerDetails(s.id, stationDemand(s))}
+        ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
+          this.pcTab === 'upgrades' && nextPC ? serverUnitsFor('pc', nextPC.level) : undefined, true)}
+      </details>
+      </div>
       ${this.pcTab === 'parts' ? this.renderHardware(s.id) : this.pcTab === 'games' ? this.renderGames(s.id) : `
       <h4 class="section-title">Station upgrades</h4>
       <div class="upgrade-list">
@@ -731,6 +830,14 @@ export class StationInspector {
       `}
       </div>
     `;
+    const handle = this.element.querySelector<HTMLElement>('.utility-drawer-handle')!;
+    let startY = 0;
+    handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
+    handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectStation(null); };
+    if (this.pcTab === 'upgrades') {
+      this.presentStationUpgrades();
+      this.layoutUpgradeCards('.upgrade-row', ['computer', 'computer', 'chair', 'desk', 'build', 'mouse', 'speaker', 'speaker']);
+    }
     this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = tabScroll;
     this.element.querySelectorAll<HTMLButtonElement>('[data-pc-tab]').forEach((button) => {
       button.onclick = () => {
@@ -815,15 +922,83 @@ export class StationInspector {
     if (move.disabled) move.title = 'Wait for the customer or upgrade to finish before moving this PC.';
     if (s.accessIssue) {
       const warning = document.createElement('p'); warning.className = 'upgrade-error'; warning.textContent = s.accessIssue;
-      this.element.prepend(warning);
+      this.element.querySelector('.utility-telemetry-bar')?.append(warning);
     }
     this.renderUpgradeState();
+  }
+
+  private layoutUpgradeCards(selector: string, icons: readonly string[]): void {
+    this.element.querySelectorAll<HTMLElement>(selector).forEach((card, index) => {
+      const levelBar = card.querySelector<HTMLElement>('.tier-pips');
+      if (!levelBar) return;
+      const actions = card.querySelector<HTMLElement>('.utility-card-actions') ?? document.createElement('div');
+      actions.className = 'utility-card-actions';
+      for (const button of card.querySelectorAll<HTMLButtonElement>('.upgrade-action-btn')) {
+        button.className = 'staff-action-btn utility-btn-upgrade';
+        actions.append(button);
+      }
+      for (const max of card.querySelectorAll<HTMLElement>('.max-badge')) actions.append(max);
+
+      const title = card.querySelector<HTMLElement>('.utility-card-titles, .upgrade-info');
+      const info = document.createElement('div');
+      info.className = 'inspector-card-info';
+      if (title) info.append(title);
+      info.append(levelBar);
+
+      const art = document.createElement('img');
+      art.className = 'inspector-card-art';
+      art.src = `/assets/icons/game-icons/${icons[index] ?? 'build'}.svg`;
+      art.alt = '';
+
+      const level = document.createElement('span');
+      level.className = 'inspector-card-level';
+      level.textContent = `Lv. ${levelBar.dataset.level}`;
+
+      const details = document.createElement('details');
+      details.className = 'inspector-card-details';
+      details.innerHTML = '<summary>Details</summary>';
+      for (const child of [...card.children]) {
+        if (child !== actions && child !== levelBar) details.append(child);
+      }
+      for (const metric of title?.querySelectorAll('.power-preview') ?? []) details.append(metric);
+
+      card.classList.add('inspector-upgrade-card');
+      card.append(art, info, level, actions);
+      if (details.children.length > 1) card.append(details);
+    });
+  }
+
+  private presentStationUpgrades(): void {
+    const cards = [...this.element.querySelectorAll<HTMLElement>('.upgrade-row')];
+    const selector = document.createElement('div');
+    selector.className = 'utility-equipment-list';
+    const icons = ['computer', 'computer', 'chair', 'desk', 'build', 'mouse', 'speaker', 'speaker'];
+    const labels = ['PC Rig', 'Display', 'Chair', 'Desk', 'Keyboard', 'Mouse', 'Speakers', 'Headphones'];
+    const select = (index: number) => {
+      this.selectedUpgrade = index;
+      cards.forEach((card, i) => {
+        card.dataset.selected = String(i === index);
+        selector.children[i]?.setAttribute('aria-pressed', String(i === index));
+      });
+    };
+    cards.forEach((card, index) => {
+      card.classList.add('utility-unit-card');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'utility-equipment-slot';
+      button.innerHTML = `<img src="/assets/icons/game-icons/${icons[index]}.svg" alt=""><strong>${labels[index]}</strong>`;
+      button.onclick = () => select(index);
+      selector.append(button);
+    });
+    cards[0]?.parentElement?.before(selector);
+    select(this.selectedUpgrade);
   }
 
   private renderUpgradeState(): void {
     if (this.upgradeError) {
       const error = document.createElement('p'); error.className = 'upgrade-error'; error.setAttribute('role', 'alert');
-      error.textContent = this.upgradeError; this.element.append(error);
+      error.textContent = this.upgradeError;
+      (this.element.querySelector('.utility-body') ?? this.element).append(error);
     }
     if (this.isUpgrading) this.element.querySelectorAll<HTMLButtonElement>('button:not(#close-inspector-btn)').forEach((button) => { button.disabled = true; });
   }
@@ -853,28 +1028,28 @@ export class StationInspector {
     const category = item?.category ? item.category.toUpperCase() : 'ITEM';
 
     this.element.innerHTML = `
-      <div class="inspector-header">
-        <div class="inspector-title">
-          <span class="inspector-badge" style="background: #475569;">${category}</span>
-          <h3 style="font-size: 15px;">${name}</h3>
+      <div class="utility-drawer-handle" aria-hidden="true"></div>
+      <header class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="hq-emblem">${inspectorTabIcon('build')}</div>
+          <h3>${escapeHtml(name)}</h3>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button id="move-item-btn" class="move-item-btn" title="Reposition this item (M)">
-            <span>📦 Move (M)</span>
-          </button>
-          <button id="close-inspector-btn" class="close-btn">✕</button>
-        </div>
-      </div>
-
-      <div class="inspector-status-card" style="background: rgba(15, 23, 42, 0.7); color: #f8fafc; border: 1px solid var(--border-color);">
-        <span class="status-dot" style="background: #38bdf8;"></span>
-        <span class="status-text">${item?.description || 'Placed in your gaming lounge.'}</span>
-      </div>
-
-      <div class="prop-info-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; margin-top: 14px;">
-        <p style="font-size: 13px; color: #cbd5e1; line-height: 1.5;">Press <b>M</b> or click <b>📦 Move</b> to pick up this item, rotate with <b>R</b>, and place it in any open floor spot.</p>
+        <button id="close-inspector-btn" class="close-btn" aria-label="Close item details">×</button>
+      </header>
+      <div class="utility-body">
+        <article class="utility-unit-card">
+          <div class="utility-card-titles"><strong>${escapeHtml(category)}</strong></div>
+          <p>${escapeHtml(item?.description || 'Placed in your gaming lounge.')}</p>
+          ${item ? `<div class="utility-card-actions">
+            <button id="move-item-btn" class="staff-action-btn utility-btn-repair" title="Reposition this item (M)">Move (M)</button>
+          </div>` : ''}
+        </article>
       </div>
     `;
+    const handle = this.element.querySelector<HTMLElement>('.utility-drawer-handle')!;
+    let startY = 0;
+    handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
+    handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectObject(null); };
 
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectObject(null);

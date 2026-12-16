@@ -1,0 +1,103 @@
+import { arenaElectricalDemand } from '../../data/infrastructure.ts';
+import { ARENA_EQUIPMENT, ARENA_PRICES, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer } from '../../data/TournamentArena.ts';
+import type { ArenaState } from '../../data/TournamentArena.ts';
+import { EVENT_GOAL } from '../../systems/NeighborhoodSystem.ts';
+import { escapeHtml } from '../html.ts';
+
+const TABS = { arena: 'Arena', upgrades: 'Upgrades', cup: 'Cup' } as const;
+export type TournamentTab = keyof typeof TABS;
+
+const ICON_PATHS = {
+  arena: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5M9 11h6',
+  upgrades: 'M12 21V4m-6 6 6-6 6 6M5 21h14',
+  cup: 'M8 3h8v8a4 4 0 0 1-8 0zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 3v5m-4 1h8',
+};
+
+function icon(tab: TournamentTab): string {
+  return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[tab]}"/></svg>`;
+}
+
+function money(amount: number): string { return '$' + amount.toLocaleString(); }
+
+function button(id: string, label: string, primary = false, disabled = false, idleOnly = false): string {
+  return `<button type="button" class="staff-action-btn ${primary ? 'utility-btn-upgrade' : 'utility-btn-repair'}" data-world-action="${id}" ${idleOnly ? 'data-idle-arena-action' : ''} ${disabled ? 'disabled' : ''}>${label}</button>`;
+}
+
+export function arenaPowerStatus(arena: ArenaState): string {
+  const demand = arenaElectricalDemand(arena.level);
+  const next = arena.level < 5 ? ` · ${arenaElectricalDemand(arena.level + 1).peak.toFixed(2)} kW after expansion` : '';
+  return `Electricity · ${(arena.active ? demand.peak : demand.idle).toFixed(2)} kW now · ${demand.peak.toFixed(2)} kW peak${next}`;
+}
+
+function upgradeCard(title: string, level: number, details: string, actions: string, livePower = false): string {
+  return `<section class="utility-unit-card inspector-upgrade-card">
+    <div class="inspector-card-art tournament-card-art">${icon('upgrades')}</div>
+    <div class="inspector-card-info">
+      <strong>${escapeHtml(title)}</strong>
+      <div class="tournament-level-pips" role="img" aria-label="Level ${level} of 5">${Array.from({ length: 5 }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div>
+    </div>
+    <span class="inspector-card-level">Lv. ${level}</span>
+    ${actions ? `<div class="utility-card-actions">${actions}</div>` : ''}
+    <details class="inspector-card-details"><summary>Details</summary><p ${livePower ? 'data-arena-power' : ''}>${escapeHtml(details)}</p></details>
+  </section>`;
+}
+
+export function renderTournamentDialog(
+  tab: TournamentTab, arena: ArenaState | undefined, playerLevel: number, reputation: number,
+  hasPass: boolean, titlesWon: number, error: string, arenaStatus: string,
+): string {
+  let content: string;
+  if (tab === 'cup') {
+    content = `<section class="utility-unit-card tournament-overview">
+      <h4>Neighborhood Cup</h4>
+      <strong data-event-status></strong>
+      <p>District titles won · ${titlesWon}</p>
+      <div class="utility-card-actions">${button('tournament', 'Start Neighborhood Cup', true)}</div>
+      <details class="inspector-card-details"><summary>Details</summary><p>Serve ${EVENT_GOAL} paying gaming customers within 120 seconds to earn $500 and +5 reputation. Entry is free. Time pauses while you play puzzles or manage your parts.</p></details>
+    </section>`;
+  } else if (!arena) {
+    const locked = playerLevel < ARENA_UNLOCK_LEVEL;
+    content = `<section class="utility-unit-card tournament-overview">
+      <h4>Tournament Arena</h4>
+      <p>Build an indoor esports hall with two team stations, a live scoreboard and a ticketed grandstand.</p>
+      <div class="utility-card-actions">${button('arena-build', locked ? `Unlocks at level ${ARENA_UNLOCK_LEVEL}` : `Build arena ${money(ARENA_PRICES[0])}`, true, locked)}</div>
+    </section>`;
+  } else {
+    const busy = !!arena.active || !!arena.postMatchRemaining;
+    if (tab === 'upgrades') {
+      content = upgradeCard('Arena expansion', arena.level, arenaPowerStatus(arena), arena.level < 5
+        ? button('arena-upgrade', `Expand ${money(ARENA_PRICES[arena.level])}`, true, busy, true) : '', true);
+      content += ARENA_EQUIPMENT.map((component, index) => {
+        const level = arena.equipment[index];
+        return upgradeCard(component.name, level, component.benefit, level < 5
+          ? button(`arena-component-${index}`, `Upgrade ${money(component.price * level)}`, true, busy, true) : '');
+      }).join('');
+    } else {
+      const offer = arenaOffer(arena, reputation);
+      const report = arena.active ?? arena.last;
+      content = `<section class="utility-unit-card tournament-overview">
+        <h4>Level ${arena.level}/5 · ${arena.level >= 3 ? '4v4' : '2v2'} Arena</h4>
+        <p>Best of three · ${arenaCapacity(arena)} spectator seats</p>
+        <strong data-arena-status>${escapeHtml(arenaStatus)}</strong>
+        ${report ? `<p>${report.attendance} tickets · ${money(report.ticketRevenue)} ticket sales · ${money(report.sponsorRevenue)} sponsors</p>` : ''}
+        <p><strong>Next event</strong> · ${money(offer.ticket)} per seat · ${money(offer.prize)} guaranteed winner prize</p>
+        <div class="utility-card-actions">
+          ${button('arena-start', 'Host match', true, busy, true)}
+          ${hasPass ? button('arena-pass', 'Host with Tournament Pass', false, busy, true) : ''}
+          ${button('arena-enter', 'Enter arena')}
+        </div>
+      </section>`;
+    }
+  }
+  return `<div class="utility-drawer-handle" aria-hidden="true"></div>
+    <header class="modal-header">
+      <div class="modal-title-wrap"><div class="hq-emblem">${icon('cup')}</div><h3 id="tournament-dialog-title">Tournament Plaza</h3></div>
+      <button type="button" class="close-btn" data-world-action="close" aria-label="Close Tournament Plaza">×</button>
+    </header>
+    <nav class="utility-tabs" aria-label="Tournament sections">${(Object.keys(TABS) as TournamentTab[]).filter(key => key !== 'upgrades' || arena).map(key =>
+      `<button type="button" data-tournament-tab="${key}" aria-pressed="${key === tab}">${icon(key)}<span>${TABS[key]}</span></button>`).join('')}</nav>
+    <div class="utility-body">
+      <p class="utility-error" role="alert" ${error ? '' : 'hidden'}>${escapeHtml(error)}</p>
+      <div class="utility-units">${content}</div>
+    </div>`;
+}

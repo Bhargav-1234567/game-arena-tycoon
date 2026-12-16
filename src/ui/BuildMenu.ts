@@ -27,7 +27,10 @@ export class BuildMenu {
     this.element = document.createElement('div');
     this.element.className = 'build-container compact-build';
     this.render();
-    parent.appendChild(this.element);
+    const backdrop = document.createElement('div');
+    backdrop.className = 'build-menu-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    parent.append(backdrop, this.element);
     this.setupListeners();
     placementSystem.onValidationChanged = (message) => {
       const status = this.get('#placement-status');

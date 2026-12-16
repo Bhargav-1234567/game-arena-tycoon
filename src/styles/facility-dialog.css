@@ -1,0 +1,58 @@
+.district-ui .district-facility-dialog { pointer-events: auto; }
+.utility-panel.district-facility-dialog .modal-header { margin-bottom: 5px; }
+.district-facility-dialog .utility-error { margin: 0 0 10px; }
+.utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .modal-header { margin-bottom: 5px; }
+.utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-tabs {
+  grid-template-columns: repeat(2, 66px);
+  justify-content: start;
+}
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-tabs button { aspect-ratio: 1; }
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .hq-emblem svg { width: 20px; height: 20px; }
+.facility-dialog-actions { display: flex; align-items: center; gap: 8px; }
+.facility-dialog-actions .staff-action-btn {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #345b91;
+  color: #fff;
+  box-shadow: none;
+}
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-equipment-slot svg { width: 30px; height: 30px; }
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-unit-card p { margin: 0; color: #c1d2e8; }
+.utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-card-titles > span { display: block; }
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .tier-pips { display: flex; gap: 4px; }
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .tier-pips i {
+  flex: 1;
+  height: 8px;
+  border-radius: 2px;
+  background: #43516a;
+}
+:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .tier-pips i.on { background: #ffc857; box-shadow: none; }
+
+@media (max-width: 640px) {
+  .utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-tabs {
+    grid-template-columns: repeat(2, 60px);
+    grid-auto-flow: row;
+  }
+  .utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-unit-card .utility-card-actions {
+    max-width: none;
+    justify-content: flex-start;
+    gap: 7px;
+  }
+  .utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-unit-card .utility-card-actions .staff-action-btn {
+    flex: 1 1 100px;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 13px;
+    border-radius: 8px;
+    white-space: normal;
+  }
+  .utility-panel:is(.vr-system-dialog, .arcade-cabinet-dialog, .vending-machine-dialog, .sofa-dialog, .placed-item-dialog) .utility-unit-card .utility-card-actions .utility-btn-upgrade { flex-grow: 2; }
+}
+
+.vending-machine-dialog .vending-stock-meter {
+  width: 100%;
+  height: 8px;
+  accent-color: #83e59a;
+}

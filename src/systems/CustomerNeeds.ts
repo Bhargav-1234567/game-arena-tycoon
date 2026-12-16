@@ -6,7 +6,7 @@ const clamp = (score: number) => Math.max(0, Math.min(100, score));
 
 export interface GuestConditions {
   baseline: number;
-  temperature: number;
+  tooHot: boolean;
   crowd: number;
   disruption: number;
   serviceBonus: number;
@@ -56,12 +56,12 @@ export class CustomerNeeds {
   }
 
   update(seconds: number, conditions: GuestConditions): void {
-    const { baseline, temperature, crowd, disruption, serviceBonus } = conditions;
+    const { baseline, tooHot, crowd, disruption, serviceBonus } = conditions;
     const hours = seconds / SECONDS_PER_GAME_HOUR;
     this.hunger = clamp(this.hunger + hours * 9);
-    this.thirst = clamp(this.thirst + hours * (12 + Math.max(0, temperature - 25) * 1.6));
+    this.thirst = clamp(this.thirst + hours * (tooHot ? 29.6 : 12));
     this.disruption += (disruption - this.disruption) * (1 - Math.exp(-seconds / (disruption > this.disruption ? 3 : 16)));
-    const heat = temperature >= 35 ? 20 : temperature >= 30 ? 12 : temperature >= 26 ? 5 : temperature >= 20 ? -5 : 0;
+    const heat = tooHot ? 20 : -5;
     const penalty = (need: number, cap: number) => need < 70 ? 0 : need < 90 ? (need - 70) * .5 : 10 + (need - 90) * (cap - 10) / 10;
     const target = clamp(baseline - heat - Math.min(15, Math.max(0, crowd - 2) * 3) -
       penalty(this.hunger, 20) - penalty(this.thirst, 25) - this.disruption + serviceBonus + this.premiumBonus);

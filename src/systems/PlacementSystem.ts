@@ -72,7 +72,7 @@ export class PlacementSystem {
     return d ? d.group.position : undefined;
   }
 
-  public onStationSelected?: (station: GamingStation | null) => void;
+  public onStationSelected?: (station: GamingStation | null, inspectOnly?: boolean) => void;
   public onReceptionSelected?: (desk: ReceptionDesk | null) => void;
   public onFacilitySelected?: (facility: FacilityEntity | null) => void;
   public onObjectSelected?: (object: THREE.Object3D | null) => void;
@@ -157,7 +157,7 @@ export class PlacementSystem {
     return this.gridSystem.findPath(new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ), new THREE.Vector3(point.x, 0, point.z), query);
   }
 
-  public validateGeometry(candidate: PlacementGeometry, upgrading = false): string {
+  public validateGeometry(candidate: PlacementGeometry, upgrading = false, preview = false): string {
     const bounds = this.gridSystem.unlockedBounds, area = candidate.reserved;
     if (area.minX < bounds.minX || area.maxX > bounds.maxX || area.minZ < bounds.minZ || area.maxZ > bounds.maxZ ||
       candidate.solids.some((box) => box.minX < bounds.minX - .001 || box.maxX > bounds.maxX + .001 || box.minZ < bounds.minZ - .001 || box.maxZ > bounds.maxZ + .001)) return 'Keep the furniture and its chair/staff space inside the room.';
@@ -172,20 +172,22 @@ export class PlacementSystem {
     if (candidate.solids.some((box) => roomObstacles.some((wall) => overlaps(box, wall)) ||
       existing.some((entry) => entry.solids.some((other) => overlaps(box, other))))) return 'Furniture cannot overlap walls or fixtures.';
     if (people.some((person) => (upgrading || person.stationId !== candidate.id) && candidate.solids.some((box) => circleOverlaps(person, CUSTOMER_RADIUS, box)))) return 'A customer is in the way. Wait for them to pass.';
+    // Route searches run at confirmation so the preview can keep up with dragging.
+    if (preview) return '';
     const proposed = [...existing, candidate];
     if (!this.hasClearChairSide(candidate, proposed)) return 'Keep one side of the chair clear for sitting and standing.';
     if (!this.hasRequiredAccess(candidate, proposed)) return 'Leave a clear route to the chair, service point or reception queue.';
     if (candidate.seat && existing.some((entry) => entry.solids.some((box) => circleOverlaps(candidate.seat!, CUSTOMER_RADIUS, box)))) return 'Another object blocks this chair.';
     for (const entry of existing) {
       const blocksAccess = entry.alternativeAccess
-        ? this.hasRequiredAccess(entry, current) && !this.hasRequiredAccess(entry, proposed)
-        : entry.access.some((point) => this.routeTo(point, current).length && !this.routeTo(point, proposed).length);
-      if (blocksAccess || (this.hasClearChairSide(entry, current) && !this.hasClearChairSide(entry, proposed))) {
+        ? !this.hasRequiredAccess(entry, proposed) && this.hasRequiredAccess(entry, current)
+        : entry.access.some((point) => !this.routeTo(point, proposed).length && this.routeTo(point, current).length);
+      if (blocksAccess || (!this.hasClearChairSide(entry, proposed) && this.hasClearChairSide(entry, current))) {
         return 'This would block access to an existing chair, service point or reception queue.';
       }
     }
     for (const person of people) {
-      if (this.routeTo(person, current).length && !this.routeTo(person, proposed).length) return 'This would trap a customer. Keep a route to the exit open.';
+      if (!this.routeTo(person, proposed).length && this.routeTo(person, current).length) return 'This would trap a customer. Keep a route to the exit open.';
     }
     return '';
   }
@@ -305,7 +307,7 @@ export class PlacementSystem {
       this.ghostGroup.visible = false;
       this.footprintGroup.visible = false;
       this.clearGhostModel();
-      this.refreshLayout();
+      this.onValidationChanged?.('');
       return;
     }
 
@@ -356,9 +358,10 @@ export class PlacementSystem {
     this.updateGhostValidity();
   }
 
-  public updateHover(worldPos: THREE.Vector3) {
+  public updateHover(worldPos: THREE.Vector3, force = false) {
     if (this.busy) return;
     const grid = this.gridSystem.worldToGrid(worldPos.x, worldPos.z);
+    if (!force && grid.x === this.currentGridPos.x && grid.z === this.currentGridPos.z) return;
     this.currentGridPos = grid;
 
     if (this.activeItem) {
@@ -378,7 +381,7 @@ export class PlacementSystem {
     this.updateGhostValidity();
   }
 
-  private updateGhostValidity(starterFurniture = false) {
+  private updateGhostValidity(starterFurniture = false, confirmMove = false) {
     if (!this.activeItem) return;
 
     const candidate = this.candidate()!;
@@ -393,7 +396,7 @@ export class PlacementSystem {
       this.footprintGroup.userData.size = `${width}:${depth}`;
     }
     this.footprintGroup.position.set((area.minX + area.maxX) / 2, .015, (area.minZ + area.maxZ) / 2);
-    this.validationMessage = this.previewError || this.validateGeometry(candidate) ||
+    this.validationMessage = this.previewError || this.validateGeometry(candidate, false, !confirmMove) ||
       (!starterFurniture && !this.isMovingItem && !this.economySystem.canAfford(this.activeItem.price) ? 'Not enough cash.' : '');
     this.onValidationChanged?.(this.validationMessage ||
       (!this.isMovingItem ? this.getBuildWarning?.(this.activeItem) : '') || '');
@@ -600,7 +603,7 @@ export class PlacementSystem {
   }
 
   private async placeCurrent(starterFurniture: boolean): Promise<boolean> {
-    this.updateGhostValidity(starterFurniture);
+    this.updateGhostValidity(starterFurniture, this.isMovingItem);
     if (!this.activeItem || !this.isGhostValid) return false;
     const item = this.activeItem, x = this.currentGridPos.x, z = this.currentGridPos.z, rotation = this.rotationIndex;
     if (item.id === 'vr_room' && !this.movingItemContext) {
@@ -687,7 +690,7 @@ export class PlacementSystem {
     return true;
   }
 
-  public handleClickSelect(raycastHitObject: THREE.Object3D | null) {
+  public handleClickSelect(raycastHitObject: THREE.Object3D | null, inspectOnly = false) {
     if (this.activeItem) return; // In build mode
 
     if (!raycastHitObject) {
@@ -734,7 +737,7 @@ export class PlacementSystem {
       this.selectedStation = foundStation;
       foundStation.setSelected(true);
 
-      if (this.onStationSelected) this.onStationSelected(foundStation);
+      if (this.onStationSelected) this.onStationSelected(foundStation, inspectOnly);
     } else if (foundReception) {
       this.deselectAll();
       this.selectedReception = foundReception;
@@ -1076,9 +1079,8 @@ export class PlacementSystem {
     (context.station?.group ?? context.facility?.group ?? context.object!).visible = false;
     this.activeItem = context.item;
     this.rotationIndex = context.originalRotationIndex;
-    this.currentGridPos = { x: context.originalGridX, z: context.originalGridZ };
     this.ghostGroup.rotation.y = this.rotationIndex * Math.PI / 2;
-    this.updateHover(new THREE.Vector3(context.originalGridX, 0, context.originalGridZ));
+    this.updateHover(new THREE.Vector3(context.originalGridX, 0, context.originalGridZ), true);
     this.refreshLayout();
     this.onMoveModeChanged?.(true);
     await this.updateGhostModel();

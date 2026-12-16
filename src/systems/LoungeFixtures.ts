@@ -1,8 +1,55 @@
 import * as THREE from 'three';
-import { NAVIGATION } from '../data/world-layout.ts';
+import { NAVIGATION, SERVICE_ROOM_ENTRY_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
 import { drawFittedText, drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
+
+const POSTERS = [
+  { title: 'AFTER DARK', color: '#7e49a2', motif: 'skyline' },
+  { title: 'NEON CIRCUIT', color: '#2e74aa', motif: 'circuit' },
+  { title: 'HIGH SCORE', color: '#bc6539', motif: 'controller' },
+  { title: 'MIDNIGHT RUN', color: '#a13e61', motif: 'skyline' },
+  { title: 'CO-OP NIGHT', color: '#347668', motif: 'controller' },
+  { title: 'NEXT LEVEL', color: '#5059a4', motif: 'circuit' },
+] as const;
+
+function drawPoster(ctx: CanvasRenderingContext2D, aspect: number, index: number): void {
+  const { title, color, motif } = POSTERS[index];
+  const background = ctx.createLinearGradient(0, 0, 0, 512);
+  background.addColorStop(0, '#181329');
+  background.addColorStop(.6, color);
+  background.addColorStop(1, '#211526');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, 512, 512);
+  if (motif === 'skyline') {
+    ctx.fillStyle = '#ffdaab';
+    ctx.beginPath();
+    ctx.arc(256, 205, 95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#20182d';
+    for (let n = 0; n < 9; n++) {
+      const height = 42 + ((n * 53 + index * 67) % 110);
+      ctx.fillRect(n * 58, 361 - height, 51, height);
+    }
+  } else if (motif === 'circuit') {
+    ctx.strokeStyle = '#9decff';
+    ctx.lineWidth = 8;
+    for (const offset of [-64, 0, 64]) {
+      ctx.beginPath();
+      ctx.moveTo(54, 290 + offset);
+      ctx.lineTo(148, 290 + offset);
+      ctx.lineTo(292, 146 + offset);
+      ctx.lineTo(458, 146 + offset);
+      ctx.stroke();
+    }
+  } else {
+    drawLoungeController(ctx, 256, 213, '#ffe4b0');
+  }
+  ctx.fillStyle = '#fff1e6';
+  ctx.textAlign = 'center';
+  ctx.font = '900 45px system-ui';
+  drawFittedText(ctx, aspect, title, 256, 435, 460);
+}
 
 export class LoungeFixtures {
   readonly frontage = new THREE.Group();
@@ -102,14 +149,6 @@ export class LoungeFixtures {
       const x = doorX + side * 1.16;
       box(this.interior, floorAccent, .055, .006, Math.min(3.2, maxZ - minZ - 1), x, .009, doorZ - 2.12);
     }
-    for (let x = minX + 1; x < maxX; x += 2) {
-      box(this.interior, accent, 1.78, walls >= 3 ? 1.37 : .73, .085, x, 1.04, minZ + .20);
-      if (walls >= 4) for (let slat = -3; slat <= 3; slat++) {
-        box(this.interior, frame, .045, 1.29, .035, x + slat * .19, 1.04, minZ + .255);
-      }
-      if (walls >= 5) box(this.interior, cool, 1.72, .045, .04, x, .45, minZ + .265);
-    }
-
     const lightCount = lighting >= 3 ? 3 : 2;
     for (let i = 0; i < lightCount; i++) {
       const x = minX + 1.15 + i * (span - 2.3) / (lightCount - 1);
@@ -122,52 +161,70 @@ export class LoungeFixtures {
     if (lighting >= 4) box(this.interior, cool, span - .4, .025, .035, mid, 2.12, minZ + .19);
     if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .17, 1.91, maxZ - 2.04);
 
-    const posterColors = ['#7e49a2', '#2e74aa', '#bc6539'];
-    const posterTitles = ['AFTER DARK', 'NEON CIRCUIT', 'HIGH SCORE'];
-    for (let i = 0; i < Math.min(3, decor + 1); i++) {
-      const x = mid + (i - 1) * .86 - 1.45;
-      box(this.interior, decor >= 3 ? cool : frame, .69, 1.02, .11, x, 1.85, minZ + .22);
-      const poster = loungeArtwork(.61, .94, (ctx, aspect) => {
-        const background = ctx.createLinearGradient(0, 0, 0, 512);
-        background.addColorStop(0, '#181329');
-        background.addColorStop(.6, posterColors[i]);
-        background.addColorStop(1, '#211526');
-        ctx.fillStyle = background;
-        ctx.fillRect(0, 0, 512, 512);
-        ctx.fillStyle = '#ffdaab';
-        ctx.beginPath();
-        ctx.arc(256, 205, 95, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#20182d';
-        for (let n = 0; n < 9; n++) {
-          const height = 42 + ((n * 53 + i * 67) % 110);
-          ctx.fillRect(n * 58, 361 - height, 51, height);
+    const posterArt = new Map<number, THREE.Mesh>();
+    const displayHeight = SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2;
+    const displayWalls = [
+      { x: mid - .08, z: minZ + .16, width: span - .16, angle: 0 },
+      { x: minX + .16, z: (minZ + maxZ + .16) / 2, width: maxZ - minZ - .16, angle: Math.PI / 2 },
+    ];
+    for (const [wallIndex, wall] of displayWalls.entries()) {
+      const finish = new THREE.Group();
+      finish.position.set(wall.x, 0, wall.z);
+      finish.rotation.y = wall.angle;
+      this.interior.add(finish);
+
+      const panelCount = Math.ceil(wall.width / 2);
+      const panelSpacing = wall.width / panelCount;
+      const panelWidth = panelSpacing - .22;
+      for (let index = 0; index < panelCount; index++) {
+        const x = (index + .5) * panelSpacing - wall.width / 2;
+        box(finish, accent, panelWidth, walls >= 3 ? 1.37 : .73, .085, x, displayHeight, .04);
+        if (walls >= 4) for (let slat = -3; slat <= 3; slat++) {
+          box(finish, frame, .045, 1.29, .035, x + slat * panelWidth / 9, displayHeight, .095);
         }
-        ctx.fillStyle = '#fff1e6';
+        if (walls >= 5) box(finish, cool, panelWidth - .06, .045, .04, x, .45, .105);
+      }
+
+      const wallSign = loungeArtwork(1.9, 1.18, (ctx, aspect) => {
+        drawLoungeController(ctx, 256, 170, '#f1a5ff');
         ctx.textAlign = 'center';
-        ctx.font = '900 45px system-ui';
-        drawFittedText(ctx, aspect, posterTitles[i], 256, 435, 460);
+        ctx.font = '900 53px system-ui';
+        ctx.fillStyle = '#fff2ff';
+        drawFittedText(ctx, aspect, 'ZONE', 256, 365, 460);
+        ctx.font = '800 30px system-ui';
+        ctx.fillStyle = '#edb1ff';
+        drawFittedText(ctx, aspect, 'GAMING LOUNGE', 256, 410, 460);
       });
-      poster.position.set(x, 1.85, minZ + .28);
-      this.interior.add(poster);
-    }
-    const wallSign = loungeArtwork(1.9, 1.4, (ctx, aspect) => {
-      drawLoungeController(ctx, 256, 170, '#f1a5ff');
-      ctx.textAlign = 'center';
-      ctx.font = '900 53px system-ui';
-      ctx.fillStyle = '#fff2ff';
-      drawFittedText(ctx, aspect, 'ZONE', 256, 365, 460);
-      ctx.font = '800 30px system-ui';
-      ctx.fillStyle = '#edb1ff';
-      drawFittedText(ctx, aspect, 'GAMING LOUNGE', 256, 410, 460);
-    });
-    wallSign.position.set(mid + 1.05, 1.97, minZ + .28);
-    this.interior.add(wallSign);
-    if (decor >= 4) {
-      box(this.interior, frame, 1.85, .13, .3, mid + 2.15, 1.19, minZ + .24);
-      for (const dx of [-.54, 0, .54]) {
-        box(this.interior, metal, .19, .12, .15, mid + 2.15 + dx, 1.32, minZ + .29);
-        box(this.interior, decor >= 5 ? warm : metal, .23, .24, .15, mid + 2.15 + dx, 1.5, minZ + .29);
+      wallSign.position.set(0, displayHeight, .13);
+      finish.add(wallSign);
+
+      const edge = wall.width / 2 - .75;
+      const firstOffset = 1.47;
+      const spacing = 2.95 - decor * .23;
+      const postersPerSide = 1 + Math.floor((edge - firstOffset) / spacing);
+      for (const side of [-1, 1]) {
+        let variantSeed = 749 + wallIndex * 733 + side * 331;
+        for (let slot = 0; slot < postersPerSide; slot++) {
+          // Seed by wall and slot so a rebuild preserves the existing poster designs.
+          variantSeed = (Math.imul(variantSeed, 1664525) + 1013904223) >>> 0;
+          const variant = slot === 0 && wallIndex === 0 ? (side < 0 ? 0 : 1) : (variantSeed >>> 16) % POSTERS.length;
+          const offset = postersPerSide > 1 ? firstOffset + slot * (edge - firstOffset) / (postersPerSide - 1) : firstOffset;
+          const x = side * offset;
+          box(finish, decor >= 3 ? cool : frame, .69, 1.02, .055, x, displayHeight, .135);
+          const existing = posterArt.get(variant);
+          const poster = existing?.clone() ?? loungeArtwork(.61, .94, (ctx, aspect) => drawPoster(ctx, aspect, variant));
+          if (!existing) posterArt.set(variant, poster);
+          poster.position.set(x, displayHeight, .168);
+          finish.add(poster);
+        }
+      }
+
+      if (decor >= 4) {
+        box(finish, frame, 1.85, .10, .3, 0, .22, .18);
+        for (const x of [-.54, 0, .54]) {
+          box(finish, metal, .19, .08, .15, x, .31, .25);
+          box(finish, decor >= 5 ? warm : metal, .23, .18, .15, x, .44, .25);
+        }
       }
     }
     this.updateDoor(0, false);

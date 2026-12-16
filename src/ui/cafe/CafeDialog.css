@@ -1,0 +1,8 @@
+.cafe-dialog .cafe-card-art {
+  display: grid;
+  place-items: center;
+  color: #b5cce9;
+}
+.cafe-dialog .inspector-card-info small,
+.cafe-dialog .inspector-card-details p { color: #b2c4dd; }
+.cafe-dialog .inspector-card-details p { margin: 4px 0; }

@@ -60,6 +60,12 @@ export class SceneManager {
   }
 
   public render(camera: THREE.Camera) {
+    if (this.scene.fog instanceof THREE.Fog) {
+      // Orthographic zoom moves the camera back to keep the full ground view in front of it.
+      const offset = Math.max(0, camera.position.y * Math.sqrt(3) - 40);
+      this.scene.fog.near = 90 + offset;
+      this.scene.fog.far = 160 + offset;
+    }
     this.renderer.render(this.scene, camera);
   }
 

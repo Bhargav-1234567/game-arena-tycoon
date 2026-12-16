@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CustomerNeeds } from '../../src/systems/CustomerNeeds.ts';
 
-const comfortable = { baseline: 88, temperature: 24, crowd: 0, disruption: 0, serviceBonus: 0 };
+const comfortable = { baseline: 88, tooHot: false, crowd: 0, disruption: 0, serviceBonus: 0 };
 
 test('guests can pick food, pick drinks, or skip refreshments with the same needs', () => {
   const choices = (purchase: number, product: number) => {
@@ -20,7 +20,7 @@ test('guests can pick food, pick drinks, or skip refreshments with the same need
 test('heat raises thirst faster, and successful vending only reduces the served need', () => {
   const cool = new CustomerNeeds(() => .5), warm = new CustomerNeeds(() => .5);
   cool.update(30, comfortable);
-  warm.update(30, { ...comfortable, temperature: 36 });
+  warm.update(30, { ...comfortable, tooHot: true });
   assert.equal(warm.hunger, cool.hunger);
   assert.ok(warm.thirst > cool.thirst);
   assert.equal(warm.preferredProduct(70), 'drink');
@@ -32,7 +32,7 @@ test('heat raises thirst faster, and successful vending only reduces the served 
 
 test('mood waits for sustained conditions and satisfaction recovers gradually', () => {
   const guest = new CustomerNeeds(() => 0);
-  const disrupted = { ...comfortable, baseline: 65, temperature: 36, disruption: 35 };
+  const disrupted = { ...comfortable, baseline: 65, tooHot: true, disruption: 35 };
   guest.update(.25, disrupted);
   assert.equal(guest.mood, 'Happy');
   for (let tick = 0; tick < 100; tick++) guest.update(.2, disrupted);

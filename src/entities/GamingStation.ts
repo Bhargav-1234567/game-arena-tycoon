@@ -58,7 +58,6 @@ export class GamingStation {
   // Selection & Highlight ring
   public sessionsSinceService = 0;
   public get needsService() { return this.sessionsSinceService >= PC_SESSIONS_BEFORE_SERVICE; }
-  public assignable = false;
   private selectionRing?: THREE.Mesh;
   public isSelected: boolean = false;
 
@@ -355,9 +354,6 @@ export class GamingStation {
   }
 
   public update(time: number) {
-    if (this.selectionRing && !this.isSelected) {
-      (this.selectionRing.material as THREE.MeshBasicMaterial).opacity = this.assignable ? .85 : 0;
-    }
     // Animate RGB glow when active
     if (this.isOccupied) {
       const pulse = 1.0 + Math.sin(time * 6) * 0.25;

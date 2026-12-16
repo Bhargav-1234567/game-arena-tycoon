@@ -1,0 +1,11 @@
+.utility-panel .visitor-access-card {
+  display: grid;
+  gap: 8px;
+}
+.visitor-access-card h4,
+.visitor-access-card p { margin: 0; }
+.visitor-access-card p { color: #b2c4dd; }
+.visitor-access-card .visitor-service-status {
+  color: #9ce8ff;
+  font-weight: 700;
+}

@@ -1,4 +1,4 @@
-import { conditionFactor, INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
+import { INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 
 export const AC_PRICES = [500, 750, 1500, 2800, 4600] as const;
@@ -16,26 +16,16 @@ export function acMount(bounds: WorldBounds, mount: number) {
   };
 }
 
-export interface CoolingUnit {
-  x: number;
-  z: number;
-  tier: number;
-  condition: number;
-  powered: boolean;
+export function acCapacity(tier: number) {
+  const capacity = INFRASTRUCTURE_CATALOG.airConditioner.capacities[tier - 1];
+  return { pc: capacity * 2, people: capacity * 10 };
 }
 
-export function coolingTarget(outdoor: number, area: number, people: number, equipmentKw: number,
-  units: readonly CoolingUnit[], center: { x: number; z: number }): number {
-  const tons = units.reduce((sum, unit) => {
-    if (!unit.powered) return sum;
-    const distance = Math.hypot(unit.x - center.x, unit.z - center.z);
-    return sum + INFRASTRUCTURE_CATALOG.airConditioner.capacities[unit.tier - 1] *
-      conditionFactor(unit.condition) * Math.max(0, 1 - distance / (11 + unit.tier));
-  }, 0);
-  const heat = (people * .8 + equipmentKw * 5) / Math.max(1, area) * 7;
-  return Math.max(20, Math.min(44, outdoor + heat - tons * 520 / Math.max(24, area)));
-}
-
-export function approachTemperature(current: number, target: number, seconds: number, responseSeconds: number): number {
-  return current + (target - current) * (1 - Math.exp(-Math.max(0, seconds) / responseSeconds));
+export function allocatePcCooling(pcs: readonly { id: string; tier: number }[], capacity: number): Set<string> {
+  const shortage = new Set<string>();
+  for (const pc of pcs) {
+    if (pc.tier <= capacity) capacity -= pc.tier;
+    else shortage.add(pc.id);
+  }
+  return shortage;
 }

@@ -1,0 +1,28 @@
+.utility-panel.district-controls .utility-tabs {
+  grid-template-columns: repeat(2, 82px);
+  justify-content: start;
+}
+.district-controls .utility-tabs button { aspect-ratio: 1; }
+.utility-panel .district-controls-summary,
+.utility-panel .district-controls-settings { display: grid; gap: 8px; }
+.district-controls h4,
+.district-controls-summary p { margin: 0; }
+.district-controls-summary p { color: #b2c4dd; }
+.district-camera-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+}
+.district-camera-settings label { grid-column: 1 / -1; }
+.district-camera-settings select {
+  border: 1px solid #526c8c;
+  border-radius: 8px;
+  background: #142036;
+  color: inherit;
+  font: inherit;
+  padding: 6px;
+}
+
+@media (max-width: 640px) {
+  .utility-panel.district-controls .utility-tabs { grid-template-columns: repeat(2, 72px); }
+}

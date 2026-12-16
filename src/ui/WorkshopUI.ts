@@ -295,6 +295,7 @@ export class WorkshopUI {
   }
 
   private render(): void {
+    this.backdrop.dataset.view = this.view ?? '';
     const walletOpen = this.backdrop.querySelector<HTMLDetailsElement>('.pass-vault')?.open;
     const passScroll = this.backdrop.querySelector('.pass-timeline')?.scrollTop;
     const scroll = this.backdrop.querySelector('.workshop-dialog')?.scrollTop ?? 0;

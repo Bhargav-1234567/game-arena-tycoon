@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { districtLayout } from '../data/world-layout.ts';
+import { CITY_BOUNDS, districtLayout } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { WorldView } from '../systems/NeighborhoodSystem.ts';
 
@@ -9,6 +9,7 @@ export class CameraController {
   private touches = new Map<number, THREE.Vector2>();
   private pinchDistance = 0;
   public enabled = true;
+  public placementActive = () => false;
   public camera: THREE.OrthographicCamera;
   private target: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
   private currentTarget: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
@@ -16,7 +17,7 @@ export class CameraController {
   public zoomLevel: number = 8;
   private targetZoom: number = 8;
   private minZoom: number = 4;
-  private maxZoom: number = 220;
+
 
   // Camera pan target clamp bounds (aligned with exterior city environment)
   private minTargetX: number = -14.0;
@@ -55,7 +56,8 @@ export class CameraController {
   }
 
   private updateCameraPosition() {
-    const d = this.distance;
+    // Keep the camera in front of the ground even at the top of a wide view.
+    const d = Math.max(this.distance, this.zoomLevel / Math.SQRT2 + 12);
     const x = this.currentTarget.x + d * Math.cos(this.isoAngleX) * Math.sin(this.isoAngleY);
     const y = this.currentTarget.y + d * Math.sin(this.isoAngleX);
     const z = this.currentTarget.z + d * Math.cos(this.isoAngleX) * Math.cos(this.isoAngleY);
@@ -67,7 +69,7 @@ export class CameraController {
   private setupListeners() {
     // Mouse events
     this.domElement.addEventListener('pointerdown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || (e.pointerType === 'touch' && this.placementActive())) return;
       if (e.pointerType === 'touch') {
         this.touches.set(e.pointerId, new THREE.Vector2(e.clientX, e.clientY));
         this.domElement.setPointerCapture(e.pointerId);
@@ -81,13 +83,13 @@ export class CameraController {
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.enabled || !this.isDragging) return;
+      if (!this.enabled || !this.isDragging || (e.pointerType === 'touch' && this.placementActive())) return;
       if (e.pointerType === 'touch') {
         if (!this.touches.has(e.pointerId)) return;
         this.touches.set(e.pointerId, new THREE.Vector2(e.clientX, e.clientY));
         if (this.touches.size === 2) {
           const points = [...this.touches.values()], distance = points[0].distanceTo(points[1]);
-          if (this.pinchDistance > 0) this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * this.pinchDistance / distance, this.minZoom, this.maxZoom);
+          if (this.pinchDistance > 0) this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * this.pinchDistance / distance, this.minZoom, this.cityZoomLimit());
           this.pinchDistance = distance; return;
         }
       }
@@ -128,7 +130,7 @@ export class CameraController {
       this.targetZoom = THREE.MathUtils.clamp(
         this.targetZoom * zoomFactor,
         this.minZoom,
-        this.maxZoom
+        this.cityZoomLimit()
       );
     }, { passive: false });
 
@@ -140,6 +142,8 @@ export class CameraController {
       this.aspect = window.innerWidth / window.innerHeight;
       this.updateProjection();
       if (this.roomBounds) this.setView(this.mode, this.roomBounds);
+      this.keepViewOverCity();
+      this.updateCameraPosition();
     });
   }
 
@@ -185,12 +189,23 @@ export class CameraController {
       const screenHeight = (width + depth) / Math.sqrt(6) + (view === 'neighborhood' ? 5 : 2);
       this.targetZoom = Math.max(screenHeight, screenWidth / this.aspect) * 1.06;
     }
-    const district = districtLayout(room).bounds;
-    this.setPanBounds(district.minX + 2, district.maxX - 2, district.minZ + 2, district.maxZ - 2);
-    if (immediate) { this.currentTarget.copy(this.target); this.zoomLevel = this.targetZoom; this.updateProjection(); this.updateCameraPosition(); }
+    this.setPanBounds(CITY_BOUNDS.minX, CITY_BOUNDS.maxX, CITY_BOUNDS.minZ, CITY_BOUNDS.maxZ);
+    this.targetZoom = Math.min(this.targetZoom, this.cityZoomLimit());
+    this.clampTarget();
+    if (immediate) { this.currentTarget.copy(this.target); this.zoomLevel = this.targetZoom; this.updateProjection(); this.keepViewOverCity(); this.updateCameraPosition(); }
   }
 
-  public zoomBy(factor: number): void { this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * factor, this.minZoom, this.maxZoom); }
+  public panPlacement(horizontal: number, vertical: number, deltaTime: number): void {
+    if (!this.enabled || (!horizontal && !vertical)) return;
+    this.followingPlayer = false;
+    const speed = this.zoomLevel * .55 * deltaTime;
+    const sin = Math.sin(this.isoAngleY), cos = Math.cos(this.isoAngleY);
+    this.target.x += (cos * horizontal + sin * vertical) * speed;
+    this.target.z += (-sin * horizontal + cos * vertical) * speed;
+    this.clampTarget();
+  }
+
+  public zoomBy(factor: number): void { this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * factor, this.minZoom, this.cityZoomLimit()); }
 
   public setPanBounds(minX: number, maxX: number, minZ: number, maxZ: number) {
     this.minTargetX = minX;
@@ -200,9 +215,33 @@ export class CameraController {
     this.clampTarget();
   }
 
-  private clampTarget() {
+  private groundHalfExtents(zoom: number, angle: number): [number, number] {
+    const halfWidth = zoom * this.aspect / 2;
+    const halfDepth = zoom / (2 * Math.sin(this.isoAngleX));
+    const sin = Math.abs(Math.sin(angle)), cos = Math.abs(Math.cos(angle));
+    return [halfWidth * cos + halfDepth * sin, halfWidth * sin + halfDepth * cos];
+  }
+
+  private cityZoomLimit(angle = this.targetAngleY): number {
+    const [x, z] = this.groundHalfExtents(1, angle);
+    return Math.min((CITY_BOUNDS.maxX - CITY_BOUNDS.minX - 4) / (2 * x),
+      (CITY_BOUNDS.maxZ - CITY_BOUNDS.minZ - 4) / (2 * z));
+  }
+
+  private clampTarget(): void {
     this.target.x = THREE.MathUtils.clamp(this.target.x, this.minTargetX, this.maxTargetX);
     this.target.z = THREE.MathUtils.clamp(this.target.z, this.minTargetZ, this.maxTargetZ);
+  }
+
+  private keepViewOverCity(): void {
+    const zoom = Math.min(this.zoomLevel, this.cityZoomLimit(this.isoAngleY));
+    if (zoom !== this.zoomLevel) {
+      this.zoomLevel = zoom;
+      this.updateProjection();
+    }
+    const [x, z] = this.groundHalfExtents(zoom, this.isoAngleY);
+    this.currentTarget.x = THREE.MathUtils.clamp(this.currentTarget.x, CITY_BOUNDS.minX + x + 1, CITY_BOUNDS.maxX - x - 1);
+    this.currentTarget.z = THREE.MathUtils.clamp(this.currentTarget.z, CITY_BOUNDS.minZ + z + 1, CITY_BOUNDS.maxZ - z - 1);
   }
 
   public update(deltaTime: number, movingPlayer?: THREE.Vector3) {
@@ -215,7 +254,11 @@ export class CameraController {
     }
     this.clampTarget();
     // Smooth dampening towards target
+    this.targetZoom = Math.min(this.targetZoom, this.cityZoomLimit());
     const lerpSpeed = Math.min(1.0, deltaTime * 12);
+    const [x, z] = this.groundHalfExtents(this.targetZoom, this.targetAngleY);
+    this.target.x = THREE.MathUtils.clamp(this.target.x, CITY_BOUNDS.minX + x + 1, CITY_BOUNDS.maxX - x - 1);
+    this.target.z = THREE.MathUtils.clamp(this.target.z, CITY_BOUNDS.minZ + z + 1, CITY_BOUNDS.maxZ - z - 1);
     this.currentTarget.lerp(this.target, lerpSpeed);
     this.isoAngleY = THREE.MathUtils.lerp(this.isoAngleY, this.targetAngleY, lerpSpeed);
 
@@ -224,6 +267,7 @@ export class CameraController {
       this.updateProjection();
     }
 
+    this.keepViewOverCity();
     this.updateCameraPosition();
   }
 }

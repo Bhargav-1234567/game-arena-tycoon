@@ -64,6 +64,11 @@
   padding: 22px;
 }
 
+.workshop-backdrop:is([data-view="hub"], [data-view="store"], [data-view="inventory"]) {
+  background: var(--modal-backdrop-color);
+  backdrop-filter: none;
+}
+
 .workshop-dialog {
   width: min(100%, 1020px);
   max-height: calc(100dvh - 44px);

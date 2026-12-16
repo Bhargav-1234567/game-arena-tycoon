@@ -9,7 +9,6 @@ import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
 import { AC_PRICES, acMount } from '../systems/GameZoneCooling.ts';
 import { vendingStockOnLoad } from '../data/vending.ts';
-import { getPart } from '../data/parts.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
 import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
@@ -86,7 +85,7 @@ export class Game {
   private waterRefillRequested = false;
   private readonly serverUnitsByDevice = new Map<string, number>();
   private serverHeadroom = 0;
-  private coolingHud = { powered: 0, installed: 0, ambient: 24 };
+  private coolingHud = { powered: 0, installed: 0, pcDemand: 0, pcCapacity: 0, peopleDemand: 0, peopleCapacity: 0, projectedKw: 0 };
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private receptionWingSize = this.restored?.receptionWingSize ?? 1;
@@ -119,6 +118,8 @@ export class Game {
 
   private raycaster: THREE.Raycaster = new THREE.Raycaster();
   private mousePos: THREE.Vector2 = new THREE.Vector2();
+  private placementPointer?: { x: number; y: number };
+  private readonly placementHit = new THREE.Vector3();
   private groundPlane: THREE.Plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private clock: THREE.Clock = new THREE.Clock();
 
@@ -159,8 +160,8 @@ export class Game {
     this.workforce.idleRoomPosition = (index) => this.employeeRoom.idlePosition(index);
     this.customerSystem.workforce = this.workforce;
     this.customerSystem.receptionHasPower = id => !this.offlinePower.has(id);
-    this.customerSystem.roomTemperature = (x, z) => this.cooling.temperatureAt(this.expansionSystem.currentBounds, x, z);
-    this.customerSystem.equipmentTemperature = id => this.cooling.equipmentTemperature(id);
+    this.customerSystem.isPersonHot = id => this.cooling.isPersonHot(id);
+    this.customerSystem.isPcHot = id => this.cooling.isPcHot(id);
     this.customerSystem.getCashierMultiplier = desk => this.workforce.cashierRate(desk);
     this.staffSystem.onWages = amount => {
       const shift = this.customerSystem.operations.shift; shift.wages = (shift.wages ?? 0) + amount;
@@ -368,7 +369,7 @@ export class Game {
       this.statsModal.open();
     };
 
-    this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, this.placementSystem, () => this.ready &&
+    this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, () => this.ready &&
       this.cameraController.mode === 'lounge' && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
       !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
     this.equipmentAlerts = new EquipmentAlerts(uiContainer);
@@ -392,8 +393,7 @@ export class Game {
     };
 
     this.placementSystem.onStationSelected = (station) => {
-      if (station && this.customerSystem.pending.length && this.customerSystem.assignStation(station)) this.stationInspector.closeAll();
-      else this.stationInspector.inspectStation(station);
+      this.stationInspector.inspectStation(station);
     };
 
     this.placementSystem.onReceptionSelected = (desk) => {
@@ -607,7 +607,8 @@ export class Game {
   }
 
   private setupPointerEvents(canvas: HTMLCanvasElement) {
-    let pointerDownPos = new THREE.Vector2();
+    this.cameraController.placementActive = () => !!this.placementSystem.activeItem;
+    const pointerDownPos = new THREE.Vector2();
     let activePointer: number | undefined;
     const touches = new Set<number>();
     let multiTouch = false;
@@ -615,18 +616,46 @@ export class Game {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
         touches.add(e.pointerId);
-        if (touches.size > 1) multiTouch = true;
+        if (touches.size > 1) {
+          multiTouch = true;
+          this.placementPointer = undefined;
+        }
       }
       if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen) return;
       if (activePointer !== undefined) return;
       activePointer = e.pointerId;
       pointerDownPos.set(e.clientX, e.clientY);
+      if (this.placementSystem.activeItem && e.pointerType === 'touch') {
+        canvas.setPointerCapture(e.pointerId);
+        this.placementPointer = { x: e.clientX, y: e.clientY };
+        this.updatePlacementHover(e.clientX, e.clientY);
+      }
     });
 
     canvas.addEventListener('pointercancel', (e) => {
       touches.delete(e.pointerId);
-      if (activePointer === e.pointerId) activePointer = undefined;
+      if (activePointer === e.pointerId) {
+        activePointer = undefined;
+        this.placementPointer = undefined;
+      }
       if (!touches.size) multiTouch = false;
+    });
+
+    // Desktop placement follows the cursor across the HUD as well as the canvas.
+    // The canvas still owns placement clicks and captured touch drags.
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && this.placementSystem.activeItem) {
+        this.placementPointer = { x: e.clientX, y: e.clientY };
+      }
+    });
+    window.addEventListener('pointerout', (e) => {
+      if (e.pointerType === 'mouse' && !e.relatedTarget) this.placementPointer = undefined;
+    });
+    window.addEventListener('blur', () => {
+      this.placementPointer = undefined;
+      activePointer = undefined;
+      touches.clear();
+      multiTouch = false;
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -635,10 +664,9 @@ export class Game {
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
       if (this.placementSystem.activeItem) {
-        this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
-        const intersectPoint = new THREE.Vector3();
-        if (this.raycaster.ray.intersectPlane(this.groundPlane, intersectPoint)) {
-          this.placementSystem.updateHover(intersectPoint);
+        if (e.pointerType !== 'mouse') {
+          if (multiTouch || activePointer !== e.pointerId) return;
+          this.placementPointer = { x: e.clientX, y: e.clientY };
         }
         this.expansionSystem.setHovered(false);
       } else {
@@ -659,21 +687,27 @@ export class Game {
 
     canvas.addEventListener('pointerup', async (e) => {
       const isTap = activePointer === e.pointerId && !multiTouch;
-      if (activePointer === e.pointerId) activePointer = undefined;
+      if (activePointer === e.pointerId) {
+        activePointer = undefined;
+        this.placementPointer = undefined;
+      }
       touches.delete(e.pointerId);
       if (!touches.size) multiTouch = false;
       if (!isTap) return;
       if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
+      const placingWithTouch = e.pointerType === 'touch' && !!this.placementSystem.activeItem;
+      if (!placingWithTouch && dist > (e.pointerType === 'touch' ? 18 : 10)) return;
 
-      this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const viewport = canvas.getBoundingClientRect();
+      this.mousePos.set((e.clientX - viewport.left) / viewport.width * 2 - 1,
+        1 - (e.clientY - viewport.top) / viewport.height * 2);
+      this.cameraController.camera.updateMatrixWorld();
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
 
       if (this.placementSystem.activeItem) {
         if (e.pointerType === 'touch' || e.button === 0) {
-          await this.placementSystem.tryPlace();
+          if (this.updatePlacementHover(e.clientX, e.clientY)) await this.placementSystem.tryPlace();
         } else if (e.button === 2) {
           this.placementSystem.setBuildItem(undefined);
           this.buildMenu.showBuildControls(false);
@@ -686,6 +720,15 @@ export class Game {
           }
           if (this.raycaster.intersectObject(this.utilityAnnex.terminal, true).length) {
             this.openUtilities('power');
+            return;
+          }
+          const pickTargets = this.placementSystem.getPickTargets();
+          const touchedObject = e.pointerType === 'touch'
+            ? this.raycaster.intersectObjects(pickTargets, true)[0]?.object : undefined;
+          // Counter and station meshes take precedence over a room's floor hit area.
+          for (let object = touchedObject; object; object = object.parent ?? undefined) {
+            if (!object.name.startsWith('Station_') && !object.name.startsWith('ReceptionDesk_')) continue;
+            this.placementSystem.handleClickSelect(touchedObject ?? null, true);
             return;
           }
           if (e.pointerType === 'touch') {
@@ -731,12 +774,9 @@ export class Game {
           }
 
           // 2. Normal selection raycast
-          const intersects = this.raycaster.intersectObjects(this.placementSystem.getPickTargets(), true);
-          if (intersects.length > 0) {
-            this.placementSystem.handleClickSelect(intersects[0].object);
-          } else {
-            this.placementSystem.handleClickSelect(null);
-          }
+          const selectedObject = e.pointerType === 'touch'
+            ? touchedObject : this.raycaster.intersectObjects(pickTargets, true)[0]?.object;
+          this.placementSystem.handleClickSelect(selectedObject ?? null, e.pointerType === 'touch');
         }
       }
     });
@@ -759,24 +799,51 @@ export class Game {
     });
   }
 
+  private updatePlacementHover(x: number, y: number): boolean {
+    const camera = this.cameraController.camera;
+    this.mousePos.set(x / window.innerWidth * 2 - 1, 1 - y / window.innerHeight * 2);
+    camera.updateMatrixWorld();
+    this.raycaster.setFromCamera(this.mousePos, camera);
+    if (!this.raycaster.ray.intersectPlane(this.groundPlane, this.placementHit)) return false;
+    this.placementSystem.updateHover(this.placementHit);
+    return true;
+  }
+
   private animate = () => {
     requestAnimationFrame(this.animate);
 
     const deltaTime = Math.min(this.clock.getDelta(), 0.1);
-    const elapsedTime = this.clock.getElapsedTime();
+    const elapsedTime = this.clock.elapsedTime;
     this.receptionUI.readInput();
     const player = this.customerSystem.player;
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
-      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy &&
+      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
+    if (!this.placementSystem.activeItem) this.placementPointer = undefined;
+    const pointer = !this.placementSystem.busy && !this.workshopUI.isOpen &&
+      !this.utilityPanel.isOpen && !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen()
+      ? this.placementPointer : undefined;
+    if (pointer) {
+      const edge = 44;
+      const edgeSpeed = (position: number, extent: number) =>
+        THREE.MathUtils.clamp((position - extent + edge) / edge, 0, 1) -
+        THREE.MathUtils.clamp((edge - position) / edge, 0, 1);
+      this.cameraController.panPlacement(edgeSpeed(pointer.x, window.innerWidth),
+        edgeSpeed(pointer.y, window.innerHeight), deltaTime);
+    }
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
+    if (pointer) this.updatePlacementHover(pointer.x, pointer.y);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
     this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.neighborhoodUI.update(this.cameraController.camera);
-    document.body.dataset.cameraMoving = String(this.cameraController.isTransitioning);
-    document.body.dataset.streetCustomers = String(this.customerSystem.getStreetCount());
-    document.body.dataset.crossingCustomers = String(this.customerSystem.getCrossingCount());
+    const { dataset } = document.body;
+    const cameraMoving = String(this.cameraController.isTransitioning);
+    const streetCustomers = String(this.customerSystem.getStreetCount());
+    const crossingCustomers = String(this.customerSystem.getCrossingCount());
+    if (dataset.cameraMoving !== cameraMoving) dataset.cameraMoving = cameraMoving;
+    if (dataset.streetCustomers !== streetCustomers) dataset.streetCustomers = streetCustomers;
+    if (dataset.crossingCustomers !== crossingCustomers) dataset.crossingCustomers = crossingCustomers;
     if (this.workshopUI.isOpen) {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
       if (this.pausedBackgroundDirty) {
@@ -815,7 +882,7 @@ export class Game {
     this.customerSystem.update(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
-    this.receptionUI.render(this.customerSystem, this.placementSystem, this.cameraController.camera);
+    this.receptionUI.render(this.customerSystem, this.cameraController.camera);
     this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts, this.cameraController.camera);
     this.stationInspector.updateStatus();
     this.staffSystem.update(deltaTime, this.customerSystem.isOpen);
@@ -824,11 +891,12 @@ export class Game {
     this.particleSystem.update(deltaTime);
     this.floatingTextManager.update(deltaTime);
     this.expansionSystem.update(elapsedTime);
-    this.exteriorEnvironmentSystem.update(deltaTime);
+    this.exteriorEnvironmentSystem.update(deltaTime, this.cameraController.camera);
 
     // Update stations RGB animations
+    const satisfactionBonus = this.neighborhood.getSatisfactionBonus();
     this.placementSystem.stations.forEach((station) => {
-      station.neighborhoodSatisfactionBonus = this.neighborhood.getSatisfactionBonus();
+      station.neighborhoodSatisfactionBonus = satisfactionBonus;
       station.update(elapsedTime);
     });
 
@@ -955,7 +1023,7 @@ export class Game {
     }
     const devices = this.serverRoom.group.visible ? state.providers.filter(unit => poweredIds.has(unit.id)) : [];
     const forecast = (water: boolean) => networkForecast(devices, state.ispTier ?? 1, Infinity,
-      water, this.cooling.backLeftTemperature, onlineStations, counters,
+      water, onlineStations, counters,
       gameHours > 0 ? Math.min(pumpRate * SECONDS_PER_GAME_HOUR,
         this.drinkWaterFlow / gameHours, this.infrastructure.waterLitres / gameHours) : pumpRate * SECONDS_PER_GAME_HOUR,
       serverLoads);
@@ -995,34 +1063,21 @@ export class Game {
     }
     if (network.power > 0) this.infrastructure.wearEquipment('network', elapsed * .004);
     if (network.waterPerHour > 0) this.infrastructure.wearEquipment('server',
-      elapsed * (.006 + Math.max(0, this.cooling.backLeftTemperature - 29) * .002 +
+      elapsed * (.006 +
         (network.serverStatus === 'Overloaded' ? .008 : 0)));
     this.utilityPanel.update(power, this.gameZoneKw, this.offlinePower.size);
     this.utilitySuite.update(state.providers);
     this.serverRoom.update(state.providers);
     this.coolingElapsed += elapsed;
-    if (deltaTime === 0 || this.coolingElapsed >= 2) {
-      const internalCooling = new Map<string, number>();
-      for (const part of this.workshop.state.parts) {
-        if (!part.stationId) continue;
-        const spec = getPart(part.partId);
-        if (spec.slot === 'cooling') internalCooling.set(part.stationId, spec.tier);
-      }
-      const equipment = [
-        ...[...this.placementSystem.stations.values()].filter(item => item.group.visible).map(item => ({
-          id: item.id, x: item.group.position.x, z: item.group.position.z,
-          active: item.isOccupied && item.powerAvailable, tier: item.currentPC.level,
-          internalCooling: internalCooling.get(item.id) ?? 0,
-        })),
-        ...[...this.placementSystem.facilities.values()].filter(item => item.group.visible && (item.type === 'arcade' || item.type === 'vr')).map(item => ({
-          id: item.id, x: item.group.position.x, z: item.group.position.z,
-          active: item.inUse && item.powerAvailable, tier: item.currentTier.level, internalCooling: 0,
-        })),
-      ];
-      const outdoor = { day: 31, evening: 27, night: 22 }[lightPeriod(this.economySystem.timeMinutes)];
-      const cooling = this.cooling.update(this.expansionSystem.currentBounds, state.providers,
-        outdoor, this.powerHeadroomKw, this.placementSystem.getCustomerBodies(), equipment, this.coolingElapsed, poweredIds);
-      this.utilityPanel.updateCooling(cooling);
+    if (deltaTime === 0 || this.coolingElapsed >= .25) {
+      const bounds = this.expansionSystem.currentBounds;
+      const pcs = [...this.placementSystem.stations.values()].filter(item => item.group.visible)
+        .map(item => ({ id: item.id, tier: item.currentPC.level }));
+      const roomSize = Math.max(1, ...['generator', 'waterTank', 'server', 'network'].map(kind =>
+        state.providers.filter(unit => unit.kind === kind).length));
+      const annex = annexRooms(bounds, roomSize);
+      const people = this.customerSystem.getCoolingOccupants([bounds, annex.power, annex.server]);
+      const cooling = this.cooling.update(bounds, state.providers, people, pcs, poweredIds);
       this.coolingHud = cooling;
       if (cooling.powered) this.infrastructure.wearEquipment('airConditioner', this.coolingElapsed * .004);
       this.coolingElapsed = 0;
@@ -1039,15 +1094,17 @@ export class Game {
         shortage: !pumpPowered && water.capacity > 0 },
       internet: { value: network.bandwidthDemand, capacity: network.bandwidth, mode: 'demand', detail: network.connectivity },
       server: { value: network.serverDemand, capacity: network.serverCapacity, mode: 'demand', detail: network.serverStatus },
-      cooling: { value: this.coolingHud.powered, capacity: this.coolingHud.installed, mode: 'stock',
-        detail: `${this.coolingHud.ambient.toFixed(1)}°C · units supplied`, shortage: this.coolingHud.ambient >= 35,
-        warning: this.coolingHud.ambient >= 29 || this.coolingHud.powered < this.coolingHud.installed },
+      cooling: { value: this.coolingHud.pcDemand, capacity: this.coolingHud.pcCapacity, mode: 'demand',
+        detail: 'Each PC uses its tier in cooling units.' },
+      peopleCooling: { value: this.coolingHud.peopleDemand, capacity: this.coolingHud.peopleCapacity, mode: 'demand',
+        detail: 'Customers, employees and the player inside the Game Zone.' },
       food: { value: snacks.stock, capacity: snacks.capacity, mode: 'stock', detail: snacks.detail, warning: snacks.empty > 0 },
       drinks: { value: beverages.stock, capacity: beverages.capacity, mode: 'stock', detail: beverages.detail,
         shortage: drinks.some(machine => machine.group.visible && !machine.waterAvailable), warning: beverages.empty > 0 },
     };
     this.topBar.updateResources(readings);
     if (this.utilityPanel.isOpen) {
+      this.utilityPanel.updateCooling(this.coolingHud);
       const groups = new Map<string, number>();
       for (const [id, kw] of this.actualPowerKw) {
         if (kw <= 0) continue;
@@ -1066,8 +1123,9 @@ export class Game {
         power: biggest ? 'Largest current loads · ' + biggest : 'No equipment is currently drawing power.',
         water: `Drink vending and server cooling draw from these tanks. Servers use ${network.waterPerHour.toFixed(1)} L per game hour.`,
         internet: `Demand from ${onlineStations} online PCs and ${counters} powered reception counters. Effective bandwidth is capped by your ISP and working routers.`,
-        server: `Demand breakdown · PCs ${serverLoads.pc} · Reception ${serverLoads.reception} · VR ${serverLoads.vr} · Arcade ${serverLoads.arcade} units. Capacity depends on power, cooling water, temperature and condition.`,
-        cooling: 'Working ACs cool nearby zones. Check generator capacity if installed units lose power.',
+        server: `Demand breakdown · PCs ${serverLoads.pc} · Reception ${serverLoads.reception} · VR ${serverLoads.vr} · Arcade ${serverLoads.arcade} units. Capacity depends on power, cooling water and condition.`,
+        cooling: 'Working ACs supply the whole Game Zone. Add or upgrade ACs to cover more PC tiers.',
+        peopleCooling: 'Working ACs supply the whole Game Zone. Add or upgrade ACs to cover more people.',
         food: snacks.breakdown,
         drinks: beverages.breakdown,
       });
@@ -1154,11 +1212,10 @@ export class Game {
         faults.push({ icon: 'wrench', title: 'Maintenance required',
           detail: 'Stand on the repair marker or have a technician service the machine.' });
       }
-      const temperature = this.cooling.equipmentTemperature(machine.id);
-      if (temperature >= 75) {
-        reasons.push(['Equipment hot', 'sun', 'Improve cooling coverage']);
-        faults.push({ resource: 'cooling', title: 'Equipment hot',
-          detail: `Equipment temperature is ${Math.round(temperature)}°C. Check AC power and improve cooling near this machine.` });
+      if (this.cooling.isPcHot(machine.id)) {
+        reasons.push(['PC cooling shortage', 'sun', 'Add or upgrade an AC']);
+        faults.push({ resource: 'cooling', title: 'PC cooling shortage',
+          detail: 'This PC exceeds the shared cooling budget. Add or upgrade an AC.' });
       }
       issue(machine.id, machine.group.position, reasons);
       addAlert(machine.id, name, machine.group.position, 'vendingProduct' in machine ? 2.35 : 1.85, faults);
@@ -1192,7 +1249,7 @@ export class Game {
         const faults: ResourceFault[] = [];
         if (this.offlinePower.has(unit.id)) faults.push(powerFault(unit.id));
         if (unit.condition < 80) faults.push({ resource: 'cooling', icon: 'wrench', title: 'AC needs service',
-          detail: `Condition ${Math.floor(unit.condition)}%. Repair the unit to restore cooling capacity.` });
+          detail: `Condition ${Math.floor(unit.condition)}%. Repair the unit before it stops supplying cooling capacity.` });
         addAlert(unit.id, label, facing, 2.55, faults);
         if (unit.condition >= 80) continue;
         const id = 'provider-' + unit.id;
@@ -1271,6 +1328,7 @@ export class Game {
     if (!this.ready || this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.placementSystem.activeItem || this.viewingArena) return;
     this.stationInspector.closeAll();
     this.statsModal.close();
+    if (resource === 'peopleCooling') resource = 'cooling';
     const state = this.infrastructure.snapshot();
     this.utilityPanel.open(state.providers, state.ispTier, resource === 'internet' || resource === 'server', resource);
     this.refreshPower(0);

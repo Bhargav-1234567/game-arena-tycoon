@@ -9,19 +9,9 @@
 .hud-rail { position:absolute; left:10px; top:70px; z-index:35; display:flex; flex-direction:column; gap:7px; pointer-events:auto; }
 .hud-rail > button { width:44px; height:44px; border-radius:11px; border:1px solid #3d6888; background:linear-gradient(160deg,#1c3656,#101d34); color:#e8ffff; font-size:20px; box-shadow:0 4px 0 #071020,0 6px 14px #0008; cursor:pointer; }
 .hud-rail > button:hover, .hud-rail > button[aria-expanded=true] { border-color:#56e5d2; color:#61f7e0; background:#1b4653; }
-.hud-status { position:absolute; top:0; left:54px; width:225px; padding:15px; background:#10213a; border:1px solid #46738d; border-radius:12px; box-shadow:0 7px 24px #000a; color:#d8f4f5; }
-.hud-status:not([hidden]) { display:grid; gap:9px; }
-.hud-status strong { color:#6cf3dc; }
-.hud-status span { font-size:12px; }
-.district-toolbar, .district-ui[data-view=lounge] .district-toolbar { position:fixed; left:64px; top:70px; bottom:auto; width:min(300px,calc(100vw - 74px)); max-height:calc(100dvh - 85px); overflow:auto; z-index:45; }
-.district-toolbar[hidden], .hud-status[hidden] { display:none !important; }
-.district-ui[data-view=lounge] .district-title { display:block; }
-.district-title > small { margin-bottom:10px; }
 .build-controls-bar #btn-toggle-build, .build-controls-bar #btn-expand-room { display:none !important; }
 .build-container { bottom:18px; }
 .build-panel { max-height:min(54dvh,450px); overflow:auto; }
-.reception-panel { left:64px; top:70px; max-width:min(270px,calc(100vw - 80px)); }
-.reception-panel:not(.has-guest) { display:none; }
 .hint-tip { display:none; }
 @media(max-width:750px) {
  .topbar { height:52px; padding:4px 6px; gap:3px; }
@@ -30,9 +20,6 @@
  .topbar .level-pill { min-width:86px; }
  .hud-rail { left:6px; top:62px; gap:5px; }
  .hud-rail > button { width:40px; height:40px; font-size:18px; }
- .district-toolbar, .district-ui[data-view=lounge] .district-toolbar { left:54px; top:62px; max-height:calc(100dvh - 72px); }
- .hud-status { left:48px; width:min(225px,calc(100vw - 65px)); }
- .reception-panel { left:54px; top:62px; max-width:calc(100vw - 66px); }
  .build-container { width:calc(100vw - 24px); bottom:12px; }
  .build-panel { width:100%; max-height:55dvh; }
  .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 30px); }
@@ -56,27 +43,6 @@
 .hud-rail [data-hud=status] .hud-icon { font-family:system-ui,sans-serif; font-weight:900; color:#ffac31; text-shadow:0 2px #f36a28; font-size:31px; }
 .hud-rail [data-period=night] .hud-icon { color:#d7e8ff; text-shadow:0 2px #717ed9; }
 .hud-rail [data-period=evening] .hud-icon { color:#ff9670; text-shadow:0 2px #d65a57; }
-.hud-status { left:64px; top:0; width:245px; padding:0; overflow:hidden; border:3px solid #fff4da; background:#fff8e8; color:#29445c; box-shadow:0 4px 0 #93adbb,0 8px 20px #13243c88; }
-.hud-status:not([hidden]) { display:block; }
-.time-scene { position:relative; height:94px; overflow:hidden; background:linear-gradient(#68c9ef,#d6f5fc); }
-.time-scene[data-period=morning] { background:linear-gradient(#7bd4ed,#fff0c4); }
-.time-scene[data-period=afternoon] { background:linear-gradient(#4cb6eb,#b9efff); }
-.time-scene[data-period=evening] { background:linear-gradient(#8263b4,#fba579 70%,#ffddb2); }
-.time-scene[data-period=night] { background:linear-gradient(#16265c,#6269a8); }
-.time-celestial { position:absolute; width:35px; height:35px; top:13px; left:32px; border-radius:50%; background:#ffe276; box-shadow:0 0 0 6px #fff1a044,0 0 20px #fff5a9; }
-.time-scene[data-period=evening] .time-celestial { background:#ffda83; top:32px; }
-.time-scene[data-period=night] .time-celestial { background:#e9f4ff; box-shadow:inset -10px -2px #aabced, 68px 0 0 -16px #fff, 120px 20px 0 -16px #fff, 155px -4px 0 -16px #fff; }
-.time-cloud { position:absolute; width:49px; height:13px; border-radius:20px; background:#fff9; top:32px; right:32px; }
-.time-cloud:before { content:""; position:absolute; width:22px; height:20px; border-radius:50%; background:inherit; left:8px; top:-9px; }
-.time-cloud-two { top:53px; right:104px; transform:scale(.65); opacity:.7; }
-.time-scene[data-period=night] .time-cloud { opacity:.17; }
-.time-hills { position:absolute; bottom:-30px; left:-8%; width:120%; height:58px; border-radius:50% 50% 0 0; background:#72bc98; box-shadow:80px -4px 0 #559f88; }
-.time-scene[data-period=evening] .time-hills { background:#737c98; box-shadow:80px -4px 0 #68708b; }
-.time-scene[data-period=night] .time-hills { background:#374d70; box-shadow:80px -4px 0 #2d4264; }
-.time-copy { padding:12px 14px; display:grid; gap:4px; }
-.time-copy strong { color:#26415d; font-size:16px; }
-.time-copy span { color:#607b8e; font-size:12px; font-weight:700; }
-.district-toolbar, .district-ui[data-view=lounge] .district-toolbar { left:77px; top:76px; }
 @media(max-width:750px) {
  .topbar { height:52px; padding:5px 7px; }
  .topbar .stats-group { gap:4px; }
@@ -86,9 +52,6 @@
  .hud-rail { left:7px; top:61px; gap:7px; }
  .hud-rail > button { width:44px; height:44px; border-width:2px; border-radius:11px; }
  .hud-icon { font-size:23px; }
- .hud-status { left:52px; width:min(235px,calc(100vw - 70px)); }
- .district-toolbar, .district-ui[data-view=lounge] .district-toolbar { left:59px; top:61px; }
- .reception-panel { left:59px; top:61px; }
 }
 .game-icon { display:inline-block; width:1.2em; height:1.2em; vertical-align:-.22em; object-fit:contain; flex:none; }
 .hud-icon .game-icon { width:28px; height:28px; vertical-align:middle; }
@@ -97,4 +60,4 @@
 .icon-credits { color:#a6bfd2; font-size:12px; line-height:1.5; margin:12px 0; }
 .icon-credits a { color:#62dfd0; }
 
-@media (pointer:coarse) and (orientation:landscape) { .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 18px); left:calc(env(safe-area-inset-left) + 70px); } }
+@media (pointer:coarse) and (orientation:landscape) { .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 18px); right:calc(env(safe-area-inset-right) + 70px); } }

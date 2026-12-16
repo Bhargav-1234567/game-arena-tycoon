@@ -21,7 +21,7 @@ export function networkSlot(kind: 'network' | 'server', index: number): { x: num
 }
 
 export function networkForecast(providers: readonly InfrastructureProvider[], ispTier: number, headroom: number,
-  waterReady: boolean, roomTemperature: number, onlineStations: number, counters: number, waterBudgetPerHour = Infinity,
+  waterReady: boolean, onlineStations: number, counters: number, waterBudgetPerHour = Infinity,
   serverLoads?: ServerDemand) {
   let bandwidth = 0, serverCapacity = 0, power = 0, waterPerHour = 0;
   const runningServers = new Set<string>();
@@ -35,7 +35,7 @@ export function networkForecast(providers: readonly InfrastructureProvider[], is
       const capacity = INFRASTRUCTURE_CATALOG[kind].capacities[unit.tier - 1] * conditionFactor(unit.condition);
       if (kind === 'network') bandwidth += capacity;
       else {
-        serverCapacity += capacity * Math.max(0, Math.min(1, (45 - roomTemperature) / 13));
+        serverCapacity += capacity;
         waterPerHour += water;
         runningServers.add(unit.id);
       }

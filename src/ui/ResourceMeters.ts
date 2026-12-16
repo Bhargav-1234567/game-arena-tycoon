@@ -3,7 +3,8 @@ export const RESOURCE_METERS = {
   water: { name: 'Water', unit: 'L', icon: 'water-bottle' },
   internet: { name: 'Internet', unit: 'Mbps', icon: 'network' },
   server: { name: 'Servers', unit: 'units', icon: 'computer' },
-  cooling: { name: 'Cooling', unit: 'ACs', icon: 'sun' },
+  cooling: { name: 'PC Cooling', unit: '', icon: 'sun' },
+  peopleCooling: { name: 'People Cooling', unit: '', icon: 'sun' },
   food: { name: 'Snacks', unit: '', icon: 'food' },
   drinks: { name: 'Drinks', unit: '', icon: 'coffee' },
 } as const;

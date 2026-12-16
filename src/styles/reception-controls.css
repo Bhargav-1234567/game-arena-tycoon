@@ -1,7 +1,6 @@
-.reception-stick { display:none; position:absolute; bottom:max(98px,env(safe-area-inset-bottom)); left:max(16px,env(safe-area-inset-left)); right:auto; width:92px; height:92px; background:#143a4080; border:2px solid #75ceb8bb; border-radius:50%; align-items:center; justify-content:center; pointer-events:auto; touch-action:none; }
+.reception-stick { display:none; position:absolute; bottom:max(98px,env(safe-area-inset-bottom)); right:max(16px,env(safe-area-inset-right)); width:92px; height:92px; background:#143a4080; border:2px solid #75ceb8bb; border-radius:50%; align-items:center; justify-content:center; pointer-events:auto; touch-action:none; }
 .reception-stick span { width:38px; height:38px; border-radius:50%; background:#a0e6d4b3; }
-@media (pointer:coarse) { .reception-stick { display:flex; } .pc-choices button { min-height:44px; } }
-@media (max-width:750px) { .reception-panel { top:100px; left:8px; font-size:11px; } }
+@media (pointer:coarse) { .reception-stick { display:flex; } }
 
 .shift-notice { position:absolute; top:126px; left:14px; border:1px solid #76cdb6; background:#173936; color:#e5fff5; padding:9px; border-radius:8px; pointer-events:auto; cursor:pointer; }
 .shift-report { margin-bottom:12px; padding:10px 14px; background:#193539; border-radius:8px; line-height:1.6; font-size:13px; }

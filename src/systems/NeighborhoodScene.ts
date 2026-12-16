@@ -4,12 +4,12 @@ import { applyCharacterAppearance, randomCharacterAppearance } from '../characte
 import * as THREE from 'three';
 import { annexRooms } from './UtilitySuite.ts';
 import { AssetManager } from '../services/AssetManager.ts';
-import { BUS_PASSENGERS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
+import { BUS_PASSENGERS, CITY_BOUNDS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { NeighborhoodState, WorldView } from './NeighborhoodSystem.ts';
 import { FRONTAGE_NAMES } from './NeighborhoodSystem.ts';
 
-interface Vehicle { mesh: THREE.Group; speed: number; direction: number; }
+interface Vehicle { mesh: THREE.Group; speed: number; direction: number; limit: number; }
 interface Walker { group: THREE.Group; mixer?: THREE.AnimationMixer; minX: number; maxX: number; speed: number; direction: number; }
 
 export class NeighborhoodScene {
@@ -26,6 +26,7 @@ export class NeighborhoodScene {
   private room?: WorldBounds;
   private vehicles: Vehicle[] = [];
   private walkers: Walker[] = [];
+  private readonly walkerScreenPosition = new THREE.Vector3();
   private lamps: THREE.Mesh[] = [];
   private poster?: THREE.Mesh;
   private shopKey = '';
@@ -81,7 +82,9 @@ export class NeighborhoodScene {
     for (const child of [...group.children]) {
       child.traverse((node) => {
         if (!(node as THREE.Mesh).isMesh) return;
-        const mesh = node as THREE.Mesh; mesh.geometry.dispose();
+        const mesh = node as THREE.Mesh;
+        if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
+        mesh.geometry.dispose();
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
           (material as THREE.MeshBasicMaterial).map?.dispose(); material.dispose();
         }
@@ -90,13 +93,217 @@ export class NeighborhoodScene {
     }
   }
 
+  private buildOuterCity(ground: THREE.Group, district: WorldBounds): void {
+    const { minX, maxX, minZ, maxZ } = CITY_BOUNDS;
+    const mainStreet = NAVIGATION.roadCenterZ;
+    const rearStreet = mainStreet - 80;
+    const frontStreet = mainStreet + 32;
+    const westCollector = -48;
+    const eastCollector = 49;
+    type Instance = [width: number, height: number, depth: number, x: number, y: number, z: number, color: number];
+    const boxes: Instance[] = [];
+    const crowns: Instance[] = [];
+    const roofs: Instance[] = [];
+    const road = 0x283d4b, paving = 0xaeb5a1;
+    const width = maxX - minX, depth = maxZ - minZ;
+    boxes.push([width + 24, .12, depth + 24, (minX + maxX) / 2, -.32, (minZ + maxZ) / 2, 0x76887c]);
+
+    type Street = { axis: 'x' | 'z'; fixed: number; start: number; end: number; width: number };
+    const streets: Street[] = [];
+    const eastWest = (z: number, left: number, right: number, width = 4.4) =>
+      streets.push({ axis: 'x', fixed: z, start: left, end: right, width });
+    const northSouth = (x: number, near: number, far: number, width = 3.2) =>
+      streets.push({ axis: 'z', fixed: x, start: near, end: far, width });
+
+    // Through roads connect the main street to both collectors and the outer routes.
+    eastWest(mainStreet, minX, district.minX, 5.6);
+    eastWest(mainStreet, district.maxX, maxX, 5.6);
+    eastWest(rearStreet, minX, maxX);
+    eastWest(frontStreet, minX, maxX);
+    northSouth(westCollector, minZ, maxZ, 4.5);
+    northSouth(eastCollector, minZ, maxZ, 4.5);
+
+    const bands = [
+      { near: minZ, far: -91, lanes: [-89, -16, 22, 84] },
+      { near: -91, far: rearStreet, lanes: [-100, -67, -8, 15, 67, 99] },
+      { near: rearStreet, far: mainStreet, lanes: [-85, -66, 73, 101] },
+      { near: mainStreet, far: frontStreet, lanes: [-97, -75, 72, 95] },
+      { near: frontStreet, far: 82, lanes: [-86, -18, 9, 82] },
+      { near: 82, far: maxZ, lanes: [-101, -64, 26, 69, 98] },
+    ];
+    // Local streets feed a collector or end in a T at a different street in the next band.
+    eastWest(-91, minX, maxX, 3.6);
+    eastWest(82, minX, maxX, 3.6);
+    eastWest(-28, minX, westCollector, 3.2);
+    eastWest(-13, eastCollector, maxX, 3.2);
+    eastWest(32, minX, westCollector, 3.2);
+    eastWest(36, eastCollector, maxX, 3.2);
+    for (const band of bands) for (const lane of band.lanes) northSouth(lane, band.near, band.far);
+
+    for (const street of streets) {
+      const { axis, fixed, start, end, width } = street;
+      const intersections = streets.filter(other => other.axis !== axis &&
+        other.fixed >= start - other.width / 2 && other.fixed <= end + other.width / 2 &&
+        fixed >= other.start - width / 2 && fixed <= other.end + width / 2);
+      const strip = (from: number, to: number, center: number, breadth: number, y: number, height: number, color: number) => {
+        if (to <= from) return;
+        const along = (from + to) / 2;
+        boxes.push(axis === 'x' ? [to - from, height, breadth, along, y, center, color] :
+          [breadth, height, to - from, center, y, along, color]);
+      };
+      strip(start, end, fixed, width, axis === 'x' ? -.012 : -.014, .12, road);
+      const breaks = intersections.map(other => ({ from: other.fixed - other.width / 2 - .65, to: other.fixed + other.width / 2 + .65 }))
+        .sort((a, b) => a.from - b.from);
+      for (const side of [-1, 1]) {
+        const curb = fixed + side * (width / 2 + .48);
+        let from = start;
+        for (const gap of breaks) {
+          strip(from, Math.min(end, gap.from), curb, .96, -.04, .15, paving);
+          from = Math.max(from, gap.to);
+        }
+        strip(from, end, curb, .96, -.04, .15, paving);
+      }
+      if (width >= 4.4) for (let dash = start + 1.8; dash < end - 1; dash += 3.3) {
+        if (breaks.some(gap => dash + .75 >= gap.from && dash - .75 <= gap.to)) continue;
+        strip(dash - .75, dash + .75, fixed, .12, .058, .02, 0xf2d38c);
+      }
+    }
+
+    const tree = (x: number, z: number, size = 1) => {
+      boxes.push([.22 * size, 1.55 * size, .22 * size, x, .73 * size, z, 0x745740]);
+      crowns.push([1.12 * size, 1.28 * size, 1.12 * size, x, 1.9 * size, z,
+        size > 1 ? 0x547b58 : 0x66814c]);
+    };
+    // Street trees sit behind the sidewalks, with space left at junctions.
+    for (const z of [mainStreet, frontStreet, rearStreet]) {
+      const crossings = streets.filter(street => street.axis === 'z' && street.start <= z && street.end >= z);
+      for (let x = minX + 5; x < maxX - 4; x += 7.5) {
+        if (z === mainStreet && x >= district.minX - 2 && x <= district.maxX + 2) continue;
+        if (crossings.some(street => Math.abs(street.fixed - x) < street.width / 2 + 2.4)) continue;
+        const side = Math.round((x - minX) / 7.5) % 3 === 0 ? -1 : 1;
+        tree(x, z + side * (z === mainStreet ? 4.6 : 4.05), 1 + .28 * Math.sin(x));
+      }
+    }
+    const walls = [0xc4ad88, 0xaa7865, 0x899792, 0x929aa3, 0xc5b9a6];
+    const roofColors = [0x69564d, 0x455963, 0x815c4e];
+    const building = (x: number, z: number, w: number, d: number, h: number,
+      color: number, roof: number, pitched: boolean, storefront = false) => {
+      const front = z + d / 2;
+      boxes.push([w, h, d, x, h / 2, z, color]);
+      if (pitched) roofs.push([w + .55, 1.22, d + .55, x, h, z, roof]);
+      else boxes.push([w + .26, .24, d + .26, x, h, z, roof],
+        [w * .38, .6, d * .36, x - w * .13, h + .37, z - .5, roof]);
+      boxes.push([.66, 1.32, .065, x, .66, front + .03, 0x495d61]);
+      for (let floor = 1.1; floor < h - .4; floor += 1.35) {
+        for (const offset of [-w * .3, w * .3]) {
+          boxes.push([storefront && floor === 1.1 ? w * .32 : .57, .75, .06,
+            x + offset, floor, front + .03, storefront ? 0x83aab1 : 0xd5c39c]);
+        }
+      }
+      if (storefront) boxes.push([w + .3, .18, .82, x, 1.85, front + .33, roof]);
+    };
+    const park = (cx: number, cz: number, variant: number) => {
+      const garden = variant > .48;
+      boxes.push([10.8, .09, 10.25, cx, -.1, cz, garden ? 0x719061 : 0x7d956b],
+        [1.1, .08, 10.5, cx - 2, -.02, cz + .35, paving],
+        [7.6, .08, .85, cx + 1.26, -.019, cz + 1.2, paving]);
+      if (garden) {
+        boxes.push([2.5, .17, 1.7, cx + 1.2, .03, cz - 1.85, 0xa6b0aa],
+          [2.14, .08, 1.35, cx + 1.2, .14, cz - 1.85, 0x5f9996]);
+      } else {
+        boxes.push([4.4, .09, 4.2, cx + 1.25, -.02, cz - 1.8, 0xb8a47d]);
+      }
+      for (const [dx, dz, size] of [[-3.9, -3.6, 1.25], [3.9, -3.9, 1.1], [4.1, 3.5, .84], [-3.8, 3, 1.4]]) tree(cx + dx, cz + dz, size);
+      boxes.push([1.4, .48, .48, cx + 2.4, .21, cz + 2.32, 0x866e50]);
+    };
+
+    const lots = (band: typeof bands[number]) => {
+      const boundaries = [minX, ...band.lanes, westCollector, eastCollector, maxX].sort((a, b) => a - b);
+      return boundaries.slice(0, -1).flatMap((left, index) => {
+        const right = boundaries[index + 1];
+        const count = Math.max(1, Math.round((right - left) / 16));
+        const span = (right - left) / count;
+        return Array.from({ length: count }, (_, i) => ({
+          left: left + i * span, right: left + (i + 1) * span
+        }));
+      });
+    };
+    for (const [bandIndex, band] of bands.entries()) {
+      for (const [column, lot] of lots(band).entries()) {
+        const { left: x, right: next } = lot;
+        if (next - x < 11) continue;
+        // Homes front a street. Deep blocks can also have a second row facing the other edge.
+        const depth = band.far - band.near;
+        const rows = depth > 25 ? [band.near + 8, band.far - 8] : [(band.near + band.far) / 2];
+        for (const [rowIndex, cz] of rows.entries()) {
+          const cx = (x + next) / 2;
+          const z = cz - 8;
+          if (x < district.maxX + 2 && next > district.minX - 2 &&
+              cz - 6 < district.maxZ + 2 && cz + 6 > district.minZ - 2) continue;
+          if (streets.some(street => street.axis === 'x' &&
+              cx + 5.5 > street.start && cx - 5.5 < street.end && Math.abs(street.fixed - cz) < 8)) continue;
+          // Stable variation keeps the same streets and buildings across reloads.
+          const row = bandIndex * 2 + rowIndex;
+          const hash = (Math.imul(column + 39, 0x9e3779b1) ^ Math.imul(row + 91, 0x85ebca6b)) >>> 0;
+          const style = (hash & 255) / 255;
+          const detail = ((hash >>> 12) & 255) / 255;
+          const busyStreet = Math.abs(cz - mainStreet) <= 25;
+          if (style < .17) {
+            park(cx, cz, detail);
+          } else if (busyStreet && style < .67) {
+            const wide = Math.min(next - x - 7, 9.4);
+            building(cx, cz - .7, wide, 5.5, 2.55 + detail * 4.5, walls[hash % walls.length],
+              roofColors[row % roofColors.length], false, true);
+            boxes.push([wide, .12, 2.7, cx, -.03, cz + 3.4, paving]);
+            tree(cx - wide * .4, cz - 4.3, .85);
+          } else {
+            const separation = Math.min(2.2, (next - x - 7) / 4);
+            for (const side of [-1, 1]) {
+              const bx = cx + side * separation;
+              const dense = !busyStreet && style > .86 && side === 1;
+              const depth = dense ? 6.4 : 3.05 + detail * 1.3;
+              const bz = cz + side * (detail - .4) * 1.6 - 1.1;
+              const houseWidth = Math.min(3.75, separation * 1.73);
+              building(bx, bz, houseWidth, depth, dense ? 5.5 + detail * 3 : 1.95 + detail * .95,
+                walls[(hash + side + 2) % walls.length], roofColors[(row + side + 2) % roofColors.length], !dense);
+              const front = bz + depth / 2;
+              const pathLength = z + 13.2 - front;
+              boxes.push([.58, .09, pathLength, bx, -.015, front + pathLength / 2, paving]);
+              if (side === 1 || detail > .6) tree(bx + side * .82, cz + 3.4, .75 + detail * .35);
+            }
+          }
+        }
+      }
+    }
+
+    const batch = (geometry: THREE.BufferGeometry, instances: Instance[]) => {
+      const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), instances.length);
+      const transform = new THREE.Object3D();
+      const color = new THREE.Color();
+      instances.forEach(([w, h, d, x, y, z, tint], index) => {
+        transform.scale.set(w, h, d);
+        transform.position.set(x, y, z);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+        mesh.setColorAt(index, color.setHex(tint));
+      });
+      ground.add(mesh);
+    };
+    batch(new THREE.BoxGeometry(), boxes);
+    batch(new THREE.IcosahedronGeometry(.65), crowns);
+    const pitch = new THREE.Shape().moveTo(-.5, 0).lineTo(.5, 0).lineTo(0, 1).closePath();
+    const roofGeometry = new THREE.ExtrudeGeometry(pitch, { depth: 1, bevelEnabled: false });
+    roofGeometry.translate(0, 0, -.5);
+    batch(roofGeometry, roofs);
+  }
+
   private ground(room: WorldBounds): void {
     this.disposeGroup(this.cityGround);
     const ground = this.cityGround;
     const { bounds: { minX, maxX, minZ, maxZ }, workshopX, parkingX, rearZ } = districtLayout(room);
     const width = maxX - minX, depth = maxZ - minZ, centerZ = (minZ + maxZ) / 2;
     const centerX = (minX + maxX) / 2;
-    this.box(ground, width + 3, .7, depth + 3, centerX, -.5, centerZ, 0x3d625a);
+    this.buildOuterCity(ground, { minX, maxX, minZ, maxZ });
     this.box(ground, width, .14, depth, centerX, -.1, centerZ, 0x76887c);
     this.box(ground, width, .12, 5.6, centerX, -.01, NAVIGATION.roadCenterZ, 0x283d4b);
     this.box(ground, width, .15, 5, centerX, -.04, NAVIGATION.sidewalkZ, 0xb6b9a8);
@@ -236,17 +443,37 @@ export class NeighborhoodScene {
   }
 
   private async initTraffic(): Promise<void> {
-    for (const [name, x, z, direction, speed] of [['Car', -20, 14.3, 1, 3.2], ['Sports Car', 5, 14.3, 1, 3.7], ['SUV', 20, 16.9, -1, 3.2], ['Police Car', -12, 16.9, -1, 3.4]] as const) {
+    const front = NAVIGATION.roadCenterZ + 32;
+    const rear = NAVIGATION.roadCenterZ - 80;
+    const routes = [
+      ['Car', -20, 14.3, 1, 3.2, 110], ['Sports Car', 5, 14.3, 1, 3.2, 110],
+      ['SUV', 20, 16.9, -1, 3.4, 110], ['Police Car', -12, 16.9, -1, 3.4, 110],
+      ['SUV', -54, 14.3, 1, 3.2, 110], ['Car', 51, 14.3, 1, 3.2, 110],
+      ['Car', -65, 16.9, -1, 3.4, 110], ['Sports Car', 76, 16.9, -1, 3.4, 110],
+      ['Car', -24, front - 1.05, 1, 4.2, 110], ['SUV', 46, front - 1.05, 1, 4.2, 110],
+      ['Sports Car', 12, front + 1.05, -1, 4.6, 110],
+      ['SUV', -28, rear + 1.05, -1, 3.8, 110], ['Car', 57, rear - 1.05, 1, 4.4, 110],
+    ] as const;
+    for (const [name, x, z, direction, speed, limit] of routes) {
       const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 1.7, 1.5, 3.3);
       model.position.set(x, .06, z); model.rotation.y = direction * Math.PI / 2;
-      this.group.add(model); this.vehicles.push({ mesh: model, speed, direction });
+      this.group.add(model); this.vehicles.push({ mesh: model, speed, direction, limit });
     }
     this.bus = await this.fitModel('/assets/models/environment/city/Bus.glb', 2.1, 2.3, 6);
     this.bus.rotation.y = -Math.PI / 2; this.bus.position.set(35, .06, NAVIGATION.busLaneZ); this.bus.visible = false; this.group.add(this.bus);
   }
 
   private async initWalkers(): Promise<void> {
-    for (const [index, minX, maxX, z] of [[0, -14, -3, 11.6], [3, 3, 14, 11.6], [4, -10, 4, 20]] as const) {
+    const frontWalk = NAVIGATION.roadCenterZ + 32 + 2.68;
+    const rearWalk = NAVIGATION.roadCenterZ - 80 - 2.68;
+    const routes = [
+      [0, -14, -3, 11.6], [3, 3, 14, 11.6], [4, -10, 4, 20],
+      [0, -51, -44, frontWalk], [3, 49, 56, frontWalk],
+      [4, -71, -59, rearWalk], [0, 64, 75, rearWalk],
+      [4, -44.5, -35.5, NAVIGATION.roadCenterZ - 3.28],
+      [3, 34, 45, NAVIGATION.roadCenterZ + 3.28],
+    ] as const;
+    for (const [index, minX, maxX, z] of routes) {
       const model = await AssetManager.getInstance().loadRequiredModel(CUSTOMER_CHARACTERS[index].gamePath);
       applyCharacterAppearance(model, randomCharacterAppearance(CUSTOMER_CHARACTERS[index].gender));
       const wrapper = new THREE.Group(); wrapper.add(model); wrapper.position.set(minX, .04, z); wrapper.rotation.y = Math.PI / 2; this.group.add(wrapper);
@@ -325,18 +552,24 @@ export class NeighborhoodScene {
     if (!this.bus || this.busPhase !== 'away') return;
     this.bus.visible = true; this.bus.position.x = 34; this.busPhase = 'arriving';
   }
-  update(delta: number): void {
+  update(delta: number, camera?: THREE.Camera): void {
     this.elapsed += delta;
     if (this.treeCrowns) this.treeCrowns.rotation.z = Math.sin(this.elapsed * .7) * .0015;
     if (this.constructionTime > 0) { this.constructionTime -= delta; if (this.constructionTime <= 0) { this.disposeGroup(this.construction); this.setView(this.view); } }
+    const crossingBusy = this.busPhase === 'stopped' || this.crossingOccupied();
     for (const vehicle of this.vehicles) {
-      if ((this.busPhase === 'stopped' || this.crossingOccupied()) &&
+      if (Math.abs(vehicle.mesh.position.z - NAVIGATION.roadCenterZ) < 2 && crossingBusy &&
         (vehicle.direction > 0 ? vehicle.mesh.position.x > -5 && vehicle.mesh.position.x < -2.4 : vehicle.mesh.position.x < 5 && vehicle.mesh.position.x > 2.4)) continue;
       vehicle.mesh.position.x += vehicle.speed * vehicle.direction * delta;
-      if (Math.abs(vehicle.mesh.position.x) > 34) vehicle.mesh.position.x = -34 * vehicle.direction;
+      if (Math.abs(vehicle.mesh.position.x) > vehicle.limit) vehicle.mesh.position.x = -vehicle.limit * vehicle.direction;
     }
     for (const walker of this.walkers) {
-      walker.mixer?.update(delta); walker.group.position.x += walker.speed * walker.direction * delta;
+      walker.group.position.x += walker.speed * walker.direction * delta;
+      if (camera) {
+        const point = this.walkerScreenPosition.copy(walker.group.position).project(camera);
+        walker.group.visible = Math.abs(point.x) <= 1.15 && Math.abs(point.y) <= 1.15;
+      }
+      if (walker.group.visible) walker.mixer?.update(delta);
       if (walker.group.position.x > walker.maxX || walker.group.position.x < walker.minX) { walker.direction *= -1; walker.group.rotation.y = walker.direction * Math.PI / 2; }
     }
     if (this.bus) {

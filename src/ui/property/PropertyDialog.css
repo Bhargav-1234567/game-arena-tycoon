@@ -1,0 +1,55 @@
+.utility-panel.property-dialog .utility-tabs {
+  grid-template-columns: repeat(3, 66px);
+  justify-content: start;
+}
+.property-dialog .property-card-art {
+  display: grid;
+  place-items: center;
+  color: #b5cce9;
+}
+.property-dialog .inspector-card-info small { color: #b2c4dd; }
+.property-dialog .inspector-card-details p { margin: 4px 0; }
+.property-dialog .property-level-pips { display: flex; gap: 4px; max-width: 200px; }
+.property-dialog .property-level-pips i {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: #43516a;
+}
+.property-dialog .property-level-pips .filled { background: #ffc857; }
+.utility-panel .property-rename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+.property-rename label { grid-column: 1 / -1; font-weight: 650; }
+.property-rename input {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid #526c8c;
+  border-radius: 6px;
+  background: #142036;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+  user-select: text;
+}
+.utility-panel .property-rename .utility-btn-secondary {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: #345b91;
+  color: #fff;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .utility-panel.property-dialog .utility-tabs {
+    grid-template-columns: repeat(3, 60px);
+    grid-auto-flow: row;
+  }
+  .utility-panel.property-dialog .utility-tabs button { aspect-ratio: 1; }
+  .property-dialog .property-rename .utility-btn-secondary { font-size: 11px; }
+}

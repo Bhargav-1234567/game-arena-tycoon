@@ -21,8 +21,8 @@ export class FloatingTextManager {
 
   public spawn(text: string, worldPos: THREE.Vector3, color: string = '#10b981') {
     const el = document.createElement('div');
-    el.className = 'floating-text';
-    el.textContent = text;
+    el.className = text === 'Checked in' ? 'floating-text checkin-confirmation' : 'floating-text';
+    el.textContent = text === 'Checked in' ? '✓ Checked In' : text;
     el.style.color = color;
     this.container.appendChild(el);
 

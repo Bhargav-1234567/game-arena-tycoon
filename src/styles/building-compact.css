@@ -1,6 +1,16 @@
 /* Compact Build Menu — scoped to avoid changing other panels */
 .compact-build [hidden] { display:none !important; }
 .compact-build { gap:8px; }
+.build-menu-backdrop { display:none; }
+.build-menu-backdrop:has(+ .compact-build.build-open) {
+  display:block;
+  position:fixed;
+  inset:0;
+  z-index:90;
+  background:var(--modal-backdrop-color);
+  pointer-events:none;
+}
+.compact-build.build-open { z-index:90; }
 .compact-build .build-controls-bar { gap:6px; }
 .compact-build .build-controls-bar button { padding:8px 12px; font-size:12px; border-radius:8px; }
 .compact-build #btn-expand-room { background:#25833e; color:white; border-color:#378e50; }

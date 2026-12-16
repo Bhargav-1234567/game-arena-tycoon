@@ -95,7 +95,7 @@ export class Workforce {
   activities(): Activity[] {
     return this.staff.employees.flatMap(e => {
       const w=this.workers.get(e.id);
-      return w?.avatar.ready ? [{ id:e.id, position:w.avatar.group.position, label:e.name+' · '+w.status, progress:w.progress }] : [];
+      return w?.avatar.ready ? [{ id:e.id, position:w.avatar.group.position, employee: true, label:e.name+' · '+w.status, progress:w.progress }] : [];
     });
   }
 
@@ -173,7 +173,8 @@ export class Workforce {
 
   private binStops() {
     return this.placement.decorObjects.filter(o => o.visible && o.userData.item?.id==='waste_bin')
-      .map(o => ({ center:o.position, stop:o.localToWorld(point(0,.94)) }));
+      .flatMap(o => [point(0, .94), point(.94, 0), point(-.94, 0), point(0, -.94)]
+        .map(stop => ({ center: o.position, stop: o.localToWorld(stop) })));
   }
 
   nearbyBin(origin: THREE.Vector3) {
@@ -264,6 +265,24 @@ export class Workforce {
     return sites;
   }
 
+  private routeToJob(at: THREE.Vector3, site: JobSite): { goal: THREE.Vector3; path: THREE.Vector3[] } | undefined {
+    const preferred = this.route(at, site.point);
+    if (preferred.length) return { goal: site.point, path: preferred };
+    if (!site.dirt) return;
+
+    // A cleaner can reach down from either side, provided there is no fixture between them and the litter.
+    const blocked = this.placement.collisionSystem.createNavigationQuery(.04);
+    const alternatives = Array.from({ length: 8 }, (_, index) => {
+      const angle = index * Math.PI / 4;
+      return point(site.facing.x + .55 * Math.cos(angle), site.facing.z + .55 * Math.sin(angle));
+    }).sort((a, b) => a.distanceToSquared(at) - b.distanceToSquared(at));
+    for (const goal of alternatives) {
+      if (blocked(goal, site.facing)) continue;
+      const path = this.route(at, goal);
+      if (path.length) return { goal, path };
+    }
+  }
+
   private rank(e: Employee, site: JobSite, at: THREE.Vector3) {
     let score=site.point.distanceTo(at);
     if (site.id===e.priority) score-=100;
@@ -323,7 +342,14 @@ export class Workforce {
       .sort((a,b)=>this.rank(e,a,at)-this.rank(e,b,at));
     w.blocked=undefined;
     for (const site of options) {
-      if (!this.route(at,site.point).length) { w.blocked=site.label; continue; }
+      const approach = this.routeToJob(at, site);
+      if (!approach) { w.blocked=site.label; continue; }
+      w.blocked = undefined;
+      if (site.dirt) {
+        w.goal = approach.goal.clone();
+        w.path = approach.path;
+        w.revision = this.placement.layoutRevision;
+      }
       e.job={kind,target:site.id,stage:kind==='refill' ? 'supply' : 'work',elapsed:0};
       return;
     }
@@ -405,9 +431,21 @@ export class Workforce {
         const at=w.avatar.group.position;
         // Retain the chosen bin until it moves or disappears.
         destination=stops.find(p=>w.goal && w.goal.distanceToSquared(p)<.001 && w.path.length>0 && !changed) ??
-          stops.sort((a,b)=>a.distanceToSquared(at)-b.distanceToSquared(at)).find(p=>this.route(at,p).length) ?? stockroom;
+          stops.sort((a,b)=>a.distanceToSquared(at)-b.distanceToSquared(at)).find(p=>this.route(at,p).length) ?? at.clone();
+        // Finish the bag at the current spot for collection if no disposal point can be reached.
         walk='CarryBag'; label = `Taking litter to bin${e.bagItems ? ' · ' + e.bagItems + '/' + CLEANER_BAG_CAPACITY : ''}`;
       } else if (job.kind==='refill' && job.target !== 'water-refill') walk='CarryCrate';
+      if (site?.dirt && job.stage === 'work') {
+        if (!w.goal || w.revision !== this.placement.layoutRevision) {
+          const approach = this.routeToJob(w.avatar.group.position, site);
+          if (approach) {
+            w.goal = approach.goal.clone();
+            w.path = approach.path;
+            w.revision = this.placement.layoutRevision;
+          }
+        }
+        if (w.revision === this.placement.layoutRevision && w.goal) destination = w.goal;
+      }
       if (!this.navigate(e,w,destination,dt,walk,label)) {
         if (w.status.startsWith('Blocked') && job.stage!=='dispose') {
           e.job=undefined; w.goal=undefined; w.retry=1;
@@ -431,7 +469,7 @@ export class Workforce {
       job.elapsed+=dt*speed; w.progress=Math.min(1,job.elapsed/duration); w.duty=true;
       const pose: WorkerPose=job.stage==='dispose'?'Dispose':job.stage==='supply'?'Collect':
         job.kind==='repair'?'Repair':job.target==='water-refill'?'FillWater':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
-      const action={Dispose:'Emptying bag',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
+      const action={Dispose:bin || destination.distanceToSquared(stockroom) < .001 ? 'Emptying bag' : 'Bagging litter for collection',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
       w.status = site ? action + ' · ' + site.label : action;
       const facility=machine && 'type' in machine ? machine : undefined;
       w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);

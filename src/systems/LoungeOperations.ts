@@ -50,8 +50,11 @@ export interface Activity {
   label: string;
   progress?: number;
   patience?: number;
+  employee?: boolean;
+  waiting?: boolean;
   icon?: string;
   detail?: string;
+  customer?: { name: string; mood: string; satisfaction: number; hunger: number; thirst: number };
 }
 export interface UtilityRepair {
   kind?: 'refill';

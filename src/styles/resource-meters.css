@@ -33,11 +33,19 @@
 .resource-meter small { color: #bdd3e2; font-size: .67rem; line-height: 1.25; }
 .resource-meter-track { height: 5px; overflow: hidden; border-radius: 3px; background: #081627; }
 .resource-meter-track i { display: block; height: 100%; background: var(--meter-fill); border-radius: inherit; }
-.topbar .resource-meters-compact {
+.topbar .resource-hud {
   position: absolute;
   z-index: 35;
-  top: calc(100% + 2px);
-  right: 12px;
+  inset: calc(100% + 2px) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.topbar .resource-meters-compact {
+  justify-self: end;
+  margin-right: 12px;
+  pointer-events: auto;
   width: min(770px, calc(100vw - 92px));
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;

@@ -1,3 +1,11 @@
-@import './reception-assignment.css';
 @import './rig-inspector-polish.css';
 @import './management-scorecards.css';
+@import './facility-dialog.css';
+@import './inspector-upgrade-card.css';
+@import '../ui/property/PropertyDialog.css';
+@import '../ui/tournament/TournamentDialog.css';
+@import '../ui/cafe/CafeDialog.css';
+@import '../ui/visitor-access/VisitorAccessDialog.css';
+
+@import '../ui/district/DistrictControls.css';
+@import '../ui/lounge-status/LoungeStatusDialog.css';

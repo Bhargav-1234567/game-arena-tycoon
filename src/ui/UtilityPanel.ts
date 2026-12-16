@@ -1,9 +1,10 @@
+import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
 import type { PowerForecast } from '../systems/GameZonePower.ts';
 import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
 import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
-import { AC_NAMES, AC_PRICES } from '../systems/GameZoneCooling.ts';
+import { AC_NAMES, AC_PRICES, acCapacity } from '../systems/GameZoneCooling.ts';
 import type { CoolingReadout } from '../systems/CoolingSystem.ts';
 import { ISP_PLANS, ISP_UPGRADE_PRICES, NETWORK_NAMES, NETWORK_PRICES } from '../systems/GameZoneNetwork.ts';
 import type { networkForecast } from '../systems/GameZoneNetwork.ts';
@@ -90,13 +91,7 @@ export class UtilityPanel {
       <button type="button" class="close-btn" aria-label="Close utilities">×</button>
     </header>`;
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
-    this.dialog.addEventListener('click', event => {
-      if (event.target !== this.dialog) return;
-      const { left, right, top, bottom } = this.dialog.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
-        this.dialog.close();
-      }
-    });
+    dismissOnBackdrop(this.dialog, () => this.close(), event => isOutsideDialog(event, this.dialog));
     this.error.className = 'utility-error';
     this.error.setAttribute('role', 'alert');
     this.overview.className = 'utility-overview-line';
@@ -223,8 +218,12 @@ export class UtilityPanel {
 
   updateCooling(readout: CoolingReadout): void {
     if (!this.isOpen) return;
-    if (this.selected === 'cooling') this.setSummary(`${readout.ambient.toFixed(1)}°C`, `${readout.powered}/${readout.installed} ACs powered`, readout.powered === readout.installed);
-    this.coolingStatus.textContent = `Cooling · ${readout.ambient.toFixed(1)}°C average · ${readout.hottest.toFixed(1)}°C equipment peak · ${readout.powered}/${readout.installed} AC supplied · ${readout.projectedKw.toFixed(1)} kW draw`;
+    const pcs = `PCs ${readout.pcDemand} / ${readout.pcCapacity}`;
+    const people = `People ${readout.peopleDemand} / ${readout.peopleCapacity}`;
+    if (this.selected === 'cooling') this.setSummary(`${pcs} · ${people}`,
+      `${readout.powered}/${readout.installed} ACs powered`,
+      readout.pcDemand <= readout.pcCapacity && readout.peopleDemand <= readout.peopleCapacity);
+    this.coolingStatus.textContent = `${pcs} cooling units · ${people} occupants · ${readout.projectedKw.toFixed(1)} kW draw`;
   }
 
   updateNetwork(readout: ReturnType<typeof networkForecast>): void {
@@ -650,7 +649,12 @@ export class UtilityPanel {
           tier: unit.tier,
           badge: `Mount ${unit.mount! + 1}`,
           condition: unit.condition,
-          specs: this.powerSpecs(unit.id, 'airConditioner', unit.tier),
+          specs: [
+            { label: 'PC cooling units', value: String(acCapacity(unit.tier).pc) },
+            { label: 'People capacity', value: String(acCapacity(unit.tier).people) },
+            ...(unit.tier < 5 ? [{ label: 'Next tier capacity', value: `${acCapacity(unit.tier + 1).pc} PC units · ${acCapacity(unit.tier + 1).people} people` }] : []),
+            ...this.powerSpecs(unit.id, 'airConditioner', unit.tier),
+          ],
           actions,
         }));
       }

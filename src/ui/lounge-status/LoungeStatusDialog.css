@@ -1,0 +1,26 @@
+.utility-panel .lounge-status-card {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.utility-panel.lounge-status-dialog { pointer-events: auto; }
+.utility-panel.lounge-status-dialog .modal-header { margin-bottom: 5px; }
+.time-scene { position:relative; height:94px; overflow:hidden; background:linear-gradient(#68c9ef,#d6f5fc); }
+.time-scene[data-period=morning] { background:linear-gradient(#7bd4ed,#fff0c4); }
+.time-scene[data-period=afternoon] { background:linear-gradient(#4cb6eb,#b9efff); }
+.time-scene[data-period=evening] { background:linear-gradient(#8263b4,#fba579 70%,#ffddb2); }
+.time-scene[data-period=night] { background:linear-gradient(#16265c,#6269a8); }
+.time-celestial { position:absolute; width:35px; height:35px; top:13px; left:32px; border-radius:50%; background:#ffe276; box-shadow:0 0 0 6px #fff1a044,0 0 20px #fff5a9; }
+.time-scene[data-period=evening] .time-celestial { background:#ffda83; top:32px; }
+.time-scene[data-period=night] .time-celestial { background:#e9f4ff; box-shadow:inset -10px -2px #aabced, 68px 0 0 -16px #fff, 120px 20px 0 -16px #fff, 155px -4px 0 -16px #fff; }
+.time-cloud { position:absolute; width:49px; height:13px; border-radius:20px; background:#fff9; top:32px; right:32px; }
+.time-cloud:before { content:""; position:absolute; width:22px; height:20px; border-radius:50%; background:inherit; left:8px; top:-9px; }
+.time-cloud-two { top:53px; right:104px; transform:scale(.65); opacity:.7; }
+.time-scene[data-period=night] .time-cloud { opacity:.17; }
+.time-hills { position:absolute; bottom:-30px; left:-8%; width:120%; height:58px; border-radius:50% 50% 0 0; background:#72bc98; box-shadow:80px -4px 0 #559f88; }
+.time-scene[data-period=evening] .time-hills { background:#737c98; box-shadow:80px -4px 0 #68708b; }
+.time-scene[data-period=night] .time-hills { background:#374d70; box-shadow:80px -4px 0 #2d4264; }
+.time-copy { padding:12px 14px; display:grid; gap:4px; }
+.time-copy strong { color:#9ce8ff; font-size:16px; }
+.time-copy span { color:#b2c4dd; font-size:12px; font-weight:700; }

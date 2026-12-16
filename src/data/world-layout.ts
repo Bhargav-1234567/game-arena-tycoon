@@ -33,6 +33,7 @@ export const ZONED_ROOM_FOOTPRINTS = ROOM_FOOTPRINTS.map((bounds) => ({
   minZ: Math.min(bounds.minZ, -4)
 }));
 export const DISTRICT_BOUNDS: WorldBounds = { minX: -40, maxX: 40, minZ: -48, maxZ: 36 };
+export const CITY_BOUNDS: WorldBounds = { minX: -112, maxX: 112, minZ: -112, maxZ: 112 };
 export const PIXEL_BITES_LOT = { x: -20, z: 25 } as const;
 
 export function districtLayout(room: WorldBounds) {

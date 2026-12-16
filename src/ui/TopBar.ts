@@ -1,3 +1,5 @@
+import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
+import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
@@ -9,6 +11,7 @@ export class TopBar {
   private timeDisplay!: HTMLElement;
   private repDisplay!: HTMLElement;
   private gamersDisplay!: HTMLElement;
+  private readonly statusDialog = document.createElement('dialog');
   private soundBtn!: HTMLButtonElement;
 
   public onOpenStats?: () => void;
@@ -23,13 +26,15 @@ export class TopBar {
     this.element = document.createElement('header');
     this.element.className = 'topbar';
     this.render();
-    this.element.append(this.resources.element);
-    parent.appendChild(this.element);
     this.loungeButton.type = 'button';
     this.loungeButton.className = 'lounge-hours-button';
     this.loungeButton.hidden = true;
     this.loungeButton.onclick = () => this.onToggleLounge?.();
-    parent.appendChild(this.loungeButton);
+    const resourceHud = document.createElement('div');
+    resourceHud.className = 'resource-hud';
+    resourceHud.append(this.resources.element, this.loungeButton);
+    this.element.append(resourceHud);
+    parent.appendChild(this.element);
     const rail = document.createElement('nav');
     rail.className = 'hud-rail';
     rail.setAttribute('aria-label', 'Game controls');
@@ -42,24 +47,31 @@ export class TopBar {
       <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
       <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
       <button type="button" data-hud="utilities" aria-label="Infrastructure" title="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="26" height="26" alt=""></button>
-      <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>
-      <div class="hud-status" hidden><div class="time-scene" data-period="morning"><span class="time-celestial"></span><span class="time-cloud time-cloud-one"></span><span class="time-cloud time-cloud-two"></span><span class="time-hills"></span></div><div class="time-copy"><strong class="hud-period"></strong><span class="hud-details-clock"></span><span class="hud-details-guests"></span></div></div>`;
+      <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>`;
     parent.appendChild(rail);
+    this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog';
+    this.statusDialog.setAttribute('aria-labelledby', 'lounge-status-title');
+    this.statusDialog.innerHTML = LOUNGE_STATUS_CONTENT;
+    parent.append(this.statusDialog);
+    this.statusDialog.querySelector('button')!.onclick = () => this.statusDialog.close();
+    dismissOnBackdrop(this.statusDialog, () => this.statusDialog.close(), event => isOutsideDialog(event, this.statusDialog));
+    this.statusDialog.addEventListener('close', () => rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', 'false'));
     rail.addEventListener('click', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
       const action = button.dataset.hud;
       if (action === 'utilities') this.onOpenUtilities?.();
-      const district = parent.querySelector<HTMLElement>('.district-toolbar');
-      const status = rail.querySelector<HTMLElement>('.hud-status')!;
-      const isDistrict = action === 'district';
-      const isStatus = action === 'status';
-      const districtOpen = isDistrict && !!district?.hidden;
-      const statusOpen = isStatus && status.hidden;
-      if (district) district.hidden = !districtOpen;
-      status.hidden = !statusOpen;
-      rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', String(districtOpen));
-      rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', String(statusOpen));
+      if (action === 'district') {
+        const district = parent.querySelector<HTMLDialogElement>('#district-controls');
+        if (district && !district.open) {
+          district.showModal();
+          button.setAttribute('aria-expanded', 'true');
+        }
+      }
+      if (action === 'status' && !this.statusDialog.open) {
+        this.statusDialog.showModal();
+        button.setAttribute('aria-expanded', 'true');
+      }
       const selectors: Record<string, string> = {
         build: '#btn-toggle-build', expand: '#btn-expand-room',
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
@@ -67,14 +79,6 @@ export class TopBar {
       };
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-      const district = parent.querySelector<HTMLElement>('.district-toolbar');
-      if (district && !district.hidden) { district.hidden = true; rail.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', 'false'); }
-      rail.querySelector<HTMLElement>('.hud-status')!.hidden = true;
-      rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', 'false');
-    });
-
     this.economy.subscribe(() => this.updateValues());
   }
 
@@ -168,7 +172,7 @@ export class TopBar {
   public updateValues(gamersCount: number = 0) {
     const hour = this.economy.timeMinutes / 60;
     const period = hour < 6 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-    const scene = document.querySelector<HTMLElement>('.time-scene');
+    const scene = this.statusDialog.querySelector<HTMLElement>('.time-scene');
     if (scene) scene.dataset.period = period;
     const periodName = period[0].toUpperCase() + period.slice(1);
     const statusButton = document.querySelector<HTMLButtonElement>('[data-hud="status"]');
@@ -182,10 +186,10 @@ export class TopBar {
         if (icon) icon.textContent = period === 'night' ? '\u263e' : period === 'evening' ? '\u25d2' : '\u2600';
       }
     }
-    const periodLabel = document.querySelector<HTMLElement>('.hud-period');
+    const periodLabel = this.statusDialog.querySelector<HTMLElement>('.hud-period');
     if (periodLabel) periodLabel.textContent = periodName;
-    document.querySelector<HTMLElement>('.hud-details-clock')?.replaceChildren(document.createTextNode(this.economy.getFormattedTime()));
-    document.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
+    this.statusDialog.querySelector<HTMLElement>('.hud-details-clock')?.replaceChildren(document.createTextNode(this.economy.getFormattedTime()));
+    this.statusDialog.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
     const fixedLevel = this.economy.fixedLevel !== undefined;
     this.element.querySelector('#level-value')!.textContent = fixedLevel ? `Lv ${this.economy.level} · Dev`
       : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;

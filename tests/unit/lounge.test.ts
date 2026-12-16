@@ -254,9 +254,12 @@ test('building unrelated furniture does not restart a waiting customer\'s servic
   (system as any).customers.set(customer.id, customer); (system as any).deskQueues.set(desk.id, [customer]);
   system.player.enabled = true;
   system.player.group.position.copy(desk.getStaffPosition());
+  station.powerAvailable = false;
   for (let tick = 0; tick < 22; tick++) { placement.layoutRevision++; system.update(.1); }
   assert.equal(customer.state, 'WAITING_PC');
-  assert.equal(system.assignStation(station), true);
+  system.player.onDuty = false;
+  station.powerAvailable = true;
+  system.update(.1);
   assert.equal(customer.assignedStation, station); assert.equal(customer.state, 'WALKING_TO_STATION');
 });
 
@@ -671,7 +674,7 @@ test('waiting on a sofa keeps the PC reservation through standing and pays one m
   assert.ok(guest.visitFacility(sofa));
   for(let i=0;i<170;i++) guest.update(.1);
   assert.equal(sofa.inUse,true); assert.equal(guest.state,'USING_FACILITY');
-  system.pending.push(guest); assert.ok(system.assignStation(pc));
+  system.pending.push(guest); assert.ok((system as any).dispatchGuest(guest, pc));
   assert.equal(sofa.reservedBy,guest.id); assert.equal(pc.currentGamerId,guest.id);
   const payments: number[]=[]; guest.onPayment=amount=>payments.push(amount);
   for(let i=0;i<550;i++) guest.update(.1);

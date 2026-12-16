@@ -1,3 +1,4 @@
+import { dismissOnBackdrop } from './BackdropDismissal.ts';
 import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { JOB_SECONDS, MAX_RAISES, ROLE_JOB, efficiency, wage } from '../data/employees.ts';
@@ -422,8 +423,6 @@ export class StatsModal {
     let startY = 0;
     this.element.addEventListener("pointerdown", e => { if ((e.target as HTMLElement).closest(".management-handle")) { startY = e.clientY; (e.target as HTMLElement).setPointerCapture(e.pointerId); } else startY = 0; });
     this.element.addEventListener("pointerup", e => { if (startY && e.clientY - startY > 60) this.close(); startY = 0; });
-    this.element.addEventListener('click', (e) => {
-      if (e.target === this.element) this.close();
-    });
+    dismissOnBackdrop(this.element, () => this.close(), event => event.target === this.element);
   }
 }

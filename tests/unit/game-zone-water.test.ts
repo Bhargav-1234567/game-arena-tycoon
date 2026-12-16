@@ -68,7 +68,7 @@ test('higher tiers increase water requirements and a limited flow powers only th
   for (let index = 0; index < 2; index++) state.providers.push({
     id: 'server-' + index, kind: 'server', tier: 1, condition: 100, commissionedOrder: index, position: networkSlot('server', index),
   });
-  const forecast = networkForecast(state.providers, 1, 5, true, 24, 0, 0, 30);
+  const forecast = networkForecast(state.providers, 1, 5, true, 0, 0, 30);
   assert.equal(forecast.waterPerHour, 26);
   assert.deepEqual([...forecast.runningServers], ['server-0']);
   assert.equal(forecast.serverCapacity, 55);

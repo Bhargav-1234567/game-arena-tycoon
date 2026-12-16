@@ -40,6 +40,7 @@ export const WOMEN_CHARACTER_MODELS = CUSTOMER_CHARACTERS.filter((character) => 
 export const CUSTOMER_CHARACTER_MODELS = CUSTOMER_CHARACTERS.map((character) => character.gamePath);
 
 export class Customer {
+  public displayName = 'Guest';
   public readonly id: string;
   public group: THREE.Group = new THREE.Group();
   public state: CustomerState = 'SPAWNING';
@@ -139,7 +140,9 @@ export class Customer {
         ? MEN_CHARACTER_MODELS[Math.floor(Math.random() * MEN_CHARACTER_MODELS.length)]
         : WOMEN_CHARACTER_MODELS[Math.floor(Math.random() * WOMEN_CHARACTER_MODELS.length)]);
 
-    this.isMale = CUSTOMER_CHARACTERS.find((character) => (character.gamePath === modelUrl || character.path === modelUrl))?.gender === 'male';
+    const character = CUSTOMER_CHARACTERS.find(({ gamePath, path }) => gamePath === modelUrl || path === modelUrl);
+    this.displayName = character?.name ?? 'Guest';
+    this.isMale = character?.gender === 'male';
     const model = await assetMgr.loadRequiredModel(modelUrl);
     applyCharacterAppearance(model, randomCharacterAppearance(this.isMale ? 'male' : 'female'));
     this.group.add(model);

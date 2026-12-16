@@ -98,3 +98,95 @@
   transform: rotate(45deg);
 }
 
+
+/* Gaming Station uses the Utilities dialog shell and card controls. */
+.gaming-station-dialog .station-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gaming-station-dialog .move-item-btn {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #345b91;
+  color: #fff;
+  box-shadow: none;
+}
+.gaming-station-dialog .utility-tabs {
+  grid-template-columns: repeat(3, 66px);
+  justify-content: start;
+}
+.gaming-station-dialog .utility-tabs button {
+  aspect-ratio: 1;
+}
+
+.gaming-station-dialog .pc-tab-content {
+  max-height: none;
+  margin: 0;
+}
+.gaming-station-dialog .utility-telemetry-bar {
+  margin-bottom: 12px;
+}
+.gaming-station-dialog .metrics-grid {
+  margin: 8px 0;
+}
+.gaming-station-dialog .metric-item,
+.gaming-station-dialog :is(.hardware-slots, .pc-game-row) {
+  background: #263d5b;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.gaming-station-dialog .metric-val { color: #9ce8ff; }
+.gaming-station-dialog .utility-equipment-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 8px 0 12px;
+}
+.gaming-station-dialog .utility-equipment-slot img {
+  width: 32px;
+  height: 32px;
+}
+.gaming-station-dialog .utility-unit-card {
+  align-items: stretch;
+}
+.gaming-station-dialog .upgrade-action-btn {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: #278947;
+  color: white;
+  box-shadow: none;
+}
+.gaming-station-dialog .upgrade-action-btn:hover:not(:disabled) {
+  background: #2d9950;
+}
+.gaming-station-dialog .tier-pips {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.gaming-station-dialog .tier-pips i {
+  flex: 1;
+  height: 8px;
+  background: #43516a;
+  border-radius: 2px;
+}
+.gaming-station-dialog .tier-pips i.on {
+  background: #ffc857;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .gaming-station-dialog .utility-tabs {
+    grid-template-columns: repeat(3, 60px);
+    grid-auto-flow: row;
+  }
+  .gaming-station-dialog .utility-unit-card {
+    background: #223650;
+  }
+}
+
+.utility-panel.gaming-station-dialog .modal-header { margin-bottom: 5px; }

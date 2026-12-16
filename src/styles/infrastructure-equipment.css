@@ -139,10 +139,9 @@
   .stats-modal-card.utility-panel { padding: 0 13px 18px; }
   .utility-panel .modal-header { margin: 0 -13px 12px; padding: 12px 13px; }
 }
-@media (min-width: 751px) { #ui-layer .lounge-hours-button, .lounge-hours-button { top: 126px; } }
 @media (max-width: 750px) {
   .topbar .resource-meters-compact {
-    right: 7px;
+    margin-right: 7px;
     width: calc(100vw - 63px);
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -150,8 +149,7 @@
   .resource-meters-compact .resource-meter-label img { width: 12px; height: 12px; }
   .resource-meters-compact .resource-meter strong { white-space: normal; line-height: 1.05; }
   .resource-meters:not(.resource-meters-compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lounge-hours-button { top: auto; right: 8px; bottom: 72px; }
-  #ui-layer .reception-panel, #ui-layer .district-toolbar { top: 158px; }
+  #ui-layer .district-toolbar { top: 158px; }
 }
 .dev-stat-presets {
   position: relative;
@@ -191,5 +189,3 @@
   .dev-stat-presets button span { display: none; }
   .topbar:has(.dev-stat-presets) #level-value { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
 }
-.guest-activity progress { display:block; width:100%; height:5px; accent-color:#60eac4; }
-.guest-activity i { display:block; height:2px; margin-top:2px; }
