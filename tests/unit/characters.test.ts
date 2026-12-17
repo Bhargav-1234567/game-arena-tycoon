@@ -266,3 +266,21 @@ test('VR running keeps both hands at the game blaster and hides it outside the r
     assert.equal(blaster.visible, false);
   }
 });
+
+test('VIP greetings raise one hand and celebrations raise both, then restore the rig', () => {
+  for (const character of ORIGINAL_CHARACTERS) {
+    const { model, motion } = activityRig(character.gamePath);
+    const hand = (side: string) => model.getObjectByName('Hand.' + side)!.getWorldPosition(new Vector3());
+    const initial = hand('R');
+    for (const cheer of [false, true]) {
+      motion.fit(0);
+      const left = hand('L');
+      motion.vipGesture(.5, cheer);
+      assert.ok(hand('R').y > 1.42, character.gamePath);
+      if (cheer) assert.ok(hand('L').y > 1.42);
+      else assert.ok(hand('L').distanceTo(left) < .001);
+      motion.restoreAnimationPose();
+      assert.ok(hand('R').distanceTo(initial) < .001);
+    }
+  }
+});

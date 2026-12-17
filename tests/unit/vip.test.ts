@@ -72,7 +72,8 @@ test('VIP five ad visits, active limit, duplicate IDs, failed save and reload at
   assert.equal(v.state.ads.length, 0);
 });
 
-for (const working of [false, true]) test('VIP walks through reception and exits with payment, working PC = ' + working, async t => {
+for (const scenario of ['no stations', 'all equipment', 'full reception', 'resumed tour']) test('VIP checks in and returns to the car: ' + scenario, async t => {
+  const working = scenario === 'all equipment' || scenario === 'resumed tour';
   t.mock.method(Customer.prototype, 'build', async function(this: Customer, p: Vector3) { this.group.position.copy(p); });
   const e = new EconomySystem(), scene = new Scene(), grid = new GridSystem();
   const layout = new PlacementSystem(scene, grid, e);
@@ -108,10 +109,26 @@ for (const working of [false, true]) test('VIP walks through reception and exits
   guests.getSpawnInterval = () => Infinity;
   const v = new VipVisits(1);
   v.start('free', 'fixture', v.estimate(e, 25), ok);
+  if (scenario === 'full reception') {
+    const queue = Array.from({ length: 3 }, (_, i) => {
+      const guest = new Customer('queue-' + i);
+      guest.targetDesk = desk;
+      guest.state = 'WAITING_CHECKIN';
+      return guest;
+    });
+    (guests as any).deskQueues.set(desk.id, queue);
+  }
+  if (scenario === 'resumed tour') {
+    const active = v.state.active!;
+    active.phase = 'tour';
+    active.used = ['pc', 'console', 'stream'];
+  }
   let finished = false;
   await guests.welcomeVip(v.state.active!, () => { finished = true; });
   for (let i = 0; i < 4200 && !finished; i++) guests.update(.05);
   assert.ok(finished, guests.vipStatus);
+  if (scenario === 'resumed tour') assert.equal(layout.stations.get('pc')!.sessionsSinceService, 0);
+  if (scenario === 'full reception') assert.equal((guests as any).deskQueues.get(desk.id).length, 3);
   assert.equal(v.state.active?.phase, 'payment');
   assert.equal(v.state.active?.counter, 'desk');
   assert.deepEqual(v.state.active?.used, working ? ['pc', 'console', 'stream', 'sofa', 'arcade', 'vr', 'drink', 'food'] : []);

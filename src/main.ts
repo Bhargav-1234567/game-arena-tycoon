@@ -11,6 +11,15 @@ import { installGameIcons } from './ui/GameIcons.ts';
 import { Game } from './game/Game.ts';
 
 window.addEventListener('DOMContentLoaded', async () => {
+  if (matchMedia('(pointer: coarse)').matches && document.fullscreenEnabled) {
+    document.addEventListener('pointerup', () => {
+      if (!document.fullscreenElement) {
+        void document.documentElement.requestFullscreen().catch(() => {
+          // Embedded browsers may require windowed play.
+        });
+      }
+    }, { once: true });
+  }
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   const uiContainer = document.getElementById('ui-layer') as HTMLElement;
 

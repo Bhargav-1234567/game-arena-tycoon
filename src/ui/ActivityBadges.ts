@@ -104,8 +104,8 @@ export class ActivityBadges {
 
   private updateCustomer(badge: Badge, row: Activity, activity: string): void {
     const { customer, patience } = row;
-    badge.customer.hidden = !customer;
-    badge.summary.hidden = !!customer;
+    if (badge.customer.hidden !== (!customer)) badge.customer.hidden = !customer;
+    if (badge.summary.hidden !== (!!customer)) badge.summary.hidden = !!customer;
     if (!customer) return;
     const value = row.waiting ? patience : row.progress;
     const meterLabel = row.waiting ? 'Patience' : activity;
@@ -119,7 +119,7 @@ export class ActivityBadges {
       if (field.textContent !== value) field.textContent = value;
     }
     badge.customer.dataset.mood = customer.mood.toLowerCase();
-    badge.patience.parentElement!.hidden = value === undefined;
+    if (badge.patience.parentElement!.hidden !== (value === undefined)) badge.patience.parentElement!.hidden = value === undefined;
     if (value !== undefined && badge.patience.value !== value) badge.patience.value = value;
     if (badge.patience.getAttribute('aria-label') !== meterLabel) badge.patience.setAttribute('aria-label', meterLabel);
   }
@@ -144,8 +144,10 @@ export class ActivityBadges {
         this.badges.set(row.id, badge);
       }
       const x = (this.point.x + 1) * 50, y = (1 - this.point.y) * 50;
-      badge.element.style.left = x + '%';
-      badge.element.style.top = y + '%';
+      const left = Number(x.toFixed(3)) + '%';
+      if (badge.element.style.left !== left) badge.element.style.left = left;
+      const top = Number(y.toFixed(3)) + '%';
+      if (badge.element.style.top !== top) badge.element.style.top = top;
       badge.element.classList.toggle('details-left', x > 50);
       badge.element.classList.toggle('details-below', y < 15);
       badge.element.classList.toggle('details-above', y > 65);
@@ -169,7 +171,7 @@ export class ActivityBadges {
         badge.button.setAttribute('aria-label', label);
       }
       this.updateCustomer(badge, row, label);
-      badge.meter.parentElement!.hidden = measured === undefined;
+      if (badge.meter.parentElement!.hidden !== (measured === undefined)) badge.meter.parentElement!.hidden = measured === undefined;
       if (measured !== undefined) {
         if (badge.meter.value !== fraction) badge.meter.value = fraction;
         const percentage = Math.round(fraction * 100) + '%';

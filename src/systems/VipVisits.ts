@@ -31,10 +31,11 @@ export class VipVisits {
 
   due(seconds: number, e: EconomySystem, canEarn: boolean): 'free' | 'recovery' | undefined {
     const s = this.state;
-    if (s.active || e.day < s.day) return;
+    if (e.day < s.day) return;
+    s.next = Math.max(0, s.next - seconds);
+    if (s.active) return;
     if (rules.recovery && !canEarn && s.day >= s.recoveryDay &&
       e.cash + Object.values(e.piles).reduce((sum, n) => sum + n, 0) < Math.max(pcUpgrades[0].hourlyRevenue, e.business.electricityDue)) return 'recovery';
-    s.next = Math.max(0, s.next - seconds);
     if (s.free && !s.next) return 'free';
   }
 

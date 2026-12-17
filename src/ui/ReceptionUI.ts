@@ -16,6 +16,8 @@ export class ReceptionUI {
     parent.append(this.root);
     const stick = this.root.querySelector<HTMLElement>('.reception-stick')!;
     const knob = stick.firstElementChild as HTMLElement;
+    let rect: DOMRect | undefined;
+    window.addEventListener('resize', () => { rect = undefined; });
     const reset = () => {
       this.keys.clear();
       this.pointer = undefined;
@@ -33,16 +35,17 @@ export class ReceptionUI {
     window.addEventListener('keyup', event => this.keys.delete(event.key));
     const drag = (event: PointerEvent) => {
       if (event.pointerId !== this.pointer) return;
-      const rect = stick.getBoundingClientRect();
+      rect ??= stick.getBoundingClientRect();
       const x = (event.clientX - rect.left - rect.width/2) / (rect.width * .32);
       const y = (event.clientY - rect.top - rect.height/2) / (rect.height * .32);
       const length = Math.max(1, Math.hypot(x, y));
       this.joystick = { x: x/length, y: y/length };
-      knob.style.transform = `translate(${this.joystick.x*18}px,${this.joystick.y*18}px)`;
+      knob.style.transform = `translate(${this.joystick.x * rect.width * .26}px,${this.joystick.y * rect.width * .26}px)`;
     };
     stick.onpointerdown = event => {
       if (!enabled() || this.pointer !== undefined) return;
       event.preventDefault();
+      rect = undefined;
       this.pointer = event.pointerId;
       stick.setPointerCapture(event.pointerId);
       drag(event);
@@ -52,7 +55,7 @@ export class ReceptionUI {
     this.readInput = () => {
       const active = enabled();
       system.player.onDuty = active;
-      this.root.hidden = !active;
+      if (this.root.hidden === active) this.root.hidden = !active;
       if (!active) { this.badges.close(); reset(); return; }
       system.player.input.set(this.joystick.x + Number(this.keys.has('ArrowRight')) - Number(this.keys.has('ArrowLeft')),
         this.joystick.y + Number(this.keys.has('ArrowDown')) - Number(this.keys.has('ArrowUp')));

@@ -27,6 +27,7 @@ export function revealFloorPads(pads: PurchasePad[], obstacles: SolidObstacle[],
   );
   const dx = towardCamera.x || 1e-9, dz = towardCamera.z || 1e-9;
   for (const pad of pads) {
+    if (pad.fixedUtility) continue;
     const r = pad.size * .32;
     const range = 3 + r;
     const local = solids.filter(b =>

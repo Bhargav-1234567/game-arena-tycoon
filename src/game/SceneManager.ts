@@ -1,6 +1,10 @@
+import { RenderBudget } from '../systems/RenderBudget.ts';
 import * as THREE from 'three';
 
 export class SceneManager {
+  readonly budget = new RenderBudget(navigator.hardwareConcurrency <= 4 ||
+    ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+    ? 1 : matchMedia('(pointer: coarse)').matches ? 2 : 3, window.devicePixelRatio || 1);
   private period = '';
   public scene: THREE.Scene;
   public renderer: THREE.WebGLRenderer;
@@ -13,13 +17,12 @@ export class SceneManager {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: this.budget.level >= 2,
       powerPreference: 'high-performance'
     });
+    this.renderer.setPixelRatio(this.budget.ratio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // 1. Soft Ambient Fill
@@ -29,18 +32,6 @@ export class SceneManager {
     // 2. Main Key Directional Light (Isometric Sun)
     this.dirLight = new THREE.DirectionalLight(0xfff7ed, 1.2);
     this.dirLight.position.set(15, 25, 20);
-    this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.width = 2048;
-    this.dirLight.shadow.mapSize.height = 2048;
-    this.dirLight.shadow.camera.near = 0.5;
-    this.dirLight.shadow.camera.far = 80;
-    this.dirLight.shadow.bias = -0.0005;
-
-    const d = 16;
-    this.dirLight.shadow.camera.left = -d;
-    this.dirLight.shadow.camera.right = d;
-    this.dirLight.shadow.camera.top = d;
-    this.dirLight.shadow.camera.bottom = -d;
     this.scene.add(this.dirLight);
 
     // 3. Cyber Neon Mood Accent Lights
@@ -55,8 +46,11 @@ export class SceneManager {
     // Window resize
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     });
+  }
+
+  adapt(ms: number): void {
+    this.budget.sample(ms);
   }
 
   public render(camera: THREE.Camera) {
@@ -79,8 +73,6 @@ export class SceneManager {
     this.ambientLight.color.setHex(period === 'night' ? 0xa8c9ef : 0xe5ebe2);
     this.dirLight.intensity = period === 'day' ? 2 : period === 'evening' ? 1.35 : .6;
     this.dirLight.color.setHex(period === 'day' ? 0xfff1da : period === 'evening' ? 0xffc39b : 0x9db8ed);
-    const shadow = this.dirLight.shadow.camera;
-    shadow.left = shadow.bottom = -38; shadow.right = shadow.top = 38; shadow.far = 130; shadow.updateProjectionMatrix();
   }
 }
 

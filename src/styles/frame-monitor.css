@@ -1,0 +1,1 @@
+.frame-monitor { position: fixed; bottom: env(safe-area-inset-bottom, 0); left: 0; pointer-events: none; z-index: 9; background: #102135ed; color: #afffda; padding: 4px; font: 11px monospace; }

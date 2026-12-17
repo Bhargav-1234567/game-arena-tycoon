@@ -1,6 +1,6 @@
 export const VIP_RULES = {
   minFree: 1, maxFree: 2, adLimit: 5, firstDelay: 18, interval: 78,
-  recovery: true, cooldownDays: 2, sessionSeconds: 8, premium: 3
+  recovery: true, cooldownDays: 2, receptionTimeout: 18, sessionSeconds: 8, premium: 3
 } as const;
 
 export interface VipVisit {

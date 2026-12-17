@@ -29,6 +29,7 @@ export class CameraController {
   private isDragging: boolean = false;
   private wasPlayerMoving = false;
   private followingPlayer = false;
+  private trackedLastFrame = false;
   private dragStart: THREE.Vector2 = new THREE.Vector2();
   private domElement: HTMLElement;
   private aspect: number = window.innerWidth / window.innerHeight;
@@ -252,8 +253,10 @@ export class CameraController {
     const playerMoving = !!movingPlayer && this.enabled && this.mode === 'lounge';
     if (!playerMoving || !this.wasPlayerMoving) this.followingPlayer = playerMoving;
     this.wasPlayerMoving = playerMoving;
-    if (!this.enabled) { this.isDragging = false; return; }
-    if (movingPlayer && this.followingPlayer && !this.isDragging) {
+    if (!this.enabled) { this.trackedLastFrame = false; this.isDragging = false; return; }
+    const tracking = this.followingPlayer && !this.isDragging;
+    const previousX = this.target.x, previousZ = this.target.z;
+    if (movingPlayer && tracking) {
       this.target.set(movingPlayer.x, 0, movingPlayer.z);
     }
     this.clampTarget();
@@ -263,7 +266,13 @@ export class CameraController {
     const [x, z] = this.groundHalfExtents(this.targetZoom, this.targetAngleY);
     this.target.x = THREE.MathUtils.clamp(this.target.x, CITY_BOUNDS.minX + x + 1, CITY_BOUNDS.maxX - x - 1);
     this.target.z = THREE.MathUtils.clamp(this.target.z, CITY_BOUNDS.minZ + z + 1, CITY_BOUNDS.maxZ - z - 1);
-    this.currentTarget.lerp(this.target, lerpSpeed);
+    // Carry the camera by the exact clamped travel. Only ease the initial framing offset.
+    if (tracking && this.trackedLastFrame) {
+      this.currentTarget.x += this.target.x - previousX;
+      this.currentTarget.z += this.target.z - previousZ;
+    }
+    this.trackedLastFrame = tracking;
+    this.currentTarget.lerp(this.target, tracking ? -Math.expm1(-12 * deltaTime) : lerpSpeed);
     this.isoAngleY = THREE.MathUtils.lerp(this.isoAngleY, this.targetAngleY, lerpSpeed);
 
     if (Math.abs(this.zoomLevel - this.targetZoom) > 0.001) {

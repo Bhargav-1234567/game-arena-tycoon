@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
 import { VipDialog } from '../ui/vip/VipDialog.ts';
 import { vipSedan, VIP_STOP } from '../entities/VipModels.ts';
@@ -18,7 +19,7 @@ import { AC_PRICES, acMount } from '../systems/GameZoneCooling.ts';
 import { vendingStockOnLoad } from '../data/vending.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
-import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
+import { annexRooms, utilityPadPosition, UtilitySuite } from '../systems/UtilitySuite.ts';
 import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import type { UtilityAction } from '../ui/UtilityPanel.ts';
 import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
@@ -110,6 +111,7 @@ export class Game {
   private vipRiding = false;
   private vipRetry = 0;
   private vipRefresh = 0;
+  private vipOpenSeconds = 0;
   private readonly office = new ManagerOffice(this.restored?.officeLevels);
   private readonly officePanel = new ManagerOfficeDialog();
   private readonly employeeRoom: EmployeeRoom;
@@ -763,21 +765,16 @@ export class Game {
 
   }
 
-  private animate = () => {
-    requestAnimationFrame(this.animate);
+  private readonly monitor = new URLSearchParams(location.search).get('perf') === '1' ? new FrameMonitor() : undefined;
+  private lastFrame = 0;
+  private nextHud = 0;
 
-    const deltaTime = Math.min(this.clock.getDelta(), 0.1);
-    const elapsedTime = this.clock.elapsedTime;
-    this.receptionUI.readInput();
+  private updateView = (deltaTime: number): void => {
     const player = this.customerSystem.player;
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
       !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
-    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.tournamentArena.isDoorwayBusy());
-    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, this.tournamentArena.isDoorwayBusy);
-    this.office.updateDoor(deltaTime, this.customerSystem.player.group.position);
-    this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.neighborhoodUI.update(this.cameraController.camera);
     const { dataset } = document.body;
     const cameraMoving = String(this.cameraController.isTransitioning);
@@ -786,6 +783,22 @@ export class Game {
     if (dataset.cameraMoving !== cameraMoving) dataset.cameraMoving = cameraMoving;
     if (dataset.streetCustomers !== streetCustomers) dataset.streetCustomers = streetCustomers;
     if (dataset.crossingCustomers !== crossingCustomers) dataset.crossingCustomers = crossingCustomers;
+  };
+
+  private animate = () => {
+    requestAnimationFrame(this.animate);
+
+    const deltaTime = Math.min(this.clock.getDelta(), 0.1);
+    const now = performance.now();
+    const frameMs = now - this.lastFrame;
+    this.lastFrame = now;
+    const elapsedTime = this.clock.elapsedTime;
+    this.receptionUI.readInput();
+    if (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy) this.updateView(deltaTime);
+    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.tournamentArena.isDoorwayBusy());
+    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, this.tournamentArena.isDoorwayBusy);
+    this.office.updateDoor(deltaTime, this.customerSystem.player.group.position);
+    this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     if (this.workshopUI.isOpen) {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
       if (this.pausedBackgroundDirty) {
@@ -820,10 +833,12 @@ export class Game {
     if (arena?.active || arena?.postMatchRemaining) this.prepareArenaRoute();
     else this.arenaRouteKey = '';
     this.tournamentArena.update(this.neighborhood.arena, deltaTime);
-    this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen && !this.isNight, elapsedTime);
+    this.sceneManager.adapt(frameMs);
+    const reducedEffects = this.sceneManager.budget.reducedEffects;
+    this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen && !this.isNight, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
-    this.customerSystem.update(deltaTime);
+    this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView);
     this.updateVip(deltaTime);
     this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
@@ -836,18 +851,22 @@ export class Game {
     this.statsModal.update(deltaTime);
     this.particleSystem.update(deltaTime);
     this.floatingTextManager.update(deltaTime);
-    this.expansionSystem.update(elapsedTime);
+    this.expansionSystem.update(reducedEffects ? 0 : elapsedTime);
     this.exteriorEnvironmentSystem.update(deltaTime, this.cameraController.camera);
 
     // Update stations RGB animations
     const satisfactionBonus = this.neighborhood.getSatisfactionBonus();
     this.placementSystem.stations.forEach((station) => {
       station.neighborhoodSatisfactionBonus = satisfactionBonus;
-      station.update(elapsedTime);
+      if (!reducedEffects) station.update(elapsedTime);
     });
 
     // Update TopBar HUD
-    this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
+    if (now >= this.nextHud) {
+      this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
+      this.nextHud = now + 100;
+    }
+    this.monitor?.sample(frameMs, this.sceneManager, this.customerSystem.getActiveCustomerCount());
 
     // Render 3D Scene
     this.sceneManager.render(this.cameraController.camera);
@@ -1550,17 +1569,19 @@ export class Game {
   private updateVip(dt: number): void {
     const e = this.economySystem, guests = this.customerSystem, car = this.vipCar;
     this.vip.roll(e.day);
+    if (guests.isOpen) this.vipOpenSeconds += dt;
     this.vipRefresh -= dt;
     this.vipRetry -= dt;
     if (this.vipRefresh <= 0) {
       this.vipRefresh = .5;
       if (this.vipPanel.dialog.open) this.refreshVipPanel();
-      if (guests.isOpen && !this.vipPanel.busy && !this.vip.state.active && this.vipRetry <= 0) {
+      if (guests.isOpen && !this.vipPanel.busy && this.vipRetry <= 0) {
         const stations = this.placementSystem.stations.values();
-        const canEarn = [...stations].some(s => s.group.visible && s.powerAvailable && !s.needsService) ||
+        const canEarn = !!this.vip.state.active || [...stations].some(s => s.group.visible && s.powerAvailable && !s.needsService && !s.accessIssue) ||
           [...this.placementSystem.facilities.values()].some(f => f.group.visible && f.powerAvailable &&
             !f.needsService && f.type !== 'sofa' && (f.type !== 'vending' || f.servingsAvailable > 0 && f.waterAvailable));
-        const source = this.vip.due(.5, e, canEarn);
+        const source = this.vip.due(this.vipOpenSeconds, e, canEarn);
+        this.vipOpenSeconds = 0;
         if (source) this.vip.start(source, crypto.randomUUID(), this.vipEstimate(source === 'recovery'), () => this.save());
       }
     }
@@ -1773,30 +1794,21 @@ export class Game {
       const units = providers.filter(unit => unit.kind === kind);
       const index = units.length;
       if (index >= INFRASTRUCTURE_CATALOG[kind].maxUnits) continue;
-      let x: number, z: number;
-      if (kind === 'airConditioner') {
-        const mount = AC_ORDER.find(m => !units.some(unit => unit.mount === m));
-        if (mount === undefined) continue;
-        const wall = acMount(bounds, mount);
-        x = wall.x + Math.sin(wall.angle);
-        z = wall.z + Math.cos(wall.angle);
-      } else {
-        const room = kind === 'network' || kind === 'server' ? this.serverRoom : this.utilitySuite;
-        const anchor = kind === 'generator' ? generatorSlot(index) : kind === 'waterTank' ? tankSlot(index) : networkSlot(kind, index);
-        x = Math.max(bounds.maxX + 1.5, room.group.position.x - anchor.z);
-        z = room.group.position.z + anchor.x;
-      }
-      add({ id: kind + '_' + index, label, icon, price, x, z, size: .96,
+      const purchase = {
+        id: kind + '_' + index, label, icon, price, size: .96,
         complete: () => {
-          if (kind !== 'airConditioner') {
-            const room = kind === 'network' || kind === 'server' ? this.serverRoom : this.utilitySuite;
-            const aisle = new THREE.Vector3(room.group.position.x - 1.5 - index, 0, room.group.position.z + 3.48);
-            if (collision.isPointBlocked(aisle.x, aisle.z)) throw new Error('Keep the utility aisle clear.');
-            player.position.copy(aisle);
-          }
           this.changeUtility(action, undefined, true);
           this.padRevision = '';
-        } }, true);
+        }
+      };
+      if (kind !== 'airConditioner') {
+        pads.push({ ...purchase, ...utilityPadPosition(bounds, kind), fixedUtility: true });
+        continue;
+      }
+      const mount = AC_ORDER.find(m => !units.some(unit => unit.mount === m));
+      if (mount === undefined) continue;
+      const wall = acMount(bounds, mount);
+      add({ ...purchase, x: wall.x + Math.sin(wall.angle), z: wall.z + Math.cos(wall.angle) }, true);
     }
     if (!this.neighborhood.arena && bounds.minZ <= -35 && this.economySystem.level >= ARENA_UNLOCK_LEVEL) {
       add({ id: 'arena', label: 'TOURNAMENT', icon: '🏆', price: ARENA_PRICES[0], x: 7, z: -30,

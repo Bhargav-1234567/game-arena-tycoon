@@ -36,8 +36,8 @@ export function vipCrown(parent: THREE.Group): THREE.Group {
   halo.position.y = .075;
   parent.add(crown, glow, halo);
   crown.position.y = 2.03;
-  crown.traverse(child => { child.userData.ownedVRGeometry = true; });
-  halo.userData.ownedVRGeometry = glow.userData.ownedVRGeometry = true;
+  crown.traverse(child => { child.userData.vipGeometry = true; });
+  halo.userData.vipGeometry = glow.userData.vipGeometry = true;
   glow.userData.vipGlow = true;
   return crown;
 }

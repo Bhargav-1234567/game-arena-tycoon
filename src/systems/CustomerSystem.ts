@@ -4,7 +4,7 @@ import type { Workforce } from './Workforce.ts';
 import type { Litter } from '../data/employees.ts';
 import * as THREE from 'three';
 import type { WorldBounds } from '../data/world-layout.ts';
-import { BASE_CHECK_IN_SECONDS } from '../data/simulation.ts';
+import { BASE_CHECK_IN_SECONDS, CUSTOMER_RADIUS } from '../data/simulation.ts';
 import { serverUnitsFor } from '../data/infrastructure.ts';
 import { NAVIGATION } from '../data/world-layout.ts';
 import { Customer } from '../entities/Customer.ts';
@@ -59,10 +59,13 @@ export class CustomerSystem {
     const guest = await this.createCustomer('royal', VIP_STOP.clone());
     if (!this.isOpen || this.vipGuest) { guest.dispose(); finished(); return; }
     this.vipAttempts.clear();
+    // Restored guests check in again and skip the services already on their bill.
+    visit.phase = 'arrival';
     this.vipGuest = guest;
     this.vipVisit = visit;
     this.vipDeparted = finished;
     guest.gamingDuration = VIP_RULES.sessionSeconds;
+    guest.group.rotation.y = -Math.PI / 4;
     this.walkToEntrance(guest);
     guest.onPcDeparture = guest.onVipNext = () => this.nextVipActivity(guest, visit);
     guest.onVendingFailure = () => false;
@@ -409,8 +412,22 @@ export class CustomerSystem {
     this.serviceTimers.delete(desk.id);
   }
 
-  public update(deltaTime: number): void {
+  private readonly view = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private readonly bounds = new THREE.Sphere(new THREE.Vector3(), 2.5);
+
+  public update(deltaTime: number, camera?: THREE.Camera, reduced = false,
+    afterMovement?: (delta: number) => void): void {
     this.player.update(deltaTime, this.collisionSystem);
+    afterMovement?.(deltaTime);
+    if (camera) {
+      camera.updateMatrixWorld();
+      this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+    // Only the ordinary walking probe shares this snapshot. Chair and route queries stay independent.
+    let probe: ReturnType<CollisionSystem['createNavigationQuery']> | undefined;
+    const blocked = (a: THREE.Vector3, b: THREE.Vector3) =>
+      (probe ??= this.collisionSystem.createNavigationQuery(CUSTOMER_RADIUS))(a, b);
     const counter = this.activeDesk;
     this.playerCheckingIn = false;
     this.counterProgress.clear();
@@ -453,16 +470,28 @@ export class CustomerSystem {
     }
     for (const customer of this.customers.values()) {
       const queued = customer.state === 'WALKING_TO_RECEPTION' || customer.state === 'WAITING_CHECKIN';
-      if (queued && customer.targetDesk && !customer.targetDesk.group.visible) continue;
+      if (queued && customer.targetDesk && !customer.targetDesk.group.visible) {
+        if (customer.isVip) {
+          this.removeFromCounter(customer, customer.targetDesk);
+          customer.targetDesk = undefined;
+          customer.waitingForReception = true;
+          customer.state = 'WAITING_FOR_RECEPTION';
+          this.arrivals.unshift(customer);
+        }
+        continue;
+      }
       this.updateNeeds(customer, deltaTime, (crowd.get(area(customer)) ?? 1) - 1);
       customer.onlineRate = this.onlineSessionRate;
       customer.facilityServerRate = this.facilityServerRate;
-      customer.update(deltaTime);
+      this.bounds.center.copy(customer.group.position).y += 1;
+      const visible = !camera || this.view.intersectsSphere(this.bounds);
+      customer.group.visible = visible;
+      customer.update(deltaTime, blocked, !visible ? .2 : reduced ? 1 / 30 : 0);
       if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
         this.waitTimers.set(customer.id, waited);
         this.waitTotals.set(customer.id, (this.waitTotals.get(customer.id) ?? 0) + deltaTime);
-        if (customer.isVip && waited > 18 && this.vipVisit && !customer.facility) {
+        if (customer.isVip && waited > VIP_RULES.receptionTimeout && this.vipVisit && !customer.facility) {
           // A full or unstaffed queue can still accept a sponsorship at the lobby.
           const desk = customer.targetDesk ?? this.placementSystem.receptionDesk;
           if (desk) {
@@ -499,7 +528,7 @@ export class CustomerSystem {
       let timer = this.serviceTimers.get(desk.id);
       if (!timer || timer.customerId !== head.id) { timer = { customerId: head.id, elapsed: 0 }; this.serviceTimers.set(desk.id, timer); }
       const receptionist = this.receptionHasPower(desk.id) ? this.workforce?.receptionistAt(desk) : undefined;
-      if (counter !== desk && !receptionist && !head.isVip) continue;
+      if (counter !== desk && !receptionist) continue;
       if (counter === desk && !receptionist) {
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;

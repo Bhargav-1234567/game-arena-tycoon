@@ -121,7 +121,7 @@ export class AssetManager {
           if (model.userData.customHuman?.defaultAppearance) applyCharacterAppearance(model, model.userData.customHuman.defaultAppearance);
           if (gltf.animations && gltf.animations.length > 0) {
             this.animationsCache.set(url, gltf.animations);
-            model.userData.animations = gltf.animations;
+            attachClips(model, gltf.animations);
           }
 
           model.traverse((child) => {
@@ -161,7 +161,7 @@ export class AssetManager {
     const cloned = clone(original) as THREE.Group;
 
     if (original.userData.animations) {
-      cloned.userData.animations = original.userData.animations;
+      attachClips(cloned, original.userData.animations);
     }
 
     cloned.traverse((node) => {
@@ -199,4 +199,11 @@ export class AssetManager {
     group.name = `Fallback_${url}`;
     return group;
   }
+}
+
+// Three copies enumerable userData through JSON. Keep the clips shared while each actor owns its mixer.
+export function attachClips(model: THREE.Group, clips: THREE.AnimationClip[]): void {
+  Object.defineProperty(model.userData, 'animations', {
+    value: clips, writable: true, configurable: true, enumerable: false
+  });
 }

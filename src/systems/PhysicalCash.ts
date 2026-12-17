@@ -10,6 +10,7 @@ export interface PurchasePad {
   x: number;
   z: number;
   size: number;
+  fixedUtility?: boolean;
   complete: () => Promise<void> | void;
 }
 
@@ -22,7 +23,7 @@ function padSurface(pad: PurchasePad) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pad.size, pad.size),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(pad.x, .045, pad.z);
+  mesh.position.set(pad.x, pad.fixedUtility ? .012 : .045, pad.z);
   // A single additive mesh for all four luminous corner posts.
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.004, .022, .34, 5),
     new THREE.MeshBasicMaterial({ color: 0x61ffff, transparent: true, opacity: .68,
@@ -105,6 +106,7 @@ export class PhysicalCash {
   private readonly flights: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   private pads: PurchasePad[] = [];
   private active = '';
+  private spentPad?: PurchasePad;
   private time = 0;
   private busy = false;
   private cooldown = 0;
@@ -217,7 +219,8 @@ export class PhysicalCash {
         const pos = this.positions.get(id)!;
         const royal = id.startsWith('vip-');
         const count = this.bundleCount(economy.piles[id]) + (royal ? 2 : 0);
-        const tint = new THREE.Color(royal ? 0xff9828 : 0xffffff);
+        // Instance tint multiplies the green banknote vertex colors.
+        const tint = royal ? new THREE.Color(5.6, .95, 1.5) : new THREE.Color(0xffffff);
         this.counts.set(id, count);
         for (let i = 0; i < count && index < this.piles.instanceMatrix.count; i++) {
           this.piles.setColorAt(index, tint);
@@ -229,6 +232,11 @@ export class PhysicalCash {
       this.piles.instanceMatrix.needsUpdate = true;
       if (this.piles.instanceColor) this.piles.instanceColor.needsUpdate = true;
       this.dirty = false;
+    }
+    if (this.spentPad) {
+      const { x, z, size } = this.spentPad;
+      if (Math.max(Math.abs(player.position.x - x), Math.abs(player.position.z - z)) <= size / 2) return;
+      this.spentPad = undefined;
     }
     const pad = enabled && !moving && !this.busy && this.pads.find(p =>
       Math.abs(player.position.x - p.x) < p.size * .46 && Math.abs(player.position.z - p.z) < p.size * .46);
@@ -252,7 +260,9 @@ export class PhysicalCash {
     }
     if (economy.deposits[pad.id] !== pad.price) return;
     this.busy = true;
-    void Promise.resolve().then(pad.complete).catch((error: Error) => {
+    void Promise.resolve().then(pad.complete).then(() => {
+      if (pad.fixedUtility) this.spentPad = pad;
+    }).catch((error: Error) => {
       report(error.message);
       this.time = -2;
     }).finally(() => { this.busy = false; });

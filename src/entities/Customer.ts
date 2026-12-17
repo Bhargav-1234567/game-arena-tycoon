@@ -235,11 +235,26 @@ export class Customer {
     this.journeyTime = this.routeRetries = 0;
   }
 
-  public update(deltaTime: number): void {
+  private animationElapsed = 0;
+
+  public update(deltaTime: number, blocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
+    animationInterval = 0): void {
     if (this.state === 'DESPAWNED') return;
+    this.animationElapsed += deltaTime;
+    const pose = !!this.crown || this.animationElapsed >= animationInterval;
     try {
-      this.avatar?.restoreAnimationPose();
-      this.mixer?.update(deltaTime);
+      if (pose) {
+        this.avatar?.restoreAnimationPose();
+        this.mixer?.update(this.animationElapsed);
+        this.animationElapsed = 0;
+      }
+      // Plant both feet for the greeting and farewell before continuing the route.
+      if (this.crown && ((this.state === 'WALKING_TO_ENTRANCE' && this.vipTime < 1.6) ||
+          (this.state === 'LEAVING' && this.cheerTime > 0))) {
+        this.playAction(this.idleAction);
+        return;
+      }
+      if (this.crown && (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'LEAVING')) this.playAction(this.walkAction);
       if (this.facility && (!this.facility.group.visible || this.facility.reservedBy !== this.id)) { this.leave(); return; }
       if (this.state === 'USING_BIN') {
         this.binTime += deltaTime;
@@ -356,7 +371,7 @@ export class Customer {
           const next = this.group.position.clone();
           next.x += (target.x - next.x) / distance * step;
           next.z += (target.z - next.z) / distance * step;
-          if (!this.collisionSystem?.isSegmentBlocked(this.group.position, next, CUSTOMER_RADIUS)) {
+          if (!(blocked ? blocked(this.group.position, next) : this.collisionSystem?.isSegmentBlocked(this.group.position, next, CUSTOMER_RADIUS))) {
             const angle = Math.atan2(next.x - this.group.position.x, next.z - this.group.position.z);
             let diff = angle - this.group.rotation.y;
             while (diff < -Math.PI) diff += Math.PI * 2;
@@ -386,12 +401,12 @@ export class Customer {
         else this.leave();
       }
     } finally {
-      this.fitAvatar();
+      if (pose) this.fitAvatar();
       if (this.crown) {
         this.vipTime += deltaTime;
         this.crown.position.y = (this.state === 'GAMING' ? 1.64 : 2.04) + Math.sin(this.vipTime * 3) * .045;
         this.crown.rotation.y = this.vipTime;
-        if (this.vipTime < 1.6) this.avatar?.vipGesture(this.vipTime / 1.6, false);
+        if (this.state === 'WALKING_TO_ENTRANCE' && this.vipTime < 1.6) this.avatar?.vipGesture(this.vipTime / 1.6, false);
         if (this.cheerTime > 0) {
           this.cheerTime = Math.max(0, this.cheerTime - deltaTime);
           this.avatar?.vipGesture(1 - this.cheerTime / 1.5, true);
@@ -672,7 +687,7 @@ export class Customer {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
       if (mesh.userData.vipGlow) (mesh.material as THREE.MeshBasicMaterial).map?.dispose();
-      if (mesh.userData.ownedVRGeometry) mesh.geometry.dispose();
+      if (mesh.userData.ownedVRGeometry || mesh.userData.vipGeometry) mesh.geometry.dispose();
     });
   }
 }

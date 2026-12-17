@@ -90,6 +90,12 @@ export class OriginalCharacterMotion {
   }
 
   vipGesture(t: number, celebration: boolean): void {
+    for (const side of celebration ? ['R', 'L'] : ['R']) {
+      for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
+        const bone = this.bone(joint + '.' + side);
+        if (!this.authoredPose.has(bone)) this.authoredPose.set(bone, bone.quaternion.clone());
+      }
+    }
     const blend = Math.min(1, Math.sin(Math.PI * t) * 3);
     const swing = Math.sin(t * Math.PI * 5);
     this.fitArm('R', new THREE.Vector3(.38 + swing * .13, 1.8 + swing * .06, .21), blend);

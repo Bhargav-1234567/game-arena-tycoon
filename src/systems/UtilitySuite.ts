@@ -28,6 +28,13 @@ export function annexRooms(bounds: WorldBounds, count: number): { power: WorldBo
   return { power, server: { ...power, minZ: power.minZ - WIDTH, maxZ: power.minZ } };
 }
 
+// The annex grows away from the lounge. Keep the four pads on its entrance side.
+export function utilityPadPosition(bounds: WorldBounds, kind: 'generator' | 'waterTank' | 'network' | 'server') {
+  const row = kind === 'server' || kind === 'network' ? bounds.maxZ - 2 * WIDTH : bounds.maxZ - WIDTH;
+  const offset = kind === 'generator' || kind === 'server' ? 1.95 : 4.48;
+  return { x: bounds.maxX + .82, z: row + offset };
+}
+
 export function cornerRoom(bounds: WorldBounds, room: 'power' | 'server', generators = 1): WorldBounds {
   if (room === 'server') return {
     minX: bounds.minX, maxX: bounds.minX + WIDTH, minZ: bounds.minZ, maxZ: bounds.minZ + utilityDepth(generators),

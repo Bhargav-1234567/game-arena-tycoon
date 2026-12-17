@@ -22,7 +22,6 @@
  .hud-rail > button { width:40px; height:40px; font-size:18px; }
  .build-container { width:calc(100vw - 24px); bottom:12px; }
  .build-panel { width:100%; max-height:55dvh; }
- .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 30px); }
 }
 .hud-rail > button { font-size:10px; font-weight:800; letter-spacing:-.02em; }
 @media(max-width:750px) { .hud-rail > button { font-size:9px; } }
@@ -59,5 +58,3 @@
 .district-hero .game-icon { width:48px; height:48px; }
 .icon-credits { color:#a6bfd2; font-size:12px; line-height:1.5; margin:12px 0; }
 .icon-credits a { color:#62dfd0; }
-
-@media (pointer:coarse) and (orientation:landscape) { .reception-stick { bottom:calc(env(safe-area-inset-bottom) + 18px); right:calc(env(safe-area-inset-right) + 70px); } }

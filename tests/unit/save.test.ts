@@ -1,3 +1,4 @@
+import { VipVisits } from '../../src/systems/VipVisits.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
@@ -139,4 +140,31 @@ test('premium equipment and incomplete floor payments persist separately', () =>
   station.premium.levels[8] = 6;
   assert.equal(save.save(state), false);
   assert.equal(save.load()!.stations[0].premium!.levels[8], 5);
+});
+
+test('VIP reward and physical pile round-trip together without paying twice', () => {
+  const memory = storage(), manager = new SaveManager(memory), state = snapshot();
+  const e = new EconomySystem();
+  const vip = new VipVisits(state.economy.day);
+  const persist = () => {
+    state.vip = structuredClone(vip.state);
+    state.economy.piles = { ...e.piles };
+    state.economy.cash = e.cash;
+    state.economy.reputation = e.reputation;
+    return manager.save(state);
+  };
+  const reward = vip.estimate(e, 25);
+  assert.ok(vip.start('ad', 'saved-ad', reward, persist));
+  for (const phase of ['arrival', 'tour', 'payment'] as const) {
+    vip.state.active!.phase = phase;
+    assert.ok(persist());
+    assert.deepEqual(new SaveManager(memory).load()!.vip, vip.state);
+  }
+  assert.ok(vip.pay(e, persist));
+  const loaded = new SaveManager(memory).load()!;
+  assert.equal(loaded.economy.piles?.['vip-front'], reward.cash);
+  assert.equal(loaded.economy.reputation, e.reputation);
+  const restored = new VipVisits(loaded.economy.day, loaded.vip);
+  assert.equal(restored.pay(e, persist), false);
+  assert.equal(restored.start('ad', 'saved-ad', reward, persist), false);
 });
