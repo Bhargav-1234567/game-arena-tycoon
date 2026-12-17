@@ -1,0 +1,79 @@
+import * as THREE from 'three';
+import { LOBBY_PORTALS, type WorldBounds } from '../data/world-layout.ts';
+
+export const WALKWAY_WIDTH = 1.2;
+export const WALKWAY_COLOR = 0x593b49;
+
+type Gate = { label: string; x: number; z: number };
+
+export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[]): WorldBounds[] {
+  const radius = WALKWAY_WIDTH / 2;
+  const strips: WorldBounds[] = [];
+  const across = (x: number, end: number, z: number) =>
+    strips.push({ minX: x, maxX: end, minZ: z - radius, maxZ: z + radius });
+  const along = (x: number, z: number, end: number) =>
+    strips.push({ minX: x - radius, maxX: x + radius, minZ: z, maxZ: end });
+  const right = bounds.maxX - 1;
+  const narrowRear = bounds.minZ === -6 || bounds.minZ === -18;
+  const rear = Math.max(-21, bounds.minZ + (narrowRear ? .6 : 1));
+  const vr = gates.find(gate => gate.label === 'VR WING');
+  const arena = gates.find(gate => gate.label === 'TOURNAMENT');
+  const consoleGate = gates.find(gate => gate.label === 'CONSOLE');
+  const studio = gates.find(gate => gate.label === 'STREAMING');
+  // The first two PC rows reach farther left than the rows beside the VR wall.
+  const entrance = LOBBY_PORTALS[0];
+  along(entrance.x, vr ? vr.z : rear - radius, entrance.z);
+  across(-1.1, entrance.x, -1.5);
+  across(entrance.x, bounds.maxX, 1.13);
+  along(right, rear, 1.13);
+  if (vr) {
+    across(entrance.x, 3 + radius, -5.5);
+    along(3, rear, -5.5);
+  }
+  const left = vr ? 3 : entrance.x;
+  // A half-tile navigation grid cannot fit behind the last desks on shallow wings.
+  const crossing = narrowRear ? bounds.minZ + 3.5 : rear;
+  across(left - radius, right + radius, crossing);
+  if (arena && consoleGate) {
+    across(consoleGate.x - radius, left, rear);
+    along(arena.x, arena.z, rear);
+    along(consoleGate.x, studio ? -31.6 : -24, rear);
+    across(bounds.minX + .4, -.4, -23.8);
+    if (studio) across(bounds.minX + .4, -.4, -31.6);
+  }
+  return strips;
+}
+
+// Draw the union of all aisle rectangles in one mesh. Only exposed edges get trim.
+export function loungeWalkways(bounds: WorldBounds, gates: readonly Gate[]): THREE.Mesh {
+  const strips = walkwayLayout(bounds, gates);
+  const sorted = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+  const xs = sorted(strips.flatMap(s => [s.minX, s.maxX]));
+  const zs = sorted(strips.flatMap(s => [s.minZ, s.maxZ]));
+  const cells = xs.map(x => zs.map(z => strips.some(s =>
+    x >= s.minX && x < s.maxX && z >= s.minZ && z < s.maxZ)));
+  const positions: number[] = [], colors: number[] = [];
+  const runner = new THREE.Color(WALKWAY_COLOR), trim = new THREE.Color(0xffc36b);
+  function tile(x: number, z: number, right: number, front: number, color: THREE.Color) {
+    const y = color === trim ? .023 : .021;
+    positions.push(x,y,z, x,y,front, right,y,z, right,y,z, x,y,front, right,y,front);
+    for (let i = 0; i < 6; i++) colors.push(color.r, color.g, color.b);
+  }
+  cells.forEach((row, i) => row.forEach((occupied, j) => {
+    if (!occupied) return;
+    const x = xs[i], z = zs[j], right = xs[i + 1], front = zs[j + 1];
+    tile(x, z, right, front, runner);
+    if (!cells[i - 1]?.[j]) tile(x, z, x + .04, front, trim);
+    if (!cells[i + 1]?.[j]) tile(right - .04, z, right, front, trim);
+    if (!row[j - 1]) tile(x, z, right, z + .04, trim);
+    if (!row[j + 1]) tile(x, front - .04, right, front, trim);
+  }));
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88 }));
+  mesh.name = 'Lounge walkways';
+  mesh.receiveShadow = true;
+  return mesh;
+}

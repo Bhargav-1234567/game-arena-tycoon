@@ -1,3 +1,5 @@
+import { VIP_RULES, type VipVisit } from '../data/Vip.ts';
+import { VIP_STOP } from '../entities/VipModels.ts';
 import type { Workforce } from './Workforce.ts';
 import type { Litter } from '../data/employees.ts';
 import * as THREE from 'three';
@@ -44,7 +46,72 @@ export class CustomerSystem {
     return this.demand?.take(requested) ?? requested;
   }
 
+  private readonly vipAttempts = new Set<string>();
+  private vipGuest?: Customer;
+  private vipVisit?: VipVisit;
+  private vipDeparted?: () => void;
+
+  get vipStatus(): string | undefined {
+    return this.vipGuest?.state.toLowerCase().replaceAll('_', ' ');
+  }
+
+  async welcomeVip(visit: VipVisit, finished: () => void): Promise<void> {
+    const guest = await this.createCustomer('royal', VIP_STOP.clone());
+    if (!this.isOpen || this.vipGuest) { guest.dispose(); finished(); return; }
+    this.vipAttempts.clear();
+    this.vipGuest = guest;
+    this.vipVisit = visit;
+    this.vipDeparted = finished;
+    guest.gamingDuration = VIP_RULES.sessionSeconds;
+    this.walkToEntrance(guest);
+    guest.onPcDeparture = guest.onVipNext = () => this.nextVipActivity(guest, visit);
+    guest.onVendingFailure = () => false;
+    guest.onVipExit = () => {
+      if (visit.phase === 'tour') visit.phase = 'payment';
+    };
+    guest.onPayment = amount => {
+      const key = guest.assignedStation?.premium?.kind ?? 'pc';
+      this.recordVipActivity(visit, key, amount);
+    };
+    guest.onFacilityPayment = (amount, facility) => {
+      const key = facility.type === 'vending' ? facility.vendingProduct : facility.type;
+      this.recordVipActivity(visit, key, amount);
+      if (facility.type === 'vending') guest.needs.serve(facility.vendingProduct, facility.currentTier.level);
+    };
+    guest.onSofaFinished = () => {
+      if (visit.phase === 'tour') this.recordVipActivity(visit, 'sofa', 0);
+    };
+    this.onFloatingText?.('♛ VIP arriving', VIP_STOP.clone().setY(2.6), '#ffda65');
+  }
+
+  private recordVipActivity(visit: VipVisit, key: string, amount: number): void {
+    if (visit.used.includes(key)) return;
+    visit.used.push(key);
+    visit.cash += Math.round(amount * this.economySystem.business.priceMultiplier);
+  }
+
+  private nextVipActivity(guest: Customer, visit: VipVisit): boolean {
+    if (!this.isOpen || visit.phase !== 'tour') return false;
+    for (const station of this.placementSystem.stations.values()) {
+      const key = station.premium?.kind ?? 'pc';
+      if (visit.used.includes(key) || this.vipAttempts.has(key) || !this.available(station)) continue;
+      if (this.dispatchGuest(guest, station)) {
+        this.vipAttempts.add(key);
+        return true;
+      }
+    }
+    for (const facility of this.placementSystem.facilities.values()) {
+      const key = facility.type === 'vending' ? facility.vendingProduct : facility.type;
+      if (!visit.used.includes(key) && !this.vipAttempts.has(key) && guest.visitFacility(facility)) {
+        this.vipAttempts.add(key);
+        return true;
+      }
+    }
+    return false;
+  }
+
   private settleVisit(customer: Customer): void {
+    if (customer.isVip) return;
     const visit = this.visits.get(customer);
     if (!visit || visit.settled) return;
     visit.settled = true;
@@ -266,7 +333,8 @@ export class CustomerSystem {
     const game = this.selectStationGame?.(station.id);
     head.gameTitle = game?.name;
     head.onlineGame = game?.requiresOnline ?? false;
-    this.pending.splice(this.pending.indexOf(head), 1);
+    const pendingIndex = this.pending.indexOf(head);
+    if (pendingIndex >= 0) this.pending.splice(pendingIndex, 1);
     this.recordWait(head);
     if (head.targetDesk) this.removeFromCounter(head, head.targetDesk);
     return true;
@@ -291,6 +359,7 @@ export class CustomerSystem {
   public activities(): Activity[] {
     const rows: Activity[] = [...this.operations.maintenanceActivities, ...(this.workforce?.activities() ?? [])];
     for (const c of this.customers.values()) {
+      if (c.isVip) continue;
       if (['LEAVING','DESPAWNED','UNSEATING','WALKING_TO_ENTRANCE'].includes(c.state)) continue;
       const type = c.facility?.type;
       const labels = { sofa: 'Sofa', vending: c.facility?.vendingProduct === 'food' ? 'Snack' : 'Drink', arcade: 'Arcade', vr: 'VR session' };
@@ -393,7 +462,18 @@ export class CustomerSystem {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
         this.waitTimers.set(customer.id, waited);
         this.waitTotals.set(customer.id, (this.waitTotals.get(customer.id) ?? 0) + deltaTime);
-        if (waited > this.patienceLimit(customer)) {
+        if (customer.isVip && waited > 18 && this.vipVisit && !customer.facility) {
+          // A full or unstaffed queue can still accept a sponsorship at the lobby.
+          const desk = customer.targetDesk ?? this.placementSystem.receptionDesk;
+          if (desk) {
+            if (customer.targetDesk) this.removeFromCounter(customer, desk);
+            customer.waitingForReception = false;
+            this.vipVisit.counter = desk.id;
+            this.vipVisit.phase = 'tour';
+            this.recordWait(customer);
+            if (!this.nextVipActivity(customer, this.vipVisit)) customer.leave();
+          }
+        } else if (!customer.isVip && waited > this.patienceLimit(customer)) {
           const visit = this.visits.get(customer);
           if (visit) visit.cause = customer.waitingForPc ? 'PC wait' : 'Reception wait';
           this.pending = this.pending.filter(c => c !== customer);
@@ -419,7 +499,7 @@ export class CustomerSystem {
       let timer = this.serviceTimers.get(desk.id);
       if (!timer || timer.customerId !== head.id) { timer = { customerId: head.id, elapsed: 0 }; this.serviceTimers.set(desk.id, timer); }
       const receptionist = this.receptionHasPower(desk.id) ? this.workforce?.receptionistAt(desk) : undefined;
-      if (counter !== desk && !receptionist) continue;
+      if (counter !== desk && !receptionist && !head.isVip) continue;
       if (counter === desk && !receptionist) {
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;
@@ -431,6 +511,15 @@ export class CustomerSystem {
       this.workforce?.checkedIn(desk);
       head.serviceBonus = (receptionist || counter === desk ? 5 : 0) +
         ((this.waitTotals.get(head.id) ?? 0) <= 8 ? 5 : 0);
+      if (head === this.vipGuest && this.vipVisit) {
+        const visit = this.vipVisit;
+        visit.phase = 'tour';
+        visit.counter = desk.id;
+        this.recordWait(head);
+        this.removeFromCounter(head, desk);
+        if (!this.nextVipActivity(head, visit)) head.leave();
+        continue;
+      }
       head.waitingForPc = true;
       head.state = 'WAITING_PC';
       if (counter === desk && !receptionist) this.playerCheckIns.add(head);
@@ -527,7 +616,8 @@ export class CustomerSystem {
     ], 'WALKING_TO_ENTRANCE');
     customer.onEntranceReached = () => {
       customer.waitingForReception = true;
-      this.arrivals.push(customer);
+      if (customer.isVip) this.arrivals.unshift(customer);
+      else this.arrivals.push(customer);
       this.admitArrivals(false);
     };
     this.addCustomer(customer);
@@ -548,7 +638,7 @@ export class CustomerSystem {
       const direct = profile && profile.activity !== 'pc' && [...this.placementSystem.facilities.values()]
         .some(machine => machine.type === profile.activity &&
           machine.payment * this.economySystem.business.priceMultiplier <= profile.budget && guest.visitFacility(machine));
-      if (!direct && !(hasReception ? this.assignVisit(guest) : this.assignAmenity(guest))) break;
+      if (!direct && !((hasReception || guest.isVip) ? this.assignVisit(guest) : this.assignAmenity(guest))) break;
       shiftVisits(this.operations.shift).admitted++;
       guest.waitingForReception = false;
       this.waitingSpots.delete(guest.id);
@@ -560,7 +650,7 @@ export class CustomerSystem {
     if (!moveWaitingGuests) return;
     for (const guest of this.arrivals) {
       if (!guest.waitingForReception || guest.state !== 'WAITING_FOR_RECEPTION' || guest.facility) continue;
-      const seated = [...this.placementSystem.facilities.values()].some((facility) => {
+      const seated = !guest.isVip && [...this.placementSystem.facilities.values()].some((facility) => {
         const { x, z } = facility.group.position;
         return facility.type === 'sofa' && (!this.zonedWaitingRoom || (x > 2.55 && x < 8 && z > 2.9 && z < 8)) &&
           guest.visitFacility(facility);
@@ -604,7 +694,7 @@ export class CustomerSystem {
     let bestDesk: ReceptionDesk | undefined;
     let deskRoute: THREE.Vector3[] = [];
     let shortestQueue = Infinity, shortestWalk = Infinity;
-    if (this.placementSystem.stations.size) {
+    if (customer.isVip || this.placementSystem.stations.size) {
       for (const desk of this.placementSystem.receptionDesks.values()) {
         const length = this.deskQueues.get(desk.id)?.length ?? 0;
         if (!desk.group.visible || desk.isUpgrading || length >= 3) continue;
@@ -702,7 +792,7 @@ export class CustomerSystem {
   }
 
   private addCustomer(customer: Customer): void {
-    const arrival = this.demand?.arriveVisit(this.economySystem.reputation);
+    const arrival = customer.isVip ? undefined : this.demand?.arriveVisit(this.economySystem.reputation);
     const profile = arrival?.profile;
     const totals = shiftVisits(this.operations.shift);
     totals.arrivals++;
@@ -789,6 +879,12 @@ export class CustomerSystem {
     // Removal callback
     customer.onFinished = (cust) => {
       this.settleVisit(cust);
+      if (cust === this.vipGuest) {
+        this.vipGuest = undefined;
+        this.vipVisit = undefined;
+        this.vipDeparted?.();
+        this.vipDeparted = undefined;
+      }
       if (cust.targetDeskId) {
         const q = this.deskQueues.get(cust.targetDeskId);
         if (q) {

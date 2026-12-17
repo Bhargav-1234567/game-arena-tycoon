@@ -47,25 +47,26 @@ export class EmployeeRoom {
       box(cladding, x, z, alongX ? length : .18, alongX ? .18 : length, height * .29, height * .49);
       box(neon, x, z, alongX ? length : .18, alongX ? .18 : length, .024, height - .10);
     };
+    const depth = 8 - EMPLOYEE_ENTRY_WALL_Z;
     // Keep floor clicks available without drawing over the lounge floor.
-    const floorTarget = new THREE.Mesh(new THREE.PlaneGeometry(width, 5),
+    const floorTarget = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
       new THREE.MeshBasicMaterial({ visible: false }));
     floorTarget.rotation.x = -Math.PI / 2;
-    floorTarget.position.set(width / 2, .008, 5.5);
+    floorTarget.position.set(width / 2, .008, 8 - depth / 2);
     this.group.add(floorTarget);
     const sideStart = EMPLOYEE_ENTRY_WALL_Z + .08;
     partition(.08, (sideStart + 8) / 2, 8 - sideStart, false, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
-    partition(width - .08, 5.5, 5, false, SERVICE_ROOM_LOW_WALL_HEIGHT);
+    partition(width - .08, 8 - depth / 2, depth, false, SERVICE_ROOM_LOW_WALL_HEIGHT);
     partition(width / 2, 7.92, width, true, .92);
     for (const side of [entryWallWidth / 2, width - entryWallWidth / 2]) {
       partition(side, EMPLOYEE_ENTRY_WALL_Z, entryWallWidth, true, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
     }
-    for (const post of [entryWallWidth, width - entryWallWidth]) box(steel, post, 3.08, .07, .14, 2.18);
-    box(steel, center, 3.08, 1.72, .19, .24, 2.06);
-    box(this.doorLight, center, 3.08, 1.5, .22, .03, 1.92);
+    for (const post of [entryWallWidth, width - entryWallWidth]) box(steel, post, EMPLOYEE_ENTRY_WALL_Z, .07, .14, 2.18);
+    box(steel, center, EMPLOYEE_ENTRY_WALL_Z, 1.72, .19, .24, 2.06);
+    box(this.doorLight, center, EMPLOYEE_ENTRY_WALL_Z, 1.5, .22, .03, 1.92);
     for (const side of [-1, 1]) {
       const panel = new THREE.Mesh(new THREE.BoxGeometry(.82, 1.82, .05), cladding);
-      panel.position.set(center + side * .42, .94, 3.19);
+      panel.position.set(center + side * .42, .94, EMPLOYEE_ENTRY_WALL_Z + .11);
       this.group.add(panel);
       this.doorPanels.push(panel);
     }
@@ -83,8 +84,8 @@ export class EmployeeRoom {
       this.group.add(art);
       return art;
     };
-    sign('EMPLOYEE ROOM', 2.06, 3.19);
-    this.lockSign = sign('LOCKED', 1.65, 3.17);
+    sign('EMPLOYEE ROOM', 2.06, EMPLOYEE_ENTRY_WALL_Z + .11);
+    this.lockSign = sign('LOCKED', 1.65, EMPLOYEE_ENTRY_WALL_Z + .09);
 
     const cream = new THREE.MeshStandardMaterial({ color: 0xe9dbbf });
     const upholstery = new THREE.MeshStandardMaterial({ color: 0x477a73, roughness: .94 });

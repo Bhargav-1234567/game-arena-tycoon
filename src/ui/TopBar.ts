@@ -14,6 +14,7 @@ export class TopBar {
   private readonly statusDialog = document.createElement('dialog');
   private soundBtn!: HTMLButtonElement;
 
+  public onVip?: () => void;
   public onExpand?: () => void;
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
@@ -47,6 +48,7 @@ export class TopBar {
       <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
       <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
       <button type="button" data-hud="utilities" aria-label="Infrastructure" title="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="26" height="26" alt=""></button>
+      <button type="button" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span></button>
       <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>`;
     parent.appendChild(rail);
     this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog';
@@ -60,6 +62,7 @@ export class TopBar {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
       const action = button.dataset.hud;
+      if (action === 'vip') this.onVip?.();
       if (action === 'expand') this.onExpand?.();
       if (action === 'utilities') this.onOpenUtilities?.();
       if (action === 'district') {

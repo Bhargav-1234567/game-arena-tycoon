@@ -753,6 +753,8 @@ export class PlacementSystem {
     });
     for (let z: number = STARTER_PC_ROW.z; z >= minZ; z -= 3) {
       for (let x: number = STARTER_PC_ROW.firstX; x + item.width <= rowEnd; x += item.width) {
+        // Leave the rear cross-aisle and the passage along the VR wall clear.
+        if (z === minZ || (z <= -8 && x < 4)) continue;
         const candidate = geometryFor(item, x, z, STARTER_PC_ROW.rotation);
         if (overlaps(candidate.reserved, tournamentSpace) ||
           vrSpace.some(area => overlaps(candidate.reserved, area))) continue;

@@ -1,4 +1,7 @@
 /// <reference types="vite/client" />
+import { VipVisits } from '../systems/VipVisits.ts';
+import { VipDialog } from '../ui/vip/VipDialog.ts';
+import { vipSedan, VIP_STOP } from '../entities/VipModels.ts';
 import { premiumColumns, premiumNames, premiumRows, type PremiumKind } from '../data/PremiumStation.ts';
 
 import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
@@ -23,7 +26,7 @@ import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
+import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { VR_MAX_SYSTEMS, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
@@ -47,6 +50,8 @@ import { StaffSystem } from '../systems/StaffSystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 import { ExpansionSystem } from '../systems/ExpansionSystem.ts';
+import { ManagerOffice } from '../systems/ManagerOffice.ts';
+import { ManagerOfficeDialog } from '../ui/manager-office/ManagerOfficeDialog.ts';
 import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
 import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
@@ -99,6 +104,14 @@ export class Game {
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private zonedLobby?: ZonedLobby;
+  private readonly vip = new VipVisits(this.restored?.economy.day ?? 1, this.restored?.vip);
+  private readonly vipPanel = new VipDialog();
+  private readonly vipCar = vipSedan();
+  private vipRiding = false;
+  private vipRetry = 0;
+  private vipRefresh = 0;
+  private readonly office = new ManagerOffice(this.restored?.officeLevels);
+  private readonly officePanel = new ManagerOfficeDialog();
   private readonly employeeRoom: EmployeeRoom;
   private readonly entranceSign = new LoungeEntranceSign();
   private ready = false;
@@ -196,6 +209,13 @@ export class Game {
     this.utilityPanel.actualPower = id => this.actualPowerKw.get(id) ?? 0;
     this.utilityPanel.lightingLevel = () => this.neighborhood.state.loungeDesign?.lighting ?? 1;
     this.utilityPanel.onLocate = issue => this.cameraController.setCenter(issue.position.clone().setY(0));
+    this.topBar.onVip = () => {
+      if (!this.ready) return;
+      this.vipPanel.open();
+      this.refreshVipPanel();
+    };
+    this.vipPanel.invite = id => this.customerSystem.isOpen && this.vip.state.day === this.economySystem.day &&
+      this.vip.start('ad', id, this.vipEstimate(), () => this.save());
     this.topBar.onOpenUtilities = resource => this.openUtilities(resource);
     this.utilityPanel.onSection = resource => this.openUtilities(resource);
     this.placementSystem.getBuildWarning = item => {
@@ -392,7 +412,7 @@ export class Game {
 
     this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, () => this.ready &&
       this.cameraController.mode === 'lounge' && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
-      !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
+      !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
     this.equipmentAlerts = new EquipmentAlerts(uiContainer);
     this.equipmentAlerts.onOpenResource = key => this.openUtilities(key);
     this.stationInspector.workforce = this.workforce;
@@ -492,10 +512,10 @@ export class Game {
       this.zonedLobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X);
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
-    this.sceneManager.scene.add(this.employeeRoom.group);
+    this.sceneManager.scene.add(this.employeeRoom.group, this.office.group, this.vipCar);
     this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
-      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
+      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
     ];
     this.gridSystem.setOccupied(this.employeeRoom.x, 3, EMPLOYEE_ROOM_WIDTH, 5, true, 'employee-room');
 
@@ -643,7 +663,7 @@ export class Game {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood') return;
+      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood') return;
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
@@ -660,7 +680,7 @@ export class Game {
       touches.delete(e.pointerId);
       if (!touches.size) multiTouch = false;
       if (!isTap) return;
-      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
+      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
 
@@ -692,12 +712,21 @@ export class Game {
         this.placementSystem.handleClickSelect(touchedObject ?? null, true);
         return;
       }
+      if (this.raycaster.intersectObject(this.office.group, true).length) {
+        this.stationInspector.closeAll();
+        this.officePanel.open(this.office, index => this.office.upgrade(index, this.economySystem.cash, cost => {
+          if (!this.save(undefined, undefined, -cost)) return false;
+          this.economySystem.spend(cost);
+          return true;
+        }));
+        return;
+      }
       if (e.pointerType === 'touch') {
         const floorPoint = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
         if (floorPoint) {
           const employee = this.employeeRoom;
           if (floorPoint.x >= employee.x && floorPoint.x <= employee.x + EMPLOYEE_ROOM_WIDTH &&
-              floorPoint.z >= 3 && floorPoint.z <= 8) {
+              floorPoint.z >= EMPLOYEE_ENTRY_WALL_Z && floorPoint.z <= 8) {
             this.stationInspector.closeAll();
             this.statsModal.openEmployeeRoom();
             return;
@@ -742,11 +771,12 @@ export class Game {
     this.receptionUI.readInput();
     const player = this.customerSystem.player;
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
-      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
+      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.tournamentArena.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, this.tournamentArena.isDoorwayBusy);
+    this.office.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.neighborhoodUI.update(this.cameraController.camera);
     const { dataset } = document.body;
@@ -794,6 +824,7 @@ export class Game {
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
+    this.updateVip(deltaTime);
     this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
@@ -867,6 +898,7 @@ export class Game {
   }
 
   private placeUtilitySuite(bounds: WorldBounds): void {
+    if (this.zonedLobby) this.office.fit(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH, bounds.maxX);
     const generators = this.generatorCount, tanks = this.tankCount;
     const servers = this.utilityCount('server'), routers = this.utilityCount('network');
     const rooms = annexRooms(bounds, Math.max(generators, tanks, servers, routers));
@@ -879,7 +911,7 @@ export class Game {
     collision.utilityEntrance = this.utilityAnnex.entrance;
     collision.utilityDoor = { z: this.utilityAnnex.doorZ, width: this.utilityAnnex.doorWidth };
     collision.fixedObstacles = [
-      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
+      ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
       ...(this.neighborhood.arena ? [{ ...arenaBounds(bounds), minZ: -35, maxZ: -25, id: 'arena-stage', type: 'wall' as const }] : []),
       ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles,
     ];
@@ -1445,6 +1477,8 @@ export class Game {
       lobbyLayout: this.lobbyLayout,
       loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,
+      officeLevels: this.office.levels.slice(),
+      vip: structuredClone(this.vip.state),
       business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,
@@ -1499,7 +1533,74 @@ export class Game {
   }
 
 
+  private vipEstimate(recovery = false) {
+    let hourly = 0;
+    for (const station of this.placementSystem.stations.values()) {
+      if (station.group.visible) hourly = Math.max(hourly, station.getHourlyRevenue());
+    }
+    return this.vip.estimate(this.economySystem, hourly, recovery);
+  }
+
+  private refreshVipPanel(): void {
+    const active = this.vip.state.active;
+    const status = active ? 'VIP · ' + (this.customerSystem.vipStatus ?? active.phase) : '';
+    this.vipPanel.render(this.vip.state, this.customerSystem.isOpen, status, this.vipEstimate());
+  }
+
+  private updateVip(dt: number): void {
+    const e = this.economySystem, guests = this.customerSystem, car = this.vipCar;
+    this.vip.roll(e.day);
+    this.vipRefresh -= dt;
+    this.vipRetry -= dt;
+    if (this.vipRefresh <= 0) {
+      this.vipRefresh = .5;
+      if (this.vipPanel.dialog.open) this.refreshVipPanel();
+      if (guests.isOpen && !this.vipPanel.busy && !this.vip.state.active && this.vipRetry <= 0) {
+        const stations = this.placementSystem.stations.values();
+        const canEarn = [...stations].some(s => s.group.visible && s.powerAvailable && !s.needsService) ||
+          [...this.placementSystem.facilities.values()].some(f => f.group.visible && f.powerAvailable &&
+            !f.needsService && f.type !== 'sofa' && (f.type !== 'vending' || f.servingsAvailable > 0 && f.waterAvailable));
+        const source = this.vip.due(.5, e, canEarn);
+        if (source) this.vip.start(source, crypto.randomUUID(), this.vipEstimate(source === 'recovery'), () => this.save());
+      }
+    }
+    const visit = this.vip.state.active;
+    if (!visit || this.vipRetry > 0) return;
+    if (visit.phase === 'payment') {
+      const oldRep = e.reputation;
+      if (!this.vip.pay(e, () => this.save())) { this.vipRetry = 1; return; }
+      const point = this.cashPoint('vip-' + (visit.counter ?? 'front'));
+      this.floatingTextManager.spawn('♛ VIP $' + visit.cash + '  ★ +' + (e.reputation - oldRep).toFixed(1),
+        point.setY(2.4), '#ffd05b');
+      guests.operations.shift.served++;
+    }
+    if (this.vipRiding) return;
+    if (visit.phase === 'departing') {
+      car.position.x += dt * 6;
+      if (car.visible && car.position.x < 18) return;
+      car.visible = false;
+      car.position.x = -16;
+      delete this.vip.state.active;
+      this.save();
+      return;
+    }
+    if (!guests.isOpen) { car.visible = false; car.position.x = -16; return; }
+    car.visible = true;
+    car.position.x = Math.min(VIP_STOP.x, car.position.x + dt * 5);
+    if (car.position.x < VIP_STOP.x) return;
+    this.vipRiding = true;
+    void guests.welcomeVip(visit, () => {
+      this.vipRiding = false;
+      if (visit.phase === 'arrival') this.vipRetry = 3;
+    }).catch(error => {
+      this.vipRiding = false;
+      this.vipRetry = 5;
+      console.warn('VIP arrival will retry', error);
+    });
+  }
+
   private cashPoint(id: string): THREE.Vector3 {
+    if (id.startsWith('vip-')) return this.cashPoint(id.slice(4)).clone().add(new THREE.Vector3(0, 0, .39));
     const layout = this.placementSystem;
     if (id === 'arena') return new THREE.Vector3(7, 0, -24);
     return layout.receptionDesks.get(id)?.getStaffPosition() ??

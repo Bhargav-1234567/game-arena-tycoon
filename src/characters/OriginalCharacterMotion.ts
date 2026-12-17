@@ -89,6 +89,13 @@ export class OriginalCharacterMotion {
     this.fitArm('L', new THREE.Vector3(-mouseX, deskHeight + .027 - this.parent.position.y, handDistance), blend);
   }
 
+  vipGesture(t: number, celebration: boolean): void {
+    const blend = Math.min(1, Math.sin(Math.PI * t) * 3);
+    const swing = Math.sin(t * Math.PI * 5);
+    this.fitArm('R', new THREE.Vector3(.38 + swing * .13, 1.8 + swing * .06, .21), blend);
+    if (celebration) this.fitArm('L', new THREE.Vector3(-.45, 1.79 + swing * .1, .17), blend);
+  }
+
   private fitArm(side: string, localTarget: THREE.Vector3, blend: number): void {
     const upper = this.bone(`UpperArm.${side}`), forearm = this.bone(`Forearm.${side}`), hand = this.bone(`Hand.${side}`);
     const shoulder = upper.getWorldPosition(new THREE.Vector3());

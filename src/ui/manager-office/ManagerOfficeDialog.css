@@ -1,0 +1,30 @@
+.utility-panel.manager-office { pointer-events: auto; }
+.manager-office [role=status] { color: #b9d2ed; font-size: 13px; }
+.manager-office .office-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  background: #243b58;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.manager-office .office-row small { color: #ffcf69; display: block; margin: 4px 0; }
+.manager-office .office-row progress { width: 100%; height: 9px; accent-color: #ffcf69; }
+.manager-office .office-row button {
+  background: #248845;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  padding: 0 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.manager-office .office-row button:disabled { background: #385573; cursor: default; }
+@media (max-width: 700px) {
+  .manager-office .office-row { font-size: 12px; padding: 9px; gap: 8px; }
+  .manager-office .office-row button { padding: 0 8px; }
+}

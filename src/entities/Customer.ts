@@ -1,3 +1,4 @@
+import { vipCrown, VIP_STOP } from './VipModels.ts';
 import { VR_BELT_HEIGHT, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 import { loungeRoute } from '../systems/Navigation.ts';
 import * as THREE from 'three';
@@ -64,6 +65,13 @@ export class Customer {
   public waitingForPc = false;
   public waitingForReception = false;
   public onEntranceReached?: () => void;
+  public get isVip(): boolean { return this.id.startsWith('royal_'); }
+  public onVipNext?: () => boolean;
+  public onVipExit?: () => void;
+  private crown?: THREE.Group;
+  private vipTime = 0;
+  private cheerTime = 0;
+
   public onPcDeparture?: () => boolean;
   public wantsPerformance = false;
   public performanceBonus = false;
@@ -145,7 +153,14 @@ export class Customer {
     this.displayName = character?.name ?? 'Guest';
     this.isMale = character?.gender === 'male';
     const model = await assetMgr.loadRequiredModel(modelUrl);
-    applyCharacterAppearance(model, randomCharacterAppearance(this.isMale ? 'male' : 'female'));
+    const appearance = randomCharacterAppearance(this.isMale ? 'male' : 'female');
+    if (this.isVip) {
+      Object.assign(appearance, { top: 'blazer', bottoms: 'chinos', shoes: 'loafers', glasses: 'square',
+        headwear: 'none', neckwear: 'neckerchief', shirtColor: '#151522', pantsColor: '#262233',
+        shoeColor: '#181524', accentColor: '#ffc13b', frameColor: '#eab643', soleColor: '#ce9642' });
+      this.crown = vipCrown(this.group);
+    }
+    applyCharacterAppearance(model, appearance);
     this.group.add(model);
     this.avatar = new OriginalCharacterMotion(model, this.group);
     this.group.position.copy(spawnPos);
@@ -370,7 +385,19 @@ export class Customer {
         else if (this.onRouteFailed) this.onRouteFailed(this);
         else this.leave();
       }
-    } finally { this.fitAvatar(); }
+    } finally {
+      this.fitAvatar();
+      if (this.crown) {
+        this.vipTime += deltaTime;
+        this.crown.position.y = (this.state === 'GAMING' ? 1.64 : 2.04) + Math.sin(this.vipTime * 3) * .045;
+        this.crown.rotation.y = this.vipTime;
+        if (this.vipTime < 1.6) this.avatar?.vipGesture(this.vipTime / 1.6, false);
+        if (this.cheerTime > 0) {
+          this.cheerTime = Math.max(0, this.cheerTime - deltaTime);
+          this.avatar?.vipGesture(1 - this.cheerTime / 1.5, true);
+        }
+      }
+    }
   }
 
   private availableChairSide(): number | undefined {
@@ -582,7 +609,15 @@ export class Customer {
         this.sofaDeparture = undefined;
         this.state = 'WAITING_FOR_RECEPTION';
         this.playAction(this.idleAction);
-      } else this.leave();
+      } else {
+        if (this.onVipNext) {
+          this.group.position.copy(facility.getApproachPosition());
+          facility.release(this.id);
+          this.facility = undefined;
+          if (this.onVipNext()) return;
+        }
+        this.leave();
+      }
     }
   }
 
@@ -598,6 +633,13 @@ export class Customer {
     if (this.binStop) {
       const { stop, center } = this.binStop; this.binFacing = center; this.binStop = undefined;
       if (this.moveTo(stop,'WALKING_TO_BIN')) return;
+    }
+    if (this.isVip) {
+      this.onVipExit?.();
+      this.onVipExit = undefined;
+      this.cheerTime = 1.5;
+      this.moveTo(VIP_STOP.clone(), 'LEAVING');
+      return;
     }
     this.exitX = Math.random() > .5 ? NAVIGATION.exitLeft : NAVIGATION.exitRight;
     this.moveTo(new THREE.Vector3(this.exitX, 0, NAVIGATION.sidewalkZ), 'LEAVING');
@@ -629,6 +671,7 @@ export class Customer {
       if (!mesh.isMesh) return;
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+      if (mesh.userData.vipGlow) (mesh.material as THREE.MeshBasicMaterial).map?.dispose();
       if (mesh.userData.ownedVRGeometry) mesh.geometry.dispose();
     });
   }

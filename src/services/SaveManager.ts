@@ -1,3 +1,4 @@
+import { validVip, type VipState } from '../data/Vip.ts';
 import { premiumParts } from '../data/PremiumStation.ts';
 import type { PremiumStation } from '../data/PremiumStation.ts';
 import { vendingTier, type VendingProduct } from '../data/vending.ts';
@@ -75,6 +76,8 @@ export interface GameSaveState {
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
   employeeRoomX?: number;
+  vip?: VipState;
+  officeLevels?: number[];
   receptionWingSize?: number;
   business?: BusinessState;
   workforce?: SavedWorkforce;
@@ -175,6 +178,9 @@ function validateSave(state: GameSaveState): void {
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
     (state.loungeOpen !== undefined && typeof state.loungeOpen !== 'boolean') ||
+    (state.vip !== undefined && !validVip(state.vip)) ||
+    (state.officeLevels !== undefined && (!Array.isArray(state.officeLevels) || state.officeLevels.length !== 7 ||
+      state.officeLevels.some(level => !Number.isInteger(level) || level < 1 || level > 5))) ||
     (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||

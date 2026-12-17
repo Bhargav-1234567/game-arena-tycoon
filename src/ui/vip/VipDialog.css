@@ -1,0 +1,12 @@
+.stats-modal-card.utility-panel.vip-panel { pointer-events: auto; border: 1px solid #edbd56; max-width: 450px; }
+.vip-panel .modal-header h3, .vip-panel [data-reward] { color: #ffda79; }
+.vip-panel .utility-body svg { width: 100%; max-height: 108px; }
+.vip-panel section { padding: 12px; border: 1px solid #465578; border-radius: 12px; background: #21314c; margin: 8px 0; }
+.vip-panel section p { margin: 6px 0; font-weight: 700; }
+.vip-panel small, .vip-panel [role=status] { color: #c4d6ed; }
+.vip-panel .vip-invite { color: white; font: inherit; font-weight: 800; background: linear-gradient(#9355e7,#6333b4); border: 1px solid #bf94ff; border-radius: 10px; width: 100%; min-height: 46px; cursor: pointer; }
+.vip-panel .vip-invite:disabled { background: #344665; border-color: #516988; cursor: default; }
+@media (max-width: 700px) {
+  .vip-panel .utility-body svg { max-height: 68px; }
+  .vip-panel section { padding: 8px; font-size: 13px; }
+}

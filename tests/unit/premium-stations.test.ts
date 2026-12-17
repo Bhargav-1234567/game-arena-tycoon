@@ -1,9 +1,11 @@
+import { GamingStation } from '../../src/entities/GamingStation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, InstancedMesh, Scene } from 'three';
 import { premiumColumns, premiumCost, premiumParts, premiumRows } from '../../src/data/PremiumStation.ts';
 import { premiumModel } from '../../src/entities/PremiumModels.ts';
-import { ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { WALKWAY_WIDTH, walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
+import { LOBBY_PORTALS, loungeRooms, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
@@ -77,4 +79,38 @@ test('premium upgrade cannot charge cash on failed persistence', () => {
   assert.equal(economy.business.today.purchases, purchases);
   assert.equal(economy.purchaseAndSave(100, () => true), true);
   assert.equal(economy.cash, cash - 100);
+});
+
+test('all expansion stages connect the PC aisles to unlocked gates with full rows', () => {
+  const item = BUILDABLE_ITEMS.find(entry => entry.id === 'station_bundle')!;
+  for (const [stage, footprint] of ZONED_ROOM_FOOTPRINTS.entries()) {
+    const maxX = 13 + (stage >= 2 ? 2 : 0) + (stage >= 4 ? 4 : 0) + (stage >= 10 ? 2 : 0);
+    const bounds = { ...footprint, maxX };
+    const grid = new GridSystem(48, 80);
+    const layout = new PlacementSystem(new Scene(), grid, new EconomySystem());
+    grid.setZoneUnlocked(bounds.minX, maxX - 1, bounds.minZ, 7);
+    layout.collisionSystem.setRoomBounds(bounds.minX + .2, maxX - .2, bounds.minZ + .2, 7.8);
+    layout.collisionSystem.fixedObstacles = new ZonedLobby(true, true, bounds).obstacles;
+    for (let i = 0; i < 100; i++) {
+      const slot = layout.findStationSlot(item, true);
+      if (!slot) break;
+      const id = 'pc_' + i;
+      layout.stations.set(id, new GamingStation(id, slot.x, slot.z, 0));
+    }
+    const { portals } = loungeRooms(bounds);
+    assert.equal(portals.some(g => g.label === 'CONSOLE'), stage >= 11);
+    assert.equal(portals.some(g => g.label === 'STREAMING'), stage >= 12);
+    const strips = walkwayLayout(bounds, portals);
+    const entry = LOBBY_PORTALS[0];
+    assert.ok(strips.some(s => s.maxZ === entry.z && (s.minX + s.maxX) / 2 === entry.x));
+    for (const gate of portals) {
+      assert.ok(layout.routeTo(gate).length, gate.label + ' at ' + stage);
+      assert.ok(strips.some(s => gate.x >= s.minX && gate.x <= s.maxX && gate.z >= s.minZ && gate.z <= s.maxZ));
+    }
+    for (const strip of strips) {
+      const dimensions = [strip.maxX - strip.minX, strip.maxZ - strip.minZ];
+      assert.ok(dimensions.some(size => Math.abs(size - WALKWAY_WIDTH) < 1e-6));
+      assert.ok(layout.routeTo({ x: (strip.minX + strip.maxX) / 2, z: (strip.minZ + strip.maxZ) / 2 }).length, JSON.stringify({stage, strip}));
+    }
+  }
 });

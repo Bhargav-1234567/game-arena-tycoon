@@ -206,7 +206,7 @@ export class PhysicalCash {
         else report('Cash collection could not be saved.');
         this.cooldown = .25;
       }
-      const count = this.bundleCount(economy.piles[id] ?? 0);
+      const count = this.bundleCount(economy.piles[id] ?? 0) + (id.startsWith('vip-') && economy.piles[id] ? 2 : 0);
       if (count !== this.counts.get(id)) this.dirty = true;
       size += count;
     }
@@ -215,14 +215,19 @@ export class PhysicalCash {
       let index = 0;
       for (const id in economy.piles) {
         const pos = this.positions.get(id)!;
-        const count = this.bundleCount(economy.piles[id]);
+        const royal = id.startsWith('vip-');
+        const count = this.bundleCount(economy.piles[id]) + (royal ? 2 : 0);
+        const tint = new THREE.Color(royal ? 0xff9828 : 0xffffff);
         this.counts.set(id, count);
         for (let i = 0; i < count && index < this.piles.instanceMatrix.count; i++) {
-          this.piles.setMatrixAt(index++, this.transform.makeTranslation(pos.x, pos.y + i * .099, pos.z));
+          this.piles.setColorAt(index, tint);
+          const scale = royal ? 1.28 : 1;
+          this.piles.setMatrixAt(index++, this.transform.makeScale(scale, 1, scale).setPosition(pos.x, pos.y + i * .099, pos.z));
         }
       }
       this.piles.count = index;
       this.piles.instanceMatrix.needsUpdate = true;
+      if (this.piles.instanceColor) this.piles.instanceColor.needsUpdate = true;
       this.dirty = false;
     }
     const pad = enabled && !moving && !this.busy && this.pads.find(p =>

@@ -14,8 +14,9 @@ import { ReceptionDesk, RECEPTION_TIERS } from '../../src/entities/ReceptionDesk
 import { FacilityEntity, SOFA_TIERS, VENDING_TIERS } from '../../src/entities/FacilityEntity.ts';
 import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
-import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, ZONED_STARTER_RECEPTION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { MAX_HIRED_WORKERS } from '../../src/data/employees.ts';
+import { ManagerOffice } from '../../src/systems/ManagerOffice.ts';
 import { EmployeeRoom } from '../../src/systems/EmployeeRoom.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { NeighborhoodScene } from '../../src/systems/NeighborhoodScene.ts';
@@ -545,8 +546,9 @@ test('a failed reception counter save keeps the original counter, walls and cash
   collision.setRoomBounds(-5.8, 7.8, -3.8, 7.8);
   const original = new ZonedLobby();
   collision.fixedObstacles = original.obstacles;
-  const desk = new ReceptionDesk('starter', -3, 4, 1);
-  desk.group.position.set(-1.5, 0, 5.5);
+  const { gridX, gridZ, rotationIndex } = ZONED_STARTER_RECEPTION;
+  const desk = new ReceptionDesk('starter', gridX, gridZ, rotationIndex);
+  desk.group.position.set(-1.5, 0, 6.5);
   placement.receptionDesks.set(desk.id, desk);
   const cash = economy.cash;
   let attempts = 0;
@@ -560,7 +562,7 @@ test('a failed reception counter save keeps the original counter, walls and cash
     assert.equal(economy.cash, cash);
     assert.equal(collision.fixedObstacles, original.obstacles);
     for (let i = 0; i < 3; i++) placement.addReceptionCounter(() => true);
-    assert.deepEqual([...placement.receptionDesks.values()].map(counter => counter.gridZ), [4, 3, 2, 1]);
+    assert.deepEqual([...placement.receptionDesks.values()].map(counter => counter.gridZ), [5, 4, 3, 2]);
     assert.equal(collision.fixedObstacles, original.obstacles);
   } finally {
     original.dispose();
@@ -950,4 +952,47 @@ test('the shared employee room reserves build space and has a walkable route to 
     assert.ok(placement.routeTo(room.idlePosition(index)).length, `staff spot ${index + 1} must be reachable`);
   }
   assert.match(placement.validateGeometry(geometryFor(item('station_bundle'), 9, 4, 0)), /reserved/);
+});
+
+test('office fits the east wing with a shared frontage and a reachable open doorway', () => {
+  const { placement, grid, collision } = setup();
+  const office = new ManagerOffice();
+  const staff = new EmployeeRoom(8);
+  office.fit(13, 15);
+  assert.equal(office.group.children.length, 0);
+  for (const right of [19, 21]) {
+    office.fit(13, right);
+    const walls = office.obstacles.filter(o => o.type === 'wall');
+    assert.equal(walls.length, 2);
+    assert.equal(walls[0].minX, 13);
+    assert.equal(walls[1].maxX, right);
+    assert.ok(walls.every(w => (w.minZ + w.maxZ) / 2 === RECEPTION_WALL_Z));
+    assert.ok(staff.obstacles.some(w => w.maxX === 13 && w.minZ === walls[0].minZ && w.maxZ === walls[0].maxZ));
+    grid.setZoneUnlocked(-6, right - 1, -4, 7);
+    collision.setRoomBounds(-5.8, right - .2, -3.8, 7.8);
+    collision.fixedObstacles = [...new ZonedLobby(true).obstacles, ...staff.obstacles, ...office.obstacles];
+    assert.ok(placement.routeTo({ x: (right + 13) / 2, z: 3.5 }).length);
+  }
+});
+
+test('office upgrades respect cash, failed saves, reload and level caps', () => {
+  const office = new ManagerOffice();
+  office.fit(13, 19);
+  assert.equal(office.levels.length, 7);
+  assert.ok(office.upgrade(0, 0, () => assert.fail()));
+  assert.ok(office.upgrade(0, 1000, () => false));
+  assert.equal(office.levels[0], 1);
+  let saved: number[] = [];
+  for (let index = 0; index < 7; index++) {
+    for (let level = 2; level <= 5; level++) {
+      const price = office.price(index);
+      assert.equal(office.upgrade(index, price, cost => {
+        assert.equal(price, cost);
+        saved = office.levels.slice();
+        return true;
+      }), '');
+      assert.equal(new ManagerOffice(saved).levels[index], level);
+    }
+    assert.ok(office.upgrade(index, 99999, () => assert.fail()));
+  }
 });

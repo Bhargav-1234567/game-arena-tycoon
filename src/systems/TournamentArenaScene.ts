@@ -1,3 +1,4 @@
+import { WALKWAY_COLOR, WALKWAY_WIDTH } from './LoungeWalkways.ts';
 import { INDOOR_TOURNAMENT_RESERVATION, NAVIGATION } from '../data/world-layout.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import * as THREE from 'three';
@@ -176,15 +177,16 @@ export class TournamentArenaScene {
     box(carpet, width - .18, .022, depth - .18, midX, .012, midZ);
     box(tread, width - .18, .16, 9.94, midX, .08, 0);
     box(carpet, width - .42, .014, 9.7, midX, .154, 0);
-    box(dark, 1.65, .015, 6.03, 0, .17, -1.91);
-    box(dark, 1.65, .012, 1.94, 0, .03, -5.93);
+    const runner = paint(WALKWAY_COLOR);
+    box(runner, WALKWAY_WIDTH, .015, 6.03, 0, .17, -1.91);
+    box(runner, WALKWAY_WIDTH, .012, 1.94, 0, .03, -5.93);
     box(tread, 12.6, .28, 3.38, 0, .3, 2.91);
     box(tread, 1.45, .14, .42, 0, .23, 1.03);
     box(brass, 1.45, .04, .045, 0, .28, .82);
     for (const side of [-1, 1]) {
       const lane = lanes[side > 0 ? 0 : 1];
-      box(brass, .045, .014, 5.97, side * .79, .182, -1.91);
-      box(brass, .045, .012, 1.94, side * .79, .041, -5.93);
+      box(brass, .045, .014, 5.97, side * (WALKWAY_WIDTH / 2 - .035), .182, -1.91);
+      box(brass, .045, .012, 1.94, side * (WALKWAY_WIDTH / 2 - .035), .041, -5.93);
       box(lane, 5.35, .075, .04, side * 3.55, .352, 1.21);
       box(lane, .08, .015, 3.25, side * 6.16, .449, 2.91);
       box(dark, .21, 1.36, .24, side * 2.31, .94, 4.69);

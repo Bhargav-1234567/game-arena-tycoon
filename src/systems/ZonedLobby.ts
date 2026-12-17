@@ -1,5 +1,6 @@
+import { loungeWalkways } from './LoungeWalkways.ts';
 import * as THREE from 'three';
-import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
+import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, RECEPTION_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -32,12 +33,13 @@ export class ZonedLobby {
       const alongX = panel.axis === 'z';
       const length = panel.end - panel.start;
       const center = (panel.start + panel.end) / 2;
-      const joinsEmployeeEntry = sharesEmployeeWall && alongX && panel.fixed === 2.9;
+      const isWaitingRear = alongX && panel.fixed === RECEPTION_WALL_Z && panel.start === 2.55;
+      const joinsEmployeeEntry = sharesEmployeeWall && isWaitingRear;
       const x = alongX ? center : panel.fixed;
-      const z = alongX ? joinsEmployeeEntry ? EMPLOYEE_ENTRY_WALL_Z : panel.fixed : center;
+      const z = alongX ? panel.fixed : center;
       const horizontal = (material: THREE.Material, h: number, thickness: number, y: number) =>
         box(material, alongX ? length : thickness, h, alongX ? thickness : length, x, y, z);
-      if (panel.axis === 'z' && panel.fixed === 2.9) {
+      if (isWaitingRear) {
         horizontal(waitingRear, SERVICE_ROOM_ENTRY_WALL_HEIGHT, joinsEmployeeEntry ? .16 : .12, SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2);
         horizontal(cladding, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .29, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .49);
         horizontal(neon, .024, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT - .1);
@@ -50,7 +52,7 @@ export class ZonedLobby {
         horizontal(neon, .019, .128, .12);
       }
       this.obstacles.push({ id: `lobby-wall-${index}`, type: 'wall',
-        opaqueHeight: alongX && panel.fixed === 2.9 ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : .5,
+        opaqueHeight: isWaitingRear ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : .5,
         minX: alongX ? panel.start : x - .06, maxX: alongX ? panel.end : x + .06,
         minZ: alongX ? z - .06 : panel.start, maxZ: alongX ? z + .06 : panel.end });
     }
@@ -88,6 +90,7 @@ export class ZonedLobby {
     const hasVR = rooms.portals.some(portal => portal.label === 'VR WING');
     if (chillPartition) this.group.add(chillCarpet(bounds.minX, hasVR ? VR_REGION.maxZ : bounds.minZ));
     if (hasVR) this.group.add(vrCarpet(bounds.minX));
+    if (chillPartition) this.group.add(loungeWalkways(bounds, rooms.portals));
     const rug = loungeArtwork(4.92, 4.62, (ctx) => {
       ctx.fillStyle = '#443949';
       ctx.fillRect(0, 0, 512, 512);
@@ -178,7 +181,7 @@ function chillCarpet(left: number, rear: number) {
     ctx.scale(512 / width, 512 / depth);
     const outline = (inset: number) => {
       const elbow = -4.05 - left - inset;
-      const turn = .95 - rear - inset;
+      const turn = RECEPTION_WALL_Z - rear - inset;
       ctx.beginPath();
       ctx.moveTo(inset, inset);
       ctx.lineTo(width - inset, inset);

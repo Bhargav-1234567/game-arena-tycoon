@@ -23,7 +23,8 @@ export const EMPLOYEE_ROOM_X = 8;
 export const EMPLOYEE_ROOM_WIDTH = 5;
 export const SERVICE_ROOM_LOW_WALL_HEIGHT = .92;
 export const SERVICE_ROOM_ENTRY_WALL_HEIGHT = 2.18;
-export const EMPLOYEE_ENTRY_WALL_Z = 3.08;
+export const RECEPTION_WALL_Z = 2.1;
+export const EMPLOYEE_ENTRY_WALL_Z = RECEPTION_WALL_Z;
 
 export const MAX_LOUNGE_EXPANSIONS = ROOM_FOOTPRINTS.length - 1;
 export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[MAX_LOUNGE_EXPANSIONS];
@@ -59,17 +60,17 @@ export const NAVIGATION = {
 } as const;
 
 export const LOBBY_PARTITIONS = [
-  { axis: 'x', fixed: -4.05, start: .95, end: 8 },
-  { axis: 'z', fixed: .95, start: -4.05, end: -1.05 },
-  { axis: 'z', fixed: .95, start: 1.05, end: 2.55 },
-  { axis: 'z', fixed: 2.9, start: 2.55, end: 8 },
-  { axis: 'x', fixed: 2.55, start: .95, end: 5.6 },
+  { axis: 'x', fixed: -4.05, start: RECEPTION_WALL_Z, end: 8 },
+  { axis: 'z', fixed: RECEPTION_WALL_Z, start: -4.05, end: -1.05 },
+  { axis: 'z', fixed: RECEPTION_WALL_Z, start: 1.05, end: 2.55 },
+  { axis: 'z', fixed: RECEPTION_WALL_Z, start: 2.55, end: 8 },
+  { axis: 'x', fixed: 2.55, start: RECEPTION_WALL_Z, end: 5.6 },
   { axis: 'x', fixed: 2.55, start: 7.2, end: 8 },
-  { axis: 'x', fixed: 8, start: 2.9, end: 8 },
+  { axis: 'x', fixed: 8, start: RECEPTION_WALL_Z, end: 8 },
 ] as const;
 
 export const LOBBY_PORTALS = [
-  { x: 0, z: .95, axis: 'z', width: 2.1, label: 'GAME ZONE' },
+  { x: 0, z: RECEPTION_WALL_Z, axis: 'z', width: 2.1, label: 'GAME ZONE' },
   { x: 2.55, z: 6.4, axis: 'x', width: 1.6, label: 'WAITING LOUNGE' },
 ] as const;
 
@@ -91,7 +92,7 @@ export function loungeRooms(bounds: WorldBounds, separateVR = true) {
 
   const vr = VR_REGION;
   const hasVR = separateVR && bounds.minZ <= vr.minZ && bounds.minX <= vr.minX;
-  doorway(CHILL_PORTAL, hasVR ? vr.maxZ : bounds.minZ, .95);
+  doorway(CHILL_PORTAL, hasVR ? vr.maxZ : bounds.minZ, RECEPTION_WALL_Z);
   if (hasVR) {
     // The front wall also closes the back of Chill. Exterior walls supply the other edges until expansion.
     doorway({ x: .45, z: vr.maxZ, axis: 'z', width: 1.9, label: 'VR WING' }, bounds.minX, vr.maxX);
@@ -100,6 +101,10 @@ export function loungeRooms(bounds: WorldBounds, separateVR = true) {
   }
   const arena = INDOOR_TOURNAMENT_RESERVATION;
   if (bounds.minZ <= arena.maxZ - 4) {
+    doorway({ x: -3.5, z: arena.maxZ, axis: 'z', width: 2.2, label: 'CONSOLE' }, bounds.minX, arena.minX);
+    if (bounds.minZ <= -36) {
+      doorway({ x: -3.5, z: -29, axis: 'z', width: 2.2, label: 'STREAMING' }, bounds.minX, arena.minX);
+    }
     panels.push({ axis: 'x', fixed: arena.minX, start: bounds.minZ, end: arena.maxZ });
     doorway({ x: 7, z: arena.maxZ, axis: 'z', width: 2.6, label: 'TOURNAMENT' }, arena.minX, bounds.maxX);
   }
@@ -117,7 +122,7 @@ export const WAITING_FIXTURES = {
 } as const;
 
 export const STARTER_PC_ROW = { firstX: 2, z: -2, rotation: 0 } as const;
-export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 4, rotationIndex: 1 } as const;
+export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 5, rotationIndex: 1 } as const;
 export const MAX_RECEPTION_COUNTERS = 4;
 export const RECEPTION_COUNTER_SPACING = 1;
 export const RECEPTION_HALF_DEPTH = .56;
