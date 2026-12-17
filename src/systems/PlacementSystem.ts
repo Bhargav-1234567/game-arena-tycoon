@@ -172,7 +172,7 @@ export class PlacementSystem {
       candidate.solids.some((box) => box.minX < bounds.minX - .001 || box.maxX > bounds.maxX + .001 || box.minZ < bounds.minZ - .001 || box.maxZ > bounds.maxZ + .001)) return 'Keep the furniture and its chair/staff space inside the room.';
     if (!candidate.solids.length) return '';
     if (!this.gridSystem.canOccupy(area.minX, area.minZ, area.maxX - area.minX, area.maxZ - area.minZ, candidate.id)) return 'This space is reserved by furniture, a chair approach or reception staff.';
-    if (overlaps(area, { minX: -1.1, maxX: 1.1, minZ: 6.65, maxZ: NAVIGATION.doorZ + .2 })) return 'Keep the entrance clear for arriving and departing customers.';
+    if (overlaps(area, { minX: -1.1, maxX: 1.1, minZ: 7, maxZ: NAVIGATION.doorZ + .2 })) return 'Keep the entrance clear for arriving and departing customers.';
     const current = this.getPlacedGeometries();
     const existing = current.filter((entry) => entry.id !== candidate.id);
     const people = planning ? [] : this.getCustomerBodies().filter((person) => !(upgrading && person.stationId === candidate.id && person.followsFurniture));

@@ -996,3 +996,14 @@ test('office upgrades respect cash, failed saves, reload and level caps', () => 
     assert.ok(office.upgrade(index, 99999, () => assert.fail()));
   }
 });
+
+test('zoned starter reception placement clears the entrance check while doorway stays blocked', () => {
+  const { placement, grid, collision } = setup();
+  const bounds = ZONED_ROOM_FOOTPRINTS[0];
+  grid.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1);
+  collision.setRoomBounds(bounds.minX + .2, bounds.maxX - .2, bounds.minZ + .2, bounds.maxZ - .2);
+  collision.fixedObstacles = [...new ZonedLobby(true).obstacles];
+  const { gridX, gridZ, rotationIndex } = ZONED_STARTER_RECEPTION;
+  assert.equal(placement.validateGeometry(geometryFor(item('reception_counter'), gridX, gridZ, rotationIndex)), '');
+  assert.match(placement.validateGeometry(geometryFor(item('sofa_lvl1'), -1, 7, 0)), /entrance/);
+});
