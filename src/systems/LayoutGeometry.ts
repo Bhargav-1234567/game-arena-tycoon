@@ -1,3 +1,4 @@
+import { isChillMachine } from '../data/ChillLayout.ts';
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
 import { CHAIR_DIMS, DESK_SURFACES } from '../entities/GamingStation.ts';
 import type { BuildableItem } from '../data/assets.ts';
@@ -44,14 +45,18 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
   const box = (bounds: WorldBounds, type: LayoutObstacle['type'], suffix = '') => result.solids.push({ ...rotatedBox(center, bounds, rotation), id: id + suffix, type });
   if (item.category === 'station') {
     const chair = CHAIR_DIMS[chairLevel], surface = DESK_SURFACES[deskLevel];
-    const chairZ = surface.frontZ + .03 + chair.d / 2;
+    const consoleBay = id.startsWith('console_');
+    const studio = id.startsWith('stream_');
+    const chairZ = consoleBay ? 1.08 : studio ? .84 : surface.frontZ + .03 + chair.d / 2;
+    const halfWidth = consoleBay ? .69 : studio ? .31 : chair.w / 2 + .02;
+    const halfDepth = consoleBay || studio ? .32 : chair.d / 2;
     // Reserve the desk and chair tiles. The approach can share an open aisle.
     result.reserved = rotatedBox(center, { minX: -1, maxX: 1, minZ: -.5, maxZ: 1.5 }, rotation);
     box({ minX: -.8, maxX: .8, minZ: -.45, maxZ: .45 }, 'desk', '_desk');
-    box({ minX: -chair.w / 2 - .02, maxX: chair.w / 2 + .02, minZ: chairZ - chair.d / 2 - .02, maxZ: chairZ + chair.d / 2 + .02 }, 'chair', '_chair');
+    box({ minX: -halfWidth, maxX: halfWidth, minZ: chairZ - halfDepth - .02, maxZ: chairZ + halfDepth + .02 }, 'chair', '_chair');
     result.seat = rotatedPoint(center, 0, chairZ - .08, rotation);
     result.entryPoints = [-1, 1].map((side) => rotatedPoint(center, side * CHAIR_ENTRY_SIDE, chairZ + CHAIR_ENTRY_FORWARD, rotation));
-    result.access = [rotatedPoint(center, 0, chairZ + chair.d / 2 + NAVIGATION_RADIUS + .10, rotation)];
+    result.access = [rotatedPoint(center, 0, chairZ + halfDepth + NAVIGATION_RADIUS + .10, rotation)];
   } else if (item.id.startsWith('reception')) {
     const half = RECEPTION_COUNTER_SPACING / 2;
     result.reserved = rotatedBox(center, { minX: -half, maxX: half, minZ: -2.5, maxZ: 1.5 }, rotation);
@@ -61,6 +66,12 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
   } else if (item.category === 'facility') {
     const type = item.id.split('_')[0] as FacilityType;
     const layout = FACILITY_LAYOUTS[type][facilityLevel - 1];
+    // Keep the back flush as the deeper racing cabinets replace upright models.
+    if (isChillMachine(item.id, gridX, gridZ, rotation)) {
+      const offset = layout.halfDepth + .13 - .5;
+      if (rotation === 1) center.x += offset;
+      else center.z += offset;
+    }
     box({ minX: -layout.halfWidth, maxX: layout.halfWidth, minZ: -layout.halfDepth, maxZ: layout.halfDepth }, 'facility');
     result.access = [rotatedPoint(center, layout.entry[0], layout.entry[1], rotation)];
     if (layout.oppositeEntry) {

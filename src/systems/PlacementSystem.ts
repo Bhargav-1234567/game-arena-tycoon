@@ -1,3 +1,5 @@
+import { premiumParts, type PremiumKind } from '../data/PremiumStation.ts';
+import { chillSlots, isChillMachine, vrRefreshments } from '../data/ChillLayout.ts';
 import { buildWallModel } from '../entities/BuildWallModel.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, VR_BAY_SIZE, VR_BAY_WIDTH, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
 import { VRWing, vrWingWalls } from './VRWing.ts';
@@ -235,6 +237,52 @@ export class PlacementSystem {
     this.onValidationChanged?.(blocked ? `${blocked} PC${blocked === 1 ? ' has' : 's have'} blocked chair access. Move nearby furniture to clear a route.` : '');
   }
 
+  public alignChillFurniture(stage: number): void {
+    const slots = chillSlots(stage);
+    const byPosition = new Map<string, typeof slots[number]>();
+    for (const slot of slots) byPosition.set(slot[6], slot);
+    for (let step = 0; step <= stage; step++) {
+      for (const [item, , , x, z, , key] of chillSlots(step)) {
+        const target = slots.find(slot => slot[6] === key);
+        if (target) byPosition.set([item, x, z].join('_'), target);
+      }
+    }
+    if (stage >= 8 && !this.usesLegacyVR) {
+      for (const slot of vrRefreshments(stage)) byPosition.set(slot[6], slot);
+    }
+    const moves = [];
+    for (const facility of this.facilities.values()) {
+      if (facility.gridX >= 0 || facility.type === 'vr') continue;
+      const item = this.facilityCatalogItem(facility);
+      const id = facility.type === 'vending' && facility.vendingProduct === 'food' ? 'vending_food_lvl1' : item.id;
+      const target = byPosition.get([id, facility.gridX, facility.gridZ].join('_'));
+      if (!target) continue;
+      const [, , , x, z, rotation] = target;
+      const { center } = geometryFor(item, x, z, rotation, facility.id, 1, 1, facility.currentTier.level);
+      moves.push({ facility, item, x, z, rotation, center });
+    }
+    for (const { facility } of moves) this.gridSystem.releaseOwner(facility.id);
+    for (const { facility, item, x, z, rotation, center } of moves) {
+      facility.gridX = x;
+      facility.gridZ = z;
+      facility.rotationIndex = rotation;
+      facility.group.rotation.y = rotation * Math.PI / 2;
+      facility.group.position.set(center.x, 0, center.z);
+      this.reserve(item, x, z, rotation, facility.id);
+    }
+    for (const model of this.decorObjects) {
+      const data = model.userData;
+      const target = byPosition.get([data.item?.id, data.gridX, data.gridZ].join('_'));
+      if (!target || (target[3] === data.gridX && target[4] === data.gridZ)) continue;
+      const [, , , x, z, rotation] = target;
+      this.gridSystem.releaseOwner(data.persistentId);
+      Object.assign(data, { gridX: x, gridZ: z, rotationIndex: rotation });
+      model.position.set(x + .5, 0, z + .5);
+      model.rotation.y = rotation * Math.PI / 2;
+      this.reserve(data.item, x, z, rotation, data.persistentId);
+    }
+  }
+
   private registerFacility(facility: FacilityEntity, item: BuildableItem): void {
     let approachRevision = -1;
     let approachIndex = -1;
@@ -247,6 +295,13 @@ export class PlacementSystem {
     };
     facility.prepareUpgradePlacement = (tier) => {
       if (facility.type === 'vr') return; // VR upgrades share a fixed bay and interaction anchors.
+      if (isChillMachine(item.id, facility.gridX, facility.gridZ, facility.rotationIndex) ||
+        (facility.type === 'sofa' && facility.gridX < 0)) {
+        const geometry = geometryFor(item, facility.gridX, facility.gridZ, facility.rotationIndex, facility.id, 1, 1, tier.level);
+        const error = this.validateGeometry(geometry, true);
+        if (error) throw new Error(error);
+        return () => { facility.group.position.set(geometry.center.x, 0, geometry.center.z); };
+      }
       return this.prepareFurnitureUpgrade(facility, item, (x, z, rotation) =>
         geometryFor(item, x, z, rotation, facility.id, undefined, undefined, tier.level));
     };
@@ -652,7 +707,7 @@ export class PlacementSystem {
     }
   }
 
-  public async buyStation(item: BuildableItem, persist: (station: GamingStation) => boolean, prepaidSlot?: { x: number; z: number }): Promise<void> {
+  public async buyStation(item: BuildableItem, persist: (station: GamingStation) => boolean, prepaidSlot?: { x: number; z: number; kind?: PremiumKind }): Promise<void> {
     if (item.category !== 'station') throw new Error('Choose a gaming station.');
     if (this.busy || this.activeItem || this.isMovingItem) throw new Error('Finish the current placement first.');
     if (!prepaidSlot && !this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
@@ -660,7 +715,9 @@ export class PlacementSystem {
     if (!slot) throw new Error('No clear PC row slots on this floor. Expand the lounge to unlock more space.');
     const { x, z } = slot;
     const rotation = STARTER_PC_ROW.rotation;
-    const station = new GamingStation(`item_${crypto.randomUUID()}`, x, z, rotation);
+    const kind = prepaidSlot?.kind;
+    const station = new GamingStation(`${kind ?? 'item'}_${crypto.randomUUID()}`, x, z, rotation);
+    if (kind) station.premium = { kind, levels: premiumParts[kind].map(() => 1) };
     const candidate = geometryFor(item, x, z, rotation, station.id);
     this.busy = true;
     try {
@@ -670,7 +727,7 @@ export class PlacementSystem {
       if (!prepaidSlot && !this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
       if (!persist(station)) throw new Error('Could not save the new PC. Your cash has been kept.');
       station.group.position.set(candidate.center.x, 0, candidate.center.z);
-      station.group.rotation.y = Math.PI;
+      station.group.rotation.y = rotation * Math.PI / 2;
       this.configureStation(station);
       this.scene.add(station.group);
       this.stations.set(station.id, station);
@@ -689,12 +746,12 @@ export class PlacementSystem {
     // Fill along the marked row from the game-zone entrance toward the utility end.
     const rowEnd = maxX - 2;
     const arena = INDOOR_TOURNAMENT_RESERVATION;
-    const tournamentSpace = { ...arena, minZ: Math.min(minZ, arena.minZ), maxZ: arena.maxZ + 1 };
+    const tournamentSpace = { ...arena, maxX, minZ: Math.min(minZ, arena.minZ), maxZ: arena.maxZ + 1 };
     const vrSpace = Array.from({ length: VR_MAX_SYSTEMS }, (_, index) => {
       const { gridX, gridZ } = vrBaySlot(index, this.legacyVRWing);
       return { minX: gridX - 1, maxX: gridX + (this.legacyVRWing ? VR_BAY_SIZE : VR_BAY_WIDTH) + 1, minZ: gridZ - 1, maxZ: gridZ + VR_BAY_SIZE + 1 };
     });
-    for (let z: number = STARTER_PC_ROW.z; z - 1 >= minZ; z -= 3) {
+    for (let z: number = STARTER_PC_ROW.z; z >= minZ; z -= 3) {
       for (let x: number = STARTER_PC_ROW.firstX; x + item.width <= rowEnd; x += item.width) {
         const candidate = geometryFor(item, x, z, STARTER_PC_ROW.rotation);
         if (overlaps(candidate.reserved, tournamentSpace) ||
@@ -705,6 +762,14 @@ export class PlacementSystem {
   }
 
   public relocateOriginalStarterPCs(): void {
+    // Swap the chair and desk tiles inside each old automatic footprint.
+    for (const pc of this.stations.values()) {
+      if (pc.rotationIndex !== 2 || (pc.gridZ + 1) % 3 !== 0) continue;
+      pc.gridZ--;
+      pc.rotationIndex = STARTER_PC_ROW.rotation;
+      pc.group.rotation.y = 0;
+      pc.group.position.z = pc.gridZ + .5;
+    }
     const [first, second] = this.stations.values();
     const { firstX, z, rotation } = STARTER_PC_ROW;
     if (!first || !second || first.gridZ !== z || second.gridZ !== z ||
@@ -932,6 +997,7 @@ export class PlacementSystem {
     const stationItem = BUILDABLE_ITEMS.find((item) => item.id === 'station_bundle')!;
     for (const entry of saved.stations) {
       const station = new GamingStation(entry.id, entry.gridX, entry.gridZ, entry.rotationIndex);
+      station.premium = entry.premium && structuredClone(entry.premium);
       await station.loadTiers(entry.pcLevel, entry.chairLevel, entry.monitorLevel, entry.deskLevel,
         entry.keyboardLevel, entry.mouseLevel, entry.speakerLevel, entry.headphoneLevel);
       place(station.group, entry, stationItem);

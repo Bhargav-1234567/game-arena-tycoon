@@ -10,14 +10,15 @@ export const ARENA_EQUIPMENT = [
   { name: 'Scoreboard', price: 420, benefit: 'Tickets +$2 per spectator' },
   { name: 'Grandstand seats', price: 350, benefit: 'Capacity +2 seats' },
   { name: 'Stage lighting', price: 390, benefit: 'Demand +1 spectator' },
-  { name: 'Broadcast desk', price: 680, benefit: 'Sponsor income +$45 per event' },
+  { name: 'Broadcast stage', price: 680, benefit: 'Sponsor income +$45 per event' },
   { name: 'Replay camera', price: 470, benefit: 'Sponsor income +$25 per event' }
 ] as const;
 
-export const ARENA_CHECK_IN_SECONDS = 12;
+export const ARENA_TRAVEL_SECONDS = 16;
+export const ARENA_CHECK_IN_SECONDS = 12 + ARENA_TRAVEL_SECONDS;
 export const ARENA_ROUND_SECONDS = 12;
 export const ARENA_CELEBRATION_SECONDS = 4;
-export const ARENA_EXIT_SECONDS = 15;
+export const ARENA_EXIT_SECONDS = 15 + ARENA_TRAVEL_SECONDS;
 export interface ArenaTeam { name: string; color: string }
 const LEGACY_TEAMS: [ArenaTeam, ArenaTeam] = [
   { name: 'Blue Circuit', color: '#4d9fff' }, { name: 'Crimson Core', color: '#f46075' }
@@ -72,6 +73,22 @@ export function arenaOffer(arena: ArenaState, reputation: number) {
   };
 }
 
+export function arenaPhase(arena: ArenaState) {
+  const match = arena.active;
+  if (!match) {
+    const remaining = arena.postMatchRemaining ?? 0;
+    if (remaining > ARENA_EXIT_SECONDS) return 'celebration';
+    return remaining > 0 ? 'exit' : 'ready';
+  }
+  if (match.remaining <= 0) return 'settling';
+  return match.remaining > match.rounds.length * ARENA_ROUND_SECONDS ? 'check-in' : 'playing';
+}
+
+export function arenaRound(match: ArenaMatch): number {
+  return Math.min(match.rounds.length, Math.max(1,
+    match.rounds.length - Math.ceil(match.remaining / ARENA_ROUND_SECONDS) + 1));
+}
+
 export function arenaScore(match: ArenaMatch): [number, number] {
   const elapsed = ARENA_CHECK_IN_SECONDS + match.rounds.length * ARENA_ROUND_SECONDS - match.remaining;
   const completed = Math.max(0, Math.floor((elapsed - ARENA_CHECK_IN_SECONDS) / ARENA_ROUND_SECONDS));
@@ -104,4 +121,24 @@ export function validateArena(arena: ArenaState): void {
       match.remaining > ARENA_CHECK_IN_SECONDS + match.rounds.length * ARENA_ROUND_SECONDS) throw new Error('Invalid arena match.');
   }
   if (arena.last && arena.last.remaining !== 0) throw new Error('Invalid completed arena match.');
+}
+
+export function arenaCommentary(arena: ArenaState): { host: number; line: string } | undefined {
+  const phase = arenaPhase(arena);
+  const match = arena.active ?? arena.last;
+  if (!match || (phase !== 'playing' && phase !== 'celebration')) return;
+  const [a, b] = arenaScore(match);
+  const teams = arenaTeams(match);
+  const leader = teams[a > b ? 0 : 1].name;
+  if (phase === 'celebration') {
+    return { host: 0, line: `${leader} win the tournament, ${Math.max(a, b)} to ${Math.min(a, b)}!` };
+  }
+  const round = arenaRound(match);
+  const seconds = match.remaining % ARENA_ROUND_SECONDS || ARENA_ROUND_SECONDS;
+  if (seconds <= ARENA_ROUND_SECONDS / 2) {
+    return { host: 1, line: round === 1 ? 'Six seconds left to take the opening round!'
+      : a === b ? 'One round each. This is the decider!' : `Can ${leader} close it out in two?` };
+  }
+  return { host: 0, line: round === 1 ? `${teams[0].name} versus ${teams[1].name}. Round one is live!`
+    : a === b ? 'We are tied! Here comes round three.' : `${leader} take the opener. Round two is live!` };
 }

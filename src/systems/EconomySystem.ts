@@ -189,6 +189,21 @@ export class EconomySystem {
     return this.cash >= amount;
   }
 
+  public purchaseAndSave(price: number, persist: () => boolean): boolean {
+    if (!Number.isFinite(price) || price <= 0 || !this.canAfford(price)) return false;
+    const cash = this.cash, purchases = this.business.today.purchases;
+    this.cash -= price;
+    this.business.today.purchases += price;
+    let saved = false;
+    try { saved = persist(); }
+    catch (error) { console.warn('Could not save equipment purchase', error); }
+    if (!saved) {
+      this.cash = cash;
+      this.business.today.purchases = purchases;
+    } else this.notify();
+    return saved;
+  }
+
   public spend(amount: number, category: 'purchases' | 'wages' | 'supplies' | 'water' = 'purchases'): boolean {
     if (!Number.isFinite(amount) || amount < 0) return false;
     if (category !== 'purchases' || this.canAfford(amount)) {

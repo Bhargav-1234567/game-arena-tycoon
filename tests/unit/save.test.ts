@@ -123,3 +123,20 @@ test('a stale tab cannot overwrite newer diamonds or inventory', () => {
   const stale = snapshot(); stale.workshop.diamonds = 500;
   assert.equal(second.save(stale), false); assert.equal(first.load()!.workshop.diamonds, 95);
 });
+
+test('premium equipment and incomplete floor payments persist separately', () => {
+  const save = new SaveManager(storage()), state = snapshot();
+  state.expansionCount = MAX_LOUNGE_EXPANSIONS;
+  const station = state.stations[0];
+  station.id = 'stream_abc';
+  station.gridX = -12;
+  station.gridZ = -35;
+  station.rotationIndex = 0;
+  station.premium = { kind: 'stream', levels: [2, 1, 1, 1, 1, 1, 1, 1, 5, 4] };
+  state.economy.deposits = { 'console_-12': 120, 'stream_-9': 360 };
+  assert.equal(save.save(state), true);
+  assert.deepEqual(save.load(), state);
+  station.premium.levels[8] = 6;
+  assert.equal(save.save(state), false);
+  assert.equal(save.load()!.stations[0].premium!.levels[8], 5);
+});

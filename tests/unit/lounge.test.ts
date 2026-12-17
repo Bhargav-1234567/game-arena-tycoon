@@ -65,7 +65,11 @@ test('PC purchases preserve starter positions and fill newly unlocked rows after
   assert.equal(placement.stations.size, 2);
   await placement.buyStation(pc, () => true);
   assert.deepEqual([...placement.stations.values()].map(({ gridX, gridZ, rotationIndex }) =>
-    [gridX, gridZ, rotationIndex]), [[2, -1, 2], [4, -1, 2], [2, -4, 2]]);
+    [gridX, gridZ, rotationIndex]), [[2, -2, 0], [4, -2, 0], [2, -5, 0]]);
+  for (const station of placement.stations.values()) {
+    assert.equal(station.group.rotation.y, 0);
+    assert.ok(station.getApproachWorldPosition().z > station.group.position.z);
+  }
   assert.ok(starters.every(station => placement.stations.get(station.id) === station));
   assert.equal(economy.cash, 5000 - pc.price);
 });

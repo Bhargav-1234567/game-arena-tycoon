@@ -116,7 +116,7 @@ export const WAITING_FIXTURES = {
   ]
 } as const;
 
-export const STARTER_PC_ROW = { firstX: 2, z: -1, rotation: 2 } as const;
+export const STARTER_PC_ROW = { firstX: 2, z: -2, rotation: 0 } as const;
 export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 4, rotationIndex: 1 } as const;
 export const MAX_RECEPTION_COUNTERS = 4;
 export const RECEPTION_COUNTER_SPACING = 1;

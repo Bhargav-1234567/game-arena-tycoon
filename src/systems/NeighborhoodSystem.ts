@@ -185,8 +185,9 @@ export class NeighborhoodSystem {
     if (arena?.postMatchRemaining) arena.postMatchRemaining = Math.max(0, arena.postMatchRemaining - deltaTime);
     const match = arena?.active;
     if (match) {
+      const wasPlaying = match.remaining > 0;
       match.remaining = Math.max(0, match.remaining - deltaTime);
-      if (match.remaining === 0 && this.uiTimer + deltaTime >= 1) {
+      if (match.remaining === 0 && (wasPlaying || this.uiTimer + deltaTime >= 1)) {
         const { ticketRevenue, sponsorRevenue } = match;
         try {
           this.transact(state => {

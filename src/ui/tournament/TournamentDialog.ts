@@ -4,7 +4,7 @@ import type { ArenaState } from '../../data/TournamentArena.ts';
 import { EVENT_GOAL } from '../../systems/NeighborhoodSystem.ts';
 import { escapeHtml } from '../html.ts';
 
-const TABS = { arena: 'Arena', upgrades: 'Upgrades', cup: 'Cup' } as const;
+const TABS = { arena: 'Match', upgrades: 'Upgrades', cup: 'Cup' } as const;
 export type TournamentTab = keyof typeof TABS;
 
 const ICON_PATHS = {
@@ -65,7 +65,8 @@ export function renderTournamentDialog(
   } else {
     const busy = !!arena.active || !!arena.postMatchRemaining;
     if (tab === 'upgrades') {
-      content = upgradeCard('Arena expansion', arena.level, arenaPowerStatus(arena), arena.level < 5
+      content = '<p class="tournament-lock" data-arena-lock' + (busy ? '' : ' hidden') + '>Upgrades unlock after the guests leave.</p>';
+      content += upgradeCard('Arena expansion', arena.level, arenaPowerStatus(arena), arena.level < 5
         ? button('arena-upgrade', `Expand ${money(ARENA_PRICES[arena.level])}`, true, busy, true) : '', true);
       content += ARENA_EQUIPMENT.map((component, index) => {
         const level = arena.equipment[index];
@@ -75,24 +76,31 @@ export function renderTournamentDialog(
     } else {
       const offer = arenaOffer(arena, reputation);
       const report = arena.active ?? arena.last;
+      const gross = offer.attendance * offer.ticket + offer.sponsorRevenue;
       content = `<section class="utility-unit-card tournament-overview">
-        <h4>Level ${arena.level}/5 · ${arena.level >= 3 ? '4v4' : '2v2'} Arena</h4>
-        <p>Best of three · ${arenaCapacity(arena)} spectator seats</p>
+        <h4>Level ${arena.level} · ${arena.level >= 3 ? '4v4' : '2v2'} · Best of three</h4>
         <strong data-arena-status>${escapeHtml(arenaStatus)}</strong>
         ${report ? `<p>${report.attendance} tickets · ${money(report.ticketRevenue)} ticket sales · ${money(report.sponsorRevenue)} sponsors</p>` : ''}
-        <p><strong>Next event</strong> · ${money(offer.ticket)} per seat · ${money(offer.prize)} guaranteed winner prize</p>
+        <div class="tournament-metrics">
+          <div>Expected crowd<strong>${offer.attendance} / ${arenaCapacity(arena)}</strong></div>
+          <div>Ticket price<strong>${money(offer.ticket)}</strong></div>
+          <div>Prize fund<strong>${money(offer.prize)}</strong></div>
+        </div>
+        <details class="tournament-match-details"><summary>Match details</summary>
+          <p>Hosting reserves the prize. A pass covers it instead. Expected proceeds of ${money(gross)} include ${money(offer.sponsorRevenue)} from sponsors. Collect the cash just inside the tournament entrance after the match.</p>
+        </details>
         <div class="utility-card-actions">
-          ${button('arena-start', 'Host match', true, busy, true)}
-          ${hasPass ? button('arena-pass', 'Host with Tournament Pass', false, busy, true) : ''}
-          ${button('arena-enter', 'Enter arena')}
+          ${button('arena-start', 'Host match · ' + money(offer.prize), true, busy, true)}
+          ${hasPass ? button('arena-pass', 'Use Tournament Pass', false, busy, true) : ''}
+          ${button('arena-enter', busy ? 'Watch match' : 'View arena')}
         </div>
       </section>`;
     }
   }
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
-      <div class="modal-title-wrap"><div class="hq-emblem">${icon('cup')}</div><h3 id="tournament-dialog-title">Tournament Plaza</h3></div>
-      <button type="button" class="close-btn" data-world-action="close" aria-label="Close Tournament Plaza">×</button>
+      <div class="modal-title-wrap"><div class="hq-emblem">${icon('cup')}</div><h3 id="tournament-dialog-title">Tournament controls</h3></div>
+      <button type="button" class="close-btn" data-world-action="close" aria-label="Close tournament controls">×</button>
     </header>
     <nav class="utility-tabs" aria-label="Tournament sections">${(Object.keys(TABS) as TournamentTab[]).filter(key => key !== 'upgrades' || arena).map(key =>
       `<button type="button" data-tournament-tab="${key}" aria-pressed="${key === tab}">${icon(key)}<span>${TABS[key]}</span></button>`).join('')}</nav>

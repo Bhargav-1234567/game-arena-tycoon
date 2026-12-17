@@ -25,3 +25,82 @@
 @media (max-width: 640px) {
   .utility-panel.tournament-dialog .utility-tabs { grid-template-columns: repeat(3, 60px); }
 }
+
+.tournament-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 12px;
+  color: #b5cce9;
+}
+.tournament-metrics div {
+  padding: 10px;
+  border-radius: 8px;
+  background: #182a43;
+}
+.tournament-metrics strong {
+  display: block;
+  margin-top: 4px;
+  color: #9ce8ff;
+  font-size: 16px;
+}
+.tournament-lock { margin: 0; color: #ffd166; }
+.arena-view-controls {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  z-index: 38;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px solid #354e70;
+  border-radius: 14px;
+  background: #152238;
+  color: #9ce8ff;
+  font-size: 13px;
+  text-align: center;
+}
+.arena-view-controls[hidden] { display: none; }
+.arena-view-controls [data-arena-live] { grid-area: 1 / 1 / 2 / 3; }
+.arena-view-controls button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: white;
+  background: #345b91;
+  font-weight: 700;
+}
+.arena-view-controls [data-world-action="arena-exit"] { background: #b44455; }
+
+@media (max-width: 640px) {
+  .tournament-metrics div { padding: 7px; }
+  .tournament-metrics { font-size: 11px; }
+  .tournament-metrics strong { font-size: 14px; }
+  .utility-panel.tournament-dialog .tournament-overview .utility-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: none;
+  }
+  .utility-panel.tournament-dialog .tournament-overview .utility-card-actions button {
+    flex: 1 1 120px;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
+.tournament-match-details { color: #b5cce9; font-size: 12px; }
+.tournament-match-details summary { cursor: pointer; padding: 5px 0; }
+
+.arena-view-controls [data-commentary] {
+  grid-column: 1 / -1;
+  color: #ffda85;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}

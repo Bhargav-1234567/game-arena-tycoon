@@ -87,6 +87,7 @@ export class Customer {
   public targetDesk?: ReceptionDesk;
   public gamingDuration: number = 20; // seconds
   private powerWait = 0;
+  private readonly activityOffset = Math.random() * 9;
   private gamingTimer: number = 0;
 
   private targetPosition: THREE.Vector3 = new THREE.Vector3();
@@ -409,6 +410,13 @@ export class Customer {
       ? THREE.MathUtils.smoothstep(this.transitionTimer - SEAT_APPROACH_SECONDS, 0, SIT_TRANSITION_SECONDS)
       : this.state === 'UNSEATING' ? 1 - THREE.MathUtils.smoothstep(this.transitionTimer, 0, SIT_TRANSITION_SECONDS) : 0;
     if (!station) { this.avatar.fit(0, .4, .72, .28, .29, this.group.position.z > NAVIGATION.doorZ ? .04 : 0); return; }
+    if (station.premium) {
+      const consoleBay = station.premium.kind === 'console';
+      this.avatar.fit(blend, .43, .72, consoleBay ? .3 : .46, consoleBay ? .112 : .29);
+      if (this.state === 'GAMING') this.avatar.premiumActivity(consoleBay,
+        station.premium.levels[consoleBay ? 4 : 7], this.gamingTimer + this.activityOffset);
+      return;
+    }
     const surface = DESK_SURFACES[station.currentDesk.level], keyboard = KEYBOARD_DIMS[station.currentKeyboard.level];
     const mouse = MOUSE_DIMS[station.currentMouse.level];
     const keyboardZ = surface.frontZ - .05 - keyboard.d / 2;

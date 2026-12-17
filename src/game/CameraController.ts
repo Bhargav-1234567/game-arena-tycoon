@@ -6,6 +6,7 @@ import type { WorldView } from '../systems/NeighborhoodSystem.ts';
 export class CameraController {
   public mode: WorldView = 'lounge';
   private roomBounds?: WorldBounds;
+  private focusedBounds?: WorldBounds;
   private touches = new Map<number, THREE.Vector2>();
   private pinchDistance = 0;
   public enabled = true;
@@ -141,7 +142,8 @@ export class CameraController {
     window.addEventListener('resize', () => {
       this.aspect = window.innerWidth / window.innerHeight;
       this.updateProjection();
-      if (this.roomBounds) this.setView(this.mode, this.roomBounds);
+      if (this.focusedBounds) this.focusBounds(this.focusedBounds);
+      else if (this.roomBounds) this.setView(this.mode, this.roomBounds);
       this.keepViewOverCity();
       this.updateCameraPosition();
     });
@@ -156,7 +158,8 @@ export class CameraController {
   }
 
   public focusBounds(bounds: WorldBounds): void {
-    this.targetAngleY = -Math.PI * .25;
+    this.focusedBounds = bounds;
+    this.targetAngleY = Math.PI / 4;
     this.setCenter(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2));
     const size = bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ;
     this.targetZoom = Math.max(size / Math.sqrt(6) + 3, size * Math.SQRT1_2 / this.aspect) * 1.06;
@@ -176,6 +179,7 @@ export class CameraController {
     this.followingPlayer = false;
     this.targetAngleY = Math.PI / 4;
     if (immediate) this.isoAngleY = this.targetAngleY;
+    this.focusedBounds = undefined;
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
     this.touches.clear(); this.pinchDistance = 0;
     if (view === 'lounge' && !this.fitStarterLounge && room.maxX - room.minX === 12 && room.maxZ - room.minZ === 10) {

@@ -75,3 +75,42 @@ test('a Tournament Pass covers the prize and a rejected save keeps the arena idl
   system.startArenaMatch(true);
   assert.ok(system.state.arena!.active!.prize > 0);
 });
+
+test('arena upgrade and final payout survive rejected saves without a second charge', t => {
+  const system = new NeighborhoodSystem();
+  system.getPlayerLevel = () => 10;
+  let cash = 20000;
+  let reject = false;
+  const receipts: number[] = [];
+  system.getCash = () => cash;
+  system.persist = (_, amount) => {
+    if (reject) return false;
+    receipts.push(amount);
+    cash += amount;
+    return true;
+  };
+  system.buildArena();
+  reject = true;
+  assert.throws(() => system.upgradeArena(6), /Could not save/);
+  assert.equal(system.arena!.equipment[6], 1);
+  reject = false;
+  system.upgradeArena(6);
+  system.startArenaMatch();
+  const { ticketRevenue, sponsorRevenue, remaining } = system.arena!.active!;
+  const reserved = cash;
+  reject = true;
+  t.mock.method(console, 'warn', () => {});
+  system.update(remaining - .05);
+  system.update(.06);
+  assert.equal(system.arena!.active!.remaining, 0);
+  assert.equal(cash, reserved);
+  assert.throws(() => system.startArenaMatch());
+  reject = false;
+  system.update(1);
+  assert.equal(system.arena!.active, null);
+  assert.equal(cash, reserved + ticketRevenue + sponsorRevenue);
+  assert.throws(() => system.upgradeArena(0));
+  system.update(ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS);
+  system.upgradeArena(0);
+  assert.deepEqual(receipts.filter(amount => amount > 0), [ticketRevenue + sponsorRevenue]);
+});

@@ -75,7 +75,7 @@ export class UtilityAnnex {
       const faceWidth = w > d ? w : w + .02, faceDepth = w > d ? d + .02 : d;
       box(cladding, faceWidth, height * .29, faceDepth, x, height * .49, z);
       box(trim, faceWidth, .024, faceDepth, x, height - .10, z);
-      this.obstacles.push({ id: 'annex-wall-' + this.obstacles.length, type: 'wall',
+      this.obstacles.push({ id: 'annex-wall-' + this.obstacles.length, type: 'wall', opaqueHeight: height,
         minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
     };
     box(floor, width, .16, front - minZ, center, -.08, (minZ + front) / 2);

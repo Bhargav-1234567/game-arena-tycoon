@@ -1,3 +1,5 @@
+import { premiumParts } from '../data/PremiumStation.ts';
+import type { PremiumStation } from '../data/PremiumStation.ts';
 import { vendingTier, type VendingProduct } from '../data/vending.ts';
 import { newInfrastructureState, validateInfrastructure } from '../systems/InfrastructureSystem.ts';
 import type { InfrastructureState } from '../systems/InfrastructureSystem.ts';
@@ -29,6 +31,7 @@ export interface SavedStationData {
   mouseLevel: number;
   speakerLevel: number;
   headphoneLevel?: number;
+  premium?: PremiumStation;
 }
 
 export interface SavedFacilityData {
@@ -208,6 +211,10 @@ function validateSave(state: GameSaveState): void {
   };
   for (const station of state.stations) {
     placement(station);
+    const premium = station.premium;
+    if (premium !== undefined && (!premium || !['console', 'stream'].includes(premium.kind) ||
+      !Array.isArray(premium.levels) || premium.levels.length !== premiumParts[premium.kind].length ||
+      premium.levels.some(level => !whole(level, 1, 5)))) throw new Error('Invalid premium station equipment.');
     if (!whole(station.sessionsSinceService ?? 0,0,PC_SESSIONS_BEFORE_SERVICE)) throw new Error('Invalid PC condition.');
     if ([station.pcLevel, station.chairLevel, station.monitorLevel, station.deskLevel,
       station.keyboardLevel, station.mouseLevel, station.speakerLevel].some((level) => !whole(level, 1, 4)) ||

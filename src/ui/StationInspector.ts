@@ -1,3 +1,4 @@
+import { premiumCost, premiumNames, premiumParts } from '../data/PremiumStation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
 import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
@@ -76,7 +77,7 @@ export class StationInspector {
   private isUpgrading: boolean = false;
 
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
-  public onUpgradeComplete?: () => void;
+  public onUpgradeComplete?: () => boolean | void;
   public getReceptionCount = () => 1;
   public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
   public onViewVRWing?: () => void;
@@ -132,7 +133,7 @@ export class StationInspector {
 
     this.element.classList.remove('reception-counter-dialog', 'vr-system-dialog', 'arcade-cabinet-dialog', 'vending-machine-dialog', 'sofa-dialog', 'placed-item-dialog');
     this.element.classList.add('gaming-station-dialog');
-    this.element.setAttribute('aria-label', 'Gaming Station');
+    this.element.setAttribute('aria-label', this.currentStation?.premium ? premiumNames[this.currentStation.premium.kind] : 'Gaming Station');
     this.renderStation();
     if (!this.element.open) this.element.showModal();
   }
@@ -502,7 +503,7 @@ export class StationInspector {
     const vending = facility.type === 'vending';
     const snacks = vending && facility.vendingProduct === 'food';
     const title = vending ? (snacks ? 'Snack Vending Machine' : 'Drink Vending Machine')
-      : sofa ? 'Lounge Sofa' : arcade ? 'Arcade Cabinet' : 'VR System';
+      : sofa ? (facility.chillSeat ?? 'Lounge Sofa') : arcade ? 'Arcade Cabinet' : 'VR System';
     const icon = vending ? (snacks ? 'sandwich' : 'coffee') : sofa ? 'chair' : arcade ? 'gamepad' : 'vr';
     const upgradeTitle = vending ? 'Machine Upgrade' : sofa ? 'Seating Upgrade' : arcade ? 'Cabinet Upgrade' : 'System Upgrade';
     this.element.setAttribute('aria-label', title);
@@ -621,6 +622,8 @@ export class StationInspector {
     if (!this.currentStation) return;
     const s = this.currentStation;
 
+    const premium = s.premium;
+    const title = premium ? premiumNames[premium.kind] : 'Gaming Station';
     const nextPC = pcUpgrades.find((u) => u.level === s.currentPC.level + 1);
     const nextChair = chairUpgrades.find((u) => u.level === s.currentChair.level + 1);
     const nextMonitor = monitorUpgrades.find((u) => u.level === s.currentMonitor.level + 1);
@@ -637,14 +640,14 @@ export class StationInspector {
       <header class="modal-header">
         <div class="modal-title-wrap">
           <div class="hq-emblem"><img src="/assets/icons/game-icons/computer.svg" alt=""></div>
-          <h3>Gaming Station #${s.id.slice(-4).toUpperCase()}</h3>
+          <h3>${title} #${s.id.slice(-4).toUpperCase()}</h3>
         </div>
         <div class="station-dialog-actions">
-          <button id="close-inspector-btn" class="close-btn" aria-label="Close Gaming Station">×</button>
+          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
         </div>
       </header>
 
-      <nav class="utility-tabs" aria-label="PC details">
+      <nav class="utility-tabs" aria-label="${title} details">
         ${([['parts', 'Parts', 'computer'], ['games', 'Games', 'gamepad'], ['upgrades', 'Upgrades', 'expand']] as const)
           .map(([key, label, icon]) => `<button type="button" data-pc-tab="${key}" aria-pressed="${this.pcTab === key}">
             ${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
@@ -674,7 +677,16 @@ export class StationInspector {
           this.pcTab === 'upgrades' && nextPC ? serverUnitsFor('pc', nextPC.level) : undefined, true)}
       </details>
       </div>
-      ${this.pcTab === 'parts' ? this.renderHardware(s.id) : this.pcTab === 'games' ? this.renderGames(s.id) : `
+      ${this.pcTab === 'parts' ? this.renderHardware(s.id) : this.pcTab === 'games' ? this.renderGames(s.id) : premium ? `
+      <h4 class="section-title">${title} upgrades</h4>
+      <div class="upgrade-list">${premiumParts[premium.kind].map((name, index) => {
+        const level = premium.levels[index];
+        const cost = level < 5 ? premiumCost(index, level) : 0;
+        return `<div class="upgrade-row"><div class="upgrade-info"><strong>${name}</strong>
+          ${this.renderTierPips(level, 5)}</div>
+          ${cost ? `<button class="upgrade-action-btn" data-premium="${index}" ${!this.economySystem.canAfford(cost) || s.serviceOwner ? 'disabled' : ''}>Upgrade $${cost}</button>`
+            : '<span class="max-badge">MAX</span>'}</div>`;
+      }).join('')}</div>` : `
       <h4 class="section-title">Station upgrades</h4>
       <div class="upgrade-list">
         <!-- 1. PC Rig -->
@@ -853,6 +865,27 @@ export class StationInspector {
       this.inspectStation(null);
     });
 
+    if (premium) {
+      for (const button of this.element.querySelectorAll<HTMLButtonElement>('[data-premium]')) {
+        const index = Number(button.dataset.premium);
+        const level = premium.levels[index];
+        button.onclick = () => {
+          if (s.serviceOwner || s.isUpgrading || premium.levels[index] !== level || level >= 5) return;
+          const price = premiumCost(index, level);
+          const economy = this.economySystem;
+          if (!economy.canAfford(price)) return;
+          premium.levels[index]++;
+          s.refreshPremium();
+          this.upgradeError = '';
+          if (!economy.purchaseAndSave(price, () => this.onUpgradeComplete?.() === true)) {
+            premium.levels[index]--;
+            s.refreshPremium();
+            this.upgradeError = 'Upgrade could not be saved. No cash was taken.';
+          } else this.celebrateUpgrade(s.group.position);
+          this.renderStation();
+        };
+      }
+    }
     if (nextPC) this.bindUpgrade('#upgrade-pc-btn', async (commit) => {
       await s.upgradePC(nextPC, () => commit(nextPC.price));
       this.celebrateUpgrade(s.group.position);
@@ -938,7 +971,8 @@ export class StationInspector {
     const selector = document.createElement('div');
     selector.className = 'utility-equipment-list';
     const icons = ['computer', 'computer', 'chair', 'desk', 'build', 'mouse', 'speaker', 'speaker'];
-    const labels = ['PC Rig', 'Display', 'Chair', 'Desk', 'Keyboard', 'Mouse', 'Speakers', 'Headphones'];
+    const premium = this.currentStation?.premium;
+    const labels = premium ? premiumParts[premium.kind] : ['PC Rig', 'Display', 'Chair', 'Desk', 'Keyboard', 'Mouse', 'Speakers', 'Headphones'];
     const select = (index: number) => {
       this.selectedUpgrade = index;
       cards.forEach((card, i) => {
@@ -951,12 +985,12 @@ export class StationInspector {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'utility-equipment-slot';
-      button.innerHTML = `<img src="/assets/icons/game-icons/${icons[index]}.svg" alt=""><strong>${labels[index]}</strong>`;
+      button.innerHTML = `<img src="/assets/icons/game-icons/${icons[index] ?? 'build'}.svg" alt=""><strong>${labels[index]}</strong>`;
       button.onclick = () => select(index);
       selector.append(button);
     });
     cards[0]?.parentElement?.before(selector);
-    select(this.selectedUpgrade);
+    select(Math.min(this.selectedUpgrade, cards.length - 1));
   }
 
   private renderUpgradeState(): void {

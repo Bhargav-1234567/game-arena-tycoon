@@ -28,6 +28,8 @@ export class OriginalCharacterMotion {
   private parent: THREE.Group;
   private restForearms = new Map<string, THREE.Vector3>();
   private restHands = new Map<string, THREE.Vector3>();
+  private activityProp?: THREE.Group;
+  private activityKey = '';
   private vrHeadset?: THREE.Group;
   private vrBlaster?: THREE.Group;
   private authoredPose = new Map<THREE.Bone, THREE.Quaternion>();
@@ -58,6 +60,7 @@ export class OriginalCharacterMotion {
     // AnimationMixer skips writes for unchanged tracks. Restore our previous IK edits first.
     for (const [bone, rotation] of this.authoredPose) bone.quaternion.copy(rotation);
     this.authoredPose.clear();
+    if (this.activityProp) this.activityProp.visible = false;
   }
 
   public fit(seated: number, cushionHeight = .4, deskHeight = .72, handDistance = .28, mouseX = .29, floorHeight = 0): void {
@@ -106,6 +109,61 @@ export class OriginalCharacterMotion {
     const local = forearm.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired);
     hand.quaternion.slerp(local, blend);
     hand.updateWorldMatrix(false, true);
+  }
+
+  public premiumActivity(consoleBay: boolean, tier: number, time: number): void {
+    const phase = time % 9;
+    const gesture = Math.sin(Math.PI * THREE.MathUtils.smoothstep(phase, 3, 6));
+    const reaction = Math.sin(Math.PI * THREE.MathUtils.smoothstep(phase, 7, 8.6));
+    const head = this.bone('Head');
+    this.authoredPose.set(head, head.quaternion.clone());
+    head.rotateY(.08 * Math.sin(time * 2) + (consoleBay ? 0 : gesture * .22));
+    head.rotateX(.06 * Math.sin(time * 5) - reaction * .19);
+    const spine = this.bone('Spine');
+    spine.rotateX(gesture * .14 - reaction * .13);
+    spine.updateWorldMatrix(true, true);
+    const key = String(consoleBay) + tier;
+    if (!this.activityProp || key !== this.activityKey) {
+      this.activityProp?.removeFromParent();
+      const prop = this.activityProp = new THREE.Group();
+      this.activityKey = key;
+      prop.name = consoleBay ? 'Handheld controller' : 'Broadcast headset';
+      const piece = (x: number, y: number, z: number, w: number, h: number, d: number, accent = false) => {
+        const mesh = new THREE.Mesh(accessoryBox, accent ? accessoryLight : accessoryShell);
+        mesh.scale.set(w, h, d);
+        mesh.position.set(x, y, z);
+        prop.add(mesh);
+      };
+      if (consoleBay) {
+        piece(0, 0, 0, .22, .057, .108);
+        for (const side of [-1, 1]) {
+          piece(side * .091, -.018, -.048, .055, .062, .1);
+          piece(side * .064, .034, 0, .03, .016, .031, tier >= 2);
+        }
+        if (tier >= 4) piece(0, 0, .056, .13, .019, .01, true);
+        this.parent.add(prop);
+      } else {
+        piece(0, .23, 0, .32, .035, .06);
+        for (const side of [-1, 1]) {
+          piece(side * .15, .13, 0, .03, .2, .05);
+          piece(side * .15, .06, 0, .068, .105 + tier * .008, .12, tier >= 4);
+        }
+        if (tier >= 3) piece(.13, .024, .089, .017, .018, .17, tier === 5);
+        prop.scale.setScalar(this.metadata.height / 1.73);
+        head.add(prop);
+      }
+    }
+    this.activityProp.visible = true;
+    if (consoleBay) {
+      const y = .81 + reaction * .21 + (.006 + gesture * .014) * Math.sin(time * 15);
+      this.activityProp.position.set(0, y, .34);
+      for (const side of ['L', 'R']) {
+        this.fitArm(side, new THREE.Vector3(side === 'L' ? -.112 : .112, y, .3), 1);
+      }
+    } else {
+      this.fitArm('R', new THREE.Vector3(.09 + gesture * .19, .77 + gesture * .38 + reaction * .46, .46 - gesture * .18), 1);
+      this.fitArm('L', new THREE.Vector3(-.29, .77 + reaction * .42, .46 - reaction * .14), 1);
+    }
   }
 
   /** Reach for a keypad with one hand or play a standing cabinet with both. */
@@ -233,3 +291,7 @@ export class OriginalCharacterMotion {
     bone.quaternion.slerp(rotation, blend);
   }
 }
+
+const accessoryBox = new THREE.BoxGeometry();
+const accessoryShell = new THREE.MeshStandardMaterial({ color: 0x23263c });
+const accessoryLight = new THREE.MeshBasicMaterial({ color: 0x71f8db });

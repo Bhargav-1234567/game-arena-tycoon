@@ -298,7 +298,8 @@ export class CustomerSystem {
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
       if (c.state === 'WALKING_TO_BIN' || c.state === 'USING_BIN') label='Using bin';
-      if (c.state === 'GAMING') label = c.gameTitle ?? (c.performanceBonus ? 'Gaming +25%' : 'Gaming');
+      if (c.state === 'GAMING') label = c.assignedStation?.premium
+        ? (c.assignedStation.premium.kind === 'stream' ? 'Streaming' : 'Console gaming') : c.gameTitle ?? (c.performanceBonus ? 'Gaming +25%' : 'Gaming');
       if (c.waitingForReception) label = 'Waiting for reception';
       let waiting = c.waitingForReception || c.waitingForPc || c.state === 'WAITING_CHECKIN' || c.state === 'WAITING_REFRESHMENT';
       if (c.state === 'WAITING_CHECKIN') label = 'Awaiting check-in';
@@ -443,6 +444,11 @@ export class CustomerSystem {
       if (!this.playerCheckIns.has(guest) && !staffed) continue;
       const stations = [...this.placementSystem.stations.values()].filter(station => this.available(station));
       if (!stations.length) break;
+      // Give the new activities a turn even when the starter PCs are idle.
+      if (stations.some(station => station.premium)) {
+        const offset = Math.floor(Math.random() * stations.length);
+        stations.push(...stations.splice(0, offset));
+      }
       if (guest.wantsPerformance) stations.sort((a,b) => Number(this.hasPerformancePart(b.id))-Number(this.hasPerformancePart(a.id)));
       stations.some(station => this.dispatchGuest(guest, station));
     }

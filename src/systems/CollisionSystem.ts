@@ -5,6 +5,7 @@ import { NAVIGATION_RADIUS } from '../data/simulation.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
 
 export interface SolidObstacle {
+  opaqueHeight?: number;
   id: string;
   minX: number;
   maxX: number;

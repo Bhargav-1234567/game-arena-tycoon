@@ -25,7 +25,7 @@ function activityIcon(label: string, fallback?: string): string {
   if (/^waiting for a drink|^drink/.test(label)) return 'coffee';
   if (/^refill|crate/.test(label)) return 'box';
   if (/wrapper|cup|mopping|spill|picking up|litter|emptying bag|using bin/.test(label)) return 'broom';
-  if (/^vr session|^gaming|^arcade/.test(label)) return 'gamepad';
+  if (/^vr session|^gaming|^arcade|^console gaming|^streaming/.test(label)) return 'gamepad';
   if (/performance pc/.test(label)) return 'electricity';
   if (/\bpc\b/.test(label)) return 'computer';
   if (/^sofa/.test(label)) return 'chair';
@@ -134,7 +134,7 @@ export class ActivityBadges {
       const waiting = row.waiting || blocked;
       if (!waiting && (row.progress === undefined || action.includes('paused'))) continue;
       this.point.copy(row.position);
-      this.point.y += action.startsWith('vr session') ? 2.13 : /^(gaming|sofa)/.test(action) ? 1.45 : 1.85;
+      this.point.y += action.startsWith('vr session') ? 2.13 : /^(gaming|sofa|console gaming|streaming)/.test(action) ? 1.45 : 1.85;
       this.point.project(camera);
       if (Math.abs(this.point.x) > 1 || Math.abs(this.point.y) > 1 || Math.abs(this.point.z) > 1) continue;
       visible.add(row.id);

@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
+import { premiumColumns, premiumNames, premiumRows, type PremiumKind } from '../data/PremiumStation.ts';
 
+import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
 import { geometryFor, rotatedPoint, overlaps } from '../systems/LayoutGeometry.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
@@ -21,7 +23,7 @@ import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
+import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { VR_MAX_SYSTEMS, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
@@ -51,6 +53,7 @@ import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { TopBar } from '../ui/TopBar.ts';
 import { entranceReachability } from '../systems/Navigation.ts';
+import { revealFloorPads } from '../systems/PadVisibility.ts';
 import { PhysicalCash, type PurchasePad } from '../systems/PhysicalCash.ts';
 import { StationInspector } from '../ui/StationInspector.ts';
 import { StatsModal } from '../ui/StatsModal.ts';
@@ -65,13 +68,14 @@ import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState, WorldView } from '../systems/NeighborhoodSystem.ts';
 import { NeighborhoodUI } from '../ui/NeighborhoodUI.ts';
 
-const INDOOR_ARENA = { minX: 0, maxX: 14, minZ: -35, maxZ: -25 };
+const arenaBounds = (bounds: WorldBounds) => ({ ...INDOOR_TOURNAMENT_RESERVATION, maxX: bounds.maxX });
 const AC_ORDER = [0, 5, 2, 3, 6, 8, 1, 4, 7, 9];
 
 export class Game {
   public neighborhood: NeighborhoodSystem;
   private tournamentArena: TournamentArenaScene;
   private viewingArena = false;
+  private arenaRouteKey = '';
   public neighborhoodUI: NeighborhoodUI;
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
@@ -253,15 +257,18 @@ export class Game {
     this.neighborhoodUI.onOpenCooling = () => this.openUtilities('cooling');
     this.neighborhoodUI.hasTournamentPass = () => this.workshop.couponCount('tournament') > 0;
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
+    this.neighborhoodUI.canReachArena = () => this.prepareArenaRoute();
     this.neighborhoodUI.onArenaView = () => {
-      if (this.neighborhood.state.view !== 'neighborhood') this.switchView('neighborhood');
-      if (this.neighborhood.state.view !== 'neighborhood') return;
+      // Spectating is temporary. Keep the saved district selection and hide the roof.
+      this.applyView('lounge');
       this.viewingArena = true;
-      this.tournamentArena.setViewing(true);
       this.neighborhoodUI.setArenaViewing(true);
-      this.cameraController.focusBounds(INDOOR_ARENA);
+      this.cameraController.focusBounds(arenaBounds(this.expansionSystem.currentBounds));
     };
-    this.neighborhoodUI.onExitArena = () => this.applyView('neighborhood');
+    this.neighborhoodUI.onExitArena = () => {
+      this.applyView(this.neighborhood.state.view);
+      if (this.neighborhood.state.view === 'lounge') this.cameraController.setCenter(new THREE.Vector3(7, 0, -24));
+    };
     this.neighborhoodUI.onView = (view) => this.switchView(view);
     this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
@@ -320,7 +327,7 @@ export class Game {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
     };
     this.workshopUI.getStations = () => [...this.placementSystem.stations.values()].map((station, i) => ({
-      id: station.id, name: `PC ${i + 1} · ${station.currentPC.name}`
+      id: station.id, name: station.premium ? premiumNames[station.premium.kind] + ' #' + station.id.slice(-4) : `PC ${i + 1} · ${station.currentPC.name}`
     }));
     this.workshopUI.canOpen = () => this.ready && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.workshopUI.onModalChange = (open) => {
@@ -334,7 +341,7 @@ export class Game {
       }
     };
     this.stationInspector.setWorkshop(this.workshop);
-    this.stationInspector.onUpgradeComplete = () => { this.save(); };
+    this.stationInspector.onUpgradeComplete = () => this.save();
     this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
     this.stationInspector.getVRWing = () => this.getVRWingStatus();
     this.stationInspector.onViewVRWing = () => this.viewVRWing();
@@ -586,9 +593,6 @@ export class Game {
       ['reception_counter', ZONED_STARTER_RECEPTION.gridX, ZONED_STARTER_RECEPTION.gridZ, ZONED_STARTER_RECEPTION.rotationIndex],
       ['station_bundle', STARTER_PC_ROW.firstX, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
       ['station_bundle', STARTER_PC_ROW.firstX + 2, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
-      ['vending_lvl1', -6, 0, 1],
-      ['vending_food_lvl1', -6, 2, 1],
-      ['arcade_lvl1', -6, 4, 1],
       ['sofa_lvl1', 6, 5, 3],
     ] as const;
     for (const [id, x, z, rotation] of layout) {
@@ -639,7 +643,7 @@ export class Game {
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood') return;
+      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood') return;
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
@@ -656,7 +660,7 @@ export class Game {
       touches.delete(e.pointerId);
       if (!touches.size) multiTouch = false;
       if (!isTap) return;
-      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
+      if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
 
@@ -667,6 +671,10 @@ export class Game {
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
 
       if (e.pointerType !== 'touch' && e.button !== 0) return;
+      if (this.neighborhood.arena && this.tournamentArena.hitTest(this.raycaster)) {
+        this.neighborhoodUI.open('plaza');
+        return;
+      }
       if (this.raycaster.intersectObject(this.entranceSign.group, true).length) {
         this.toggleLounge();
         return;
@@ -737,8 +745,8 @@ export class Game {
       !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
-    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
-    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
+    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.tournamentArena.isDoorwayBusy());
+    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, this.tournamentArena.isDoorwayBusy);
     this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     this.neighborhoodUI.update(this.cameraController.camera);
     const { dataset } = document.body;
@@ -765,7 +773,6 @@ export class Game {
     if (this.autoSaveTimer >= 10) { this.autoSaveTimer = 0; this.save(); }
 
     // System Updates
-    this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
     this.sceneManager.setLighting(period);
     this.gridSystem.setFloorLighting(period);
@@ -780,6 +787,9 @@ export class Game {
       this.save();
     }
     this.neighborhood.update(deltaTime);
+    if (arena?.active || arena?.postMatchRemaining) this.prepareArenaRoute();
+    else this.arenaRouteKey = '';
+    this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen && !this.isNight, elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
@@ -832,6 +842,7 @@ export class Game {
   private rebuildLoungeRooms(): void {
     const old = this.zonedLobby;
     if (!old) return;
+    this.placementSystem.alignChillFurniture(this.expansionSystem.currentStage);
     const placement = this.placementSystem;
     const lobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X, true,
       this.expansionSystem.currentBounds, !placement.usesLegacyVR);
@@ -869,7 +880,7 @@ export class Game {
     collision.utilityDoor = { z: this.utilityAnnex.doorZ, width: this.utilityAnnex.doorWidth };
     collision.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
-      ...(this.neighborhood.arena ? [{ ...INDOOR_ARENA, id: 'arena-stage', type: 'wall' as const }] : []),
+      ...(this.neighborhood.arena ? [{ ...arenaBounds(bounds), minZ: -35, maxZ: -25, id: 'arena-stage', type: 'wall' as const }] : []),
       ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles,
     ];
     this.placementSystem.refreshLayout();
@@ -1118,7 +1129,8 @@ export class Game {
       const reasons: [string, string, string][] = [];
       const faults: ResourceFault[] = [];
       const name = 'vendingProduct' in machine ? machine.currentTier.name
-        : this.placementSystem.stations.has(machine.id) ? 'PC #' + machine.id.slice(-4).toUpperCase() : 'Reception counter';
+        : this.placementSystem.stations.has(machine.id) ? ('premium' in machine && machine.premium
+          ? premiumNames[machine.premium.kind] : 'PC') + ' #' + machine.id.slice(-4).toUpperCase() : 'Reception counter';
       if (this.offlinePower.has(machine.id)) reasons.push(['No electricity', 'chart', 'Upgrade generator capacity or repair a failed generator']);
       if (this.offlinePower.has(machine.id)) faults.push(powerFault(machine.id));
       if ('vendingProduct' in machine && machine.type === 'vending') {
@@ -1361,7 +1373,7 @@ export class Game {
   private applyView(view: WorldView, immediate = false): void {
     if (this.viewingArena) {
       this.viewingArena = false;
-      this.tournamentArena.setViewing(false);
+
       this.neighborhoodUI.setArenaViewing(false);
     }
     document.body.dataset.worldView = view;
@@ -1372,15 +1384,25 @@ export class Game {
     if (view === 'neighborhood') { this.stationInspector.closeAll(); void this.placementSystem.setBuildItem(undefined); }
   }
 
+  private prepareArenaRoute(): boolean {
+    const key = this.placementSystem.layoutRevision + '/' + this.expansionSystem.currentStage;
+    if (key !== this.arenaRouteKey) {
+      const route = this.placementSystem.routeTo({ x: 7, z: INDOOR_TOURNAMENT_RESERVATION.maxZ + .85 });
+      this.tournamentArena.setEntranceRoute(route);
+      this.arenaRouteKey = key;
+    }
+    return this.tournamentArena.hasRoute;
+  }
+
   private updateNeighborhood(): void {
     const state = this.neighborhood.state;
     this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {});
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
-    this.tournamentArena.sync(state.arena);
+    this.tournamentArena.sync(state.arena, this.expansionSystem.currentBounds.maxX);
     this.exteriorEnvironmentSystem.updatePoster(state);
-    document.body.dataset.worldView = state.view;
+    document.body.dataset.worldView = this.viewingArena ? 'neighborhood' : state.view;
     document.body.dataset.frontageLevel = String(state.frontageLevel);
-    if (this.cameraController.mode !== state.view && this.ready) this.applyView(state.view);
+    if (!this.viewingArena && this.cameraController.mode !== state.view && this.ready) this.applyView(state.view);
   }
 
   private applyDevStatsPreset(preset: 'max' | 'starting'): void {
@@ -1437,7 +1459,7 @@ export class Game {
         sessionsSinceService: station.sessionsSinceService, pcLevel: station.currentPC.level, chairLevel: station.currentChair.level, monitorLevel: station.currentMonitor.level,
         deskLevel: station.currentDesk.level, keyboardLevel: station.currentKeyboard.level,
         mouseLevel: station.currentMouse.level, speakerLevel: station.currentSpeaker.level,
-        headphoneLevel: station.currentHeadphones.level
+        headphoneLevel: station.currentHeadphones.level, premium: station.premium
       })),
       receptions: [...this.placementSystem.receptionDesks.values(), ...(newCounter ? [newCounter] : [])].map((desk) => ({
         id: desk.id, gridX: desk.gridX, gridZ: desk.gridZ, rotationIndex: desk.rotationIndex, level: desk.currentTier.level
@@ -1510,15 +1532,34 @@ export class Game {
     const annex = collision.utilityEntrance;
     const reachable = entranceReachability({ ...bounds, maxX: annex?.maxX ?? bounds.maxX },
       collision.createNavigationQuery());
+    const obstacles = collision.getObstacles();
     const add = (pad: PurchasePad, flexible = false) => {
+      const needsRoom = pad.id.startsWith('expand_') || pad.id.startsWith('airConditioner_');
+      const margin = pad.size / 2 + .22;
+      if (needsRoom) {
+        pad.x = THREE.MathUtils.clamp(pad.x, bounds.minX + margin, bounds.maxX - margin);
+        pad.z = THREE.MathUtils.clamp(pad.z, bounds.minZ + margin, bounds.maxZ - margin);
+      }
       const inAnnex = annex && pad.x >= annex.minX;
       const clear = (x: number, z: number) => (!inAnnex || (x > annex.minX && x < annex.maxX &&
-        (pad.z < 2 ? z < 1.5 : z > 2.5))) && !layout.collisionSystem.isPointBlocked(x, z, .29) &&
+        (pad.z < 2 ? z < 1.5 : z > 2.5))) &&
+        (!needsRoom || (x >= bounds.minX + margin && x <= bounds.maxX - margin &&
+          z >= bounds.minZ + margin && z <= bounds.maxZ - margin &&
+          !obstacles.some(box => x + margin > box.minX && x - margin < box.maxX &&
+            z + margin > box.minZ && z - margin < box.maxZ))) &&
+        !collision.isPointBlocked(x, z, .29) &&
         pads.every(p => Math.max(Math.abs(p.x - x), Math.abs(p.z - z)) >= (p.size + pad.size) / 2) &&
         reachable({ x, z });
       if (!clear(pad.x, pad.z)) {
         if (!flexible) return;
         const nearby = [1, 1.6, 2.3, 3].flatMap(d => [[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]]);
+        if (needsRoom) {
+          // Search the rest of the lounge when a full row blocks the wall mount.
+          for (let z = bounds.minZ + margin; z <= bounds.maxZ - margin; z++) {
+            for (let x = bounds.minX + margin; x <= bounds.maxX - margin; x++) nearby.push([x - pad.x, z - pad.z]);
+          }
+          nearby.sort(([x, z], [u, v]) => x*x + z*z - u*u - v*v);
+        }
         const shift = nearby.find(([dx,dz]) => clear(pad.x + dx, pad.z + dz));
         if (!shift) return;
         pad.x += shift[0];
@@ -1526,15 +1567,21 @@ export class Game {
       }
       pads.push(pad);
     };
-    const furniture = (itemId: string, label: string, icon: string, x: number, z: number, rotation: number) => {
+    const furniture = (itemId: string, label: string, icon: string, x: number, z: number, rotation: number, paymentId?: string, kind?: PremiumKind) => {
       const item = catalog(itemId);
-      const geometry = geometryFor(item, x, z, rotation);
+      const geometry = geometryFor(item, x, z, rotation, kind ? kind + '_candidate' : 'candidate');
       if (layout.validateGeometry(geometry, false, false, true)) return;
       const counter = itemId === 'reception_counter';
       const pc = item.category === 'station';
       const vr = itemId === 'vr_room';
-      const id = [itemId, x, z].join('_');
-      add({ id, label, icon, price: item.price, ...geometry.center, size: vr ? 2.5 : pc ? 1.8 : .98,
+      const id = paymentId ?? [itemId, x, z].join('_');
+      // Wall-mounted rows need standing clearance on the aisle side of the pad.
+      const againstWall = (x === bounds.minX && rotation === 1 && !counter) ||
+        (z === bounds.minZ && rotation === 0 && itemId === 'arcade_lvl1') ||
+        (z === bounds.maxZ - 1 && rotation === 2 && item.category === 'decor');
+      const target = pc ? rotatedPoint(geometry.center, 0, .5, rotation) : againstWall
+        ? rotatedPoint(geometry.center, 0, .2, rotation) : geometry.center;
+      add({ id, label, icon, price: item.price, ...target, size: vr ? 2.5 : pc ? 1.8 : .98,
         complete: async () => {
           // Move to the item's validated interaction side before its solid model appears.
           const exit = geometry.access[0] ?? rotatedPoint(geometry.center, 0, 1, rotation);
@@ -1549,7 +1596,7 @@ export class Game {
             payments[id] = amount;
             return false;
           };
-          if (pc) await layout.buyStation(item, station => persist(station), { x, z });
+          if (pc) await layout.buyStation(item, station => persist(station), { x, z, kind });
           else if (counter) layout.addReceptionCounter(desk => persist(undefined, desk), true);
           else if (vr) await layout.addVRSystem(system => persist(undefined, undefined, system), true);
           else if (item.category === 'decor') await layout.installDecoration(item, x, z, rotation,
@@ -1564,26 +1611,46 @@ export class Game {
       furniture('reception_counter', 'COUNTER', '🛎', slot.x, slot.z, desk.rotationIndex);
     }
     const pc = catalog('station_bundle');
+    for (const row of premiumRows) {
+      if (this.expansionSystem.currentStage < row.stage || layout.usesLegacyVR) continue;
+      const x = premiumColumns.find(column => ![...layout.stations.values()].some(station =>
+        station.gridX === column && station.gridZ === row.z));
+      if (x !== undefined) furniture(pc.id, row.label, row.icon, x, row.z, 0, row.kind + '_' + x, row.kind);
+    }
     const pending = Object.keys(this.economySystem.deposits).find(id => {
       if (!id.startsWith('station_bundle_')) return false;
       const [, , x, z] = id.split('_');
-      return ![...layout.stations.values()].some(station => station.gridX === +x && station.gridZ === +z);
+      return ![...layout.stations.values()].some(station => station.gridX === +x && station.gridZ === +z - 1);
     });
-    const slot = pending ? { x: +pending.split('_')[2], z: +pending.split('_')[3] } : layout.findStationSlot(pc, true);
-    if (slot) furniture(pc.id, 'PC', '🖥', slot.x, slot.z, STARTER_PC_ROW.rotation);
+    const slot = pending ? { x: +pending.split('_')[2], z: +pending.split('_')[3] - 1 } : layout.findStationSlot(pc, true);
+    if (slot) furniture(pc.id, 'PC', '🖥', slot.x, slot.z, STARTER_PC_ROW.rotation, [pc.id, slot.x, slot.z + 1].join('_'));
     if (this.canOpenVRWing() && layout.vrSystemCount < VR_MAX_SYSTEMS) {
       const bay = layout.nextVRSlot();
       furniture('vr_room', 'VR', '🥽', bay.gridX, bay.gridZ, 0);
     }
-    for (const [item, label, icon, x, z, rotation] of [
-      ['vending_food_lvl1', 'SNACKS', '🍔', -5, -2, 1],
-      ['vending_lvl1', 'DRINKS', '🥤', -5, -4, 1],
-      ['arcade_lvl1', 'ARCADE', '🕹', -3, -4, 0],
-      ['sofa_lvl1', 'SOFA', '🛋', 3, 6, 2],
-      ['waste_bin', 'BIN', '🗑', -5, 6, 1],
-      ['plant_indoor', 'PLANT', '🌱', -3, 6, 3],
-      ['neon_sign_game', 'NEON', '✦', -8, -3, 1],
-    ] as const) furniture(item, label, icon, x, z, rotation);
+    if (this.canOpenVRWing() && !layout.usesLegacyVR) {
+      for (const [item, label, icon, x, z, rotation, key] of vrRefreshments(this.expansionSystem.currentStage)) {
+        furniture(item, label, icon, x, z, rotation, key);
+      }
+    }
+    const chillMachines = [...layout.facilities.values()].filter(f => f.gridX < 0 && f.gridZ >= -6);
+    const offered = new Set<string>();
+    const slots = chillSlots(this.expansionSystem.currentStage);
+    const paid = this.economySystem.deposits;
+    slots.sort((a, b) => Number(!!paid[b[6]]) - Number(!!paid[a[6]]));
+    for (const [item, label, icon, x, z, rotation, key] of slots) {
+      if (item.startsWith('vending') || item === 'arcade_lvl1') {
+        if (offered.has(item)) continue;
+        const machines = item === 'arcade_lvl1'
+          ? [...layout.facilities.values()].filter(f => f.type === 'arcade')
+          : chillMachines.filter(f => f.type === 'vending' && f.vendingProduct === (item.startsWith('vending_food') ? 'food' : 'drink'));
+        if (machines.length >= (item === 'arcade_lvl1' ? 4 : 3) ||
+          machines.some(f => f.gridX === x && f.gridZ === z)) continue;
+        offered.add(item);
+      }
+      furniture(item, label, icon, x, z, rotation, key);
+    }
+    furniture('sofa_lvl1', 'SOFA', '🛋', 3, 6, 2);
 
     const next = this.expansionSystem.getCurrentStageDef();
     this.expansionSystem.markerGroup.visible = false;
@@ -1638,6 +1705,9 @@ export class Game {
           this.placeUtilitySuite(bounds);
         } });
     }
+    // Lounge camera is orthographic at 45° yaw and atan(1/√2) elevation.
+    // Ignore temporary rotations during transitions to the arena.
+    revealFloorPads(pads, obstacles, bounds, annex, { x: 1, z: 1 }, reachable);
     return pads;
   }
 }

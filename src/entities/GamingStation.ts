@@ -1,3 +1,5 @@
+import { premiumModel } from './PremiumModels.ts';
+import type { PremiumStation } from '../data/PremiumStation.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import * as THREE from 'three';
 import { AssetManager } from '../services/AssetManager.ts';
@@ -18,6 +20,30 @@ import { DESK_SURFACES, CHAIR_DIMS, MONITOR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS, PC_
 export { DESK_SURFACES, CHAIR_DIMS, KEYBOARD_DIMS, MOUSE_DIMS } from '../data/station-dimensions.ts';
 
 export class GamingStation {
+  public premium?: PremiumStation;
+  private premiumGroup?: THREE.Group;
+
+  public refreshPremium(): void {
+    if (!this.premium) return;
+    const { levels, kind } = this.premium;
+    const tier = (index: number) => Math.min(4, levels[index] ?? 1) - 1;
+    this.currentPC = pcUpgrades[tier(0)];
+    this.currentMonitor = monitorUpgrades[tier(1)];
+    this.currentChair = chairUpgrades[tier(2)];
+    this.currentDesk = deskUpgrades[tier(3)];
+    this.currentKeyboard = keyboardUpgrades[tier(4)];
+    this.currentMouse = mouseUpgrades[tier(5)];
+    this.currentSpeaker = speakerUpgrades[tier(6)];
+    this.currentHeadphones = headphoneUpgrades[tier(7)];
+    this.computedChairZ = kind === 'console' ? 1.08 : .84;
+    if (this.premiumGroup) {
+      this.group.remove(this.premiumGroup);
+      this.premiumGroup.traverse(child => { if (child instanceof THREE.InstancedMesh) child.dispose(); });
+    }
+    this.premiumGroup = premiumModel(this.premium);
+    this.group.add(this.premiumGroup);
+  }
+
   public powerAvailable = true;
   public neighborhoodSatisfactionBonus = 0;
   public isUpgrading = false;
@@ -208,6 +234,7 @@ export class GamingStation {
   }
 
   public async build() {
+    if (this.premium) return this.refreshPremium();
     const assetMgr = AssetManager.getInstance();
 
     this.deskMesh = await assetMgr.loadRequiredModel(this.currentDesk.model);
@@ -307,6 +334,7 @@ export class GamingStation {
   public getHourlyRevenue(): number {
     return (
       this.currentPC.hourlyRevenue +
+      (this.premium?.levels.filter(level => level === 5).length ?? 0) +
       (this.currentKeyboard.bonus ? Math.floor(this.currentKeyboard.bonus / 5) : 0) +
       (this.currentMouse.bonus ? Math.floor(this.currentMouse.bonus / 5) : 0) +
       (this.currentSpeaker.bonus ? Math.floor(this.currentSpeaker.bonus / 5) : 0)
@@ -316,6 +344,7 @@ export class GamingStation {
   public getSatisfactionScore(): number {
     return Math.round(this.getTechnicianMultiplier() * (
       this.neighborhoodSatisfactionBonus +
+      (this.premium?.levels.slice(8).reduce((total, level) => total + level - 1, 0) ?? 0) +
       this.currentPC.performance +
       this.currentChair.comfort +
       this.currentMonitor.satisfactionBonus +
@@ -333,7 +362,7 @@ export class GamingStation {
 
   public getApproachWorldPosition(): THREE.Vector3 {
     const chair = CHAIR_DIMS[this.currentChair.level];
-    const local = new THREE.Vector3(0, 0, this.computedChairZ + chair.d / 2 + .42);
+    const local = new THREE.Vector3(0, 0, this.computedChairZ + (this.premium ? .32 : chair.d / 2) + .42);
     local.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y);
     return this.group.position.clone().add(local);
   }

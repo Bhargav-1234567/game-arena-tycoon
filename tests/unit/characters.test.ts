@@ -210,22 +210,44 @@ test('the authored walking stance rolls from heel to toe without sliding', () =>
   }
 });
 
+function activityRig(path: string) {
+  const { gltf } = asset(path);
+  const model = new Group(), root = new Group();
+  const nodes = gltf.nodes.map((node: any, index: number) => {
+    const object = gltf.skins[0].joints.includes(index) ? new Bone() : new Group();
+    object.name = node.name;
+    if (node.translation) object.position.fromArray(node.translation);
+    if (node.rotation) object.quaternion.fromArray(node.rotation);
+    return object;
+  });
+  gltf.nodes.forEach((node: any, index: number) => node.children?.forEach((child: number) => nodes[index].add(nodes[child])));
+  model.add(nodes[0]);
+  root.add(model);
+  model.userData.customHuman = gltf.scenes[0].extras.customHuman;
+  const motion = new OriginalCharacterMotion(model, root);
+  return { root, model, motion };
+}
+
+test('premium activity gear follows customer rigs and clears on standing', () => {
+  for (const character of ORIGINAL_CHARACTERS) {
+    const { root, motion } = activityRig(character.gamePath);
+    for (let tier = 1; tier <= 5; tier++) for (const consoleBay of [true, false]) {
+      for (const time of [1, 4.5, 7.8]) {
+        motion.fit(1, .43, .72, .3, .12);
+        motion.premiumActivity(consoleBay, tier, time);
+        const gear = root.getObjectByName(consoleBay ? 'Handheld controller' : 'Broadcast headset')!;
+        assert.ok(gear.visible);
+        assert.ok(gear.getWorldPosition(new Vector3()).toArray().every(Number.isFinite));
+        motion.restoreAnimationPose();
+        assert.equal(gear.visible, false);
+      }
+    }
+  }
+});
+
 test('VR running keeps both hands at the game blaster and hides it outside the run', () => {
   for (const character of ORIGINAL_CHARACTERS) {
-    const { gltf } = asset(character.gamePath);
-    const model = new Group(), root = new Group();
-    const nodes = gltf.nodes.map((node: any, index: number) => {
-      const object = gltf.skins[0].joints.includes(index) ? new Bone() : new Group();
-      object.name = node.name;
-      if (node.translation) object.position.fromArray(node.translation);
-      if (node.rotation) object.quaternion.fromArray(node.rotation);
-      return object;
-    });
-    gltf.nodes.forEach((node: any, index: number) => node.children?.forEach((child: number) => nodes[index].add(nodes[child])));
-    model.add(nodes[0]);
-    root.add(model);
-    model.userData.customHuman = gltf.scenes[0].extras.customHuman;
-    const motion = new OriginalCharacterMotion(model, root);
+    const { root, model, motion } = activityRig(character.gamePath);
     motion.useVR(.4, .16);
     const blaster = root.getObjectByName('VR game blaster')!;
     assert.equal(blaster.visible, false);

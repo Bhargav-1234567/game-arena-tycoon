@@ -1,3 +1,5 @@
+import { buildChillSeat } from './ChillSeat.ts';
+import { chillSeatName } from '../data/ChillLayout.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier, type VendingProduct } from '../data/vending.ts';
 import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
 import * as THREE from 'three';
@@ -313,10 +315,18 @@ export class FacilityEntity {
     this.currentTier = tier;
   }
 
+  public get chillSeat() {
+    return this.type === 'sofa' ? chillSeatName(this.gridX, this.gridZ) : undefined;
+  }
+
   public getTiers(): FacilityTier[] {
     switch (this.type) {
       case 'sofa':
-        return SOFA_TIERS;
+        return this.chillSeat ? SOFA_TIERS.map((tier, index) => ({
+          ...tier, name: this.chillSeat + ' ' + ['I', 'II', 'III', 'IV'][index],
+          perkDescription: ['A quiet spot for guests to rest.', 'Warm lamp and padded seating.',
+            'A side table and refreshments.', 'A private booth with canopy lighting.'][index],
+        })) : SOFA_TIERS;
       case 'vending':
         return VENDING_TIERS;
       case 'arcade':
@@ -361,8 +371,14 @@ export class FacilityEntity {
     return this.type === 'vending' && this.vendingProduct === 'food' ? `builtin:facility-food-${tier.level}` : tier.model;
   }
 
+  private async loadTierModel(tier: FacilityTier) {
+    if (this.chillSeat) return buildChillSeat(this.chillSeat, tier.level);
+    if (this.type === 'vr') return buildVRRoom(tier.level, this.vrEquipment);
+    return AssetManager.getInstance().loadRequiredModel(this.modelPath(tier));
+  }
+
   private async applyTierModel(tier: FacilityTier) {
-    const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(this.modelPath(tier));
+    const model = await this.loadTierModel(tier);
     this.setModel(model, tier);
   }
 
@@ -410,7 +426,7 @@ export class FacilityEntity {
     if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
-      const model = this.type === 'vr' ? buildVRRoom(nextTier.level, this.vrEquipment) : await AssetManager.getInstance().loadRequiredModel(this.modelPath(nextTier));
+      const model = await this.loadTierModel(nextTier);
       model.position.set(0, nextTier.yOffset ?? 0, 0);
       model.rotation.y = nextTier.rotationOffset ?? 0;
       model.traverse((child) => { child.userData.facility = this; });

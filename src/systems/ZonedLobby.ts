@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loungeRooms, ZONED_ROOM_FOOTPRINTS, EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
+import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -50,6 +50,7 @@ export class ZonedLobby {
         horizontal(neon, .019, .128, .12);
       }
       this.obstacles.push({ id: `lobby-wall-${index}`, type: 'wall',
+        opaqueHeight: alongX && panel.fixed === 2.9 ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : .5,
         minX: alongX ? panel.start : x - .06, maxX: alongX ? panel.end : x + .06,
         minZ: alongX ? z - .06 : panel.start, maxZ: alongX ? z + .06 : panel.end });
     }
@@ -84,6 +85,9 @@ export class ZonedLobby {
       });
       this.doors.push(leaves);
     }
+    const hasVR = rooms.portals.some(portal => portal.label === 'VR WING');
+    if (chillPartition) this.group.add(chillCarpet(bounds.minX, hasVR ? VR_REGION.maxZ : bounds.minZ));
+    if (hasVR) this.group.add(vrCarpet(bounds.minX));
     const rug = loungeArtwork(4.92, 4.62, (ctx) => {
       ctx.fillStyle = '#443949';
       ctx.fillRect(0, 0, 512, 512);
@@ -101,7 +105,7 @@ export class ZonedLobby {
     });
     rug.position.set(5.25, .019, 5.25);
     rug.rotation.x = -Math.PI / 2;
-    this.group.add(rug);
+    this.group.add(floorLayer(rug));
 
     const { table, lamp, planters } = WAITING_FIXTURES;
     const tx = (table.minX + table.maxX) / 2, tz = (table.minZ + table.maxZ) / 2;
@@ -139,9 +143,9 @@ export class ZonedLobby {
     }
   }
 
-  updateDoors(dt: number, customers: CustomerSystem): void {
+  updateDoors(dt: number, customers: CustomerSystem, tournamentTraffic?: (x: number, z: number) => boolean): void {
     for (const [index, { x, z, axis, width }] of this.portals.entries()) {
-      const open = customers.isDoorwayBusy(x, z);
+      const open = tournamentTraffic?.(x, z) || customers.isDoorwayBusy(x, z);
       const coordinate = axis === 'z' ? 'x' : 'z';
       const center = axis === 'z' ? x : z;
       this.doors[index].forEach((leaf, side) => {
@@ -164,4 +168,91 @@ export class ZonedLobby {
     }
     this.group.removeFromParent();
   }
+}
+
+// One continuous woven floor follows the L around reception, stopping at the future VR wall.
+function chillCarpet(left: number, rear: number) {
+  const right = -1.1, front = 8;
+  const width = right - left, depth = front - rear;
+  const carpet = loungeArtwork(width, depth, ctx => {
+    ctx.scale(512 / width, 512 / depth);
+    const outline = (inset: number) => {
+      const elbow = -4.05 - left - inset;
+      const turn = .95 - rear - inset;
+      ctx.beginPath();
+      ctx.moveTo(inset, inset);
+      ctx.lineTo(width - inset, inset);
+      ctx.lineTo(width - inset, turn);
+      ctx.lineTo(elbow, turn);
+      ctx.lineTo(elbow, depth - inset);
+      ctx.lineTo(inset, depth - inset);
+      ctx.closePath();
+    };
+    outline(.12);
+    ctx.fillStyle = '#543849';
+    ctx.fill();
+    ctx.clip();
+    // Alternating woven bands and small brass stars in world units.
+    for (let row = 0; row < depth / 1.4; row++) {
+      const y = row * 1.4;
+      ctx.fillStyle = row % 2 ? '#593b49' : '#513547';
+      ctx.fillRect(0, y, width, 1.4);
+      for (let x = row % 2 ? .7 : 1.4; x < width; x += 1.4) {
+        ctx.fillStyle = '#936055';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const radius = i % 2 ? .042 : .145;
+          ctx.lineTo(x + Math.cos(i * Math.PI / 4) * radius, y + .7 + Math.sin(i * Math.PI / 4) * radius);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#dab484';
+        ctx.fillRect(x - .027, y + .673, .054, .054);
+      }
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#392b40';
+    ctx.lineWidth = .21;
+    outline(.23);
+    ctx.stroke();
+    ctx.strokeStyle = '#d7a56d';
+    ctx.lineWidth = .035;
+    outline(.17);
+    ctx.stroke();
+    ctx.strokeStyle = '#bf7862';
+    ctx.lineWidth = .05;
+    outline(.29);
+    ctx.stroke();
+  });
+  carpet.name = 'Chill area carpet';
+  carpet.position.set((left + right) / 2, .019, (rear + front) / 2);
+  carpet.rotation.x = -Math.PI / 2;
+  return floorLayer(carpet);
+}
+
+// Transparent artwork otherwise sorts by its center and paints over distant purchase pads.
+function floorLayer(mesh: THREE.Mesh) {
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
+function vrCarpet(left: number) {
+  const { maxX, minZ, maxZ } = VR_REGION;
+  const carpet = loungeArtwork(maxX - left, maxZ - minZ, ctx => {
+    // Quiet, slate-blue weave keeps dark rigs and neon trim distinct.
+    ctx.fillStyle = '#607990';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#5a7289';
+    for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 512, 1);
+    ctx.strokeStyle = '#3e526b';
+    ctx.lineWidth = 9;
+    ctx.strokeRect(6, 6, 500, 500);
+    ctx.strokeStyle = '#89b1bf';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(13, 13, 486, 486);
+  });
+  carpet.name = 'VR carpet';
+  carpet.rotation.x = -Math.PI / 2;
+  carpet.position.set((left + maxX) / 2, .019, (minZ + maxZ) / 2);
+  return floorLayer(carpet);
 }
