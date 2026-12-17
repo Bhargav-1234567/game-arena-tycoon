@@ -81,6 +81,8 @@ export interface GameSaveState {
   version: number;
   timestamp: number;
   economy: {
+    piles?: Record<string, number>;
+    deposits?: Record<string, number>;
     cash: number;
     reputation: number;
     day: number;
@@ -173,7 +175,7 @@ function validateSave(state: GameSaveState): void {
     (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
-    !finite(state.economy.cash, 0, Number.MAX_SAFE_INTEGER) || !finite(state.economy.reputation, 0, 100) ||
+    !finite(state.economy.cash, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) || !finite(state.economy.reputation, 0, 100) ||
     !whole(state.economy.day, 1, Number.MAX_SAFE_INTEGER) || !finite(state.economy.timeMinutes, 0, 1440) ||
     !array(state.stations) || !array(state.facilities) || !array(state.staff) ||
     (state.receptions !== undefined && !array(state.receptions)) || (state.objects !== undefined && !array(state.objects)) ||
@@ -222,12 +224,18 @@ function validateSave(state: GameSaveState): void {
     if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5) ||
       (facility.vrWing !== undefined && (typeof facility.vrWing !== 'boolean' || facility.itemId !== 'vr'))) throw new Error('Invalid saved facility.');
   }
+  for (const ledger of [state.economy.piles, state.economy.deposits]) {
+    if (ledger !== undefined && (!ledger || typeof ledger !== 'object' || Array.isArray(ledger) ||
+      Object.entries(ledger).some(([key, value]) => !identifier(key) || !finite(value, 0, Number.MAX_SAFE_INTEGER)))) {
+      throw new Error('Invalid physical cash ledger.');
+    }
+  }
   const vrSystems = state.facilities.filter((facility) => facility.vrWing);
-  const matchesWing = (legacy: boolean) => vrSystems.every((system, index) => {
+  const matchesWing = (legacy: boolean | 'corner') => vrSystems.every((system, index) => {
     const { gridX, gridZ } = vrBaySlot(index, legacy);
     return system.gridX === gridX && system.gridZ === gridZ && system.rotationIndex === 0;
   });
-  if (vrSystems.length > VR_MAX_SYSTEMS || (!matchesWing(false) && !matchesWing(true))) throw new Error('Invalid VR Wing layout.');
+  if (vrSystems.length > VR_MAX_SYSTEMS || (!matchesWing(false) && !matchesWing('corner') && !matchesWing(true))) throw new Error('Invalid VR Wing layout.');
   for (const desk of state.receptions ?? []) { placement(desk); if (!whole(desk.level, 1, 4)) throw new Error('Invalid saved reception tier.'); }
   for (const object of state.objects ?? []) { placement(object); if (!identifier(object.itemId)) throw new Error('Invalid saved object.'); }
   const roleIds = new Set<string>();

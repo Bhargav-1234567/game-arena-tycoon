@@ -41,6 +41,35 @@ function stationAt(placement: PlacementSystem, x = -4, z = 0, rotation = 0) {
   return station;
 }
 
+test('PC purchases preserve starter positions and fill newly unlocked rows after expansion', async (t) => {
+  const { placement, grid, collision, economy } = setup();
+  const pc = item('station_bundle');
+  economy.cash = 5000;
+  grid.setZoneUnlocked(-6, 7, -4, 7, true);
+  collision.setRoomBounds(-5.8, 7.8, -3.8, 7.8);
+  collision.fixedObstacles = new ZonedLobby().obstacles;
+  const starters = [stationAt(placement, 3, -1, 2), stationAt(placement, 5, -1, 2)];
+  placement.relocateOriginalStarterPCs();
+  assert.deepEqual(starters.map(station => station.gridX), [2, 4]);
+  collision.fixedObstacles = new ZonedLobby(false, true).obstacles;
+  assert.ok(placement.routeTo({ x: -3, z: -1.5 }).length, 'Chill remains accessible through the glass doorway');
+  assert.ok(starters.every(station => placement.routeTo(station.getApproachWorldPosition()).length));
+
+  t.mock.method(AssetManager.getInstance(), 'loadRequiredModel', async () => new Group());
+  t.mock.method(SoundManager.getInstance(), 'playPlacement', () => {});
+  await assert.rejects(placement.buyStation(pc, () => true), /No clear PC row slots/);
+  grid.setZoneUnlocked(-6, 7, -6, 7, true);
+  collision.setRoomBounds(-5.8, 7.8, -5.8, 7.8);
+  await assert.rejects(placement.buyStation(pc, () => false), /Could not save/);
+  assert.equal(economy.cash, 5000);
+  assert.equal(placement.stations.size, 2);
+  await placement.buyStation(pc, () => true);
+  assert.deepEqual([...placement.stations.values()].map(({ gridX, gridZ, rotationIndex }) =>
+    [gridX, gridZ, rotationIndex]), [[2, -1, 2], [4, -1, 2], [2, -4, 2]]);
+  assert.ok(starters.every(station => placement.stations.get(station.id) === station));
+  assert.equal(economy.cash, 5000 - pc.price);
+});
+
 test('L01/L02: a rotated PC reserves four furniture tiles and requires a clear approach', () => {
   const { placement, grid } = setup();
   stationAt(placement);
@@ -65,12 +94,9 @@ test('both saved and new starter sofas can upgrade through tier four', async () 
   grid.setZoneUnlocked(minX, maxX - 1, minZ, maxZ - 1, true);
   collision.setRoomBounds(minX + .2, maxX - .2, minZ + .2, maxZ - .2);
   collision.fixedObstacles = new ZonedLobby().obstacles;
-  const reception = new ReceptionDesk('check-in', -2, 2);
-  reception.group.position.set(0, 0, 3.5);
+  const reception = new ReceptionDesk('check-in', -3, 4, 1);
+  reception.group.position.set(-1.5, 0, 5.5);
   placement.receptionDesks.set(reception.id, reception);
-  placement.rotateOriginalLobbyCounter();
-  assert.equal(reception.rotationIndex, 1);
-  assert.equal(reception.id, 'check-in');
   const manager = AssetManager.getInstance(), original = manager.loadModel;
   manager.loadModel = async () => new Group();
   try {
@@ -514,15 +540,14 @@ test('a failed reception counter save keeps the original counter, walls and cash
   grid.setZoneUnlocked(-6, 7, -4, 7);
   collision.setRoomBounds(-5.8, 7.8, -3.8, 7.8);
   const original = new ZonedLobby();
-  const extended = new ZonedLobby(2);
   collision.fixedObstacles = original.obstacles;
-  const desk = new ReceptionDesk('starter', -3, 2, 1);
-  desk.group.position.set(-1.5, 0, 4);
+  const desk = new ReceptionDesk('starter', -3, 4, 1);
+  desk.group.position.set(-1.5, 0, 5.5);
   placement.receptionDesks.set(desk.id, desk);
   const cash = economy.cash;
   let attempts = 0;
   try {
-    assert.throws(() => placement.addReceptionCounter(extended.obstacles, () => {
+    assert.throws(() => placement.addReceptionCounter(() => {
       attempts++;
       return false;
     }), /Could not save/);
@@ -530,9 +555,12 @@ test('a failed reception counter save keeps the original counter, walls and cash
     assert.equal(placement.receptionDesks.size, 1);
     assert.equal(economy.cash, cash);
     assert.equal(collision.fixedObstacles, original.obstacles);
+    for (let i = 0; i < 3; i++) placement.addReceptionCounter(() => true);
+    assert.deepEqual([...placement.receptionDesks.values()].map(counter => counter.gridZ), [4, 3, 2, 1]);
+    assert.equal(collision.fixedObstacles, original.obstacles);
   } finally {
     original.dispose();
-    extended.dispose();
+
   }
 });
 

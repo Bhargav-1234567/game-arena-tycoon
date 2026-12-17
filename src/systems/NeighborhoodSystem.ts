@@ -80,7 +80,7 @@ export class NeighborhoodSystem {
   }
 
   private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false): void {
-    if (this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
+    if (cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
     const draft = this.state; change(draft); NeighborhoodSystem.validate(draft);
     if (!this.persist(draft, cashChange, reputationChange, settlement, usePass)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
     this.value = draft; this.notify();
@@ -122,12 +122,12 @@ export class NeighborhoodSystem {
       if (winning) { state.event!.status = 'won'; state.eventsWon++; }
     }, winning ? 500 : 0, winning ? 5 : 0);
   }
-  buildArena(): void {
+  buildArena(prepaid = false): void {
     if (this.value.arena) throw new Error('The arena is already built.');
     if (this.getPlayerLevel() < ARENA_UNLOCK_LEVEL) throw new Error('Reach player level 6 to build the arena.');
     this.transact(state => {
       state.arena = { level: 1, equipment: ARENA_EQUIPMENT.map(() => 1), active: null, last: null };
-    }, -ARENA_PRICES[0]);
+    }, prepaid ? 0 : -ARENA_PRICES[0]);
   }
 
   upgradeArena(component?: number): void {

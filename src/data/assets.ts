@@ -41,8 +41,8 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
 
   {
     id: 'vr_room', name: 'VR System', category: 'facility', price: 2400,
-    width: 4, height: 4, modelPath: 'builtin:vr-room',
-    description: 'A four-tile-square bay in the VR wing with seven independently upgradeable components.'
+    width: 3, height: 4, modelPath: 'builtin:vr-room',
+    description: 'A 3-by-4 tile bay in the VR wing with seven independently upgradeable components.'
   },
 
   // Arcade Machine (Base Lvl 1 - upgradeable in-place)

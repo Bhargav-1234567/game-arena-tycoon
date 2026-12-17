@@ -50,11 +50,11 @@ export function findNavigationPath(start: Vector3, target: Vector3, bounds: Worl
       if (!dx && !dz) continue;
       const x = current.x + dx, z = current.z + dz, nextKey = key(x, z);
       if (closed.has(nextKey)) continue;
+      const g = current.g + (dx && dz ? Math.SQRT1_2 : .5);
+      if (g >= (costs.get(nextKey) ?? Infinity)) continue;
       const to = point(x, z);
       if (!valid.has(nextKey)) valid.set(nextKey, inside(to) && !blocked(to, to));
       if (!valid.get(nextKey) || blocked(from, to)) continue;
-      const g = current.g + Math.hypot(dx, dz) * .5;
-      if (g >= (costs.get(nextKey) ?? Infinity)) continue;
       costs.set(nextKey, g); push({ x, z, g, f: g + to.distanceTo(target), parent: current });
     }
   }
@@ -93,4 +93,57 @@ export function loungeRoute(position: Vector3, destination: Vector3, grid?: Grid
       ];
     }
     return find(position, destination);
+}
+
+/** One entrance flood for a batch of yes/no checks. Uses the same half-tile steps
+ * and endpoint tolerance as findNavigationPath, without constructing paths. */
+export function entranceReachability(bounds: WorldBounds, blocked: (a: Vector3, b: Vector3) => boolean) {
+  const width = Math.ceil((bounds.maxX - bounds.minX) * 2);
+  const height = Math.ceil((bounds.maxZ - bounds.minZ) * 2);
+  const visited = new Uint8Array(width * height);
+  const queue = new Int32Array(visited.length);
+  const from = new Vector3(), to = new Vector3();
+  const start = new Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ);
+  let head = 0, tail = 0;
+  const origin = (start.z - bounds.minZ) * 2 * width + (start.x - bounds.minX) * 2;
+  if (!blocked(start, start)) {
+    queue[tail++] = origin;
+    visited[origin] = 1;
+  }
+  return (point: { x: number; z: number }) => {
+    const target = new Vector3(point.x, 0, point.z);
+    if (point.x < bounds.minX || point.x >= bounds.maxX || point.z < bounds.minZ ||
+      point.z >= bounds.maxZ || blocked(target, target) || !tail) return false;
+    if (!blocked(start, target)) return true;
+    const tx = (point.x - bounds.minX) * 2, tz = (point.z - bounds.minZ) * 2;
+    const connects = (x: number, z: number) => {
+      if ((x - tx) ** 2 + (z - tz) ** 2 > 2.56) return false;
+      return !blocked(to.set(bounds.minX + x / 2, 0, bounds.minZ + z / 2), target);
+    };
+    for (let z = Math.max(0, Math.ceil(tz - 1.6)); z <= Math.min(height - 1, tz + 1.6); z++) {
+      for (let x = Math.max(0, Math.ceil(tx - 1.6)); x <= Math.min(width - 1, tx + 1.6); x++) {
+        if (visited[z * width + x] === 1 && connects(x, z)) return true;
+      }
+    }
+    while (head < tail) {
+      const current = queue[head++];
+      const x = current % width, z = Math.floor(current / width);
+      from.set(bounds.minX + x / 2, 0, bounds.minZ + z / 2);
+      let found = false;
+      for (let nz = Math.max(0, z - 1); nz <= Math.min(height - 1, z + 1); nz++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+          const next = nz * width + nx;
+          if (visited[next]) continue;
+          to.set(bounds.minX + nx / 2, 0, bounds.minZ + nz / 2);
+          if (blocked(to, to)) { visited[next] = 2; continue; }
+          if (blocked(from, to)) continue;
+          queue[tail++] = next;
+          visited[next] = 1;
+          if (connects(nx, nz)) found = true;
+        }
+      }
+      if (found) return true;
+    }
+    return false;
+  };
 }

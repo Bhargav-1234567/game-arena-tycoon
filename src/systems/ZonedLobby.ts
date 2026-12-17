@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES, receptionRearZ } from '../data/world-layout.ts';
+import { loungeRooms, ZONED_ROOM_FOOTPRINTS, EMPLOYEE_ENTRY_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -10,7 +10,7 @@ export class ZonedLobby {
   private readonly doors: THREE.Group[][] = [];
   private readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
-  constructor(counters = 1, sharesEmployeeWall = false) {
+  constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true) {
     this.group.name = 'Reception and waiting lounge';
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
@@ -25,11 +25,9 @@ export class ZonedLobby {
       mesh.position.set(x, y, z);
       parent.add(mesh);
     };
-    const rear = receptionRearZ(counters);
-    const partitions = LOBBY_PARTITIONS.map((wall) => wall.axis === 'z' && wall.fixed === .95
-      ? { ...wall, fixed: rear }
-      : wall.axis === 'x' && wall.start === .95 ? { ...wall, start: rear } : wall);
-    this.portals = LOBBY_PORTALS.map((portal) => portal.label === 'GAME ZONE' ? { ...portal, z: rear } : portal);
+    const rooms = chillPartition ? loungeRooms(bounds, separateVR) : { panels: [], portals: [] };
+    this.portals = [...LOBBY_PORTALS, ...rooms.portals];
+    const partitions = [...LOBBY_PARTITIONS, ...rooms.panels];
     for (const [index, panel] of partitions.entries()) {
       const alongX = panel.axis === 'z';
       const length = panel.end - panel.start;
@@ -46,8 +44,9 @@ export class ZonedLobby {
       } else if (!(sharesEmployeeWall && panel.axis === 'x' && panel.fixed === 8)) {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);
-        const top = panel.axis === 'x' && panel.fixed >= 2.55 ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : 1.365;
+        const top = index >= LOBBY_PARTITIONS.length || (panel.axis === 'x' && panel.fixed >= 2.55) ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : 1.365;
         horizontal(glass, top - .495, .035, (top + .495) / 2);
+        if (index >= LOBBY_PARTITIONS.length) horizontal(timber, .04, .07, top);
         horizontal(neon, .019, .128, .12);
       }
       this.obstacles.push({ id: `lobby-wall-${index}`, type: 'wall',

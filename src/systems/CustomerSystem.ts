@@ -208,7 +208,7 @@ export class CustomerSystem {
     this.scene = scene;
     this.operations = new LoungeOperations(scene);
     this.operations.payForRestock = amount => this.economySystem.charge(amount, 'supplies');
-    this.operations.restockCash = () => this.economySystem.cash;
+    this.operations.restockCash = () => Number.MAX_SAFE_INTEGER;
     this.placementSystem = placementSystem;
     this.economySystem = economySystem;
     this.collisionSystem = placementSystem.collisionSystem;
@@ -739,7 +739,8 @@ export class CustomerSystem {
     // Revenue callback
     customer.onPayment = (amount, worldPos) => {
       const vip = this.useVIPInvitation();
-      amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', customer.needs.satisfaction, false, false);
+      amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', customer.needs.satisfaction, false, false,
+        customer.targetDeskId ?? this.placementSystem.receptionDesk?.id ?? 'front', customer.assignedStation?.id);
       visit.paid += amount;
       visit.completed = true;
       this.operations.shift.pc += amount;
@@ -757,7 +758,7 @@ export class CustomerSystem {
       if (source === 'vending') customer.needs.serve(facility.vendingProduct, facility.currentTier.level);
       amount = this.economySystem.revenue(vip ? amount * 2 : amount, snack ? 'foodVending' : source,
         customer.needs.satisfaction + (source === 'vr' ? facility.vrSatisfaction : source === 'vending' && facility.currentTier.level >= 4 ? 5 : 0),
-        source === 'vending', false);
+        source === 'vending', false, facility.id, facility.id);
       visit.paid += amount;
       visit.completed = true;
       SoundManager.getInstance().playCash();

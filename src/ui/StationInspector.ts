@@ -5,7 +5,7 @@ import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/v
 import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
 import { partArtwork } from './WorkshopCatalogUI.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { VR_ADDITIONAL_SYSTEM_PRICE, VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
+import { VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
   VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
@@ -78,9 +78,7 @@ export class StationInspector {
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
   public onUpgradeComplete?: () => void;
   public getReceptionCount = () => 1;
-  public onAddReceptionCounter?: () => void;
   public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
-  public onAddVRSystem?: () => Promise<void>;
   public onViewVRWing?: () => void;
   public onMoveRequested?: (target:
     { type: 'station'; entity: GamingStation } |
@@ -366,7 +364,7 @@ export class StationInspector {
             ${this.renderTierPips(counterCount, MAX_RECEPTION_COUNTERS)}
             <div class="utility-card-actions">
               ${counterCount < MAX_RECEPTION_COUNTERS
-                ? `<button id="add-reception-counter" class="staff-action-btn utility-btn-upgrade">Add Counter $${RECEPTION_TIERS[0].price.toLocaleString()}</button>`
+                ? '<span>Use the reception floor pad</span>'
                 : '<span class="max-badge">MAX</span>'}
             </div>
           </article>
@@ -398,8 +396,7 @@ export class StationInspector {
             </dl>` : vr.count < VR_MAX_SYSTEMS ? `<p>${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</p>`
               : '<span class="max-badge">ALL BAYS BUILT</span>'}
             <div class="utility-card-actions">
-              ${vrReady && vr.count < VR_MAX_SYSTEMS ? `<button id="add-vr-system" class="staff-action-btn utility-btn-upgrade">
-                ${vr.count ? 'Add VR System' : 'Open VR Wing'} $${VR_ADDITIONAL_SYSTEM_PRICE.toLocaleString()}</button>` : ''}
+              ${vrReady && vr.count < VR_MAX_SYSTEMS ? '<span>Use the VR floor pad</span>' : ''}
               ${vr.count ? '<button id="view-vr-wing" class="staff-action-btn utility-btn-repair">View VR Wing</button>' : ''}
             </div>
           </article>
@@ -433,27 +430,6 @@ export class StationInspector {
       this.closeAll();
       this.onViewVRWing?.();
     });
-    this.element.querySelector('#add-vr-system')?.addEventListener('click', async () => {
-      if (this.isUpgrading) return;
-      this.isUpgrading = true;
-      this.upgradeError = '';
-      this.renderUpgradeState();
-      try { await this.onAddVRSystem?.(); }
-      catch (error) { this.upgradeError = error instanceof Error ? error.message : 'Could not add the VR system.'; }
-      finally {
-        this.isUpgrading = false;
-        if (this.currentReception === r) this.renderReception();
-      }
-    });
-
-    this.element.querySelector('#add-reception-counter')?.addEventListener('click', () => {
-      if (this.isUpgrading) return;
-      this.upgradeError = '';
-      try { this.onAddReceptionCounter?.(); }
-      catch (error) { this.upgradeError = error instanceof Error ? error.message : 'Could not add the counter.'; }
-      this.renderReception();
-    });
-
     if (nextTier) this.bindUpgrade('#upgrade-reception-btn', async (commit) => {
       const oldRep = r.currentTier.reputationBonus;
       await r.upgrade(nextTier, () => commit(nextTier.price));
@@ -548,7 +524,6 @@ export class StationInspector {
       <header class="modal-header">
         <div class="modal-title-wrap"><div class="hq-emblem">${inspectorTabIcon(icon)}</div><h3>${title}</h3></div>
         <div class="facility-dialog-actions">
-          ${facility.vrWing ? '' : '<button id="move-item-btn" class="staff-action-btn" title="Reposition this facility (M)">Move (M)</button>'}
           <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
         </div>
       </header>
@@ -665,7 +640,6 @@ export class StationInspector {
           <h3>Gaming Station #${s.id.slice(-4).toUpperCase()}</h3>
         </div>
         <div class="station-dialog-actions">
-          <button id="move-item-btn" class="move-item-btn" title="Reposition this gaming station (M)">Move (M)</button>
           <button id="close-inspector-btn" class="close-btn" aria-label="Close Gaming Station">×</button>
         </div>
       </header>
@@ -879,12 +853,6 @@ export class StationInspector {
       this.inspectStation(null);
     });
 
-    this.element.querySelector('#move-item-btn')?.addEventListener('click', () => {
-      if (!this.isUpgrading && this.onMoveRequested) {
-        this.onMoveRequested({ type: 'station', entity: s });
-      }
-    });
-
     if (nextPC) this.bindUpgrade('#upgrade-pc-btn', async (commit) => {
       await s.upgradePC(nextPC, () => commit(nextPC.price));
       this.celebrateUpgrade(s.group.position);
@@ -917,9 +885,6 @@ export class StationInspector {
       await s.upgradeHeadphones(nextHeadphones, () => commit(nextHeadphones.price));
       this.celebrateUpgrade(s.group.position);
     });
-    const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn')!;
-    move.disabled = !!s.serviceOwner || s.isOccupied || !!s.currentGamerId || s.isUpgrading;
-    if (move.disabled) move.title = 'Wait for the customer or upgrade to finish before moving this PC.';
     if (s.accessIssue) {
       const warning = document.createElement('p'); warning.className = 'upgrade-error'; warning.textContent = s.accessIssue;
       this.element.querySelector('.utility-telemetry-bar')?.append(warning);
@@ -1041,7 +1006,6 @@ export class StationInspector {
           <div class="utility-card-titles"><strong>${escapeHtml(category)}</strong></div>
           <p>${escapeHtml(item?.description || 'Placed in your gaming lounge.')}</p>
           ${item ? `<div class="utility-card-actions">
-            <button id="move-item-btn" class="staff-action-btn utility-btn-repair" title="Reposition this item (M)">Move (M)</button>
           </div>` : ''}
         </article>
       </div>

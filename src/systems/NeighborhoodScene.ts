@@ -535,7 +535,7 @@ export class NeighborhoodScene {
   }
 
   updatePoster(state: NeighborhoodState): void {
-    this.plaza.visible = !state.arena;
+    this.plaza.visible = true;
     if (state.arena) { if (this.poster) this.poster.visible = false; return; }
     const event = state.event, key = `${event?.status}:${event?.served}:${state.eventsWon}`;
     if (key === this.posterKey) return;

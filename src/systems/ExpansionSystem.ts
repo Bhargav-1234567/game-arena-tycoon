@@ -554,18 +554,18 @@ export class ExpansionSystem {
     }
   }
 
-  public async tryExpand(): Promise<boolean> {
+  public async tryExpand(prepaid = false): Promise<boolean> {
     if (this.expanding) return false;
     if (this.economySystem.level < 3) {
       this.onFloatingText?.('Reach level 3 to expand', new THREE.Vector3(0, 2, 0), '#fbbf24');
       return false;
     }
     this.expanding = true;
-    try { return await this.expandCurrent(); }
+    try { return await this.expandCurrent(prepaid); }
     finally { this.expanding = false; }
   }
 
-  private async expandCurrent(): Promise<boolean> {
+  private async expandCurrent(prepaid: boolean): Promise<boolean> {
     const nextStage = this.getCurrentStageDef();
     if (!nextStage) return false;
     const blocked = this.validateExpansion?.(nextStage.bounds);
@@ -577,7 +577,7 @@ export class ExpansionSystem {
     const price = nextStage.price;
 
     // Check money
-    if (!this.economySystem.spend(price)) {
+    if (!prepaid && !this.economySystem.spend(price)) {
       SoundManager.getInstance().playPlacement();
       if (this.onFloatingText) {
         this.onFloatingText(
@@ -607,7 +607,7 @@ export class ExpansionSystem {
 
     if (this.onFloatingText) {
       this.onFloatingText(
-        `🎉 ${nextStage.name} Unlocked! -$${price.toLocaleString()}`,
+        `🎉 ${nextStage.name} Unlocked!`,
         nextStage.markerPos.clone().add(new THREE.Vector3(0, 1.5, 0)),
         '#34d399'
       );

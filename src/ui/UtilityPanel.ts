@@ -395,6 +395,8 @@ export class UtilityPanel {
   private createAddCard(label: string, action: UtilityAction): HTMLButtonElement {
     const btn = this.createButton(label, action, undefined, 'secondary');
     btn.className = 'utility-add-card';
+    btn.disabled = true;
+    btn.textContent = label.replace('+ Add', 'Floor pad ·');
     return btn;
   }
 
@@ -640,7 +642,6 @@ export class UtilityPanel {
         const actions: HTMLButtonElement[] = [];
         if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade'));
         if (unit.condition < 100) actions.push(this.createButton('Repair', 'repair', unit.id, 'repair'));
-        if (ac.length < INFRASTRUCTURE_CATALOG.airConditioner.maxUnits) actions.push(this.createButton('Move', 'move-ac', unit.id, 'secondary'));
 
         acGrid.append(this.createUnitCard({
           icon: 'sun', art: 'ac',

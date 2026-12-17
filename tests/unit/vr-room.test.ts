@@ -7,7 +7,8 @@ import { Box3, Mesh, Scene, Vector3 } from 'three';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../../src/data/VRRoom.ts';
-import { ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
+import { loungeRooms, ZONED_ROOM_FOOTPRINTS, ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 
 test('VR upgrades change the booth and completed sessions post one VR payment', async () => {
   const room = new FacilityEntity('test-vr', 'vr', 0, 0);
@@ -61,6 +62,7 @@ test('the VR Wing grows through ten automatic bays with every rig reachable from
   const { minX, maxX, minZ, maxZ } = ROOM_FOOTPRINTS[7];
   grid.setZoneUnlocked(minX, maxX - 1, minZ, maxZ - 1);
   placement.collisionSystem.setRoomBounds(minX + .2, maxX - .2, minZ + .2, maxZ - .2);
+  placement.collisionSystem.fixedObstacles = new ZonedLobby(false, true, ROOM_FOOTPRINTS[7]).obstacles;
   const cash = economy.cash;
   await assert.rejects(() => placement.addVRSystem(() => false), /Could not save/);
   assert.equal(placement.vrSystemCount, 0);
@@ -94,5 +96,44 @@ test('each VR component has five distinguishable geometry or material designs', 
       booth.disposeVRModel();
     }
     assert.equal(variants.size, 5, name);
+  }
+});
+
+test('expanded glass rooms connect to the perimeter and remain accessible before purchases', () => {
+  for (const [stage, bounds] of ZONED_ROOM_FOOTPRINTS.entries()) {
+    const { panels, portals } = loungeRooms(bounds);
+    assert.equal(panels[0].start, stage < 7 ? bounds.minZ : -6);
+    assert.equal(portals.some(door => door.label === 'VR WING'), stage >= 7);
+    assert.equal(portals.some(door => door.label === 'TOURNAMENT'), stage >= 11);
+    const placement = new PlacementSystem(new Scene(), new GridSystem(32, 72), new EconomySystem());
+    placement.gridSystem.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1);
+    const collision = placement.collisionSystem;
+    collision.setRoomBounds(bounds.minX + .2, bounds.maxX - .2, bounds.minZ + .2, bounds.maxZ - .2);
+    collision.fixedObstacles = new ZonedLobby(false, true, bounds).obstacles;
+    for (const door of portals) {
+      const inside = door.axis === 'x' ? { x: door.x - 1, z: door.z } : { x: door.x, z: door.z - 1 };
+      assert.ok(placement.routeTo(inside).length, door.label + ' at stage ' + stage);
+    }
+  }
+});
+
+test('saved corner wing moves all ten rigs together without losing upgrades or blocking the new door', async () => {
+  const grid = new GridSystem(32, 72);
+  const placement = new PlacementSystem(new Scene(), grid, new EconomySystem());
+  const bounds = ZONED_ROOM_FOOTPRINTS[12];
+  grid.setZoneUnlocked(-12, 15, -36, 7);
+  placement.collisionSystem.setRoomBounds(-11.8, 15.8, -35.8, 7.8);
+  const facilities = Array.from({ length: VR_MAX_SYSTEMS }, (_, i) => ({
+    id: 'vr_' + i, itemId: 'vr', vrWing: true, ...vrBaySlot(i, 'corner'), rotationIndex: 0, level: 2
+  }));
+  await placement.restore({ stations: [], receptions: [], facilities } as unknown as Parameters<PlacementSystem['restore']>[0]);
+  placement.collisionSystem.fixedObstacles = new ZonedLobby(false, true, bounds).obstacles;
+  assert.equal(placement.usesLegacyVR, false);
+  assert.equal(placement.collisionSystem.vrWalls.length, 0);
+  for (const [index, entry] of facilities.entries()) {
+    const rig = placement.facilities.get(entry.id)!;
+    assert.equal(rig.currentTier.level, 2);
+    assert.deepEqual({ gridX: rig.gridX, gridZ: rig.gridZ }, vrBaySlot(index));
+    assert.ok(placement.routeTo(rig.getApproachPosition()).length);
   }
 });

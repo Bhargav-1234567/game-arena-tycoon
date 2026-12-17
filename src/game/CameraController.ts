@@ -156,7 +156,7 @@ export class CameraController {
   }
 
   public focusBounds(bounds: WorldBounds): void {
-    this.targetAngleY = Math.PI * .75;
+    this.targetAngleY = -Math.PI * .25;
     this.setCenter(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2));
     const size = bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ;
     this.targetZoom = Math.max(size / Math.sqrt(6) + 3, size * Math.SQRT1_2 / this.aspect) * 1.06;

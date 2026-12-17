@@ -60,7 +60,7 @@ export function renderTournamentDialog(
     content = `<section class="utility-unit-card tournament-overview">
       <h4>Tournament Arena</h4>
       <p>Build an indoor esports hall with two team stations, a live scoreboard and a ticketed grandstand.</p>
-      <div class="utility-card-actions">${button('arena-build', locked ? `Unlocks at level ${ARENA_UNLOCK_LEVEL}` : `Build arena ${money(ARENA_PRICES[0])}`, true, locked)}</div>
+      <div class="utility-card-actions">${button('arena-build', locked ? `Unlocks at level ${ARENA_UNLOCK_LEVEL}` : `Use arena pad · ${money(ARENA_PRICES[0])}`, true, true)}</div>
     </section>`;
   } else {
     const busy = !!arena.active || !!arena.postMatchRemaining;

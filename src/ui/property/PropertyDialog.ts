@@ -70,7 +70,7 @@ export function renderPropertyDialog(
     content = card({
       icon: 'vr', title: 'Virtual Reality', subtitle: `${vr.count} / ${VR_MAX_SYSTEMS} systems`,
       actions: action('vr-reception', 'Open Reception') + (vr.count ? action('vr-view', 'View VR Wing') : ''),
-      details: vr.unlocked ? 'Open the wing and buy new systems at Reception.'
+      details: vr.unlocked ? 'Stand on the floor pad in the VR Wing to add a system.'
         : `Requires expansion ${VR_UNLOCK_WING}, experience level ${VR_UNLOCK_LEVEL}, and ${VR_UNLOCK_REPUTATION}% reputation.`,
     });
   } else {
@@ -84,7 +84,7 @@ export function renderPropertyDialog(
     }) + card({
       icon: 'expansion', title: 'Building expansion', subtitle: stage < MAX_LOUNGE_EXPANSIONS ? name : 'All wings complete',
       meter: { current: stage, maximum: MAX_LOUNGE_EXPANSIONS, label: `${stage}/${MAX_LOUNGE_EXPANSIONS} wings` },
-      actions: stage < MAX_LOUNGE_EXPANSIONS ? action('expand', expanding ? 'Building…' : `Build $${price.toLocaleString()}`, true, expanding) : undefined,
+      actions: stage < MAX_LOUNGE_EXPANSIONS ? action('expand', expanding ? 'Building…' : `Locate pad · $${price.toLocaleString()}`, true, expanding) : undefined,
       details: `Unlock up to ${MAX_LOUNGE_EXPANSIONS} wings on your reserved lot. New wings add floor space and a larger roof. Existing PCs and attached parts stay in place.`,
     }) + `<section class="utility-unit-card property-rename">
       <label for="lounge-name">Lounge name</label>

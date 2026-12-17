@@ -73,6 +73,39 @@ export const LOBBY_PORTALS = [
   { x: 2.55, z: 6.4, axis: 'x', width: 1.6, label: 'WAITING LOUNGE' },
 ] as const;
 
+export const CHILL_PORTAL = { x: -1.1, z: -1.5, width: 1.7, axis: 'x', label: 'CHILL AREA' } as const;
+export const VR_REGION = { minX: -10, maxX: 2, minZ: -18, maxZ: -6 } as const;
+export const INDOOR_TOURNAMENT_RESERVATION = { minX: 0, maxX: 16, minZ: -36, maxZ: -23 } as const;
+
+export function loungeRooms(bounds: WorldBounds, separateVR = true) {
+  type Panel = { axis: 'x' | 'z'; fixed: number; start: number; end: number };
+  const panels: Panel[] = [];
+  const portals: { x: number; z: number; width: number; axis: Panel['axis']; label: string }[] = [];
+  function doorway(portal: typeof portals[number], start: number, end: number) {
+    const { x, z, axis, width } = portal;
+    const [fixed, center] = axis === 'x' ? [x, z] : [z, x];
+    panels.push({ axis, fixed, start, end: center - width / 2 },
+      { axis, fixed, start: center + width / 2, end });
+    portals.push(portal);
+  }
+
+  const vr = VR_REGION;
+  const hasVR = separateVR && bounds.minZ <= vr.minZ && bounds.minX <= vr.minX;
+  doorway(CHILL_PORTAL, hasVR ? vr.maxZ : bounds.minZ, .95);
+  if (hasVR) {
+    // The front wall also closes the back of Chill. Exterior walls supply the other edges until expansion.
+    doorway({ x: .45, z: vr.maxZ, axis: 'z', width: 1.9, label: 'VR WING' }, bounds.minX, vr.maxX);
+    panels.push({ axis: 'x', fixed: vr.maxX, start: vr.minZ, end: vr.maxZ });
+    if (bounds.minZ < vr.minZ) panels.push({ axis: 'z', fixed: vr.minZ, start: bounds.minX, end: vr.maxX });
+  }
+  const arena = INDOOR_TOURNAMENT_RESERVATION;
+  if (bounds.minZ <= arena.maxZ - 4) {
+    panels.push({ axis: 'x', fixed: arena.minX, start: bounds.minZ, end: arena.maxZ });
+    doorway({ x: 7, z: arena.maxZ, axis: 'z', width: 2.6, label: 'TOURNAMENT' }, arena.minX, bounds.maxX);
+  }
+  return { panels, portals };
+}
+
 export const WAITING_FIXTURES = {
   table: { minX: 4.1, maxX: 5.55, minZ: 3.7, maxZ: 4.42 },
   lamp: { minX: 6.81, maxX: 7.21, minZ: 3.55, maxZ: 3.95 },
@@ -83,17 +116,14 @@ export const WAITING_FIXTURES = {
   ]
 } as const;
 
-export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 2, rotationIndex: 1 } as const;
+export const STARTER_PC_ROW = { firstX: 2, z: -1, rotation: 2 } as const;
+export const ZONED_STARTER_RECEPTION = { gridX: -3, gridZ: 4, rotationIndex: 1 } as const;
 export const MAX_RECEPTION_COUNTERS = 4;
 export const RECEPTION_COUNTER_SPACING = 1;
 export const RECEPTION_HALF_DEPTH = .56;
 export const RECEPTION_STAFF_Z = -.94;
 export const RECEPTION_GUEST_Z = .94;
 export const RECEPTION_QUEUE_SPACING = .68;
-export function receptionRearZ(count: number): number {
-  const additions = Math.max(0, Math.min(count, MAX_RECEPTION_COUNTERS) - 1);
-  return .95 - RECEPTION_COUNTER_SPACING * additions;
-}
 
 export interface DistrictPlace {
   id: WorldLocation;

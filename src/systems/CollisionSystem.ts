@@ -68,12 +68,31 @@ export class CollisionSystem {
         wall(NAVIGATION.doorX + .95, maxX, maxZ - .08, maxZ + .08));
       if (!this.utilityDoor) obstacles.push(wall(maxX - .08, maxX + .08, minZ, maxZ));
     }
+    // Index only long-lived searches. A short player movement rarely probes more than one cell.
+    const buckets = new Map<number, SolidObstacle[]>();
+    const key = (x: number, z: number) => x * 65536 + z;
+    if (!playerMovement) {
+      for (const obstacle of obstacles) {
+        for (let x = Math.floor((obstacle.minX - radius) / 2); x <= Math.floor((obstacle.maxX + radius) / 2); x++) {
+          for (let z = Math.floor((obstacle.minZ - radius) / 2); z <= Math.floor((obstacle.maxZ + radius) / 2); z++) {
+            const id = key(x, z);
+            const bucket = buckets.get(id);
+            if (bucket) bucket.push(obstacle);
+            else buckets.set(id, [obstacle]);
+          }
+        }
+      }
+    }
+    const point = { x: 0, z: 0 };
     return (a, b) => {
-      const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .12));
+      const steps = Math.ceil(a.distanceTo(b) / .12);
       for (let index = 0; index <= steps; index++) {
-        const t = index / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
-        if ((!playerMovement && this.isOutsideWorld(x, z, radius)) ||
-          obstacles.some((obstacle) => circleOverlaps({ x, z }, radius, obstacle))) return true;
+        const t = steps ? index / steps : 0;
+        point.x = a.x + (b.x - a.x) * t;
+        point.z = a.z + (b.z - a.z) * t;
+        if (!playerMovement && this.isOutsideWorld(point.x, point.z, radius)) return true;
+        const nearby = playerMovement ? obstacles : buckets.get(key(Math.floor(point.x / 2), Math.floor(point.z / 2)));
+        if (nearby) for (const obstacle of nearby) if (circleOverlaps(point, radius, obstacle)) return true;
       }
       return false;
     };

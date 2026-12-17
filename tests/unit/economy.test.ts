@@ -38,7 +38,8 @@ test('midnight electricity bills charge once and legacy rent balances are ignore
   restored.powerKw = 2;
   restored.update((19 * 60 - restored.timeMinutes) / (4 / 3) + 240 / 4 + 60 / 5);
   assert.equal(restored.day, 2);
-  assert.equal(restored.business.electricityDue, 7.5);
+  assert.equal(restored.business.electricityDue, 0);
+  assert.equal(restored.cash, -7.5);
   assert.equal(EconomySystem.costs(restored.business.previous!), 7.5);
   restored.earn(100);
   restored.update(.01);
@@ -100,4 +101,66 @@ test('daylight lasts three times as long and night crosses dawn at the faster ra
   economy.update(60 + 84 + 3);
   assert.equal(economy.day, 2);
   assert.equal(economy.timeMinutes, 364);
+});
+
+test('physical revenue is collected once and costs drain carried cash then piles then debt', () => {
+  const e = new EconomySystem();
+  e.cash = 300;
+  e.revenue(800, 'pc', 90, false, false, 'desk');
+  assert.equal(e.cash, 300);
+  assert.equal(e.spend(400), false);
+  e.charge(500, 'wages');
+  assert.equal(e.cash, 0);
+  assert.equal(e.piles.desk, 600);
+  e.spend(650, 'water');
+  assert.deepEqual(e.piles, {});
+  assert.equal(e.cash, -50);
+  e.revenue(80, 'arcade', 90, false, false, 'cabinet');
+  assert.equal(e.collect('cabinet', () => false), 0);
+  assert.equal(e.cash, -50);
+  assert.equal(e.collect('cabinet', () => true), 80);
+  assert.equal(e.collect('cabinet', () => true), 0);
+  assert.equal(e.cash, 30);
+  assert.equal(e.business.lifetimeRevenue, 880);
+});
+
+test('pad deposits survive debt, reject failed saves and never overpay', () => {
+  const e = new EconomySystem();
+  e.cash = 100;
+  assert.equal(e.deposit('pc', 640, 200, () => false), 0);
+  assert.equal(e.cash, 100);
+  assert.equal(e.business.today.purchases, 0);
+  assert.equal(e.deposit('pc', 640, 200, () => true), 100);
+  e.charge(50, 'supplies');
+  assert.equal(e.deposit('pc', 640, 200, () => true), 0);
+  assert.equal(e.deposits.pc, 100);
+  e.earn(600);
+  assert.equal(e.deposit('pc', 640, 600, () => true), 540);
+  assert.equal(e.deposit('pc', 640, 600, () => true), 0);
+  assert.equal(e.cash, 10);
+  assert.equal(e.business.today.purchases, 640);
+});
+
+test('physical money, debt and partial construction survive reload', () => {
+  let raw: string | null = null;
+  const storage = { getItem: () => raw, setItem: (_key: string, value: string) => { raw = value; }, removeItem: () => { raw = null; } };
+  const state: GameSaveState = { version: 2, timestamp: 1, economy: { cash: -12.5, reputation: 50, day: 2,
+    timeMinutes: 600, piles: { desk: 45 }, deposits: { 'station_bundle_2_-4': 35 } },
+    stations: [], facilities: [], staff: [], workshop: newWorkshopState() };
+  assert.equal(new SaveManager(storage).save(state), true);
+  assert.deepEqual(new SaveManager(storage).load()!.economy, state.economy);
+});
+
+test('tips stay at the earning station and only the current expense draws from uncollected revenue', t => {
+  const e = new EconomySystem();
+  e.cash = -30;
+  t.mock.method(Math, 'random', () => .01);
+  e.revenue(100, 'pc', 90, false, false, 'counter', 'pc1');
+  assert.deepEqual(e.piles, { counter: 100, pc1: 5 });
+  e.charge(10, 'wages');
+  assert.equal(e.cash, -30);
+  assert.deepEqual(e.piles, { counter: 90, pc1: 5 });
+  e.collect('counter', () => true);
+  assert.equal(e.cash, 60);
+  assert.equal(e.business.today.otherIncome, 5);
 });

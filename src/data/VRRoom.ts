@@ -1,3 +1,4 @@
+import { VR_REGION } from './world-layout.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loungeArtwork } from '../services/LoungeArtwork.ts';
@@ -20,8 +21,14 @@ export function vrWingUnlocked(status: VRWingStatus): boolean {
     status.reputation >= VR_UNLOCK_REPUTATION);
 }
 const VR_BAY_ORDER = [[0, 2], [0, 1], [0, 0], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1], [0, 3]] as const;
-export function vrBaySlot(index: number, legacy = false) {
+export type VRLayout = boolean | 'corner';
+export const VR_BAY_WIDTH = 3;
+export function vrBaySlot(index: number, legacy: VRLayout = false) {
   if (!legacy) {
+    return { gridX: VR_REGION.minX + index % 4 * VR_BAY_WIDTH,
+      gridZ: VR_REGION.minZ + Math.floor(index / 4) * VR_BAY_SIZE };
+  }
+  if (legacy === 'corner') {
     const [column, row] = VR_BAY_ORDER[index];
     return { gridX: -10 + column * VR_BAY_SIZE, gridZ: -18 + row * VR_BAY_SIZE };
   }

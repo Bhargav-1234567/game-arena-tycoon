@@ -207,9 +207,8 @@ export class GridSystem {
   }
 
   /** Physical navigation can traverse reserved access tiles, but never solid or locked areas. */
-  public findPath(start: THREE.Vector3, target: THREE.Vector3,
-    isBlocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean): THREE.Vector3[] {
-    const blocked = (a: THREE.Vector3, b: THREE.Vector3) => {
+  public unlockedQuery(isBlocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
+    return (a: THREE.Vector3, b: THREE.Vector3) => {
       if (isBlocked?.(a, b)) return true;
       const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .2));
       for (let index = 0; index <= steps; index++) {
@@ -218,6 +217,10 @@ export class GridSystem {
       }
       return false;
     };
-    return findNavigationPath(start, target, this.unlockedBounds, blocked);
+  }
+
+  public findPath(start: THREE.Vector3, target: THREE.Vector3,
+    isBlocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean): THREE.Vector3[] {
+    return findNavigationPath(start, target, this.unlockedBounds, this.unlockedQuery(isBlocked));
   }
 }

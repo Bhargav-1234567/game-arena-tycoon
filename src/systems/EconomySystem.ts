@@ -53,6 +53,58 @@ export const STARTING_BUSINESS_XP = 0;
 
 export class EconomySystem {
   public cash = STARTING_CASH;
+  public piles: Record<string, number> = {};
+  public deposits: Record<string, number> = {};
+
+  public collect(id: string, persist: () => boolean): number {
+    const amount = this.piles[id];
+    if (!amount) return 0;
+    const before = this.cash;
+    delete this.piles[id];
+    this.cash += amount;
+    if (!persist()) {
+      this.cash = before;
+      this.piles[id] = amount;
+      return 0;
+    }
+    this.notify();
+    return amount;
+  }
+
+  public deposit(id: string, price: number, step: number, persist: () => boolean): number {
+    const paid = this.deposits[id] ?? 0;
+    const amount = Math.min(this.cash, step, price - paid);
+    if (!Number.isFinite(amount) || amount <= 0) return 0;
+    const before = this.cash, purchases = this.business.today.purchases;
+    this.cash -= amount;
+    this.deposits[id] = paid + amount;
+    this.business.today.purchases += amount;
+    if (!persist()) {
+      this.cash = before;
+      this.business.today.purchases = purchases;
+      if (paid) this.deposits[id] = paid;
+      else delete this.deposits[id];
+      return 0;
+    }
+    this.notify();
+    return amount;
+  }
+
+  private operatingCost(amount: number): void {
+    const carried = Math.min(Math.max(0, this.cash), amount);
+    this.cash -= carried;
+    let outstanding = amount - carried;
+    if (outstanding <= 0) return;
+    for (const id of Object.keys(this.piles)) {
+      const used = Math.min(outstanding, this.piles[id]);
+      outstanding -= used;
+      this.piles[id] -= used;
+      if (!this.piles[id]) delete this.piles[id];
+      if (outstanding <= 0) break;
+    }
+    this.cash -= outstanding;
+  }
+
   public reputation = STARTING_REPUTATION;
   public day: number = 1;
   public timeMinutes: number = 9 * 60; // Starts at 09:00 AM
@@ -72,9 +124,16 @@ export class EconomySystem {
     return true;
   }
   public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number,
-    prepaidStock = false, settleReputation = true): number {
+    prepaidStock = false, settleReputation = true, point?: string, tipPoint?: string): number {
     const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier));
-    this.earn(paid);
+    if (point) {
+      this.piles[point] = (this.piles[point] ?? 0) + paid;
+      if (tipPoint && paid > 0 && Math.random() < .1) {
+        const tip = Math.max(1, Math.round(paid * .05));
+        this.piles[tipPoint] = (this.piles[tipPoint] ?? 0) + tip;
+        this.business.today.otherIncome += tip;
+      }
+    } else this.earn(paid);
     this.business.today[source] = (this.business.today[source] ?? 0) + paid;
     this.business.lifetimeRevenue += paid;
     this.business.today.served++;
@@ -100,9 +159,9 @@ export class EconomySystem {
       (day.water ?? 0) - (day.arenaPrizes ?? 0) - day.billPayments - day.purchases;
   }
   private settleBills(): void {
-    const paid = Math.min(this.cash, this.business.electricityDue);
+    const paid = this.business.electricityDue;
     if (paid <= 0) return;
-    this.cash -= paid;
+    this.operatingCost(paid);
     this.business.electricityDue -= paid;
     this.business.today.billPayments += paid;
   }
@@ -132,8 +191,9 @@ export class EconomySystem {
 
   public spend(amount: number, category: 'purchases' | 'wages' | 'supplies' | 'water' = 'purchases'): boolean {
     if (!Number.isFinite(amount) || amount < 0) return false;
-    if (this.canAfford(amount)) {
-      this.cash -= amount;
+    if (category !== 'purchases' || this.canAfford(amount)) {
+      if (category === 'purchases') this.cash -= amount;
+      else this.operatingCost(amount);
       this.business.today[category] = (this.business.today[category] ?? 0) + amount;
       this.notify();
       return true;

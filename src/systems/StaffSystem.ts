@@ -165,7 +165,7 @@ export class StaffSystem {
     const due = Math.floor(this.accruedWages + 1e-8);
     this.owed += due;
     this.accruedWages = Math.max(0, this.accruedWages - due);
-    const paid = Math.min(this.owed, Math.floor(this.economy.cash));
+    const paid = this.owed;
     if (paid > 0 && this.economy.charge(paid, 'wages')) {
       this.owed -= paid;
       this.onWages?.(paid);

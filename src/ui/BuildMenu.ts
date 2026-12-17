@@ -20,6 +20,7 @@ export class BuildMenu {
   private placing = false;
   private nextPrice = 500;
   private infoTrigger?: HTMLElement;
+  public onBuyStation?: (item: BuildableItem) => Promise<void>;
   public onExpandClick?: () => void;
 
   constructor(parent: HTMLElement, private placementSystem: PlacementSystem, private economySystem: EconomySystem) {
@@ -53,6 +54,7 @@ export class BuildMenu {
         <header class="build-header"><strong>🛠 Build Menu</strong><button class="build-close" aria-label="Close build menu">×</button></header>
         <div class="build-toolbar"><div class="build-tabs">${[['all', 'All'], ['station', 'Stations'], ['facility', 'Facilities'], ['decor', 'Decor']].map(([key, label]) => `<button class="tab-btn ${key === 'all' ? 'active' : ''}" data-cat="${key}" aria-pressed="${key === 'all'}">${icon(key)}<span>${label}</span></button>`).join('')}</div>
         <div class="build-view-switch"><button data-view="grid" aria-label="Grid view">${icon('all')}</button><button data-view="list" aria-label="List view">${icon('list')}</button></div></div>
+        <p class="build-purchase-error" role="alert" hidden></p>
         <div id="build-items-grid" class="build-items-grid"></div>
         <div class="build-info-overlay" hidden><section class="build-info" role="dialog" aria-label="Item information"><header><strong class="build-info-name"></strong><button class="build-close build-info-close" aria-label="Close information">×</button></header><p class="build-info-desc"></p><strong class="build-info-price"></strong></section></div>
       </div>`;
@@ -77,8 +79,9 @@ export class BuildMenu {
       const buy = card.querySelector<HTMLButtonElement>('.buy-btn')!;
       const update = () => { buy.disabled = !this.economySystem.canAfford(item.price); };
       update();
+      if (item.category === 'station') buy.textContent = 'Add PC';
       buy.dataset.price = String(item.price);
-      buy.addEventListener('click', () => { if (this.economySystem.canAfford(item.price)) this.selectItem(item); });
+      buy.addEventListener('click', () => { if (this.economySystem.canAfford(item.price)) void this.selectItem(item); });
       const info = card.querySelector<HTMLElement>('.build-info-btn')!;
       info.addEventListener('click', () => this.openInfo(item, info));
       grid.append(card);
@@ -102,7 +105,23 @@ export class BuildMenu {
     if (open) this.renderItems();
   }
   public hide(): void { this.setOpen(false); this.showBuildControls(false); }
-  private selectItem(item: BuildableItem): void { this.placementSystem.setBuildItem(item); this.showBuildControls(true); }
+  private async selectItem(item: BuildableItem): Promise<void> {
+    if (item.category === 'station') {
+      if (this.placementSystem.busy) return;
+      const status = this.get('.build-purchase-error');
+      try {
+        await this.onBuyStation?.(item);
+        status.hidden = true;
+        this.setOpen(false);
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Could not add the gaming station.';
+        status.hidden = false;
+      }
+      return;
+    }
+    void this.placementSystem.setBuildItem(item);
+    this.showBuildControls(true);
+  }
   public updateExpandButton(nextPrice: number): void {
     this.nextPrice = nextPrice;
     this.get('#expand-btn-text').textContent = `⤢ Expand Room ($${nextPrice.toLocaleString()})`;

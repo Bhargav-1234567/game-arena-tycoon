@@ -1,7 +1,8 @@
 import { buildWallModel } from '../entities/BuildWallModel.ts';
-import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
+import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, VR_BAY_SIZE, VR_BAY_WIDTH, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
 import { VRWing, vrWingWalls } from './VRWing.ts';
 import * as THREE from 'three';
+import { entranceReachability } from './Navigation.ts';
 import { GridSystem } from './GridSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
 import { AssetManager } from '../services/AssetManager.ts';
@@ -12,11 +13,11 @@ import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import { FacilityEntity, type FacilityType } from '../entities/FacilityEntity.ts';
 import type { GameSaveState } from '../services/SaveManager.ts';
-import { CollisionSystem, type SolidObstacle } from './CollisionSystem.ts';
+import { CollisionSystem } from './CollisionSystem.ts';
 import { circleOverlaps, geometryFor, overlaps, rotatedPoint, wallOffset } from './LayoutGeometry.ts';
 import type { PlacementGeometry } from './LayoutGeometry.ts';
 import { CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
-import { MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 export interface MovingItemContext {
   type: 'station' | 'facility' | 'object';
@@ -33,7 +34,8 @@ export class PlacementSystem {
   public collisionSystem: CollisionSystem;
   public layoutRevision = 0;
   private readonly vrWing: VRWing;
-  private legacyVRWing = false;
+  private legacyVRWing: VRLayout = false;
+  get usesLegacyVR(): boolean { return Boolean(this.legacyVRWing); }
   public validationMessage = '';
   public onValidationChanged?: (message: string) => void;
   public getBuildWarning?: (item: BuildableItem) => string;
@@ -127,7 +129,12 @@ export class PlacementSystem {
 
   private facilityCatalogItem(facility: FacilityEntity): BuildableItem {
     const item = BUILDABLE_ITEMS.find((entry) => entry.id.startsWith(facility.type))!;
+    if (facility.vrWing && this.legacyVRWing) return { ...item, width: VR_BAY_SIZE };
     return facility.type === 'vr' && !facility.vrWing ? { ...item, width: 3, height: 3 } : item;
+  }
+
+  public nextVRSlot() {
+    return vrBaySlot(this.vrSystemCount, this.legacyVRWing);
   }
 
   public get vrSystemCount(): number {
@@ -157,7 +164,7 @@ export class PlacementSystem {
     return this.gridSystem.findPath(new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ), new THREE.Vector3(point.x, 0, point.z), query);
   }
 
-  public validateGeometry(candidate: PlacementGeometry, upgrading = false, preview = false): string {
+  public validateGeometry(candidate: PlacementGeometry, upgrading = false, preview = false, planning = false): string {
     const bounds = this.gridSystem.unlockedBounds, area = candidate.reserved;
     if (area.minX < bounds.minX || area.maxX > bounds.maxX || area.minZ < bounds.minZ || area.maxZ > bounds.maxZ ||
       candidate.solids.some((box) => box.minX < bounds.minX - .001 || box.maxX > bounds.maxX + .001 || box.minZ < bounds.minZ - .001 || box.maxZ > bounds.maxZ + .001)) return 'Keep the furniture and its chair/staff space inside the room.';
@@ -166,7 +173,7 @@ export class PlacementSystem {
     if (overlaps(area, { minX: -1.1, maxX: 1.1, minZ: 6.65, maxZ: NAVIGATION.doorZ + .2 })) return 'Keep the entrance clear for arriving and departing customers.';
     const current = this.getPlacedGeometries();
     const existing = current.filter((entry) => entry.id !== candidate.id);
-    const people = this.getCustomerBodies().filter((person) => !(upgrading && person.stationId === candidate.id && person.followsFurniture));
+    const people = planning ? [] : this.getCustomerBodies().filter((person) => !(upgrading && person.stationId === candidate.id && person.followsFurniture));
     if (existing.some((entry) => entry.solids.length && overlaps(area, entry.reserved))) return 'Leave the highlighted chair and staff access areas clear.';
     const roomObstacles = [...this.collisionSystem.fixedObstacles, ...this.collisionSystem.vrWalls];
     if (candidate.solids.some((box) => roomObstacles.some((wall) => overlaps(box, wall)) ||
@@ -175,31 +182,34 @@ export class PlacementSystem {
     // Route searches run at confirmation so the preview can keep up with dragging.
     if (preview) return '';
     const proposed = [...existing, candidate];
-    if (!this.hasClearChairSide(candidate, proposed)) return 'Keep one side of the chair clear for sitting and standing.';
-    if (!this.hasRequiredAccess(candidate, proposed)) return 'Leave a clear route to the chair, service point or reception queue.';
+    const obstacles = [...roomObstacles, ...proposed.flatMap(item => item.solids)];
+    const clearSide = (entry: PlacementGeometry, boxes = obstacles) => !entry.entryPoints ||
+      entry.entryPoints.some(point => !this.collisionSystem.isOutsideWorld(point.x, point.z, NAVIGATION_RADIUS) &&
+        !boxes.some(box => box.id !== entry.id + '_chair' && circleOverlaps(point, NAVIGATION_RADIUS, box)));
+    if (!clearSide(candidate)) return 'Keep one side of the chair clear for sitting and standing.';
+    const reach = (entries: PlacementGeometry[]) => {
+      const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS, undefined, entries.flatMap(entry => entry.solids));
+      return entranceReachability(bounds, this.gridSystem.unlockedQuery(query));
+    };
+    const after = reach(proposed);
+    let baseline: ReturnType<typeof reach> | undefined;
+    const before = (point: { x: number; z: number }) => (baseline ??= reach(current))(point);
+    const hasAccess = (entry: PlacementGeometry, check: typeof after) =>
+      entry.alternativeAccess ? entry.access.some(check) : entry.access.every(check);
+    if (!hasAccess(candidate, after)) return 'Leave a clear route to the chair, service point or reception queue.';
     if (candidate.seat && existing.some((entry) => entry.solids.some((box) => circleOverlaps(candidate.seat!, CUSTOMER_RADIUS, box)))) return 'Another object blocks this chair.';
     for (const entry of existing) {
       const blocksAccess = entry.alternativeAccess
-        ? !this.hasRequiredAccess(entry, proposed) && this.hasRequiredAccess(entry, current)
-        : entry.access.some((point) => !this.routeTo(point, proposed).length && this.routeTo(point, current).length);
-      if (blocksAccess || (!this.hasClearChairSide(entry, proposed) && this.hasClearChairSide(entry, current))) {
+        ? !hasAccess(entry, after) && hasAccess(entry, before)
+        : entry.access.some((point) => !after(point) && before(point));
+      if (blocksAccess || (!clearSide(entry) && clearSide(entry, [...roomObstacles, ...current.flatMap(item => item.solids)]))) {
         return 'This would block access to an existing chair, service point or reception queue.';
       }
     }
     for (const person of people) {
-      if (!this.routeTo(person, proposed).length && this.routeTo(person, current).length) return 'This would trap a customer. Keep a route to the exit open.';
+      if (!after(person) && before(person)) return 'This would trap a customer. Keep a route to the exit open.';
     }
     return '';
-  }
-
-  private hasClearChairSide(entry: PlacementGeometry, layout: PlacementGeometry[]): boolean {
-    if (!entry.entryPoints) return true;
-    const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS, undefined,
-      layout.flatMap((item) => item.solids).filter((box) => box.id !== `${entry.id}_chair`));
-    return entry.entryPoints.some(({ x, z }) => {
-      const point = new THREE.Vector3(x, 0, z);
-      return !query(point, point);
-    });
   }
 
   private hasRequiredAccess(entry: PlacementGeometry, layout: PlacementGeometry[]): boolean {
@@ -213,11 +223,13 @@ export class PlacementSystem {
     this.collisionSystem.vrWalls = vrWingWalls(count, this.legacyVRWing);
     this.vrWing.update(count, this.collisionSystem.vrWalls, this.legacyVRWing);
     const entries = this.getPlacedGeometries();
+    const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS, undefined, entries.flatMap(entry => entry.solids));
+    const reachable = entranceReachability(this.gridSystem.unlockedBounds, this.gridSystem.unlockedQuery(query));
     for (const station of this.stations.values()) {
       const entry = entries.find((item) => item.id === station.id);
       station.accessIssue = !entry ? 'Being moved' : entry.seat && entries.some((other) => other.id !== entry.id && other.solids.some((box) => circleOverlaps(entry.seat!, CUSTOMER_RADIUS, box)))
         ? 'Chair blocked by furniture' : station.getEntryWorldPositions().every((point) => this.collisionSystem.isPointBlocked(point.x, point.z, NAVIGATION_RADIUS, station.id))
-          ? 'Chair entry sides are blocked' : !this.routeTo(entry.access[0], entries).length ? 'No clear route to chair' : '';
+          ? 'Chair entry sides are blocked' : !reachable(entry.access[0]) ? 'No clear route to chair' : '';
     }
     const blocked = [...this.stations.values()].filter((station) => station.group.visible && station.accessIssue).length;
     this.onValidationChanged?.(blocked ? `${blocked} PC${blocked === 1 ? ' has' : 's have'} blocked chair access. Move nearby furniture to clear a route.` : '');
@@ -590,8 +602,148 @@ export class PlacementSystem {
     return mat;
   }
 
+  public async installDecoration(item: BuildableItem, x: number, z: number, rotation: number,
+    persist: (model: THREE.Group) => boolean): Promise<void> {
+    if (this.busy || item.category !== 'decor') throw new Error('Cannot install decoration.');
+    const id = 'item_' + crypto.randomUUID();
+    const candidate = geometryFor(item, x, z, rotation, id);
+    this.busy = true;
+    try {
+      const model = await AssetManager.getInstance().loadRequiredModel(item.modelPath);
+      const error = this.validateGeometry(candidate);
+      if (error) throw new Error(error);
+      Object.assign(model.userData, { item, persistentId: id, gridX: x, gridZ: z, rotationIndex: rotation,
+        isDecor: true, isWalkable: false, halfW: .5, halfD: .5 });
+      model.position.set(candidate.center.x, 0, candidate.center.z);
+      model.rotation.y = rotation * Math.PI / 2;
+      if (!persist(model)) throw new Error('Could not save decoration.');
+      this.scene.add(model);
+      this.decorObjects.push(model);
+      this.reserve(item, x, z, rotation, id);
+      if (item.reputationBonus) this.economySystem.addReputation(item.reputationBonus);
+      this.refreshLayout();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  public async installFacility(item: BuildableItem, x: number, z: number, rotation: number,
+    persist: (facility: FacilityEntity) => boolean): Promise<void> {
+    if (this.busy) throw new Error('Installation in progress.');
+    const type = item.id.split('_')[0] as FacilityType;
+    const facility = new FacilityEntity('item_' + crypto.randomUUID(), type, x, z, rotation, 1,
+      item.id.startsWith('vending_food') ? 'food' : 'drink');
+    const candidate = geometryFor(item, x, z, rotation, facility.id);
+    this.busy = true;
+    try {
+      await facility.build();
+      const error = this.validateGeometry(candidate);
+      if (error) throw new Error(error);
+      if (!persist(facility)) throw new Error('Could not save installation.');
+      facility.group.position.set(candidate.center.x, 0, candidate.center.z);
+      facility.group.rotation.y = rotation * Math.PI / 2;
+      this.scene.add(facility.group);
+      this.registerFacility(facility, item);
+      this.reserve(item, x, z, rotation, facility.id);
+      if (item.reputationBonus) this.economySystem.addReputation(item.reputationBonus);
+      this.refreshLayout();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  public async buyStation(item: BuildableItem, persist: (station: GamingStation) => boolean, prepaidSlot?: { x: number; z: number }): Promise<void> {
+    if (item.category !== 'station') throw new Error('Choose a gaming station.');
+    if (this.busy || this.activeItem || this.isMovingItem) throw new Error('Finish the current placement first.');
+    if (!prepaidSlot && !this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
+    const slot = prepaidSlot ?? this.findStationSlot(item);
+    if (!slot) throw new Error('No clear PC row slots on this floor. Expand the lounge to unlock more space.');
+    const { x, z } = slot;
+    const rotation = STARTER_PC_ROW.rotation;
+    const station = new GamingStation(`item_${crypto.randomUUID()}`, x, z, rotation);
+    const candidate = geometryFor(item, x, z, rotation, station.id);
+    this.busy = true;
+    try {
+      await station.build();
+      const error = this.validateGeometry(candidate);
+      if (error) throw new Error(error);
+      if (!prepaidSlot && !this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
+      if (!persist(station)) throw new Error('Could not save the new PC. Your cash has been kept.');
+      station.group.position.set(candidate.center.x, 0, candidate.center.z);
+      station.group.rotation.y = Math.PI;
+      this.configureStation(station);
+      this.scene.add(station.group);
+      this.stations.set(station.id, station);
+      this.reserve(item, x, z, rotation, station.id);
+      if (!prepaidSlot) this.economySystem.spend(item.price);
+      if (item.reputationBonus) this.economySystem.addReputation(item.reputationBonus);
+      this.refreshLayout();
+      SoundManager.getInstance().playPlacement();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  public findStationSlot(item: BuildableItem, planning = false): { x: number; z: number } | undefined {
+    const { minZ, maxX } = this.gridSystem.unlockedBounds;
+    // Fill along the marked row from the game-zone entrance toward the utility end.
+    const rowEnd = maxX - 2;
+    const arena = INDOOR_TOURNAMENT_RESERVATION;
+    const tournamentSpace = { ...arena, minZ: Math.min(minZ, arena.minZ), maxZ: arena.maxZ + 1 };
+    const vrSpace = Array.from({ length: VR_MAX_SYSTEMS }, (_, index) => {
+      const { gridX, gridZ } = vrBaySlot(index, this.legacyVRWing);
+      return { minX: gridX - 1, maxX: gridX + (this.legacyVRWing ? VR_BAY_SIZE : VR_BAY_WIDTH) + 1, minZ: gridZ - 1, maxZ: gridZ + VR_BAY_SIZE + 1 };
+    });
+    for (let z: number = STARTER_PC_ROW.z; z - 1 >= minZ; z -= 3) {
+      for (let x: number = STARTER_PC_ROW.firstX; x + item.width <= rowEnd; x += item.width) {
+        const candidate = geometryFor(item, x, z, STARTER_PC_ROW.rotation);
+        if (overlaps(candidate.reserved, tournamentSpace) ||
+          vrSpace.some(area => overlaps(candidate.reserved, area))) continue;
+        if (!this.validateGeometry(candidate, false, false, planning)) return { x, z };
+      }
+    }
+  }
+
+  public relocateOriginalStarterPCs(): void {
+    const [first, second] = this.stations.values();
+    const { firstX, z, rotation } = STARTER_PC_ROW;
+    if (!first || !second || first.gridZ !== z || second.gridZ !== z ||
+      first.rotationIndex !== rotation || second.rotationIndex !== rotation) return;
+    const oldXs = [first.gridX, second.gridX];
+    if (![[3, 5], [-3, -1], [-4, -2]].some(([left, right]) => oldXs[0] === left && oldXs[1] === right)) return;
+
+    const item = BUILDABLE_ITEMS.find(entry => entry.id === 'station_bundle')!;
+    const geometry = (station: GamingStation, x: number) =>
+      geometryFor(item, x, z, rotation, station.id, station.currentChair.level, station.currentDesk.level);
+    const place = (station: GamingStation, x: number) => {
+      const { center } = geometry(station, x);
+      station.gridX = x;
+      station.group.position.set(center.x, 0, center.z);
+      station.group.visible = true;
+      this.reserve(item, x, z, rotation, station.id);
+    };
+    for (const station of [first, second]) {
+      this.gridSystem.releaseOwner(station.id);
+      station.group.visible = false;
+    }
+    let success = false;
+    if (!this.validateGeometry(geometry(first, firstX))) {
+      place(first, firstX);
+      if (!this.validateGeometry(geometry(second, firstX + item.width))) {
+        place(second, firstX + item.width);
+        success = true;
+      }
+    }
+    if (!success) {
+      this.gridSystem.releaseOwner(first.id);
+      place(first, oldXs[0]);
+      place(second, oldXs[1]);
+    }
+    this.refreshLayout();
+  }
+
   public async tryPlace(starterFurniture = false): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.busy || (!starterFurniture && this.activeItem?.category === 'station')) return false;
     this.busy = true;
     try { return await this.placeCurrent(starterFurniture); }
     catch (error) {
@@ -795,16 +947,22 @@ export class PlacementSystem {
       const oldSlot = rotatedPoint(first, index * 4, 0, firstDesk.rotationIndex);
       const wasSpaced = entry.id.startsWith('counter_') && entry.rotationIndex === firstDesk.rotationIndex &&
         entry.gridX === oldSlot.x && entry.gridZ === oldSlot.z;
-      const slot = wasSpaced ? rotatedPoint(first, index * RECEPTION_COUNTER_SPACING, 0, entry.rotationIndex) :
+      const slot = saved.lobbyLayout === 'zoned'
+        ? { x: ZONED_STARTER_RECEPTION.gridX, z: ZONED_STARTER_RECEPTION.gridZ - index * RECEPTION_COUNTER_SPACING }
+        : wasSpaced ? rotatedPoint(first, index * RECEPTION_COUNTER_SPACING, 0, entry.rotationIndex) :
         { x: entry.gridX, z: entry.gridZ };
-      const desk = new ReceptionDesk(entry.id, slot.x, slot.z, entry.rotationIndex, entry.level);
-      const { center } = geometryFor(receptionItem, slot.x, slot.z, entry.rotationIndex, entry.id);
+      const rotation = saved.lobbyLayout === 'zoned' ? ZONED_STARTER_RECEPTION.rotationIndex : entry.rotationIndex;
+      const desk = new ReceptionDesk(entry.id, slot.x, slot.z, rotation, entry.level);
+      const { center } = geometryFor(receptionItem, slot.x, slot.z, rotation, entry.id);
       desk.build();
       desk.group.position.set(center.x, 0, center.z);
       this.scene.add(desk.group);
-      this.reserve(receptionItem, slot.x, slot.z, entry.rotationIndex, entry.id);
+      this.reserve(receptionItem, slot.x, slot.z, rotation, entry.id);
       this.receptionDesks.set(entry.id, desk);
     }
+    const firstRig = saved.facilities.find(entry => entry.vrWing);
+    this.legacyVRWing = firstRig && firstRig.gridZ !== vrBaySlot(0).gridZ
+      ? firstRig.gridX === vrBaySlot(0, true).gridX ? true : 'corner' : false;
     for (const entry of saved.facilities) {
       const type = entry.itemId as FacilityType;
       const facility = new FacilityEntity(entry.id, type, entry.gridX, entry.gridZ, entry.rotationIndex, entry.level ?? 1, entry.vendingProduct);
@@ -844,13 +1002,12 @@ export class PlacementSystem {
 
   private updateSavedVRWing(): void {
     const systems = [...this.facilities.values()].filter((facility) => facility.vrWing);
-    if (!systems.length || systems[0].gridX === vrBaySlot(0).gridX) return;
-    this.legacyVRWing = true;
+    if (!systems.length || !this.legacyVRWing) return;
     const ids = new Set(systems.map((system) => system.id));
     const existing = this.getPlacedGeometries().filter((entry) => !ids.has(entry.id));
     const candidates = systems.map((system, index) => {
       const { gridX, gridZ } = vrBaySlot(index);
-      return geometryFor(this.facilityCatalogItem(system), gridX, gridZ, 0, system.id);
+      return geometryFor({ ...this.facilityCatalogItem(system), width: VR_BAY_WIDTH }, gridX, gridZ, 0, system.id);
     });
     const walls = vrWingWalls(systems.length);
     const bounds = this.gridSystem.unlockedBounds;
@@ -861,7 +1018,7 @@ export class PlacementSystem {
       obstacles.some((obstacle) => overlaps(reserved, obstacle)))) return;
     if (walls.some((wall) => obstacles.some((obstacle) => overlaps(wall, obstacle)) ||
       existing.some((entry) => entry.solids.some((solid) => overlaps(solid, wall))))) return;
-    const oldWalls = vrWingWalls(systems.length, true);
+    const oldWalls = vrWingWalls(systems.length, this.legacyVRWing);
     this.collisionSystem.vrWalls = oldWalls;
     const previous = this.getPlacedGeometries();
     const reachable = previous.filter((entry) => this.hasRequiredAccess(entry, previous));
@@ -871,66 +1028,30 @@ export class PlacementSystem {
       this.collisionSystem.vrWalls = oldWalls;
       return;
     }
+    for (const system of systems) this.gridSystem.releaseOwner(system.id);
+    this.legacyVRWing = false;
     systems.forEach((system, index) => {
       const slot = vrBaySlot(index), { center } = candidates[index];
-      this.gridSystem.releaseOwner(system.id);
       Object.assign(system, slot);
       system.group.position.set(center.x, 0, center.z);
       this.reserve(this.facilityCatalogItem(system), slot.gridX, slot.gridZ, 0, system.id);
     });
-    this.legacyVRWing = false;
   }
 
-  public rotateOriginalLobbyCounter(): void {
-    const desk = [...this.receptionDesks.values()].find((entry) =>
-      entry.gridX === -2 && entry.gridZ === 2 && entry.rotationIndex === 0);
-    if (!desk) return;
-    const item = BUILDABLE_ITEMS.find((entry) => entry.id === 'reception_counter')!;
-    const { gridX, gridZ, rotationIndex } = ZONED_STARTER_RECEPTION;
-    const target = geometryFor(item, gridX, gridZ, rotationIndex, desk.id);
-    if (this.validateGeometry(target)) return;
-    this.gridSystem.releaseOwner(desk.id);
-    this.reserve(item, gridX, gridZ, rotationIndex, desk.id);
-    Object.assign(desk, ZONED_STARTER_RECEPTION);
-    desk.group.position.set(target.center.x, 0, target.center.z);
-    desk.group.rotation.y = rotationIndex * Math.PI / 2;
-    this.refreshLayout();
-  }
-
-  public addReceptionCounter(obstacles: SolidObstacle[] | undefined,
-    persist: (desk: ReceptionDesk, price: number, reputation: number) => boolean): ReceptionDesk {
+  public addReceptionCounter(persist: (desk: ReceptionDesk, price: number, reputation: number) => boolean, prepaid = false): ReceptionDesk {
     if (this.busy || this.isMovingItem || this.activeItem) throw new Error('Finish the current placement first.');
     const count = this.receptionDesks.size;
     if (count >= MAX_RECEPTION_COUNTERS) throw new Error('Reception already has four counters.');
     const first = this.receptionDesk;
     if (!first) throw new Error('A starter counter is required.');
     const item = BUILDABLE_ITEMS.find((entry) => entry.id === 'reception_counter')!;
-    if (!this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
+    if (!prepaid && !this.economySystem.canAfford(item.price)) throw new Error('Not enough cash.');
     const rotation = first.rotationIndex;
     const slot = rotatedPoint({ x: first.gridX, z: first.gridZ }, count * RECEPTION_COUNTER_SPACING, 0, rotation);
     const desk = new ReceptionDesk(`counter_${crypto.randomUUID()}`, slot.x, slot.z, rotation);
     const candidate = geometryFor(item, slot.x, slot.z, rotation, desk.id);
-    const collision = this.collisionSystem;
-    const previous = collision.fixedObstacles;
-    const existing = this.getPlacedGeometries();
-    const reachable = obstacles ? existing.filter((entry) => this.hasRequiredAccess(entry, existing)) : [];
-    try {
-      if (obstacles) {
-        const walls = obstacles.filter((obstacle) => obstacle.type === 'wall');
-        if (existing.some((entry) => entry.solids.some((solid) => walls.some((wall) => overlaps(solid, wall)))) ||
-          this.getCustomerBodies().some((person) => walls.some((wall) => circleOverlaps(person, CUSTOMER_RADIUS, wall)))) {
-          throw new Error('Clear the area where the reception walls will extend.');
-        }
-        collision.fixedObstacles = obstacles;
-      }
-      const error = this.validateGeometry(candidate);
-      if (error) throw new Error(error);
-      if (reachable.some((entry) => !this.hasRequiredAccess(entry, [...existing, candidate]))) {
-        throw new Error('Clear a walkway to the existing furniture before extending reception.');
-      }
-    } finally {
-      collision.fixedObstacles = previous;
-    }
+    const error = this.validateGeometry(candidate);
+    if (error) throw new Error(error);
     desk.build();
     desk.group.position.set(candidate.center.x, 0, candidate.center.z);
     if (!persist(desk, item.price, item.reputationBonus ?? 0)) {
@@ -946,19 +1067,18 @@ export class PlacementSystem {
     this.scene.add(desk.group);
     this.receptionDesks.set(desk.id, desk);
     this.reserve(item, slot.x, slot.z, rotation, desk.id);
-    if (obstacles) collision.fixedObstacles = obstacles;
-    this.economySystem.spend(item.price);
+    if (!prepaid) this.economySystem.spend(item.price);
     this.economySystem.addReputation(item.reputationBonus ?? 0);
     this.refreshLayout();
     this.onReceptionPlaced?.(desk);
     return desk;
   }
 
-  public async addVRSystem(persist: (facility: FacilityEntity, price: number) => boolean): Promise<FacilityEntity> {
+  public async addVRSystem(persist: (facility: FacilityEntity, price: number) => boolean, prepaid = false): Promise<FacilityEntity> {
     if (this.busy || this.isMovingItem || this.activeItem) throw new Error('Finish the current placement first.');
     const count = this.vrSystemCount;
     if (count >= VR_MAX_SYSTEMS) throw new Error('The VR Wing already has ten systems.');
-    if (!this.economySystem.canAfford(VR_ADDITIONAL_SYSTEM_PRICE)) throw new Error('Not enough cash.');
+    if (!prepaid && !this.economySystem.canAfford(VR_ADDITIONAL_SYSTEM_PRICE)) throw new Error('Not enough cash.');
     const { gridX, gridZ } = vrBaySlot(count, this.legacyVRWing);
     const facility = new FacilityEntity(`vr_${crypto.randomUUID()}`, 'vr', gridX, gridZ);
     facility.vrWing = true;
@@ -988,7 +1108,7 @@ export class PlacementSystem {
     try {
       await facility.build();
       facility.group.position.set(candidate.center.x, 0, candidate.center.z);
-      if (!this.economySystem.canAfford(VR_ADDITIONAL_SYSTEM_PRICE)) throw new Error('Not enough cash.');
+      if (!prepaid && !this.economySystem.canAfford(VR_ADDITIONAL_SYSTEM_PRICE)) throw new Error('Not enough cash.');
       if (!persist(facility, VR_ADDITIONAL_SYSTEM_PRICE)) {
         facility.disposeVRModel();
         throw new Error('Could not save the new VR system. Your cash has been kept.');
@@ -996,7 +1116,7 @@ export class PlacementSystem {
       this.scene.add(facility.group);
       this.registerFacility(facility, item);
       this.reserve(item, gridX, gridZ, 0, facility.id);
-      this.economySystem.spend(VR_ADDITIONAL_SYSTEM_PRICE);
+      if (!prepaid) this.economySystem.spend(VR_ADDITIONAL_SYSTEM_PRICE);
       this.refreshLayout();
       return facility;
     } finally {
@@ -1032,12 +1152,7 @@ export class PlacementSystem {
   public moveSelectedItem(): boolean {
     if (this.busy || this.isMovingItem || this.activeItem) return false;
 
-    if (this.selectedStation) {
-      const station = this.selectedStation;
-      if (station.serviceOwner || station.isOccupied || station.currentGamerId || station.isUpgrading) return false;
-      this.startMoveStation(station);
-      return true;
-    }
+    if (this.selectedStation) return false;
     if (this.selectedFacility) {
       const facility = this.selectedFacility;
       if (facility.vrWing || facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return false;

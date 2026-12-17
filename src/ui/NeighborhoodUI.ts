@@ -291,7 +291,7 @@ export class NeighborhoodUI {
       }
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
-      else if (action === 'arena-build') this.system.buildArena();
+
       else if (action === 'arena-start' || action === 'arena-pass') this.system.startArenaMatch(action === 'arena-pass');
       else if (action === 'arena-upgrade') this.system.upgradeArena();
       else if (action.startsWith('arena-component-')) this.system.upgradeArena(Number(action.slice('arena-component-'.length)));

@@ -35,7 +35,8 @@ export class TournamentArenaScene {
   );
 
   constructor(scene: THREE.Scene) {
-    this.group.position.set(12, 0, 25);
+    this.group.position.set(7, 0, -30);
+    this.group.rotation.y = Math.PI;
     this.group.visible = false;
     this.celebration.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(180 * 3), 3));
     this.celebration.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(180 * 3), 3));

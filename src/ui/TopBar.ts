@@ -14,6 +14,7 @@ export class TopBar {
   private readonly statusDialog = document.createElement('dialog');
   private soundBtn!: HTMLButtonElement;
 
+  public onExpand?: () => void;
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
   public onOpenUtilities?: (resource?: ResourceKey) => void;
@@ -40,7 +41,6 @@ export class TopBar {
     rail.setAttribute('aria-label', 'Game controls');
     rail.innerHTML = `<button type="button" data-hud="district" aria-label="District and camera" title="District and camera" aria-expanded="false"><span class="hud-icon" aria-hidden="true">🗺️</span></button>
       <button type="button" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span></button>
-      <button type="button" data-hud="build" aria-label="Build mode" title="Build mode"><span class="hud-icon" aria-hidden="true">🛠️</span></button>
       <button type="button" data-hud="expand" aria-label="Expand room" title="Expand room"><span class="hud-icon" aria-hidden="true">🏗️</span></button>
       <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span></button>
       <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="26" height="26"></button>
@@ -60,6 +60,7 @@ export class TopBar {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
       const action = button.dataset.hud;
+      if (action === 'expand') this.onExpand?.();
       if (action === 'utilities') this.onOpenUtilities?.();
       if (action === 'district') {
         const district = parent.querySelector<HTMLDialogElement>('#district-controls');
@@ -73,7 +74,6 @@ export class TopBar {
         button.setAttribute('aria-expanded', 'true');
       }
       const selectors: Record<string, string> = {
-        build: '#btn-toggle-build', expand: '#btn-expand-room',
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
         management: '#btn-stats-modal', sound: '#btn-sound-toggle'
       };
@@ -196,7 +196,10 @@ export class TopBar {
     this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel;
     const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
     this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
-    this.cashDisplay.textContent = '$' + Math.floor(this.economy.cash).toLocaleString();
+    const cash = this.economy.cash;
+    this.cashDisplay.textContent = (cash < 0 ? '-$' : '$') + Math.abs(Math.floor(cash)).toLocaleString();
+    const pending = Object.values(this.economy.piles).reduce((sum, value) => sum + value, 0);
+    this.cashDisplay.title = (cash < 0 ? 'Business debt' : 'Carried cash') + ' · Uncollected $' + pending.toLocaleString();
     this.repDisplay.textContent = `${this.economy.reputation.toFixed(1)}%`;
     this.gamersDisplay.textContent = `${gamersCount} Gamers`;
     this.timeDisplay.textContent = this.economy.getFormattedTime();

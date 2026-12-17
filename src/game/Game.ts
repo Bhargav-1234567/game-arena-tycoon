@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+import { geometryFor, rotatedPoint, overlaps } from '../systems/LayoutGeometry.ts';
+import type { GamingStation } from '../entities/GamingStation.ts';
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
 import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
 import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
@@ -12,19 +14,19 @@ import { vendingStockOnLoad } from '../data/vending.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
 import { annexRooms, UtilitySuite } from '../systems/UtilitySuite.ts';
-import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import type { UtilityAction } from '../ui/UtilityPanel.ts';
 import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, MAX_RECEPTION_COUNTERS, RESERVED_PROPERTY, ZONED_STARTER_RECEPTION, lightPeriod, receptionRearZ } from '../data/world-layout.ts';
+import { MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
-import { vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
+import { VR_MAX_SYSTEMS, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 
-import { ARENA_BOUNDS } from '../data/TournamentArena.ts';
+import { ARENA_PRICES, ARENA_UNLOCK_LEVEL } from '../data/TournamentArena.ts';
 import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
 import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
 import { Workforce } from '../systems/Workforce.ts';
@@ -48,7 +50,8 @@ import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { TopBar } from '../ui/TopBar.ts';
-import { BuildMenu } from '../ui/BuildMenu.ts';
+import { entranceReachability } from '../systems/Navigation.ts';
+import { PhysicalCash, type PurchasePad } from '../systems/PhysicalCash.ts';
 import { StationInspector } from '../ui/StationInspector.ts';
 import { StatsModal } from '../ui/StatsModal.ts';
 import { FloatingTextManager } from '../ui/FloatingTextManager.ts';
@@ -61,6 +64,9 @@ import { WorkshopUI } from '../ui/WorkshopUI.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState, WorldView } from '../systems/NeighborhoodSystem.ts';
 import { NeighborhoodUI } from '../ui/NeighborhoodUI.ts';
+
+const INDOOR_ARENA = { minX: 0, maxX: 14, minZ: -35, maxZ: -25 };
+const AC_ORDER = [0, 5, 2, 3, 6, 8, 1, 4, 7, 9];
 
 export class Game {
   public neighborhood: NeighborhoodSystem;
@@ -88,7 +94,6 @@ export class Game {
   private coolingHud = { powered: 0, installed: 0, pcDemand: 0, pcCapacity: 0, peopleDemand: 0, peopleCapacity: 0, projectedKw: 0 };
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
-  private receptionWingSize = this.restored?.receptionWingSize ?? 1;
   private zonedLobby?: ZonedLobby;
   private readonly employeeRoom: EmployeeRoom;
   private readonly entranceSign = new LoungeEntranceSign();
@@ -111,15 +116,14 @@ export class Game {
   private readonly equipmentAlerts: EquipmentAlerts;
   private resourceAlerts: EquipmentAlert[] = [];
   public topBar: TopBar;
-  public buildMenu: BuildMenu;
+  private readonly physicalCash: PhysicalCash;
+  private padRevision = '';
   public stationInspector: StationInspector;
   public statsModal: StatsModal;
   public floatingTextManager: FloatingTextManager;
 
   private raycaster: THREE.Raycaster = new THREE.Raycaster();
   private mousePos: THREE.Vector2 = new THREE.Vector2();
-  private placementPointer?: { x: number; y: number };
-  private readonly placementHit = new THREE.Vector3();
   private groundPlane: THREE.Plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private clock: THREE.Clock = new THREE.Clock();
 
@@ -182,7 +186,9 @@ export class Game {
     // Setup UI components
     this.topBar = new TopBar(uiContainer, this.economySystem);
     this.utilityPanel = new UtilityPanel(uiContainer);
-    this.utilityPanel.onAction = (action, id) => this.changeUtility(action, id);
+    this.utilityPanel.onAction = (action, id) => {
+      if (!action.startsWith('buy') && action !== 'move-ac') this.changeUtility(action, id);
+    };
     this.utilityPanel.actualPower = id => this.actualPowerKw.get(id) ?? 0;
     this.utilityPanel.lightingLevel = () => this.neighborhood.state.loungeDesign?.lighting ?? 1;
     this.utilityPanel.onLocate = issue => this.cameraController.setCenter(issue.position.clone().setY(0));
@@ -198,7 +204,7 @@ export class Game {
     };
     this.topBar.onToggleLounge = () => this.toggleLounge();
     if (import.meta.env.DEV) this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
-    this.buildMenu = new BuildMenu(uiContainer, this.placementSystem, this.economySystem);
+    this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
     this.stationInspector.actualPower = id => this.actualPowerKw.get(id) ?? 0;
     this.stationInspector.actualServerUnits = id => this.serverUnitsByDevice.get(id) ?? 0;
@@ -229,6 +235,14 @@ export class Game {
       const business = this.businessSnapshot(cash, settlement);
       if (usePass) {
         this.workshop.useCoupon('tournament', undefined, (workshop) => this.save(workshop, draft, cash, reputation, business));
+      } else if (settlement && cash > 0) {
+        const piles = this.economySystem.piles;
+        this.economySystem.piles = { ...piles, arena: (piles.arena ?? 0) + cash };
+        if (!this.save(this.workshop.state, draft, 0, reputation, business)) {
+          this.economySystem.piles = piles;
+          return false;
+        }
+        cash = 0;
       } else if (!this.save(this.workshop.state, draft, cash, reputation, business)) return false;
       this.economySystem.cash += cash;
       this.economySystem.business = business;
@@ -245,13 +259,20 @@ export class Game {
       this.viewingArena = true;
       this.tournamentArena.setViewing(true);
       this.neighborhoodUI.setArenaViewing(true);
-      this.cameraController.focusBounds(ARENA_BOUNDS);
+      this.cameraController.focusBounds(INDOOR_ARENA);
     };
     this.neighborhoodUI.onExitArena = () => this.applyView('neighborhood');
     this.neighborhoodUI.onView = (view) => this.switchView(view);
     this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
-    this.neighborhoodUI.onExpand = () => this.expansionSystem.tryExpand();
+    this.topBar.onExpand = () => {
+      const marker = this.physicalCash.expansionPoint();
+      if (marker) this.cameraController.setCenter(marker);
+    };
+    this.neighborhoodUI.onExpand = async () => {
+      this.topBar.onExpand?.();
+      return true;
+    };
     this.neighborhoodUI.getLocationPoint = (id) => this.exteriorEnvironmentSystem.getLocationPoint(id);
     this.neighborhoodUI.getVRWing = () => ({
       count: this.placementSystem.vrSystemCount,
@@ -309,16 +330,13 @@ export class Game {
         this.neighborhoodUI.close();
         this.statsModal.close();
         void this.placementSystem.setBuildItem(undefined);
-        this.buildMenu.hide();
         this.stationInspector.closeAll();
       }
     };
     this.stationInspector.setWorkshop(this.workshop);
     this.stationInspector.onUpgradeComplete = () => { this.save(); };
     this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
-    this.stationInspector.onAddReceptionCounter = () => this.addReceptionCounter();
     this.stationInspector.getVRWing = () => this.getVRWingStatus();
-    this.stationInspector.onAddVRSystem = () => this.addVRSystem();
     this.stationInspector.onViewVRWing = () => this.viewVRWing();
     this.stationInspector.useVRRoomCoupon = (facilityId, componentIndex) => {
       this.workshop.useCoupon('vr', undefined, (workshop) =>
@@ -351,18 +369,14 @@ export class Game {
       this.floatingTextManager.spawn(text, pos, color);
     };
 
-    this.expansionSystem.onExpansionChanged = (_stage, nextPrice) => {
+    this.expansionSystem.onExpansionChanged = () => {
+      this.rebuildLoungeRooms();
       this.placeUtilitySuite(this.expansionSystem.currentBounds);
       this.save();
       this.placementSystem.refreshLayout();
-      this.buildMenu.updateExpandButton(nextPrice);
       this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, this.neighborhood.state, true);
       this.applyView(this.neighborhood.state.view);
       this.neighborhoodUI.refresh();
-    };
-
-    this.buildMenu.onExpandClick = async () => {
-      await this.expansionSystem.tryExpand();
     };
 
     this.topBar.onOpenStats = () => {
@@ -408,26 +422,7 @@ export class Game {
       this.stationInspector.inspectObject(obj);
     };
 
-    this.stationInspector.onMoveRequested = (target) => {
-      if (this.placementSystem.busy || this.placementSystem.isMovingItem) return;
-      if (target.type === 'station' && (target.entity.isOccupied || target.entity.currentGamerId || target.entity.isUpgrading)) {
-        this.stationInspector.inspectStation(target.entity);
-        return;
-      }
-      if (target.type === 'facility' && target.entity.reservedBy) return;
-      if (target.type === 'facility' && target.entity.isUpgrading) return;
-      this.stationInspector.closeAll();
-      if (target.type === 'station') {
-        this.placementSystem.startMoveStation(target.entity);
-      } else if (target.type === 'facility') {
-        this.placementSystem.startMoveFacility(target.entity);
-      } else if (target.type === 'object') {
-        this.placementSystem.startMoveObject(target.entity);
-      }
-    };
-
     this.placementSystem.onMoveModeChanged = (inMoveMode) => {
-      this.buildMenu.showBuildControls(inMoveMode);
       if (inMoveMode) {
         this.stationInspector.closeAll();
       }
@@ -487,7 +482,7 @@ export class Game {
     // 3. Build Perimeter Walls & Doorway from Building Kit
     await this.expansionSystem.setup();
     if (this.lobbyLayout === 'zoned') {
-      this.zonedLobby = new ZonedLobby(this.receptionWingSize, this.employeeRoom.x === EMPLOYEE_ROOM_X);
+      this.zonedLobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X);
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
     this.sceneManager.scene.add(this.employeeRoom.group);
@@ -496,7 +491,6 @@ export class Game {
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
     ];
     this.gridSystem.setOccupied(this.employeeRoom.x, 3, EMPLOYEE_ROOM_WIDTH, 5, true, 'employee-room');
-    this.buildMenu.updateExpandButton(this.expansionSystem.getCurrentPrice());
 
     // 4. Initialize Exterior City Environment & Camera Borders
     this.cameraController.setPanBounds(-14, Math.max(18, this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH + 2), -12, 14);
@@ -505,11 +499,15 @@ export class Game {
     // 5. Place Initial Starting Assets (Reception Counter + Receptionist + 2 Gaming Stations + Facilities)
     if (this.restored) {
       await this.placementSystem.restore(this.restored);
-      if (this.lobbyLayout === 'zoned') this.placementSystem.rotateOriginalLobbyCounter();
+      if (this.lobbyLayout === 'zoned') {
+        this.placementSystem.relocateOriginalStarterPCs();
+      }
       const economy = this.restored.economy;
       if (this.restored.business) this.economySystem.business = structuredClone(this.restored.business);
       else this.economySystem.business.today.day = economy.day;
       this.economySystem.cash = economy.cash;
+      this.economySystem.piles = { ...economy.piles };
+      this.economySystem.deposits = { ...economy.deposits };
       this.economySystem.reputation = economy.reputation;
       this.economySystem.day = economy.day;
       this.economySystem.timeMinutes = economy.timeMinutes;
@@ -558,6 +556,7 @@ export class Game {
       }
     }
     this.infrastructure.commit(waterState, () => true);
+    this.rebuildLoungeRooms();
     this.placeUtilitySuite(this.expansionSystem.currentBounds);
     this.refreshPower(0);
 
@@ -585,8 +584,8 @@ export class Game {
   private async setupInitialGamingRoom() {
     const layout = [
       ['reception_counter', ZONED_STARTER_RECEPTION.gridX, ZONED_STARTER_RECEPTION.gridZ, ZONED_STARTER_RECEPTION.rotationIndex],
-      ['station_bundle', 3, -1, 2],
-      ['station_bundle', 5, -1, 2],
+      ['station_bundle', STARTER_PC_ROW.firstX, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
+      ['station_bundle', STARTER_PC_ROW.firstX + 2, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
       ['vending_lvl1', -6, 0, 1],
       ['vending_food_lvl1', -6, 2, 1],
       ['arcade_lvl1', -6, 4, 1],
@@ -603,7 +602,6 @@ export class Game {
 
     // Clear active build item
     this.placementSystem.setBuildItem(undefined);
-    this.buildMenu.showBuildControls(false);
   }
 
   private setupPointerEvents(canvas: HTMLCanvasElement) {
@@ -618,41 +616,23 @@ export class Game {
         touches.add(e.pointerId);
         if (touches.size > 1) {
           multiTouch = true;
-          this.placementPointer = undefined;
         }
       }
       if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen) return;
       if (activePointer !== undefined) return;
       activePointer = e.pointerId;
       pointerDownPos.set(e.clientX, e.clientY);
-      if (this.placementSystem.activeItem && e.pointerType === 'touch') {
-        canvas.setPointerCapture(e.pointerId);
-        this.placementPointer = { x: e.clientX, y: e.clientY };
-        this.updatePlacementHover(e.clientX, e.clientY);
-      }
     });
 
     canvas.addEventListener('pointercancel', (e) => {
       touches.delete(e.pointerId);
       if (activePointer === e.pointerId) {
         activePointer = undefined;
-        this.placementPointer = undefined;
       }
       if (!touches.size) multiTouch = false;
     });
 
-    // Desktop placement follows the cursor across the HUD as well as the canvas.
-    // The canvas still owns placement clicks and captured touch drags.
-    window.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && this.placementSystem.activeItem) {
-        this.placementPointer = { x: e.clientX, y: e.clientY };
-      }
-    });
-    window.addEventListener('pointerout', (e) => {
-      if (e.pointerType === 'mouse' && !e.relatedTarget) this.placementPointer = undefined;
-    });
     window.addEventListener('blur', () => {
-      this.placementPointer = undefined;
       activePointer = undefined;
       touches.clear();
       multiTouch = false;
@@ -663,41 +643,22 @@ export class Game {
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
-      if (this.placementSystem.activeItem) {
-        if (e.pointerType !== 'mouse') {
-          if (multiTouch || activePointer !== e.pointerId) return;
-          this.placementPointer = { x: e.clientX, y: e.clientY };
-        }
-        this.expansionSystem.setHovered(false);
-      } else {
-        // Raycast against 3D floor expansion marker
-        this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
-        const targets = this.expansionSystem.getRaycastTargets();
-        const hits = this.raycaster.intersectObjects(targets, true);
-        const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
-        if (hits.length > 0) {
-          this.expansionSystem.setHovered(true);
-          canvas.style.cursor = 'pointer';
-        } else {
-          this.expansionSystem.setHovered(false);
-          canvas.style.cursor = sign && !this.isNight ? 'pointer' : 'default';
-        }
-      }
+      this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
+      const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
+      canvas.style.cursor = sign && !this.isNight ? 'pointer' : 'default';
     });
 
-    canvas.addEventListener('pointerup', async (e) => {
+    canvas.addEventListener('pointerup', (e) => {
       const isTap = activePointer === e.pointerId && !multiTouch;
       if (activePointer === e.pointerId) {
         activePointer = undefined;
-        this.placementPointer = undefined;
       }
       touches.delete(e.pointerId);
       if (!touches.size) multiTouch = false;
       if (!isTap) return;
       if (this.workshopUI.isOpen || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      const placingWithTouch = e.pointerType === 'touch' && !!this.placementSystem.activeItem;
-      if (!placingWithTouch && dist > (e.pointerType === 'touch' ? 18 : 10)) return;
+      if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
 
       const viewport = canvas.getBoundingClientRect();
       this.mousePos.set((e.clientX - viewport.left) / viewport.width * 2 - 1,
@@ -705,108 +666,64 @@ export class Game {
       this.cameraController.camera.updateMatrixWorld();
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
 
-      if (this.placementSystem.activeItem) {
-        if (e.pointerType === 'touch' || e.button === 0) {
-          if (this.updatePlacementHover(e.clientX, e.clientY)) await this.placementSystem.tryPlace();
-        } else if (e.button === 2) {
-          this.placementSystem.setBuildItem(undefined);
-          this.buildMenu.showBuildControls(false);
-        }
-      } else {
-        if (e.pointerType === 'touch' || e.button === 0) {
-          if (this.raycaster.intersectObject(this.entranceSign.group, true).length) {
-            this.toggleLounge();
-            return;
-          }
-          if (this.raycaster.intersectObject(this.utilityAnnex.terminal, true).length) {
-            this.openUtilities('power');
-            return;
-          }
-          const pickTargets = this.placementSystem.getPickTargets();
-          const touchedObject = e.pointerType === 'touch'
-            ? this.raycaster.intersectObjects(pickTargets, true)[0]?.object : undefined;
-          // Counter and station meshes take precedence over a room's floor hit area.
-          for (let object = touchedObject; object; object = object.parent ?? undefined) {
-            if (!object.name.startsWith('Station_') && !object.name.startsWith('ReceptionDesk_')) continue;
-            this.placementSystem.handleClickSelect(touchedObject ?? null, true);
-            return;
-          }
-          if (e.pointerType === 'touch') {
-            const floorPoint = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
-            if (floorPoint) {
-              const employee = this.employeeRoom;
-              if (floorPoint.x >= employee.x && floorPoint.x <= employee.x + EMPLOYEE_ROOM_WIDTH &&
-                  floorPoint.z >= 3 && floorPoint.z <= 8) {
-                this.stationInspector.closeAll();
-                this.statsModal.openEmployeeRoom();
-                return;
-              }
-              const annex = this.utilityAnnex.entrance;
-              if (annex && floorPoint.x >= annex.minX && floorPoint.x <= annex.maxX &&
-                  floorPoint.z >= annex.minZ && floorPoint.z <= annex.maxZ) {
-                const local = this.serverRoom.group.worldToLocal(floorPoint.clone());
-                this.openUtilities(local.x >= 0 && local.x <= 6 ? 'internet' : 'power');
-                return;
-              }
-            }
-          }
-          // 1. Check if clicked the floor expansion marker or preview zone
-          const expansionTargets = this.expansionSystem.getRaycastTargets();
-          const expansionHits = this.raycaster.intersectObjects(expansionTargets, true);
-          if (expansionHits.length > 0) {
-            await this.expansionSystem.tryExpand();
-            return;
-          }
-
-          if (this.utilitySuite.group.visible && this.raycaster.intersectObject(this.utilitySuite.group, true).length) {
-            this.openUtilities('power');
-            return;
-          }
-          if (this.serverRoom.group.visible && this.raycaster.intersectObject(this.serverRoom.group, true).length) {
-            this.openUtilities('internet');
-            return;
-          }
-
-          if (this.raycaster.intersectObject(this.employeeRoom.group, true).length) {
+      if (e.pointerType !== 'touch' && e.button !== 0) return;
+      if (this.raycaster.intersectObject(this.entranceSign.group, true).length) {
+        this.toggleLounge();
+        return;
+      }
+      if (this.raycaster.intersectObject(this.utilityAnnex.terminal, true).length) {
+        this.openUtilities('power');
+        return;
+      }
+      const pickTargets = this.placementSystem.getPickTargets();
+      const touchedObject = e.pointerType === 'touch'
+        ? this.raycaster.intersectObjects(pickTargets, true)[0]?.object : undefined;
+      // Counter and station meshes take precedence over a room's floor hit area.
+      for (let object = touchedObject; object; object = object.parent ?? undefined) {
+        if (!object.name.startsWith('Station_') && !object.name.startsWith('ReceptionDesk_')) continue;
+        this.placementSystem.handleClickSelect(touchedObject ?? null, true);
+        return;
+      }
+      if (e.pointerType === 'touch') {
+        const floorPoint = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
+        if (floorPoint) {
+          const employee = this.employeeRoom;
+          if (floorPoint.x >= employee.x && floorPoint.x <= employee.x + EMPLOYEE_ROOM_WIDTH &&
+              floorPoint.z >= 3 && floorPoint.z <= 8) {
             this.stationInspector.closeAll();
             this.statsModal.openEmployeeRoom();
             return;
           }
-
-          // 2. Normal selection raycast
-          const selectedObject = e.pointerType === 'touch'
-            ? touchedObject : this.raycaster.intersectObjects(pickTargets, true)[0]?.object;
-          this.placementSystem.handleClickSelect(selectedObject ?? null, e.pointerType === 'touch');
-        }
-      }
-    });
-
-    // M key shortcut: Move selected item or item under cursor
-    window.addEventListener('keydown', (e) => {
-      if (this.workshopUI.isOpen || this.neighborhoodUI.isOpen || this.statsModal.isModalOpen() || this.neighborhood.state.view === 'neighborhood') return;
-      if (e.key === 'm' || e.key === 'M') {
-        if (!this.placementSystem.isMovingItem && !this.placementSystem.activeItem) {
-          if (!this.placementSystem.moveSelectedItem()) {
-            this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
-            const intersects = this.raycaster.intersectObjects(this.placementSystem.getPickTargets(), true);
-            if (intersects.length > 0) {
-              this.placementSystem.handleClickSelect(intersects[0].object);
-              this.placementSystem.moveSelectedItem();
-            }
+          const annex = this.utilityAnnex.entrance;
+          if (annex && floorPoint.x >= annex.minX && floorPoint.x <= annex.maxX &&
+              floorPoint.z >= annex.minZ && floorPoint.z <= annex.maxZ) {
+            const local = this.serverRoom.group.worldToLocal(floorPoint.clone());
+            this.openUtilities(local.x >= 0 && local.x <= 6 ? 'internet' : 'power');
+            return;
           }
         }
       }
-    });
-  }
+      if (this.utilitySuite.group.visible && this.raycaster.intersectObject(this.utilitySuite.group, true).length) {
+        this.openUtilities('power');
+        return;
+      }
+      if (this.serverRoom.group.visible && this.raycaster.intersectObject(this.serverRoom.group, true).length) {
+        this.openUtilities('internet');
+        return;
+      }
 
-  private updatePlacementHover(x: number, y: number): boolean {
-    const camera = this.cameraController.camera;
-    this.mousePos.set(x / window.innerWidth * 2 - 1, 1 - y / window.innerHeight * 2);
-    camera.updateMatrixWorld();
-    this.raycaster.setFromCamera(this.mousePos, camera);
-    if (!this.raycaster.ray.intersectPlane(this.groundPlane, this.placementHit)) return false;
-    this.placementSystem.updateHover(this.placementHit);
-    return true;
+      if (this.raycaster.intersectObject(this.employeeRoom.group, true).length) {
+        this.stationInspector.closeAll();
+        this.statsModal.openEmployeeRoom();
+        return;
+      }
+
+      // 2. Normal selection raycast
+      const selectedObject = e.pointerType === 'touch'
+        ? touchedObject : this.raycaster.intersectObjects(pickTargets, true)[0]?.object;
+      this.placementSystem.handleClickSelect(selectedObject ?? null, e.pointerType === 'touch');
+    });
+
   }
 
   private animate = () => {
@@ -819,20 +736,7 @@ export class Game {
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
       !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
-    if (!this.placementSystem.activeItem) this.placementPointer = undefined;
-    const pointer = !this.placementSystem.busy && !this.workshopUI.isOpen &&
-      !this.utilityPanel.isOpen && !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen()
-      ? this.placementPointer : undefined;
-    if (pointer) {
-      const edge = 44;
-      const edgeSpeed = (position: number, extent: number) =>
-        THREE.MathUtils.clamp((position - extent + edge) / edge, 0, 1) -
-        THREE.MathUtils.clamp((edge - position) / edge, 0, 1);
-      this.cameraController.panPlacement(edgeSpeed(pointer.x, window.innerWidth),
-        edgeSpeed(pointer.y, window.innerHeight), deltaTime);
-    }
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
-    if (pointer) this.updatePlacementHover(pointer.x, pointer.y);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem);
     this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
@@ -880,6 +784,7 @@ export class Game {
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime);
+    this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
     this.receptionUI.render(this.customerSystem, this.cameraController.camera);
@@ -924,6 +829,32 @@ export class Game {
     return this.infrastructure.snapshot().providers.filter(provider => provider.kind === kind).length;
   }
 
+  private rebuildLoungeRooms(): void {
+    const old = this.zonedLobby;
+    if (!old) return;
+    const placement = this.placementSystem;
+    const lobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X, true,
+      this.expansionSystem.currentBounds, !placement.usesLegacyVR);
+    const collision = placement.collisionSystem;
+    const original = collision.fixedObstacles;
+    const objects = placement.getPlacedGeometries();
+    const newWalls = lobby.obstacles.filter(wall => !old.obstacles.some(previous =>
+      previous.id === wall.id && previous.minX === wall.minX && previous.minZ === wall.minZ &&
+      previous.maxX === wall.maxX && previous.maxZ === wall.maxZ));
+    const points = objects.flatMap(object => object.access).filter(point => placement.routeTo(point, objects).length);
+    collision.fixedObstacles = [...original.filter(obstacle => !old.obstacles.includes(obstacle)), ...lobby.obstacles];
+    if (objects.some(object => object.solids.some(solid => newWalls.some(wall => overlaps(solid, wall)))) ||
+      points.some(point => !placement.routeTo(point, objects).length)) {
+      collision.fixedObstacles = original;
+      lobby.dispose();
+      console.warn('Saved furniture blocks the expanded room partitions.');
+      return;
+    }
+    old.dispose();
+    this.zonedLobby = lobby;
+    this.sceneManager.scene.add(lobby.group);
+  }
+
   private placeUtilitySuite(bounds: WorldBounds): void {
     const generators = this.generatorCount, tanks = this.tankCount;
     const servers = this.utilityCount('server'), routers = this.utilityCount('network');
@@ -938,6 +869,7 @@ export class Game {
     collision.utilityDoor = { z: this.utilityAnnex.doorZ, width: this.utilityAnnex.doorWidth };
     collision.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles,
+      ...(this.neighborhood.arena ? [{ ...INDOOR_ARENA, id: 'arena-stage', type: 'wall' as const }] : []),
       ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles,
     ];
     this.placementSystem.refreshLayout();
@@ -1040,7 +972,7 @@ export class Game {
     }
     const currentWater = this.infrastructure.snapshot();
     const meterStock = waterStock(currentWater.providers);
-    this.utilityAnnex.setWaterMeter(meterStock.litres, meterStock.capacity, Math.floor(this.economySystem.cash / WATER_PRICE_PER_LITRE));
+    this.utilityAnnex.setWaterMeter(meterStock.litres, meterStock.capacity, Number.MAX_SAFE_INTEGER);
     const vendingRate = drinks.reduce((total, machine) => machine.group.visible && machine.inUse
       ? total + drinkWaterPerSale(machine.currentTier.level) * SECONDS_PER_GAME_HOUR / machine.vendingSpec.serviceSeconds : total, 0);
     this.utilityPanel.updateWater(currentWater.providers, pumpPowered, this.workforce.hasAssignedJob('water-refill') ||
@@ -1278,7 +1210,7 @@ export class Game {
       issue(id, facing, [[label + (unit.condition <= 0 ? ' broken' : ' worn'), 'wrench', 'Technician or manual repair restores condition']]);
       repairs.push({ id, label, point, facing, complete: () => this.restoreUtilityCondition(unit.id) });
     }
-    if (this.economySystem.cash >= WATER_PRICE_PER_LITRE && waterStock(providers).capacity - litres >= 1 &&
+    if (waterStock(providers).capacity - litres >= 1 &&
       (this.waterRefillRequested || this.waterRefillNeeded(litres, network.runningServers.size))) {
       const facing = this.utilityAnnex.waterPanelPosition;
       const point = this.waterRefillPoint();
@@ -1305,14 +1237,13 @@ export class Game {
   private completeWaterRefill(): void {
     const draft = new InfrastructureSystem(this.infrastructure.snapshot());
     let cost = 0;
-    if (!draft.refillWater(this.economySystem.cash, amount => { cost = amount; return true; })) return;
-    const business = structuredClone(this.economySystem.business);
-    business.today.water = (business.today.water ?? 0) + cost;
-    if (this.infrastructure.commit(draft.snapshot(), state => this.save(undefined, undefined, -cost, 0,
-      business, undefined, undefined, undefined, state))) {
-      this.economySystem.spend(cost, 'water');
-      this.waterRefillRequested = false;
-    }
+    if (!draft.refillWater(Number.MAX_SAFE_INTEGER, amount => { cost = amount; return true; })) return;
+    const economy = this.economySystem;
+    const before = { cash: economy.cash, piles: { ...economy.piles }, business: structuredClone(economy.business) };
+    economy.spend(cost, 'water');
+    if (this.infrastructure.commit(draft.snapshot(), state => this.save(undefined, undefined, 0, 0,
+      undefined, undefined, undefined, undefined, state))) this.waterRefillRequested = false;
+    else Object.assign(economy, before);
   }
 
   private restoreUtilityCondition(id: string): void {
@@ -1341,10 +1272,10 @@ export class Game {
     return true;
   };
 
-  private changeUtility(action: UtilityAction, id?: string): void {
+  private changeUtility(action: UtilityAction, id?: string, prepaid = false): void {
     const state = this.infrastructure.snapshot();
     if (action === 'request-water-refill') {
-      if (this.economySystem.cash < WATER_PRICE_PER_LITRE) throw new Error('Not enough cash to buy water.');
+
       const { capacity, litres } = waterStock(state.providers);
       if (capacity - litres < 1) return;
       this.waterRefillRequested = true;
@@ -1364,7 +1295,7 @@ export class Game {
     } else if (action === 'buy-ac' || action === 'move-ac') {
       const existing = airConditioners.find(provider => provider.id === id);
       if (action === 'move-ac' && !existing) return;
-      const slots = [0, 5, 2, 3, 6, 8, 1, 4, 7, 9];
+      const slots = AC_ORDER;
       const start = existing ? slots.indexOf(existing.mount!) + 1 : 0;
       const mount = [...slots.slice(start), ...slots.slice(0, start)]
         .find(slot => !airConditioners.some(unit => unit.mount === slot));
@@ -1406,7 +1337,8 @@ export class Game {
         provider.condition = 100;
       }
     }
-    if (!this.economySystem.canAfford(cost)) throw new Error('Not enough cash.');
+    if (prepaid) cost = 0;
+    if (cost && !this.economySystem.canAfford(cost)) throw new Error('Not enough cash.');
     if (!this.infrastructure.commit(state, draft => this.save(undefined, undefined, -cost, 0,
       undefined, undefined, undefined, undefined, draft))) throw new Error('Could not save the utility change.');
     if (cost) this.economySystem.spend(cost);
@@ -1435,8 +1367,9 @@ export class Game {
     document.body.dataset.worldView = view;
     this.cameraController.setView(view, this.expansionSystem.currentBounds, immediate);
     this.expansionSystem.setCutaway(view === 'lounge');
+    this.expansionSystem.markerGroup.visible = false;
     this.exteriorEnvironmentSystem.setView(view);
-    if (view === 'neighborhood') { this.stationInspector.closeAll(); this.buildMenu.hide(); void this.placementSystem.setBuildItem(undefined); }
+    if (view === 'neighborhood') { this.stationInspector.closeAll(); void this.placementSystem.setBuildItem(undefined); }
   }
 
   private updateNeighborhood(): void {
@@ -1483,25 +1416,23 @@ export class Game {
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
-    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot()): boolean {
-    if (!this.ready || (this.placementSystem.busy && !newVRSystem) || this.placementSystem.isMovingItem) return false;
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot(), newStation?: GamingStation, decoration?: THREE.Group): boolean {
+    if (!this.ready || (this.placementSystem.busy && !newVRSystem && !newStation && !decoration) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       infrastructure,
       lobbyLayout: this.lobbyLayout,
       loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,
-      receptionWingSize: this.zonedLobby
-        ? newCounter ? this.placementSystem.receptionDesks.size + 1 : this.receptionWingSize
-        : undefined,
       business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,
       receptionist: { x: this.customerSystem.player.group.position.x, z: this.customerSystem.player.group.position.z },
       version: 2, timestamp: Date.now(), workshop, neighborhood,
-      economy: { cash: this.economySystem.cash + cashChange, reputation: Math.min(100, Math.max(0, this.economySystem.reputation + reputationChange)),
+      economy: { piles: this.economySystem.piles, deposits: this.economySystem.deposits,
+        cash: this.economySystem.cash + cashChange, reputation: Math.min(100, Math.max(0, this.economySystem.reputation + reputationChange)),
         day: this.economySystem.day, timeMinutes: this.economySystem.timeMinutes },
       expansionCount: this.expansionSystem.currentStage,
-      stations: [...this.placementSystem.stations.values()].map((station) => ({
+      stations: [...this.placementSystem.stations.values(), ...(newStation ? [newStation] : [])].map((station) => ({
         id: station.id, gridX: station.gridX, gridZ: station.gridZ, rotationIndex: station.rotationIndex,
         sessionsSinceService: station.sessionsSinceService, pcLevel: station.currentPC.level, chairLevel: station.currentChair.level, monitorLevel: station.currentMonitor.level,
         deskLevel: station.currentDesk.level, keyboardLevel: station.currentKeyboard.level,
@@ -1518,7 +1449,7 @@ export class Game {
           level + Number(vrCouponUpgrade?.facilityId === facility.id && vrCouponUpgrade.componentIndex === index)) : undefined,
         ...(facility.type === 'vending' ? { vendingStock: facility.stock, vendingProduct: facility.vendingProduct } : {}), playsSinceService: facility.playsSinceService, rotationIndex: facility.rotationIndex, level: facility.currentTier.level
       })),
-      objects: [...this.placementSystem.buildingObjects, ...this.placementSystem.decorObjects].map((object) => ({
+      objects: [...this.placementSystem.buildingObjects, ...this.placementSystem.decorObjects, ...(decoration ? [decoration] : [])].map((object) => ({
         id: object.userData.persistentId ?? object.uuid, itemId: object.userData.item.id,
         gridX: object.userData.gridX, gridZ: object.userData.gridZ, rotationIndex: object.userData.rotationIndex
       })),
@@ -1545,31 +1476,168 @@ export class Game {
     }
   }
 
-  private async addVRSystem(): Promise<void> {
-    if (!this.canOpenVRWing()) throw new Error('Meet the VR Wing unlock requirements first.');
-    await this.placementSystem.addVRSystem((system, price) =>
-      this.save(undefined, undefined, -price, 0, undefined, undefined, undefined, system));
+
+  private cashPoint(id: string): THREE.Vector3 {
+    const layout = this.placementSystem;
+    if (id === 'arena') return new THREE.Vector3(7, 0, -24);
+    return layout.receptionDesks.get(id)?.getStaffPosition() ??
+      layout.stations.get(id)?.getApproachWorldPosition() ??
+      layout.facilities.get(id)?.getApproachPosition() ??
+      layout.receptionDesk?.getStaffPosition() ?? new THREE.Vector3();
   }
 
-  private addReceptionCounter(): void {
-    const count = this.placementSystem.receptionDesks.size;
-    if (count >= MAX_RECEPTION_COUNTERS) throw new Error('Reception already has four counters.');
-    if (this.zonedLobby && receptionRearZ(count + 1) - this.expansionSystem.currentBounds.minZ < .9) {
-      throw new Error('Expand the lounge north to make room for the next counter and its game-zone doorway.');
+  private updatePurchases(dt: number): void {
+    const player = this.customerSystem.player;
+    const key = [this.placementSystem.layoutRevision, this.expansionSystem.currentStage, this.canOpenVRWing(),
+      this.economySystem.level, !!this.neighborhood.arena].join('/');
+    if (this.padRevision !== key) {
+      this.physicalCash.setPads(this.purchasePads());
+      this.padRevision = key;
     }
-    const lobby = this.zonedLobby ? new ZonedLobby(count + 1, this.employeeRoom.x === EMPLOYEE_ROOM_X) : undefined;
-    try {
-      this.placementSystem.addReceptionCounter(lobby && [...lobby.obstacles, ...this.employeeRoom.obstacles, ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles], (desk, price, reputation) =>
-        this.save(undefined, undefined, -price, reputation, undefined, undefined, desk));
-    } catch (error) {
-      lobby?.dispose();
-      throw error;
+    this.physicalCash.update(dt, player.group, player.enabled && player.onDuty && !this.viewingArena &&
+      !document.querySelector('dialog[open]') && !this.neighborhoodUI.isOpen && !this.utilityPanel.isOpen &&
+      !this.statsModal.isModalOpen(), player.moving, id => this.cashPoint(id), () => this.save(),
+      message => this.floatingTextManager.spawn(message, player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffbb55'));
+  }
+
+  private purchasePads(): PurchasePad[] {
+    const pads: PurchasePad[] = [];
+    const layout = this.placementSystem;
+    const bounds = this.expansionSystem.currentBounds;
+    const player = this.customerSystem.player.group;
+    const catalog = (id: string) => BUILDABLE_ITEMS.find(item => item.id === id)!;
+    const collision = layout.collisionSystem;
+    const annex = collision.utilityEntrance;
+    const reachable = entranceReachability({ ...bounds, maxX: annex?.maxX ?? bounds.maxX },
+      collision.createNavigationQuery());
+    const add = (pad: PurchasePad, flexible = false) => {
+      const inAnnex = annex && pad.x >= annex.minX;
+      const clear = (x: number, z: number) => (!inAnnex || (x > annex.minX && x < annex.maxX &&
+        (pad.z < 2 ? z < 1.5 : z > 2.5))) && !layout.collisionSystem.isPointBlocked(x, z, .29) &&
+        pads.every(p => Math.max(Math.abs(p.x - x), Math.abs(p.z - z)) >= (p.size + pad.size) / 2) &&
+        reachable({ x, z });
+      if (!clear(pad.x, pad.z)) {
+        if (!flexible) return;
+        const nearby = [1, 1.6, 2.3, 3].flatMap(d => [[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]]);
+        const shift = nearby.find(([dx,dz]) => clear(pad.x + dx, pad.z + dz));
+        if (!shift) return;
+        pad.x += shift[0];
+        pad.z += shift[1];
+      }
+      pads.push(pad);
+    };
+    const furniture = (itemId: string, label: string, icon: string, x: number, z: number, rotation: number) => {
+      const item = catalog(itemId);
+      const geometry = geometryFor(item, x, z, rotation);
+      if (layout.validateGeometry(geometry, false, false, true)) return;
+      const counter = itemId === 'reception_counter';
+      const pc = item.category === 'station';
+      const vr = itemId === 'vr_room';
+      const id = [itemId, x, z].join('_');
+      add({ id, label, icon, price: item.price, ...geometry.center, size: vr ? 2.5 : pc ? 1.8 : .98,
+        complete: async () => {
+          // Move to the item's validated interaction side before its solid model appears.
+          const exit = geometry.access[0] ?? rotatedPoint(geometry.center, 0, 1, rotation);
+          if (!exit || !layout.routeTo(exit).length) throw new Error('Keep the approach clear.');
+          player.position.set(exit.x, 0, exit.z);
+          const rep = item.reputationBonus ?? 0;
+          const persist = (station?: GamingStation, desk?: ReceptionDesk, facility?: FacilityEntity, decoration?: THREE.Group) => {
+            const payments = this.economySystem.deposits;
+            const amount = payments[id];
+            delete payments[id];
+            if (this.save(undefined, undefined, 0, rep, undefined, undefined, desk, facility, undefined, station, decoration)) return true;
+            payments[id] = amount;
+            return false;
+          };
+          if (pc) await layout.buyStation(item, station => persist(station), { x, z });
+          else if (counter) layout.addReceptionCounter(desk => persist(undefined, desk), true);
+          else if (vr) await layout.addVRSystem(system => persist(undefined, undefined, system), true);
+          else if (item.category === 'decor') await layout.installDecoration(item, x, z, rotation,
+            model => persist(undefined, undefined, undefined, model));
+          else await layout.installFacility(item, x, z, rotation, facility => persist(undefined, undefined, facility));
+        } });
+    };
+    const desk = layout.receptionDesk;
+    if (desk && layout.receptionDesks.size < MAX_RECEPTION_COUNTERS) {
+      const slot = rotatedPoint({ x: desk.gridX, z: desk.gridZ },
+        layout.receptionDesks.size * RECEPTION_COUNTER_SPACING, 0, desk.rotationIndex);
+      furniture('reception_counter', 'COUNTER', '🛎', slot.x, slot.z, desk.rotationIndex);
     }
-    if (lobby) {
-      this.zonedLobby?.dispose();
-      this.zonedLobby = lobby;
-      this.receptionWingSize = count + 1;
-      this.sceneManager.scene.add(lobby.group);
+    const pc = catalog('station_bundle');
+    const pending = Object.keys(this.economySystem.deposits).find(id => {
+      if (!id.startsWith('station_bundle_')) return false;
+      const [, , x, z] = id.split('_');
+      return ![...layout.stations.values()].some(station => station.gridX === +x && station.gridZ === +z);
+    });
+    const slot = pending ? { x: +pending.split('_')[2], z: +pending.split('_')[3] } : layout.findStationSlot(pc, true);
+    if (slot) furniture(pc.id, 'PC', '🖥', slot.x, slot.z, STARTER_PC_ROW.rotation);
+    if (this.canOpenVRWing() && layout.vrSystemCount < VR_MAX_SYSTEMS) {
+      const bay = layout.nextVRSlot();
+      furniture('vr_room', 'VR', '🥽', bay.gridX, bay.gridZ, 0);
     }
+    for (const [item, label, icon, x, z, rotation] of [
+      ['vending_food_lvl1', 'SNACKS', '🍔', -5, -2, 1],
+      ['vending_lvl1', 'DRINKS', '🥤', -5, -4, 1],
+      ['arcade_lvl1', 'ARCADE', '🕹', -3, -4, 0],
+      ['sofa_lvl1', 'SOFA', '🛋', 3, 6, 2],
+      ['waste_bin', 'BIN', '🗑', -5, 6, 1],
+      ['plant_indoor', 'PLANT', '🌱', -3, 6, 3],
+      ['neon_sign_game', 'NEON', '✦', -8, -3, 1],
+    ] as const) furniture(item, label, icon, x, z, rotation);
+
+    const next = this.expansionSystem.getCurrentStageDef();
+    this.expansionSystem.markerGroup.visible = false;
+    if (next && this.economySystem.level >= 3) {
+      const { x, z } = this.expansionSystem.markerGroup.position;
+      add({ id: 'expand_' + next.stage, label: 'EXPAND', icon: '⤢', price: next.price, x, z, size: 1.65,
+        complete: async () => {
+          if (!await this.expansionSystem.tryExpand(true)) throw new Error('Expansion is currently blocked.');
+        } }, true);
+    }
+    const providers = this.infrastructure.snapshot().providers;
+    for (const [kind, action, label, icon, price] of [
+      ['generator', 'buy', 'POWER', '⚡', GENERATOR_PRICES[0]],
+      ['waterTank', 'buy-tank', 'WATER', '💧', WATER_TANK_PRICES[0]],
+      ['network', 'buy-router', 'ROUTER', '📶', NETWORK_PRICES.network[0]],
+      ['server', 'buy-server', 'SERVER', '▤', NETWORK_PRICES.server[0]],
+      ['airConditioner', 'buy-ac', 'AC', '❄', AC_PRICES[0]],
+    ] as const) {
+      const units = providers.filter(unit => unit.kind === kind);
+      const index = units.length;
+      if (index >= INFRASTRUCTURE_CATALOG[kind].maxUnits) continue;
+      let x: number, z: number;
+      if (kind === 'airConditioner') {
+        const mount = AC_ORDER.find(m => !units.some(unit => unit.mount === m));
+        if (mount === undefined) continue;
+        const wall = acMount(bounds, mount);
+        x = wall.x + Math.sin(wall.angle);
+        z = wall.z + Math.cos(wall.angle);
+      } else {
+        const room = kind === 'network' || kind === 'server' ? this.serverRoom : this.utilitySuite;
+        const anchor = kind === 'generator' ? generatorSlot(index) : kind === 'waterTank' ? tankSlot(index) : networkSlot(kind, index);
+        x = Math.max(bounds.maxX + 1.5, room.group.position.x - anchor.z);
+        z = room.group.position.z + anchor.x;
+      }
+      add({ id: kind + '_' + index, label, icon, price, x, z, size: .96,
+        complete: () => {
+          if (kind !== 'airConditioner') {
+            const room = kind === 'network' || kind === 'server' ? this.serverRoom : this.utilitySuite;
+            const aisle = new THREE.Vector3(room.group.position.x - 1.5 - index, 0, room.group.position.z + 3.48);
+            if (collision.isPointBlocked(aisle.x, aisle.z)) throw new Error('Keep the utility aisle clear.');
+            player.position.copy(aisle);
+          }
+          this.changeUtility(action, undefined, true);
+          this.padRevision = '';
+        } }, true);
+    }
+    if (!this.neighborhood.arena && bounds.minZ <= -35 && this.economySystem.level >= ARENA_UNLOCK_LEVEL) {
+      add({ id: 'arena', label: 'TOURNAMENT', icon: '🏆', price: ARENA_PRICES[0], x: 7, z: -30,
+        size: 3, complete: () => {
+          player.position.set(7, 0, -24);
+          this.neighborhood.buildArena(true);
+          this.placeUtilitySuite(bounds);
+        } });
+    }
+    return pads;
   }
 }

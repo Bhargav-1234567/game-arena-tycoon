@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { VR_BAY_SIZE, vrBaySlot } from '../data/VRRoom.ts';
+import { VR_BAY_SIZE, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 
-export function vrWingWalls(count: number, legacy = false): SolidObstacle[] {
-  const slots = Array.from({ length: count }, (_, index) => vrBaySlot(index, legacy));
+export function vrWingWalls(count: number, layout: VRLayout = false): SolidObstacle[] {
+  if (!layout) return [];
+  const legacy = layout === true;
+  const slots = Array.from({ length: count }, (_, index) => vrBaySlot(index, layout));
   const claimed = new Set(slots.map(({ gridX, gridZ }) => `${gridX},${gridZ}`));
   const walls: SolidObstacle[] = [];
   const wall = (minX: number, maxX: number, minZ: number, maxZ: number) =>
@@ -36,7 +38,9 @@ export class VRWing {
     scene.add(this.group);
   }
 
-  update(count: number, walls: SolidObstacle[], legacy = false): void {
+  update(count: number, walls: SolidObstacle[], layout: VRLayout = false): void {
+    if (!layout) count = 0;
+    const legacy = layout === true;
     if (this.count === count) return;
     const materials = new Set<THREE.Material>();
     this.group.traverse((node) => {
@@ -72,7 +76,7 @@ export class VRWing {
       box(glass, horizontal ? w : .035, .87, horizontal ? .035 : d, x, .93, z);
       box(glow, horizontal ? w : .128, .019, horizontal ? .128 : d, x, .12, z);
     }
-    const first = vrBaySlot(0, legacy), doorX = first.gridX + (legacy ? 2 : 4), doorZ = first.gridZ + (legacy ? 4 : 3.1);
+    const first = vrBaySlot(0, layout), doorX = first.gridX + (legacy ? 2 : 4), doorZ = first.gridZ + (legacy ? 4 : 3.1);
     for (const side of [-1, 1]) {
       box(frame, .14, 2.24, .14, doorX + (legacy ? side * .93 : 0), 1.12, doorZ + (legacy ? 0 : side * .93));
     }
