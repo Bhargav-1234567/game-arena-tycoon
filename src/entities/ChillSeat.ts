@@ -25,10 +25,11 @@ export function buildChillSeat(name: string, level: number): THREE.Group {
   }
   const back = z - .25;
   box(walnut, 0, (height - .1) / 2, z, w * 2, height - .1, .46);
-  box(fabric, 0, height + .2, back, w * 2, .56, .12);
+  box(fabric, 0, height + .2, back, w * 2 - (level === 4 ? .16 : 0), .56, .12);
   for (const side of [-1, 1]) {
     box(cushion, side * (w - .13) / 2, height - .05, z + .02, w - .14, .1, .42);
-    box(honey, side * (w - .065), height, z, .13, .32, .44);
+    // Sit flush on the plinth and stop at the front face of the backrest.
+    box(honey, side * (w - .065), height + .03, z + .015, .13, .26, .41);
   }
   const x = level === 4 ? -w + .18 : w - .18;
   if (reading) {

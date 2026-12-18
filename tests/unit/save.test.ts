@@ -1,4 +1,5 @@
 import { VipVisits } from '../../src/systems/VipVisits.ts';
+import { maximizeZone } from '../../src/game/MaxZone.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
@@ -22,6 +23,35 @@ function snapshot(): GameSaveState {
     facilities: [], receptions: [], objects: [], staff: [{ id: 'receptionist', hiredCount: 1 }],
     workshop: newWorkshopState(), expansionCount: 6, infrastructure: newInfrastructureState() };
 }
+
+test('Max Zone fills the fixed layout and survives repeated application without duplicate purchases', () => {
+  const state = snapshot();
+  const manager = new SaveManager(storage());
+  maximizeZone(state);
+  assert.ok(manager.save(state));
+  const loaded = manager.load()!;
+  assert.equal(loaded.expansionCount, MAX_LOUNGE_EXPANSIONS);
+  assert.equal(loaded.stations.length, 38);
+  assert.ok(loaded.stations.some(s => s.id === 'pc_a'));
+  assert.equal(loaded.facilities.filter(f => f.vrWing).length, 6);
+  assert.equal(loaded.facilities.filter(f => f.id.startsWith('arcade_')).length, 17);
+  assert.equal(loaded.facilities.filter(f => f.vendingStock).length, 8);
+  assert.equal(loaded.receptions?.length, 4);
+  assert.equal(loaded.workforce?.employees.length, 10);
+  assert.equal(loaded.infrastructure?.providers.length, 30);
+  assert.equal(loaded.neighborhood?.arena?.level, 5);
+  const firstSave = structuredClone(loaded);
+  const legacy = structuredClone(loaded);
+  const row = legacy.facilities.filter(f => f.gridZ === -20 && f.gridX < 2);
+  assert.equal(row.length, 7);
+  for (const cabinet of row) cabinet.gridZ = -18;
+  const oldStorage = storage();
+  oldStorage.setItem(KEY, JSON.stringify(legacy));
+  assert.deepEqual(new SaveManager(oldStorage).load(), firstSave);
+  maximizeZone(loaded);
+  assert.ok(manager.save(loaded));
+  assert.deepEqual(manager.load(), firstSave);
+});
 
 test('four hired receptionists and a full support crew survive save and reload', () => {
   const staff = new StaffSystem(new EconomySystem());
@@ -167,4 +197,23 @@ test('VIP reward and physical pile round-trip together without paying twice', ()
   const restored = new VipVisits(loaded.economy.day, loaded.vip);
   assert.equal(restored.pay(e, persist), false);
   assert.equal(restored.start('ad', 'saved-ad', reward, persist), false);
+});
+
+test('recreation saves preserve deposits, ownership, income and upgrades without touching the original lounge', () => {
+  const memory = storage(), state = snapshot();
+  const original = new SaveManager(memory);
+  assert.ok(original.save(state));
+  const game = new SaveManager(memory, KEY + '_recreation');
+  assert.equal(game.load(), null);
+  state.expansionCount = 9;
+  state.economy.deposits = { arcade_pool_1: 170 };
+  assert.ok(game.save(state));
+  const loaded = game.load()!;
+  assert.equal(loaded.economy.deposits?.arcade_pool_1, 170);
+  loaded.economy.deposits = {};
+  loaded.economy.piles = { arcade_pool_1: 40 };
+  loaded.facilities.push({ id: 'arcade_pool_1', itemId: 'arcade', gridX: 5, gridZ: -16, rotationIndex: 0, level: 4 });
+  assert.ok(game.save(loaded));
+  assert.deepEqual(game.load(), loaded);
+  assert.deepEqual(original.load()!.facilities, []);
 });

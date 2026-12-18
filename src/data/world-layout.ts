@@ -11,8 +11,8 @@ export const ROOM_FOOTPRINTS: WorldBounds[] = [
   { minX: -6, maxX: 14, minZ: -10, maxZ: 8 },
   { minX: -10, maxX: 14, minZ: -10, maxZ: 8 },
   { minX: -10, maxX: 14, minZ: -14, maxZ: 8 },
-  { minX: -10, maxX: 14, minZ: -18, maxZ: 8 },
-  { minX: -12, maxX: 14, minZ: -18, maxZ: 8 },
+  { minX: -10, maxX: 14, minZ: -20, maxZ: 8 },
+  { minX: -12, maxX: 14, minZ: -20, maxZ: 8 },
   { minX: -12, maxX: 14, minZ: -22, maxZ: 8 },
   { minX: -12, maxX: 16, minZ: -22, maxZ: 8 },
   { minX: -12, maxX: 16, minZ: -28, maxZ: 8 },
@@ -75,7 +75,7 @@ export const LOBBY_PORTALS = [
 ] as const;
 
 export const CHILL_PORTAL = { x: -1.1, z: -1.5, width: 1.7, axis: 'x', label: 'CHILL AREA' } as const;
-export const VR_REGION = { minX: -10, maxX: 2, minZ: -18, maxZ: -6 } as const;
+export const VR_REGION = { minX: -10, maxX: 2, minZ: -16, maxZ: -6 } as const;
 export const INDOOR_TOURNAMENT_RESERVATION = { minX: 0, maxX: 16, minZ: -36, maxZ: -23 } as const;
 
 export function loungeRooms(bounds: WorldBounds, separateVR = true) {

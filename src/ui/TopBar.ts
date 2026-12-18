@@ -21,7 +21,7 @@ export class TopBar {
   public onOpenUtilities?: (resource?: ResourceKey) => void;
   private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
   private readonly loungeButton = document.createElement('button');
-  public onDevStatsPreset?: (preset: 'max' | 'starting') => void;
+  public onDevStatsPreset?: (preset: 'max' | 'starting' | 'zone') => void;
 
   constructor(parent: HTMLElement, economy: EconomySystem) {
     this.economy = economy;
@@ -125,6 +125,7 @@ export class TopBar {
       <div class="topbar-actions">
         ${import.meta.env.DEV ? `<div class="dev-stat-presets" role="group" aria-label="Development stats presets">
           <button type="button" data-dev-preset="max" aria-label="Max Stats" title="Max Stats">Max<span> Stats</span></button>
+          <button type="button" data-dev-preset="zone" aria-label="Max Zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
           <button type="button" data-dev-preset="starting" aria-label="Starting Stats" title="Starting Stats">Start<span>ing Stats</span></button>
           <output class="dev-preset-error" role="status" hidden></output>
         </div>` : ''}
@@ -148,7 +149,8 @@ export class TopBar {
         const status = this.element.querySelector<HTMLOutputElement>('.dev-preset-error')!;
         status.hidden = true;
         try {
-          this.onDevStatsPreset?.(button.dataset.devPreset === 'max' ? 'max' : 'starting');
+          const preset = button.dataset.devPreset;
+          if (preset === 'max' || preset === 'zone' || preset === 'starting') this.onDevStatsPreset?.(preset);
         } catch (error) {
           status.textContent = error instanceof Error ? error.message : 'Could not apply stats.';
           status.hidden = false;

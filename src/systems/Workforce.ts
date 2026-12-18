@@ -239,7 +239,7 @@ export class Workforce {
     const counts={sofa:0,arcade:0,vending:0,vr:0};
     for (const m of [...this.placement.stations.values(),...this.placement.facilities.values()]) {
       const facility='type' in m ? m : undefined;
-      const label=facility ? facility.type.charAt(0).toUpperCase()+facility.type.slice(1)+' '+(++counts[facility.type]) : 'PC '+(++pc);
+      const label=facility?.sport?.item.name ?? (facility ? facility.type.charAt(0).toUpperCase()+facility.type.slice(1)+' '+(++counts[facility.type]) : 'PC '+(++pc));
       this.siteNames.set(m.id,label);
       if (!m.group.visible || m.isUpgrading || ('isOccupied' in m ? m.isOccupied : m.reservedBy) || m.id===this.ops.manualTarget) continue;
       const refill=facility?.type === 'vending' && !facility.needsService && facility.needsRestock && this.ops.restockCash() >= facility.supplyPrice;

@@ -38,8 +38,8 @@ const slots = [...refreshments, ...arcade, ...seating];
 
 export function chillSeatName(x: number, z: number) {
   if (z !== -2) return;
-  if (x === -10) return 'Reading Nook';
-  if (x === -7) return 'Stereo Booth';
+  if (x === -10 || x === -9) return 'Reading Nook';
+  if (x === -7 || x === -6) return 'Stereo Booth';
 }
 
 export function chillSlots(stage: number) {
@@ -48,6 +48,9 @@ export function chillSlots(stage: number) {
     const [item, label, icon] = items[kind];
     const key = [item, x, z].join('_');
     let gx = x, gz = z, turn = rotation;
+    // Keep the original purchase keys while clearing both arcade approaches.
+    if (kind === 'sofa' && z === -2) gx += 1;
+    if (kind === 'sofa' && z === -5 && stage >= 5) gz += 1;
     if (kind === 'snacks' || kind === 'drinks') gx = west;
     if (kind === 'arcade') {
       if (x === -9) {

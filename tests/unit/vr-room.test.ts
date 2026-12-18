@@ -55,7 +55,7 @@ test('a VR visitor moves the belt, finishes the session and releases the booth',
   assert.equal(room.reservedBy, undefined);
 });
 
-test('the VR Wing grows through ten automatic bays with every rig reachable from the lounge', async () => {
+test('the VR Wing grows through six automatic bays with every rig reachable from the lounge', async () => {
   const scene = new Scene(), grid = new GridSystem(32, 72), economy = new EconomySystem();
   economy.cash = 30_000;
   const placement = new PlacementSystem(scene, grid, economy);
@@ -74,7 +74,7 @@ test('the VR Wing grows through ten automatic bays with every rig reachable from
     for (const system of placement.facilities.values()) assert.ok(placement.routeTo(system.getApproachPosition()).length);
   }
   assert.equal(economy.cash, cash - VR_MAX_SYSTEMS * VR_ADDITIONAL_SYSTEM_PRICE);
-  await assert.rejects(() => placement.addVRSystem(() => true), /ten systems/);
+  await assert.rejects(() => placement.addVRSystem(() => true), /six systems/);
 });
 
 test('each VR component has five distinguishable geometry or material designs', async () => {
@@ -117,7 +117,7 @@ test('expanded glass rooms connect to the perimeter and remain accessible before
   }
 });
 
-test('saved corner wing moves all ten rigs together without losing upgrades or blocking the new door', async () => {
+test('saved corner wing moves all six rigs together without losing upgrades or blocking the new door', async () => {
   const grid = new GridSystem(32, 72);
   const placement = new PlacementSystem(new Scene(), grid, new EconomySystem());
   const bounds = ZONED_ROOM_FOOTPRINTS[12];

@@ -8,6 +8,7 @@ import './styles/management.css';
 import './styles/gamelab-launcher.css';
 import './styles/management-overrides.css';
 import { installGameIcons } from './ui/GameIcons.ts';
+import { SaveManager } from './services/SaveManager.ts';
 import { Game } from './game/Game.ts';
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -45,7 +46,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     const reset = document.createElement('button'); reset.className = 'workshop-secondary'; reset.textContent = 'Reset saved game';
     reset.onclick = () => {
       if (confirm('Delete this browser’s saved lounge, parts, diamonds and puzzle progress?')) {
-        localStorage.removeItem('gaming_zone_tycoon_save_v1'); location.reload();
+        localStorage.removeItem(SaveManager.getInstance().key); location.reload();
       }
     };
     panel.append(heading, detail, retry, reset); uiContainer.append(panel);

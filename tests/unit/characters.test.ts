@@ -284,3 +284,20 @@ test('VIP greetings raise one hand and celebrations raise both, then restore the
     }
   }
 });
+
+test('all recreation poses animate authored guest bones and leave finite transforms', () => {
+  for (const character of ORIGINAL_CHARACTERS) {
+    const { motion, model } = activityRig(character.gamePath);
+    for (const kind of ['pool', 'hockey', 'racing', 'hoops', 'dance', 'claw', 'boxing']) {
+      const hand = () => model.getObjectByName('Hand.R')!.getWorldPosition(new Vector3());
+      const samples = [.5, 1.5, 3.7].map(t => {
+        motion.restoreAnimationPose();
+        motion.fit(kind === 'racing' ? 1 : 0);
+        motion.recreationPose(kind, t, false, t / 4);
+        return hand();
+      });
+      assert.ok(samples.every(p => p.toArray().every(Number.isFinite)));
+      assert.ok(samples[0].distanceTo(samples[2]) > .01, kind);
+    }
+  }
+});

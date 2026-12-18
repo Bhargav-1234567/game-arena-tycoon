@@ -79,6 +79,10 @@ export class Customer {
   private sofaDeparture?: number;
   private facilityProgress = 0;
   private facilityTime = 0;
+  partnerWait = 0;
+  get waitingForPartner() {
+    return this.state === 'USING_FACILITY' && !!this.facility?.sport?.paired && !this.facility.inUse;
+  }
   private vendingWait = 0;
   private facilityArrival = 0;
 
@@ -255,7 +259,7 @@ export class Customer {
         return;
       }
       if (this.crown && (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'LEAVING')) this.playAction(this.walkAction);
-      if (this.facility && (!this.facility.group.visible || this.facility.reservedBy !== this.id)) { this.leave(); return; }
+      if (this.facility && (!this.facility.group.visible || !this.facility.owns(this.id))) { this.leave(); return; }
       if (this.state === 'USING_BIN') {
         this.binTime += deltaTime;
         if (this.binTime >= 1) this.leave();
@@ -356,7 +360,7 @@ export class Customer {
       }
       if (this.state === 'WAITING_CHECKIN') { this.greetingTimer -= deltaTime; if (this.greetingTimer <= 0) this.playAction(this.idleAction); return; }
       if (!['WALKING_TO_ENTRANCE', 'WALKING_IN_WAITING_ROOM', 'WALKING_TO_RECEPTION', 'WALKING_TO_STATION', 'WALKING_TO_FACILITY', 'WALKING_TO_BIN', 'LEAVING'].includes(this.state)) return;
-      const approach = this.state === 'WALKING_TO_FACILITY' ? this.facility?.getApproachPosition()
+      const approach = this.state === 'WALKING_TO_FACILITY' ? this.facility?.getApproachPosition(this.id)
         : this.state === 'WALKING_TO_STATION' ? this.assignedStation?.getApproachWorldPosition() : undefined;
       if (approach && this.routeLayout !== this.routeLayoutKey) {
         this.targetPosition.copy(approach);
@@ -437,13 +441,22 @@ export class Customer {
         else this.avatar.fit(0, .4, .72, .28, .29, floorHeight);
         return;
       }
+      const sport = this.facility.sport;
       const { seat, controls } = this.facility.layout;
-      if (seat) {
+      if (sport && !seat) {
+        this.avatar.fit(0, .4, .72, .28, .29, sport.kind === 'dance' ? .23 : 0);
+      } else if (seat) {
         const [height, reach] = controls ?? [seat[1] + .14, .22];
         this.avatar.fit(this.facilitySeatBlend, seat[1], height - .027, reach, .14);
       } else if (controls) {
         this.avatar.fit(0);
         this.avatar.useControls(this.facility.type === 'vending', controls[0], controls[1], this.facilityTime);
+      }
+      if (sport && this.facility.inUse && this.group.visible) {
+        const second = this.facility.partner === this.id;
+        const time = Math.max(0, this.facilityTime - this.facilityArrival);
+        this.avatar.recreationPose(sport.kind, time, second, this.facilityProgress);
+        if (!second) this.facility.animateGame(time);
       }
       return;
     }
@@ -478,15 +491,15 @@ export class Customer {
     } else if (this.state === 'WALKING_TO_FACILITY' && this.facility) {
       this.state = 'USING_FACILITY';
       this.facilityTime = this.facilityProgress = this.facilitySeatBlend = 0;
-      const entry = this.facility.getApproachPosition();
-      const distance = entry.distanceTo(this.facility.getUsePosition());
+      const entry = this.facility.getApproachPosition(this.id);
+      const distance = entry.distanceTo(this.facility.getUsePosition(this.id));
       this.facilityArrival = this.facility.layout.seat
         ? Math.max(0, distance - .42) / this.walkSpeed + SIT_TRANSITION_SECONDS
         : this.facility.type === 'vr' ? distance / this.walkSpeed : 0;
       this.group.position.copy(entry);
-      this.group.rotation.y = this.facility.group.rotation.y + (this.facility.type === 'sofa' ? 0 : Math.PI);
+      this.group.rotation.y = this.facility.group.rotation.y + (this.facility.type === 'sofa' || this.facility.partner === this.id ? 0 : Math.PI);
       if (!this.facility.layout.seat && this.facility.type !== 'vr') {
-        this.facility.inUse = true;
+        this.facility.arrive(this.id);
         this.playAction(this.idleAction);
       }
     } else if (this.state === 'WALKING_TO_RECEPTION') {
@@ -529,9 +542,10 @@ export class Customer {
 
   public visitFacility(facility: FacilityEntity): boolean {
     if (this.facility || this.assignedStation || !facility.reserve(this.id)) return false;
-    const route = this.pathTo(facility.getApproachPosition());
+    const route = this.pathTo(facility.getApproachPosition(this.id));
     if (!route.length) { facility.release(this.id); return false; }
     this.facility = facility;
+    this.partnerWait = 0;
     this.vendingWait = 0;
     this.setWaypoints(route, 'WALKING_TO_FACILITY');
     return true;
@@ -571,20 +585,34 @@ export class Customer {
 
   private updateFacility(delta: number): void {
     const facility = this.facility!;
+    if (this.waitingForPartner) {
+      this.partnerWait += delta;
+      if (this.partnerWait >= 35) {
+        facility.release(this.id);
+        this.facility = undefined;
+        if (!this.onVipNext?.()) this.leave();
+      }
+      return;
+    }
     const previous = this.facilityTime;
     this.facilityTime += delta;
     const time = this.facilityTime;
-    const entry = facility.getApproachPosition(), anchor = facility.getUsePosition();
+    const entry = facility.getApproachPosition(this.id), anchor = facility.getUsePosition(this.id);
     const seated = !!facility.layout.seat;
     const arrival = this.facilityArrival;
     const walk = Math.max(0, arrival - SIT_TRANSITION_SECONDS);
     const vr = facility.type === 'vr';
-    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? 8 : vr ? VR_SESSION_SECONDS : facility.vendingSpec.serviceSeconds;
+    const duration = facility.type === 'sofa' ? 6 : facility.type === 'arcade' ? (facility.sport?.seconds ?? 8) : vr ? VR_SESSION_SECONDS : facility.vendingSpec.serviceSeconds;
     const finish = this.sofaDeparture !== undefined ? Math.max(arrival, this.sofaDeparture)
       : this.waitingForPc || this.waitingForReception ? Infinity : arrival + duration;
     this.facilityProgress = THREE.MathUtils.clamp((time - arrival) / duration, 0, 1);
-    if (!vr) this.group.rotation.y = facility.group.rotation.y + (facility.type === 'sofa' ? 0 : Math.PI);
+    if (!vr) this.group.rotation.y = facility.group.rotation.y + (facility.type === 'sofa' || facility.partner === this.id ? 0 : Math.PI);
     if (!seated && !vr) this.group.position.copy(anchor);
+    if (facility.sport?.kind === 'dance') {
+      const step = THREE.MathUtils.smoothstep(Math.min(time, finish - time), 0, .5);
+      this.group.position.z -= step * .99;
+      this.group.position.x += step * Math.sin(time * Math.PI) * .15;
+    }
     if (seated) {
       // Reverse the same clear entry path when standing up from the cushion.
       const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
@@ -626,7 +654,7 @@ export class Customer {
         this.playAction(this.idleAction);
       } else {
         if (this.onVipNext) {
-          this.group.position.copy(facility.getApproachPosition());
+          this.group.position.copy(facility.getApproachPosition(this.id));
           facility.release(this.id);
           this.facility = undefined;
           if (this.onVipNext()) return;
@@ -641,7 +669,7 @@ export class Customer {
     this.waitingForReception = false;
     this.releaseStation();
     if (this.facility) {
-      if (this.state === 'USING_FACILITY') this.group.position.copy(this.facility.getApproachPosition());
+      if (this.state === 'USING_FACILITY') this.group.position.copy(this.facility.getApproachPosition(this.id));
       this.facility.release(this.id);
       this.facility = undefined;
     }

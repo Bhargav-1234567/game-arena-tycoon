@@ -101,12 +101,6 @@ export function premiumModel({ kind, levels }: PremiumStation): THREE.Group {
     batches.get(key)!.push({ matrix, color });
   };
   const top = live ? .72 : .55;
-  // Inlaid carpet and stitched piping frame each bay without crossing its reserved tiles.
-  part(live ? 0x30495b : 0x5c3f50, 0, .012, .49, 1.94, .018, 1.94);
-  for (const side of [-1, 1]) {
-    part(live ? 0x629497 : 0xbb875d, side * .918, .023, .49, .015, .005, 1.84);
-    part(live ? 0x629497 : 0xbb875d, 0, .023, .49 + side * .92, 1.85, .005, .015);
-  }
   if (!live) {
     part(walnut, 0, .127, -.015, 1.3, .065, .585);
     for (const side of [-1, 1]) {

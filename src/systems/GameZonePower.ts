@@ -21,7 +21,7 @@ export function stationDemand(station: GamingStation, upgrade?: keyof typeof STA
 
 export function facilityDemand(facility: FacilityEntity, level = facility.currentTier.level, componentUpgrade?: number) {
   const kind = facility.type === 'vending' ? facility.vendingProduct === 'food' ? 'foodVending' : 'drinkVending' : facility.type;
-  if (kind === 'sofa') return { idle: 0, peak: 0 };
+  if (kind === 'sofa' || (facility.sport?.kind === 'pool' && level < 3)) return { idle: 0, peak: 0 };
   const accessories = kind === 'vr' ? facility.vrEquipment.reduce((sum, tier, index) =>
     sum + (tier - 1 + Number(index === componentUpgrade)) * (index === 3 ? .005 : .025), 0) : 0;
   return electricalDemand(kind, level, accessories);

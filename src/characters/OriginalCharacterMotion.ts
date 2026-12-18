@@ -180,6 +180,64 @@ export class OriginalCharacterMotion {
   }
 
   /** Reach for a keypad with one hand or play a standing cabinet with both. */
+  recreationPose(kind: string, time: number, second: boolean, progress: number): void {
+    const wave = Math.sin(time * Math.PI), tap = Math.max(0, -wave) ** 5;
+    const finishing = THREE.MathUtils.smoothstep(progress, .87, .96);
+    const left = new THREE.Vector3(-.16, 1, .32), right = new THREE.Vector3(.16, 1, .32);
+    let lean = .08, crouch = 0;
+    switch (kind) {
+      case 'racing':
+        left.y = .94 + Math.sin(time * 3) * .12;
+        right.y = .94 - Math.sin(time * 3) * .12;
+        for (const side of ['L', 'R']) {
+          const foot = this.bone('Foot.' + side);
+          this.authoredPose.set(foot, foot.quaternion.clone());
+          foot.rotateX((side === 'L' ? wave : -wave) * .19);
+        }
+        lean = .06 * Math.sin(time * 3);
+        break;
+      case 'pool': {
+        const strike = Math.max(0, second ? -wave : wave);
+        lean = .13 + strike * .36;
+        left.set(-.08, .99, .51);
+        right.set(.09, 1.02, .1 + strike * .28);
+        break;
+      }
+      case 'hockey':
+        right.set(.32 * wave * (second ? 1 : -1), .98, .44);
+        lean = .26 + wave * .09;
+        break;
+      case 'hoops':
+        left.y = right.y = .9 + .95 * Math.max(0, wave);
+        crouch = .15 * Math.max(0, -wave);
+        break;
+      case 'dance':
+        left.y = 1.3 + wave * .46;
+        right.y = 1.3 - wave * .46;
+        for (const side of ['L', 'R']) {
+          const lift = Math.max(0, side === 'L' ? wave : -wave);
+          for (const joint of ['Thigh', 'Shin']) {
+            const bone = this.bone(joint + '.' + side);
+            this.authoredPose.set(bone, bone.quaternion.clone());
+            bone.rotateX(lift * (joint === 'Thigh' ? -.47 : .71));
+          }
+        }
+        break;
+      case 'boxing':
+        left.set(-.17, 1.38, .23);
+        right.set(.13, 1.38, .21 + .42 * tap);
+        lean = .19 * tap;
+        break;
+      case 'claw':
+        right.set(.12 * wave, 1.04, .52);
+        lean = .18 * tap;
+        break;
+    }
+    left.y += (1.76 - left.y) * finishing;
+    right.y += (1.76 - right.y) * finishing;
+    this.workPose(left, right, crouch, lean, Math.min(1, time * 4, (1 - progress) * 28));
+  }
+
   public useControls(vending: boolean, height: number, reach: number, time: number): void {
     const blend = THREE.MathUtils.smoothstep(time, 0, .45);
     const drop = Math.max(0, 1.02 - height) * .85 * blend;

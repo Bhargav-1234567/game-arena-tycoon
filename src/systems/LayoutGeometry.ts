@@ -1,4 +1,5 @@
 import { isChillMachine } from '../data/ChillLayout.ts';
+import { slotByItem } from '../data/Recreation.ts';
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
 import { CHAIR_DIMS, DESK_SURFACES } from '../entities/GamingStation.ts';
 import type { BuildableItem } from '../data/assets.ts';
@@ -65,7 +66,8 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
     result.access.push(rotatedPoint(center, 0, RECEPTION_STAFF_Z, rotation));
   } else if (item.category === 'facility') {
     const type = item.id.split('_')[0] as FacilityType;
-    const layout = FACILITY_LAYOUTS[type][facilityLevel - 1];
+    const sport = slotByItem.get(item.id);
+    const layout = sport?.layout ?? FACILITY_LAYOUTS[type][facilityLevel - 1];
     // Keep the back flush as the deeper racing cabinets replace upright models.
     if (isChillMachine(item.id, gridX, gridZ, rotation)) {
       const offset = layout.halfDepth + .13 - .5;
@@ -74,6 +76,7 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
     }
     box({ minX: -layout.halfWidth, maxX: layout.halfWidth, minZ: -layout.halfDepth, maxZ: layout.halfDepth }, 'facility');
     result.access = [rotatedPoint(center, layout.entry[0], layout.entry[1], rotation)];
+    if (sport?.paired) result.access.push(rotatedPoint(center, 0, -layout.entry[1], rotation));
     if (layout.oppositeEntry) {
       result.access.push(rotatedPoint(center, -layout.entry[0], layout.entry[1], rotation));
       result.alternativeAccess = true;

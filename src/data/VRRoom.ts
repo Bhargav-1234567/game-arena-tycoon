@@ -8,7 +8,7 @@ export const VR_UNLOCK_WING = 7;
 export const VR_UNLOCK_REPUTATION = 65;
 export const VR_BAY_SIZE = 4;
 export const VR_GRID_SIZE = 4;
-export const VR_MAX_SYSTEMS = 10;
+export const VR_MAX_SYSTEMS = 6;
 export const VR_ADDITIONAL_SYSTEM_PRICE = 2400;
 export interface VRWingStatus {
   count: number;
@@ -26,7 +26,7 @@ export const VR_BAY_WIDTH = 3;
 export function vrBaySlot(index: number, legacy: VRLayout = false) {
   if (!legacy) {
     return { gridX: VR_REGION.minX + index % 4 * VR_BAY_WIDTH,
-      gridZ: VR_REGION.minZ + Math.floor(index / 4) * VR_BAY_SIZE };
+      gridZ: VR_REGION.maxZ - (2 - Math.floor(index / 4)) * VR_BAY_SIZE };
   }
   if (legacy === 'corner') {
     const [column, row] = VR_BAY_ORDER[index];

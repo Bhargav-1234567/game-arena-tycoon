@@ -1,6 +1,7 @@
 import { premiumParts, type PremiumKind } from '../data/PremiumStation.ts';
 import { chillSlots, isChillMachine, vrRefreshments } from '../data/ChillLayout.ts';
 import { buildWallModel } from '../entities/BuildWallModel.ts';
+import { recreationSlots } from '../data/Recreation.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, VR_BAY_SIZE, VR_BAY_WIDTH, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
 import { VRWing, vrWingWalls } from './VRWing.ts';
 import * as THREE from 'three';
@@ -130,6 +131,7 @@ export class PlacementSystem {
   }
 
   private facilityCatalogItem(facility: FacilityEntity): BuildableItem {
+    if (facility.sport) return facility.sport.item;
     const item = BUILDABLE_ITEMS.find((entry) => entry.id.startsWith(facility.type))!;
     if (facility.vrWing && this.legacyVRWing) return { ...item, width: VR_BAY_SIZE };
     return facility.type === 'vr' && !facility.vrWing ? { ...item, width: 3, height: 3 } : item;
@@ -294,7 +296,7 @@ export class PlacementSystem {
       return options[approachIndex];
     };
     facility.prepareUpgradePlacement = (tier) => {
-      if (facility.type === 'vr') return; // VR upgrades share a fixed bay and interaction anchors.
+      if (facility.sport || facility.type === 'vr') return; // Recreation and VR upgrades share a fixed bay and interaction anchors.
       if (isChillMachine(item.id, facility.gridX, facility.gridZ, facility.rotationIndex) ||
         (facility.type === 'sofa' && facility.gridX < 0)) {
         const geometry = geometryFor(item, facility.gridX, facility.gridZ, facility.rotationIndex, facility.id, 1, 1, tier.level);
@@ -686,7 +688,9 @@ export class PlacementSystem {
     persist: (facility: FacilityEntity) => boolean): Promise<void> {
     if (this.busy) throw new Error('Installation in progress.');
     const type = item.id.split('_')[0] as FacilityType;
-    const facility = new FacilityEntity('item_' + crypto.randomUUID(), type, x, z, rotation, 1,
+    const slot = [...recreationSlots.values()].find(s => s.item.id === item.id && s.x === x && s.z === z);
+    if (item.modelPath.startsWith('builtin:recreation-') && (!slot || rotation || this.facilities.has(slot.id))) throw new Error('Invalid recreation slot.');
+    const facility = new FacilityEntity(slot?.id ?? 'item_' + crypto.randomUUID(), type, x, z, rotation, 1,
       item.id.startsWith('vending_food') ? 'food' : 'drink');
     const candidate = geometryFor(item, x, z, rotation, facility.id);
     this.busy = true;
@@ -751,7 +755,7 @@ export class PlacementSystem {
       const { gridX, gridZ } = vrBaySlot(index, this.legacyVRWing);
       return { minX: gridX - 1, maxX: gridX + (this.legacyVRWing ? VR_BAY_SIZE : VR_BAY_WIDTH) + 1, minZ: gridZ - 1, maxZ: gridZ + VR_BAY_SIZE + 1 };
     });
-    for (let z: number = STARTER_PC_ROW.z; z >= minZ; z -= 3) {
+    for (let z: number = STARTER_PC_ROW.z; z >= Math.max(minZ, -11); z -= 3) {
       for (let x: number = STARTER_PC_ROW.firstX; x + item.width <= rowEnd; x += item.width) {
         // Leave the rear cross-aisle and the passage along the VR wall clear.
         if (z === minZ || (z <= -8 && x < 4)) continue;
@@ -1145,7 +1149,7 @@ export class PlacementSystem {
   public async addVRSystem(persist: (facility: FacilityEntity, price: number) => boolean, prepaid = false): Promise<FacilityEntity> {
     if (this.busy || this.isMovingItem || this.activeItem) throw new Error('Finish the current placement first.');
     const count = this.vrSystemCount;
-    if (count >= VR_MAX_SYSTEMS) throw new Error('The VR Wing already has ten systems.');
+    if (count >= VR_MAX_SYSTEMS) throw new Error('The VR Wing already has six systems.');
     if (!prepaid && !this.economySystem.canAfford(VR_ADDITIONAL_SYSTEM_PRICE)) throw new Error('Not enough cash.');
     const { gridX, gridZ } = vrBaySlot(count, this.legacyVRWing);
     const facility = new FacilityEntity(`vr_${crypto.randomUUID()}`, 'vr', gridX, gridZ);
@@ -1223,7 +1227,7 @@ export class PlacementSystem {
     if (this.selectedStation) return false;
     if (this.selectedFacility) {
       const facility = this.selectedFacility;
-      if (facility.vrWing || facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return false;
+      if (facility.sport || facility.vrWing || facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return false;
       this.startMoveFacility(facility);
       return true;
     }
@@ -1242,7 +1246,7 @@ export class PlacementSystem {
   }
 
   public async startMoveFacility(facility: FacilityEntity): Promise<void> {
-    if (facility.vrWing || facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return;
+    if (facility.sport || facility.vrWing || facility.isUpgrading || facility.serviceOwner || facility.reservedBy) return;
     await this.startMove({ type: 'facility', facility, item: this.facilityCatalogItem(facility),
       originalGridX: facility.gridX, originalGridZ: facility.gridZ, originalRotationIndex: facility.rotationIndex });
   }

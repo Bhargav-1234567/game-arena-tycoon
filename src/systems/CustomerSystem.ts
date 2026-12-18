@@ -77,7 +77,7 @@ export class CustomerSystem {
       this.recordVipActivity(visit, key, amount);
     };
     guest.onFacilityPayment = (amount, facility) => {
-      const key = facility.type === 'vending' ? facility.vendingProduct : facility.type;
+      const key = facility.type === 'vending' ? facility.vendingProduct : facility.sport?.kind ?? facility.type;
       this.recordVipActivity(visit, key, amount);
       if (facility.type === 'vending') guest.needs.serve(facility.vendingProduct, facility.currentTier.level);
     };
@@ -104,7 +104,7 @@ export class CustomerSystem {
       }
     }
     for (const facility of this.placementSystem.facilities.values()) {
-      const key = facility.type === 'vending' ? facility.vendingProduct : facility.type;
+      const key = facility.type === 'vending' ? facility.vendingProduct : facility.sport?.kind ?? facility.type;
       if (!visit.used.includes(key) && !this.vipAttempts.has(key) && guest.visitFacility(facility)) {
         this.vipAttempts.add(key);
         return true;
@@ -365,7 +365,7 @@ export class CustomerSystem {
       if (c.isVip) continue;
       if (['LEAVING','DESPAWNED','UNSEATING','WALKING_TO_ENTRANCE'].includes(c.state)) continue;
       const type = c.facility?.type;
-      const labels = { sofa: 'Sofa', vending: c.facility?.vendingProduct === 'food' ? 'Snack' : 'Drink', arcade: 'Arcade', vr: 'VR session' };
+      const labels = { sofa: 'Sofa', vending: c.facility?.vendingProduct === 'food' ? 'Snack' : 'Drink', arcade: c.facility?.sport?.item.name ?? 'Arcade', vr: 'VR session' };
       const title = c.assignedStation ? this.getInstalledGameName(c.assignedStation.id) : undefined;
       let label = c.waitingForPc ? 'Waiting for a PC' : type ? labels[type] : title ?? (c.wantsPerformance ? 'Performance PC' : 'PC');
       let progress = c.operationProgress;
@@ -384,13 +384,14 @@ export class CustomerSystem {
         }
       }
       if (c.state === 'WAITING_REFRESHMENT') label = c.needs.preferredProduct(70) === 'food' ? 'Waiting for snacks' : 'Waiting for a drink';
+      if (c.waitingForPartner) { waiting = true; label = 'Waiting for partner'; }
       if (!waiting && progress === undefined) continue;
       if (c.needs.mood === 'Angry') label += ' · Upset';
       const waited = this.waitTimers.get(c.id);
-      const icon = c.state === 'GAMING' || title ? 'gamepad' : undefined;
+      const icon = c.state === 'GAMING' || c.facility?.sport || title ? 'gamepad' : undefined;
       rows.push({ id: c.id, position: c.group.position, label, progress, icon, waiting,
         customer: { name: c.displayName, mood: c.needs.mood, satisfaction: c.needs.satisfaction, hunger: c.needs.hunger, thirst: c.needs.thirst },
-        patience: c.state === 'WAITING_REFRESHMENT' ? Math.max(0, 1 - c.refreshmentWait / 8)
+        patience: c.waitingForPartner ? 1 - c.partnerWait / 35 : c.state === 'WAITING_REFRESHMENT' ? Math.max(0, 1 - c.refreshmentWait / 8)
           : waited === undefined ? undefined : Math.max(0, 1 - waited / this.patienceLimit(c)) });
     }
     return rows;
@@ -664,9 +665,7 @@ export class CustomerSystem {
         if (guest.facility) break;
       }
       const profile = this.visits.get(guest)?.profile;
-      const direct = profile && profile.activity !== 'pc' && [...this.placementSystem.facilities.values()]
-        .some(machine => machine.type === profile.activity &&
-          machine.payment * this.economySystem.business.priceMultiplier <= profile.budget && guest.visitFacility(machine));
+      const direct = profile && profile.activity !== 'pc' && this.matchActivity(guest, profile.activity, profile.budget);
       if (!direct && !((hasReception || guest.isVip) ? this.assignVisit(guest) : this.assignAmenity(guest))) break;
       shiftVisits(this.operations.shift).admitted++;
       guest.waitingForReception = false;
@@ -792,9 +791,22 @@ export class CustomerSystem {
       customer.visitFacility(machine));
   }
 
+  private matchActivity(guest: Customer, activity: string, budget: number) {
+    const choices = [...this.placementSystem.facilities.values()].filter(f => f.type === activity &&
+      f.payment * this.economySystem.business.priceMultiplier <= budget);
+    const partner = choices.find(f => f.sport?.paired && f.reservedBy && !f.partner);
+    if (partner && guest.visitFacility(partner)) return true;
+    if (activity === 'arcade' && choices.some(f => f.sport)) {
+      choices.push(...choices.splice(0, Math.floor(Math.random() * choices.length)));
+    }
+    return choices.some(machine => guest.visitFacility(machine));
+  }
+
   private assignAmenity(customer: Customer, paidOnly = false): boolean {
     if (!paidOnly && customer.needs.refreshmentChoices().some(product => this.findRefreshment(customer, product))) return true;
     const facilities = [...this.placementSystem.facilities.values()].filter(f => f.type !== 'vending' && (!paidOnly || f.type !== 'sofa'));
+    const partner = facilities.find(f => f.sport?.paired && f.reservedBy && !f.partner);
+    if (partner && customer.visitFacility(partner)) return true;
     for (let offset = 0; offset < facilities.length; offset++) {
       const index = (this.nextFacility + offset) % facilities.length;
       const chosen = facilities[index];

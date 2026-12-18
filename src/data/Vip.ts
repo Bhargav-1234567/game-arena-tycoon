@@ -33,6 +33,6 @@ export function validVip(s: VipState): boolean {
   const a = s.active;
   return a === undefined || !!a && id(a.id) && ['free','ad','recovery'].includes(a.source) &&
     ['arrival','tour','payment','departing'].includes(a.phase) && integer(a.cash) && integer(a.stars) &&
-    ids(a.used, 8) && (a.counter === undefined || id(a.counter)) &&
+    ids(a.used, 15) && (a.counter === undefined || id(a.counter)) &&
     (a.phase === 'departing') === s.completed.includes(a.id);
 }

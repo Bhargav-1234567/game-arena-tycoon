@@ -6,6 +6,7 @@ import { newInfrastructureState, validateInfrastructure } from '../systems/Infra
 import type { InfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
+import { recreationSlots } from '../data/Recreation.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
 import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
@@ -111,7 +112,7 @@ export class SaveManager {
   private static instance: SaveManager;
 
   private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-  private readonly key: string;
+  readonly key: string;
   private knownRaw: string | null | undefined;
 
   constructor(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage, key = SAVE_KEY) {
@@ -122,7 +123,7 @@ export class SaveManager {
   public static getInstance(): SaveManager {
     if (!SaveManager.instance) {
       const preview = import.meta.env?.DEV && new URLSearchParams(location.search).get('layout-preview') === '1';
-      SaveManager.instance = new SaveManager(localStorage, preview ? `${SAVE_KEY}_layout_preview` : SAVE_KEY);
+      SaveManager.instance = new SaveManager(localStorage, preview ? `${SAVE_KEY}_recreation_preview` : `${SAVE_KEY}_recreation`);
     }
     return SaveManager.instance;
   }
@@ -153,6 +154,11 @@ export class SaveManager {
     if (parsed.version === 1) {
       parsed.version = 2;
       parsed.workshop = { ...newWorkshopState(), diamonds: 100 }; // Preserve the version 1 migration grant.
+    }
+    // Only migrate the original fixed arcade anchors. Validate all other placements normally.
+    if (Array.isArray(parsed.facilities)) for (const facility of parsed.facilities) {
+      const slot = recreationSlots.get(facility?.id);
+      if (slot?.stage === 7 && facility.gridZ === -18 && facility.gridX === slot.x) facility.gridZ = slot.z;
     }
     validateSave(parsed);
     parsed.infrastructure ??= newInfrastructureState();
@@ -234,6 +240,10 @@ function validateSave(state: GameSaveState): void {
       !whole(facility.playsSinceService ?? 0,0,facility.itemId === 'vending' ? 100 : 3) ||
       (facility.vendingStock !== undefined && (facility.itemId !== 'vending' || !whole(facility.vendingStock, 0, vendingTier(facility.level ?? 1)?.stock ?? -1))) ||
       (facility.vendingProduct !== undefined && (facility.itemId !== 'vending' || !['drink', 'food'].includes(facility.vendingProduct)))) throw new Error('Invalid facility condition.');
+    const slot = recreationSlots.get(facility.id);
+    if (facility.id.startsWith('arcade_') && (!slot || facility.itemId !== 'arcade' ||
+      (state.expansionCount ?? 0) < slot.stage || facility.gridX !== slot.x || facility.gridZ !== slot.z || facility.rotationIndex !== 0 ||
+      state.economy.deposits?.[facility.id])) throw new Error('Invalid recreation slot.');
     if (!['sofa', 'vending', 'arcade', 'vr'].includes(facility.itemId) || !whole(facility.level ?? 1, 1, facility.itemId === 'sofa' ? 4 : 5) ||
       (facility.vrWing !== undefined && (typeof facility.vrWing !== 'boolean' || facility.itemId !== 'vr'))) throw new Error('Invalid saved facility.');
   }

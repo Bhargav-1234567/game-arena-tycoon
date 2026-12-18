@@ -276,7 +276,7 @@ export class StationInspector {
       if (condition && condition.textContent !== conditionValue) condition.textContent = conditionValue;
       const meter = this.element.querySelector<HTMLProgressElement>('.vending-stock-meter');
       if (meter && meter.value !== facility.stock) meter.value = facility.stock;
-      const busy = !!facility.serviceOwner || facility.isUpgrading;
+      const busy = !!facility.serviceOwner || facility.isUpgrading || !!(facility.sport && facility.reservedBy);
       this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => { button.disabled = busy; });
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
       if (move) move.disabled = busy || !!facility.reservedBy;
@@ -484,10 +484,14 @@ export class StationInspector {
 
     if (nextTier) this.bindUpgrade('#upgrade-facility-btn', async (commit) => {
       const oldRep = f.currentTier.reputationBonus;
-      await f.upgrade(nextTier, () => commit(nextTier.price));
-      this.economySystem.addReputation(nextTier.reputationBonus - oldRep);
+      if (f.sport) {
+        await f.upgradeRecreation(nextTier, this.economySystem, () => this.onUpgradeComplete?.() === true);
+      } else {
+        await f.upgrade(nextTier, () => commit(nextTier.price));
+        this.economySystem.addReputation(nextTier.reputationBonus - oldRep);
+      }
       this.celebrateUpgrade(f.group.position, theme[f.type]);
-    });
+    }, !!f.sport);
     this.renderUpgradeState();
   }
 
@@ -503,9 +507,9 @@ export class StationInspector {
     const vending = facility.type === 'vending';
     const snacks = vending && facility.vendingProduct === 'food';
     const title = vending ? (snacks ? 'Snack Vending Machine' : 'Drink Vending Machine')
-      : sofa ? (facility.chillSeat ?? 'Lounge Sofa') : arcade ? 'Arcade Cabinet' : 'VR System';
+      : sofa ? (facility.chillSeat ?? 'Lounge Sofa') : arcade ? (facility.sport?.item.name ?? 'Arcade Cabinet') : 'VR System';
     const icon = vending ? (snacks ? 'sandwich' : 'coffee') : sofa ? 'chair' : arcade ? 'gamepad' : 'vr';
-    const upgradeTitle = vending ? 'Machine Upgrade' : sofa ? 'Seating Upgrade' : arcade ? 'Cabinet Upgrade' : 'System Upgrade';
+    const upgradeTitle = vending ? 'Machine Upgrade' : sofa ? 'Seating Upgrade' : facility.sport ? 'Equipment Upgrade' : arcade ? 'Cabinet Upgrade' : 'System Upgrade';
     this.element.setAttribute('aria-label', title);
     const tabsConfig = [['system', 'System', 'vr'], ['equipment', 'Equipment', 'build']] as const;
     const upgradeCard = `
@@ -539,7 +543,7 @@ export class StationInspector {
             <details class="utility-details" ${detailsOpen ? 'open' : ''}>
               <summary>More information</summary>
               <dl class="utility-specs">
-                ${sofa ? '<dt>Visitor seating</dt><dd>Free</dd>' : `<dt>${vending ? 'Sale income' : arcade ? 'Completed game' : 'Session income'}</dt>
+                ${sofa ? '<dt>Visitor seating</dt><dd>Free</dd>' : `<dt>${vending ? 'Sale income' : facility.sport?.paired ? 'Income per player' : arcade ? 'Completed game' : 'Session income'}</dt>
                 <dd>${price(facility.payment)} / ${vending ? 'sale' : arcade ? 'play' : 'session'}</dd>`}
                 <dt>Reputation bonus</dt><dd>+${tier.reputationBonus} pts</dd>
                 <dt>Features and perks</dt><dd>${tier.perkDescription}</dd>
@@ -1002,14 +1006,14 @@ export class StationInspector {
     if (this.isUpgrading) this.element.querySelectorAll<HTMLButtonElement>('button:not(#close-inspector-btn)').forEach((button) => { button.disabled = true; });
   }
 
-  private bindUpgrade(selector: string, action: (commit: (price: number) => boolean) => Promise<void>): void {
+  private bindUpgrade(selector: string, action: (commit: (price: number) => boolean) => Promise<void>, savedByAction = false): void {
     this.element.querySelector(selector)?.addEventListener('click', async () => {
       if (this.isUpgrading) return;
       this.isUpgrading = true; this.upgradeError = '';
       this.renderUpgradeState();
       try {
         await action((price) => this.economySystem.spend(price));
-        this.onUpgradeComplete?.();
+        if (!savedByAction) this.onUpgradeComplete?.();
       }
       catch (error) { this.upgradeError = error instanceof Error ? error.message : 'The upgrade could not be loaded. Please try again.'; }
       finally {

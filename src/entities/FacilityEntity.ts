@@ -1,3 +1,6 @@
+import type { EconomySystem } from '../systems/EconomySystem.ts';
+import { recreationSlots } from '../data/Recreation.ts';
+import { buildRecreation } from './RecreationModels.ts';
 import { buildChillSeat } from './ChillSeat.ts';
 import { chillSeatName } from '../data/ChillLayout.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier, type VendingProduct } from '../data/vending.ts';
@@ -235,24 +238,46 @@ export class FacilityEntity {
   public onLayoutChanged?: () => void;
   public pickApproach?: (options: THREE.Vector3[]) => THREE.Vector3 | undefined;
 
-  public get layout() { return FACILITY_LAYOUTS[this.type][this.currentTier.level - 1]; }
+  get sport() { return recreationSlots.get(this.id); }
+  partner?: string;
+  private readonly arrived = new Set<string>();
+  private readonly paid = new Set<string>();
 
-  public getApproachPosition(): THREE.Vector3 {
+  owns(id: string) { return id === this.reservedBy || id === this.partner; }
+
+  arrive(id: string) {
+    if (!this.owns(id)) return;
+    this.arrived.add(id);
+    this.inUse = !this.sport?.paired || this.arrived.size === 2;
+  }
+
+  animateGame(time: number) {
+    this.mesh?.userData.animate?.(time);
+  }
+
+  public get layout() { return this.sport?.layout ?? FACILITY_LAYOUTS[this.type][this.currentTier.level - 1]; }
+
+  public getApproachPosition(id?: string): THREE.Vector3 {
     const [x, z] = this.layout.entry;
-    const primary = this.group.localToWorld(new THREE.Vector3(x, 0, z));
+    const primary = this.group.localToWorld(new THREE.Vector3(x, 0, id && this.partner === id ? -z : z));
     if (!this.layout.oppositeEntry || !this.pickApproach) return primary;
     const opposite = this.group.localToWorld(new THREE.Vector3(-x, 0, z));
     return this.pickApproach([primary, opposite]) ?? primary;
   }
 
-  public getUsePosition(): THREE.Vector3 {
+  public getUsePosition(id?: string): THREE.Vector3 {
     const seat = this.layout.seat;
     if (this.type === 'vr') return this.group.localToWorld(new THREE.Vector3(0, 0, VR_BELT_CENTER_Z));
-    return seat ? this.group.localToWorld(new THREE.Vector3(seat[0], 0, seat[2])) : this.getApproachPosition();
+    return seat ? this.group.localToWorld(new THREE.Vector3(seat[0], 0, seat[2])) : this.getApproachPosition(id);
   }
 
   public reserve(customerId: string): boolean {
-    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && ((this.vendingProduct === 'drink' && !this.waterAvailable) || this.servingsAvailable === 0)) || this.needsService || this.serviceOwner || this.reservedBy || this.isUpgrading || !this.group.visible) return false;
+    if (!this.powerAvailable || this.isCleaningVR || (this.type === 'vending' && ((this.vendingProduct === 'drink' && !this.waterAvailable) || this.servingsAvailable === 0)) || this.needsService || this.serviceOwner || this.isUpgrading || !this.group.visible) return false;
+    if (this.reservedBy) {
+      if (!this.sport?.paired || this.partner || this.reservedBy === customerId || this.inUse) return false;
+      this.partner = customerId;
+      return true;
+    }
     this.reservedBy = customerId;
     if (this.type === 'vending' && this.vendingProduct === 'food') {
       this.reservedFood = { units: this.stockUnitsPerSale, payment: this.payment };
@@ -261,7 +286,13 @@ export class FacilityEntity {
   }
 
   public completeUse(customerId: string): number {
-    if (this.reservedBy !== customerId || !this.inUse || !this.group.visible) return 0;
+    if (!this.owns(customerId) || !this.inUse || !this.group.visible) return 0;
+    if (this.sport?.paired) {
+      if (this.paid.has(customerId)) return 0;
+      this.paid.add(customerId);
+      if (this.paid.size === 2) this.playsSinceService++;
+      return this.payment;
+    }
     const units = this.reservedFood?.units ?? this.stockUnitsPerSale;
     const payment = this.reservedFood?.payment ?? this.payment;
     if (this.type === 'vending') {
@@ -283,7 +314,16 @@ export class FacilityEntity {
   }
 
   public release(customerId: string): void {
-    if (this.reservedBy !== customerId) return;
+    if (!this.owns(customerId)) return;
+    if (this.partner === customerId && !this.arrived.has(customerId)) {
+      this.partner = undefined;
+      return;
+    }
+    if (this.sport?.paired && this.paid.size === 1 && this.paid.has(customerId)) return;
+    if (this.sport) this.animateGame(0);
+    this.arrived.clear();
+    this.paid.clear();
+    this.partner = undefined;
     this.inUse = false;
     this.reservedBy = undefined;
     this.reservedFood = undefined;
@@ -330,6 +370,15 @@ export class FacilityEntity {
       case 'vending':
         return VENDING_TIERS;
       case 'arcade':
+        if (this.sport) {
+          const { item, multiplier, paired, seconds } = this.sport;
+          return ARCADE_TIERS.map((tier, i) => ({
+            ...tier, name: ['Basic', 'Modern', 'Professional', 'Advanced', 'Futuristic'][i] + ' ' + item.name,
+            price: Math.round(tier.price * multiplier),
+            pricePerUse: Math.round((tier.pricePerUse ?? 0) * multiplier / (paired ? 2 : 1)),
+            perkDescription: (paired ? 'Two players' : 'Solo') + ' · ' + seconds + ' seconds per game'
+          }));
+        }
         return ARCADE_TIERS;
       case 'vr':
         return VR_TIERS;
@@ -353,7 +402,7 @@ export class FacilityEntity {
     await this.applyTierModel(this.currentTier);
 
     // Selection ring
-    const radius = this.type === 'sofa' ? 1.35 : 0.85;
+    const radius = this.sport?.item.width === 1 ? .36 : this.type === 'sofa' ? 1.35 : .85;
     const ringGeo = new THREE.RingGeometry(radius, radius + 0.12, 32);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -372,6 +421,7 @@ export class FacilityEntity {
   }
 
   private async loadTierModel(tier: FacilityTier) {
+    if (this.sport) return buildRecreation(this.sport.kind, tier.level);
     if (this.chillSeat) return buildChillSeat(this.chillSeat, tier.level);
     if (this.type === 'vr') return buildVRRoom(tier.level, this.vrEquipment);
     return AssetManager.getInstance().loadRequiredModel(this.modelPath(tier));
@@ -421,9 +471,29 @@ export class FacilityEntity {
     }
   }
 
+  async upgradeRecreation(next: FacilityTier, economy: EconomySystem, save: () => boolean) {
+    if (!this.sport) throw new Error('Expected recreation equipment.');
+    const previous = this.currentTier;
+    const reputation = economy.reputation;
+    await this.upgrade(next, () => {
+      const committed = economy.purchaseAndSave(next.price, () => {
+        this.currentTier = next;
+        economy.reputation = Math.min(100, reputation + next.reputationBonus - previous.reputationBonus);
+        return save();
+      });
+      if (!committed) {
+        this.currentTier = previous;
+        economy.reputation = reputation;
+        throw new Error('Upgrade could not be saved. No cash was spent.');
+      }
+      return true;
+    });
+  }
+
   public async upgrade(nextTier: FacilityTier, beforeCommit: () => boolean = () => true): Promise<void> {
     if (this.serviceOwner) throw new Error('Wait for the employee to finish servicing the machine.');
-    if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
+    if (this.sport && this.reservedBy) throw new Error('Wait for the current game to finish.');
+    if (this.isUpgrading || !this.group.visible || nextTier.level > this.getTiers().length || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
       const model = await this.loadTierModel(nextTier);

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
+import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
 import { VipDialog } from '../ui/vip/VipDialog.ts';
 import { vipSedan, VIP_STOP } from '../entities/VipModels.ts';
@@ -30,6 +31,7 @@ import { STORE_GAMES } from '../data/GameStore.ts';
 import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
+import { recreationItems, availableRecreation } from '../data/Recreation.ts';
 import { VR_MAX_SYSTEMS, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 
 import { ARENA_PRICES, ARENA_UNLOCK_LEVEL } from '../data/TournamentArena.ts';
@@ -384,7 +386,7 @@ export class Game {
     window.addEventListener('pagehide', () => { this.save(); });
     window.addEventListener('resize', () => { this.pausedBackgroundDirty = true; });
     window.addEventListener('storage', (event) => {
-      if (event.key !== 'gaming_zone_tycoon_save_v1' || !this.ready) return;
+      if (event.key !== SaveManager.getInstance().key || !this.ready) return;
       this.ready = false;
       this.cameraController.enabled = false;
       const warning = document.createElement('section');
@@ -1106,7 +1108,7 @@ export class Game {
         const kind = state.providers.find(unit => unit.id === id)?.kind;
         const name = this.placementSystem.stations.has(id) ? 'PC stations' : this.placementSystem.receptionDesks.has(id) ? 'Reception'
           : machine?.type === 'vending' ? machine.vendingProduct === 'food' ? 'Snacks' : 'Drinks'
-          : machine?.type === 'vr' ? 'VR' : machine?.type === 'arcade' ? 'Arcade'
+          : machine?.type === 'vr' ? 'VR' : machine?.type === 'arcade' ? (machine.sport?.item.name ?? 'Arcade')
           : kind === 'airConditioner' ? 'AC' : kind === 'network' ? 'Routers' : kind === 'server' ? 'Servers'
           : id === 'water-pump' ? 'Water pump' : 'Lighting';
         groups.set(name, (groups.get(name) ?? 0) + kw);
@@ -1456,9 +1458,9 @@ export class Game {
     if (!this.viewingArena && this.cameraController.mode !== state.view && this.ready) this.applyView(state.view);
   }
 
-  private applyDevStatsPreset(preset: 'max' | 'starting'): void {
+  private applyDevStatsPreset(preset: 'max' | 'starting' | 'zone'): void {
     if (!import.meta.env.DEV) return;
-    const max = preset === 'max';
+    const max = preset !== 'starting';
     const business = structuredClone(this.economySystem.business);
     business.xp = max ? 99 ** 2 * 100 : STARTING_BUSINESS_XP;
     business.devUseEarnedLevel = true;
@@ -1466,13 +1468,20 @@ export class Game {
     const reputation = max ? 100 : STARTING_REPUTATION;
     this.workshop.setDevDiamonds(max ? 999_999 : STARTING_DIAMONDS, draft => {
       if (!this.save(draft, this.neighborhood.state, cash - this.economySystem.cash,
-        reputation - this.economySystem.reputation, business)) return false;
+        reputation - this.economySystem.reputation, business, undefined, undefined, undefined,
+        undefined, undefined, undefined, preset === 'zone')) return false;
+      if (preset === 'zone') {
+        // Prevent pagehide from saving the old scene over the new layout.
+        this.ready = false;
+        return true;
+      }
       this.economySystem.business = business;
       this.economySystem.cash = cash;
       this.economySystem.reputation = reputation;
       return true;
     });
-    this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
+    if (preset === 'zone') location.reload();
+    else this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
   }
 
   private businessSnapshot(cashChange: number, settlement?: ArenaSettlement) {
@@ -1489,7 +1498,7 @@ export class Game {
 
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
-    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot(), newStation?: GamingStation, decoration?: THREE.Group): boolean {
+    vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot(), newStation?: GamingStation, decoration?: THREE.Group, maxZone = false): boolean {
     if (!this.ready || (this.placementSystem.busy && !newVRSystem && !newStation && !decoration) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       infrastructure,
@@ -1530,6 +1539,7 @@ export class Game {
       })),
       staff: this.staffSystem.roles.map((role) => ({ id: role.id, hiredCount: role.hiredCount }))
     };
+    if (import.meta.env.DEV && maxZone) maximizeZone(snapshot);
     return SaveManager.getInstance().save(snapshot);
   }
 
@@ -1649,7 +1659,7 @@ export class Game {
     const layout = this.placementSystem;
     const bounds = this.expansionSystem.currentBounds;
     const player = this.customerSystem.player.group;
-    const catalog = (id: string) => BUILDABLE_ITEMS.find(item => item.id === id)!;
+    const catalog = (id: string) => recreationItems.get(id) ?? BUILDABLE_ITEMS.find(item => item.id === id)!;
     const collision = layout.collisionSystem;
     const annex = collision.utilityEntrance;
     const reachable = entranceReachability({ ...bounds, maxX: annex?.maxX ?? bounds.maxX },
@@ -1755,6 +1765,11 @@ export class Game {
         furniture(item, label, icon, x, z, rotation, key);
       }
     }
+    const offers = availableRecreation(this.expansionSystem.currentStage,
+      this.canOpenVRWing() && !layout.usesLegacyVR, layout.facilities);
+    for (const slot of offers) {
+      furniture(slot.item.id, slot.item.name, '🎮', slot.x, slot.z, 0, slot.id);
+    }
     const chillMachines = [...layout.facilities.values()].filter(f => f.gridX < 0 && f.gridZ >= -6);
     const offered = new Set<string>();
     const slots = chillSlots(this.expansionSystem.currentStage);
@@ -1764,7 +1779,7 @@ export class Game {
       if (item.startsWith('vending') || item === 'arcade_lvl1') {
         if (offered.has(item)) continue;
         const machines = item === 'arcade_lvl1'
-          ? [...layout.facilities.values()].filter(f => f.type === 'arcade')
+          ? [...layout.facilities.values()].filter(f => f.type === 'arcade' && !f.sport)
           : chillMachines.filter(f => f.type === 'vending' && f.vendingProduct === (item.startsWith('vending_food') ? 'food' : 'drink'));
         if (machines.length >= (item === 'arcade_lvl1' ? 4 : 3) ||
           machines.some(f => f.gridX === x && f.gridZ === z)) continue;

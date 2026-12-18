@@ -1,4 +1,4 @@
-import { WALKWAY_COLOR, WALKWAY_WIDTH } from './LoungeWalkways.ts';
+import { CARPETS, patternedFloor, WALKWAY_COLOR, WALKWAY_WIDTH } from './LoungeWalkways.ts';
 import { INDOOR_TOURNAMENT_RESERVATION, NAVIGATION } from '../data/world-layout.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import * as THREE from 'three';
@@ -153,7 +153,7 @@ export class TournamentArenaScene {
     this.fixtures.clear();
     const paint = (color: THREE.ColorRepresentation, roughness = .72, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const steel = paint(0x8f91ad, .38, .38), dark = paint(0x211e37);
-    const wood = paint(0xd69661), carpet = paint(0x786d91), tread = paint(0x393457);
+    const wood = paint(0xd69661), tread = paint(0x393457);
     const teams = arenaTeams(arena.active ?? arena.last).map(team => paint(team.color));
     const chair = paint(0xe5d5be);
     const brass = new THREE.MeshStandardMaterial({ color: 0xffc36b, emissive: 0x9b5622, emissiveIntensity: .45 });
@@ -174,9 +174,15 @@ export class TournamentArenaScene {
     const width = room.maxX - room.minX, depth = room.maxZ - room.minZ;
     const midX = this.group.position.x - (room.minX + room.maxX) / 2;
     const midZ = this.group.position.z - (room.minZ + room.maxZ) / 2;
-    box(carpet, width - .18, .022, depth - .18, midX, .012, midZ);
+    const carpet = patternedFloor([
+      { minX: midX - width / 2 + .09, maxX: midX + width / 2 - .09,
+        minZ: midZ - depth / 2 + .09, maxZ: midZ + depth / 2 - .09, height: .023, color: CARPETS.tournament },
+      { minX: midX - width / 2 + .21, maxX: midX + width / 2 - .21,
+        minZ: -4.85, maxZ: 4.85, height: .161, color: CARPETS.tournament },
+    ]);
+    carpet.name = 'Tournament carpet';
+    this.fixtures.add(carpet);
     box(tread, width - .18, .16, 9.94, midX, .08, 0);
-    box(carpet, width - .42, .014, 9.7, midX, .154, 0);
     const runner = paint(WALKWAY_COLOR);
     box(runner, WALKWAY_WIDTH, .015, 6.03, 0, .17, -1.91);
     box(runner, WALKWAY_WIDTH, .012, 1.94, 0, .03, -5.93);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Box3, InstancedMesh, Scene } from 'three';
 import { premiumColumns, premiumCost, premiumParts, premiumRows } from '../../src/data/PremiumStation.ts';
 import { premiumModel } from '../../src/entities/PremiumModels.ts';
-import { WALKWAY_WIDTH, walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
+import { carpetLayout, WALKWAY_WIDTH, walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
 import { LOBBY_PORTALS, loungeRooms, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
@@ -12,6 +12,18 @@ import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { SoundManager } from '../../src/services/SoundManager.ts';
+
+test('section carpets follow expansion walls without overlapping', () => {
+  for (const [stage, bounds] of ZONED_ROOM_FOOTPRINTS.entries()) {
+    const areas = carpetLayout(bounds, loungeRooms(bounds).portals);
+    assert.equal(new Set(areas.map(a => a.color)).size, 1 + [7, 9, 11, 12].filter(n => stage >= n).length);
+    for (const a of areas) {
+      assert.ok(a.minX >= bounds.minX && a.maxX <= bounds.maxX && a.minZ >= bounds.minZ && a.maxZ <= bounds.maxZ);
+      assert.ok(a.minX < a.maxX && a.minZ < a.maxZ);
+      assert.ok(areas.every(b => a === b || a.maxX <= b.minX || b.maxX <= a.minX || a.maxZ <= b.minZ || b.maxZ <= a.minZ));
+    }
+  }
+});
 
 test('each independent premium equipment tier changes its geometry inside the pad footprint', () => {
   for (const { kind } of premiumRows) {

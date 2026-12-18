@@ -1,4 +1,4 @@
-import { loungeWalkways } from './LoungeWalkways.ts';
+import { ARCADE_FRONT, CARPETS, loungeWalkways, patternedFloor } from './LoungeWalkways.ts';
 import * as THREE from 'three';
 import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, RECEPTION_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
@@ -240,22 +240,10 @@ function floorLayer(mesh: THREE.Mesh) {
 }
 
 function vrCarpet(left: number) {
-  const { maxX, minZ, maxZ } = VR_REGION;
-  const carpet = loungeArtwork(maxX - left, maxZ - minZ, ctx => {
-    // Quiet, slate-blue weave keeps dark rigs and neon trim distinct.
-    ctx.fillStyle = '#607990';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.fillStyle = '#5a7289';
-    for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 512, 1);
-    ctx.strokeStyle = '#3e526b';
-    ctx.lineWidth = 9;
-    ctx.strokeRect(6, 6, 500, 500);
-    ctx.strokeStyle = '#89b1bf';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(13, 13, 486, 486);
-  });
+  const carpet = patternedFloor([{
+    minX: left, maxX: VR_REGION.maxX, minZ: ARCADE_FRONT, maxZ: VR_REGION.maxZ,
+    height: .019, color: CARPETS.vr,
+  }]);
   carpet.name = 'VR carpet';
-  carpet.rotation.x = -Math.PI / 2;
-  carpet.position.set((left + maxX) / 2, .019, (minZ + maxZ) / 2);
   return floorLayer(carpet);
 }
