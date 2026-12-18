@@ -83,6 +83,160 @@ export class TopBar {
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
     this.economy.subscribe(() => this.updateValues());
+    this.mountFloatingModeMenu(parent);
+  }
+
+  private mountFloatingModeMenu(parent: HTMLElement): void {
+    const STORAGE_KEY = 'gaming_zone_tycoon_mode_pos_v1';
+    const root = document.createElement('div');
+    root.className = 'floating-mode-menu';
+    root.innerHTML = `
+      <button type="button" class="floating-mode-trigger" aria-expanded="false" aria-haspopup="menu" title="Drag to move · Click for Mode presets">
+        <span aria-hidden="true">⚡</span><span>Mode</span>
+      </button>
+      <div class="floating-mode-popover" role="menu" aria-label="Mode presets" hidden>
+        <button type="button" role="menuitem" data-dev-preset="max">Max Stats</button>
+        <button type="button" role="menuitem" data-dev-preset="zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
+        <button type="button" role="menuitem" data-dev-preset="starting">Starting Stats</button>
+        <output class="dev-preset-error" role="status" hidden></output>
+      </div>
+    `;
+    parent.appendChild(root);
+
+    const trigger = root.querySelector<HTMLButtonElement>('.floating-mode-trigger')!;
+    const popover = root.querySelector<HTMLElement>('.floating-mode-popover')!;
+    const status = root.querySelector<HTMLOutputElement>('.dev-preset-error')!;
+
+    const clampPosition = (x: number, y: number) => {
+      const margin = 8;
+      const maxX = Math.max(margin, window.innerWidth - root.offsetWidth - margin);
+      const maxY = Math.max(margin, window.innerHeight - root.offsetHeight - margin);
+      return {
+        x: Math.min(maxX, Math.max(margin, x)),
+        y: Math.min(maxY, Math.max(margin, y)),
+      };
+    };
+
+    const applyPosition = (x: number, y: number) => {
+      const pos = clampPosition(x, y);
+      root.style.left = `${pos.x}px`;
+      root.style.top = `${pos.y}px`;
+      return pos;
+    };
+
+    const updatePopoverPlacement = () => {
+      const rect = root.getBoundingClientRect();
+      popover.dataset.vertical = rect.top > window.innerHeight / 2 ? 'up' : 'down';
+      popover.dataset.horizontal = rect.left > window.innerWidth / 2 ? 'left' : 'right';
+    };
+
+    let saved: { x: number; y: number } | undefined;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          saved = { x: parsed.x, y: parsed.y };
+        }
+      }
+    } catch { /* ignore storage errors */ }
+
+    const defaultPos = () => ({
+      x: 74,
+      y: Math.max(150, window.innerHeight - 68),
+    });
+
+    const initial = saved ?? defaultPos();
+    applyPosition(initial.x, initial.y);
+
+    let dragState: { pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | undefined;
+    let suppressNextClick = false;
+
+    trigger.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      const rect = root.getBoundingClientRect();
+      dragState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: rect.left,
+        originY: rect.top,
+        moved: false,
+      };
+      trigger.setPointerCapture(event.pointerId);
+    });
+
+    trigger.addEventListener('pointermove', (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const dx = event.clientX - dragState.startX;
+      const dy = event.clientY - dragState.startY;
+      if (!dragState.moved && Math.hypot(dx, dy) > 6) {
+        dragState.moved = true;
+        root.classList.add('is-dragging');
+      }
+      if (dragState.moved) {
+        applyPosition(dragState.originX + dx, dragState.originY + dy);
+        if (!popover.hidden) updatePopoverPlacement();
+      }
+    });
+
+    const finishDrag = (event: PointerEvent) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const wasMoved = dragState.moved;
+      dragState = undefined;
+      root.classList.remove('is-dragging');
+      if (trigger.hasPointerCapture(event.pointerId)) {
+        trigger.releasePointerCapture(event.pointerId);
+      }
+      if (wasMoved) {
+        suppressNextClick = true;
+        const rect = root.getBoundingClientRect();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ x: rect.left, y: rect.top })); } catch { /* ignore */ }
+      }
+    };
+
+    trigger.addEventListener('pointerup', finishDrag);
+    trigger.addEventListener('pointercancel', finishDrag);
+
+    trigger.addEventListener('click', () => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      const nextOpen = popover.hidden;
+      if (nextOpen) updatePopoverPlacement();
+      popover.hidden = !nextOpen;
+      trigger.setAttribute('aria-expanded', String(nextOpen));
+    });
+
+    popover.querySelectorAll<HTMLButtonElement>('[data-dev-preset]').forEach(button => {
+      button.addEventListener('click', () => {
+        status.hidden = true;
+        try {
+          const preset = button.dataset.devPreset;
+          if (preset === 'max' || preset === 'zone' || preset === 'starting') this.onDevStatsPreset?.(preset);
+          popover.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : 'Could not apply stats.';
+          status.hidden = false;
+        }
+      });
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+      if (popover.hidden) return;
+      if (!root.contains(event.target as Node)) {
+        popover.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const rect = root.getBoundingClientRect();
+      applyPosition(rect.left, rect.top);
+      if (!popover.hidden) updatePopoverPlacement();
+    });
   }
 
   public updateLoungeHours(open: boolean, night: boolean, visible: boolean): void {
@@ -123,12 +277,6 @@ export class TopBar {
         </div>
       </div>
       <div class="topbar-actions">
-        ${import.meta.env.DEV ? `<div class="dev-stat-presets" role="group" aria-label="Development stats presets">
-          <button type="button" data-dev-preset="max" aria-label="Max Stats" title="Max Stats">Max<span> Stats</span></button>
-          <button type="button" data-dev-preset="zone" aria-label="Max Zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
-          <button type="button" data-dev-preset="starting" aria-label="Starting Stats" title="Starting Stats">Start<span>ing Stats</span></button>
-          <output class="dev-preset-error" role="status" hidden></output>
-        </div>` : ''}
         <button id="btn-stats-modal" class="topbar-btn" title="Business Financials & Management">
           <span>📊 Management</span>
         </button>
@@ -143,20 +291,6 @@ export class TopBar {
     this.gamersDisplay = this.element.querySelector('#gamers-value')!;
     this.timeDisplay = this.element.querySelector('#time-value')!;
     this.soundBtn = this.element.querySelector('#btn-sound-toggle')!;
-
-    this.element.querySelectorAll<HTMLButtonElement>('[data-dev-preset]').forEach(button => {
-      button.addEventListener('click', () => {
-        const status = this.element.querySelector<HTMLOutputElement>('.dev-preset-error')!;
-        status.hidden = true;
-        try {
-          const preset = button.dataset.devPreset;
-          if (preset === 'max' || preset === 'zone' || preset === 'starting') this.onDevStatsPreset?.(preset);
-        } catch (error) {
-          status.textContent = error instanceof Error ? error.message : 'Could not apply stats.';
-          status.hidden = false;
-        }
-      });
-    });
 
     const statsBtn = this.element.querySelector('#btn-stats-modal');
     statsBtn?.addEventListener('click', () => {

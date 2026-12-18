@@ -151,41 +151,80 @@
   .resource-meters:not(.resource-meters-compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #ui-layer .district-toolbar { top: 158px; }
 }
-.dev-stat-presets {
-  position: relative;
-  display: flex;
-  gap: 4px;
+.floating-mode-menu {
+  position: fixed;
+  z-index: 60;
+  pointer-events: auto;
 }
-.dev-stat-presets button {
-  min-height: 34px;
-  padding: 0 7px;
+.floating-mode-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1.5px solid #64cdb9;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #1b4355, #122b3a);
+  color: #e4fff7;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px #040b18aa, inset 0 1px #ffffff1f;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.floating-mode-menu.is-dragging .floating-mode-trigger {
+  cursor: grabbing;
+  opacity: .92;
+}
+.floating-mode-trigger:hover, .floating-mode-trigger:focus-visible,
+.floating-mode-trigger[aria-expanded=true] {
+  background: linear-gradient(160deg, #24566a, #173a4c);
+  border-color: #96f1df;
+}
+.floating-mode-popover[hidden] {
+  display: none;
+}
+.floating-mode-popover {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 148px;
+  padding: 8px;
+  border: 1px solid #4c7f8e;
+  border-radius: 12px;
+  background: #102036ee;
+  box-shadow: 0 10px 26px #030916cc;
+  backdrop-filter: blur(6px);
+}
+.floating-mode-popover[data-vertical=up] { bottom: calc(100% + 8px); }
+.floating-mode-popover[data-vertical=down] { top: calc(100% + 8px); }
+.floating-mode-popover[data-horizontal=left] { right: 0; }
+.floating-mode-popover[data-horizontal=right] { left: 0; }
+.floating-mode-popover button {
+  min-height: 36px;
+  padding: 6px 10px;
   border: 1px solid #64cdb9;
-  border-radius: 7px;
+  border-radius: 8px;
   background: #173747;
   color: #e4fff7;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
+  text-align: left;
   cursor: pointer;
   white-space: nowrap;
 }
-.dev-stat-presets button:hover, .dev-stat-presets button:focus-visible {
+.floating-mode-popover button:hover, .floating-mode-popover button:focus-visible {
   background: #24566a;
 }
 .dev-preset-error {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: max-content;
-  max-width: 220px;
   padding: 6px 8px;
   border-radius: 6px;
   background: #3c1f36;
   color: #fff1f6;
   font-size: 12px;
-}
-@media (max-width: 600px) {
-  .dev-stat-presets button { padding: 0 4px; font-size: 10px; }
-  .dev-stat-presets button span { display: none; }
-  .topbar:has(.dev-stat-presets) #level-value { max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
 }

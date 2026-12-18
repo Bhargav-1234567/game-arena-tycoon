@@ -231,7 +231,7 @@ export class Game {
         ? `Power shortfall · needs ${peak.toFixed(2)} kW, ${this.powerHeadroomKw.toFixed(2)} kW available. Marginal equipment may stay offline.` : '';
     };
     this.topBar.onToggleLounge = () => this.toggleLounge();
-    if (import.meta.env.DEV) this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
+    this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
     this.stationInspector.actualPower = id => this.actualPowerKw.get(id) ?? 0;
@@ -1459,7 +1459,6 @@ export class Game {
   }
 
   private applyDevStatsPreset(preset: 'max' | 'starting' | 'zone'): void {
-    if (!import.meta.env.DEV) return;
     const max = preset !== 'starting';
     const business = structuredClone(this.economySystem.business);
     business.xp = max ? 99 ** 2 * 100 : STARTING_BUSINESS_XP;
@@ -1539,7 +1538,7 @@ export class Game {
       })),
       staff: this.staffSystem.roles.map((role) => ({ id: role.id, hiredCount: role.hiredCount }))
     };
-    if (import.meta.env.DEV && maxZone) maximizeZone(snapshot);
+    if (maxZone) maximizeZone(snapshot);
     return SaveManager.getInstance().save(snapshot);
   }
 
