@@ -550,6 +550,8 @@ export class NeighborhoodScene {
   setLighting(period: 'day' | 'evening' | 'night'): void {
     for (const lamp of this.lamps) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = period === 'day' ? .05 : 1.8;
   }
+  get canReceiveBus(): boolean { return !!this.bus && this.busPhase === 'away'; }
+
   arriveBus(): void {
     if (!this.bus || this.busPhase !== 'away') return;
     this.bus.visible = true; this.bus.position.x = 34; this.busPhase = 'arriving';

@@ -597,6 +597,11 @@ export class Customer {
     }
   }
 
+  public waitForActivity(): void {
+    this.state = 'WAITING_FOR_RECEPTION';
+    this.playAction(this.idleAction);
+  }
+
   private walkToAssignedStation() {
     this.facility?.release(this.id);
     this.facility = undefined;

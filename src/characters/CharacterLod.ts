@@ -15,14 +15,26 @@ export async function prepareCharacterLod(model: THREE.Group): Promise<void> {
     if (reductions.has(g) || !g.index || !(position instanceof THREE.BufferAttribute) ||
         position.itemSize !== 3 || !(position.array instanceof Float32Array)) return;
     const indices = Uint32Array.from(g.index.array);
-    // Never weld across clothing/material seams. Only reference original weighted vertices.
+    const material = node.material;
+    const cosmetic = !Array.isArray(material) && material.name === 'Hair';
+    // Clothes overlap the body by very small margins. Preserve both authored
+    // surfaces and all facial details, including their deformation under animation.
+    // Only rigid hair shells can use reduced topology, with their boundaries locked.
+    const joints = g.getAttribute('skinIndex'), weights = g.getAttribute('skinWeight');
+    const rigid = cosmetic && joints && weights && Array.from({ length: position.count }, (_, i) => i)
+      .every(i => [0, 1, 2, 3].every(k => joints.getComponent(i, k) === joints.getComponent(0, k) &&
+        weights.getComponent(i, k) === weights.getComponent(0, k)));
+    if (!rigid) {
+      reductions.set(g, [indices, indices]);
+      return;
+    }
     const reduce = (fraction: number, tolerance: number) => {
       const target = Math.max(36, Math.floor(indices.length * fraction / 3) * 3);
       if (target >= indices.length) return indices;
-      const [result] = MeshoptSimplifier.simplify(indices, position.array as Float32Array, 3, target, tolerance);
+      const [result] = MeshoptSimplifier.simplify(indices, position.array as Float32Array, 3, target, tolerance, ['LockBorder']);
       return result.length >= 12 ? result : indices;
     };
-    reductions.set(g, [reduce(.30, .025), reduce(.12, .055)]);
+    reductions.set(g, [reduce(.50, .0005), reduce(.25, .001)]);
   });
 }
 

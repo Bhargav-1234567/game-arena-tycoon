@@ -1,6 +1,7 @@
 import type { WorldBounds } from '../data/world-layout.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { LoungeFixtures } from './LoungeFixtures.ts';
+import { LoungeLighting } from './LoungeLighting.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
 import * as THREE from 'three';
 import { GridSystem } from './GridSystem.ts';
@@ -95,6 +96,8 @@ export class ExpansionSystem {
   private readonly wallBand = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
   private readonly wallTrim = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
   private readonly fixtures = new LoungeFixtures();
+  private readonly lighting = new LoungeLighting();
+  private readonly zonedLights: boolean;
   private loungeDesign: LoungeDesign = {};
 
   // Scene Groups
@@ -128,6 +131,7 @@ export class ExpansionSystem {
     employeeRoomRight?: number
   ) {
     this.scene = scene;
+    this.zonedLights = zoned;
     this.gridSystem = gridSystem;
     this.economySystem = economySystem;
     this.particleSystem = particleSystem;
@@ -188,7 +192,7 @@ export class ExpansionSystem {
     this.markerGroup.name = 'FloorExpansion_Marker';
     this.previewGroup.name = 'FloorExpansion_Preview';
 
-    this.scene.add(this.wallsGroup, this.fixtures.frontage, this.fixtures.interior);
+    this.scene.add(this.wallsGroup, this.fixtures.frontage, this.fixtures.interior, this.lighting.group);
     this.scene.add(this.markerGroup);
     this.scene.add(this.previewGroup);
 
@@ -279,6 +283,7 @@ export class ExpansionSystem {
     solid(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16);
 
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
+    this.lighting.rebuild(this.currentBounds, this.zonedLights);
 
     this.setCutaway(this.cutaway);
   }
@@ -292,6 +297,11 @@ export class ExpansionSystem {
 
   public updateEntrance(dt: number, occupied: boolean): void {
     this.fixtures.updateDoor(dt, occupied);
+  }
+
+  public setLighting(period: 'day' | 'evening' | 'night'): void {
+    this.lighting.setLighting(period);
+    this.fixtures.setLighting(period);
   }
 
   public setCutaway(cutaway: boolean): void {

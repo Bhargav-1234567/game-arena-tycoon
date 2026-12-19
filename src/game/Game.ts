@@ -49,6 +49,7 @@ import { CameraController } from './CameraController.ts';
 import { GridSystem } from '../systems/GridSystem.ts';
 import { PlacementSystem } from './../systems/PlacementSystem.ts';
 import { CustomerSystem } from '../systems/CustomerSystem.ts';
+import { EquipmentGlow } from '../systems/EquipmentGlow.ts';
 import { EconomySystem, STARTING_BUSINESS_XP, STARTING_CASH, STARTING_REPUTATION } from '../systems/EconomySystem.ts';
 import { StaffSystem } from '../systems/StaffSystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
@@ -81,6 +82,7 @@ const arenaBounds = (bounds: WorldBounds) => ({ ...INDOOR_TOURNAMENT_RESERVATION
 const AC_ORDER = [0, 5, 2, 3, 6, 8, 1, 4, 7, 9];
 
 export class Game {
+  private readonly equipmentGlow = new EquipmentGlow();
   public neighborhood: NeighborhoodSystem;
   private tournamentArena: TournamentArenaScene;
   private viewingArena = false;
@@ -326,10 +328,13 @@ export class Game {
     this.neighborhood.getMinutes = () => this.economySystem.timeMinutes;
     this.neighborhood.isLoungeOpen = () => this.customerSystem.isOpen;
     this.neighborhood.onBusArrival = () => {
+      if (!this.exteriorEnvironmentSystem.canReceiveBus) return;
       const hour = this.economySystem.timeMinutes / 60;
       const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
-      this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(Math.min(12,
-        (peak ? 8 : 4) + Math.min(2, Math.round(this.placementSystem.stations.size / 3))));
+      this.customerSystem.refreshDemandCapacity();
+      if (!this.customerSystem.busGroupSize) return;
+      this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(
+        Math.max(1, Math.round(this.customerSystem.busGroupSize * (this.isNight ? .35 : peak ? 1.2 : 1))));
       this.exteriorEnvironmentSystem.arriveBus();
       if (this.exteriorEnvironmentSystem.busPassengerCount > 0) {
         void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
@@ -349,8 +354,10 @@ export class Game {
       const appeal = 1 + state.frontageLevel * .08 + this.expansionSystem.currentStage * .025 +
         variety * .055 + Math.min(.2, titles * .025) + (state.cafePartner ? .06 : 0) +
         (state.event?.status === 'active' ? .12 : 0);
-      return 10 * this.economySystem.business.priceMultiplier /
-        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1));
+      const congestion = 1 + Math.max(0, this.customerSystem.getActiveCustomerCount() /
+        Math.max(12, this.placementSystem.stations.size + this.placementSystem.facilities.size) - 1) * .3;
+      return Math.max(.5, this.customerSystem.capacityArrivalInterval * this.economySystem.business.priceMultiplier * congestion /
+        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / (this.isNight ? .35 : 1);
     };
     this.customerSystem.onCustomerServed = () => {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
@@ -521,7 +528,7 @@ export class Game {
       this.zonedLobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X);
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
-    this.sceneManager.scene.add(this.employeeRoom.group, this.office.group, this.vipCar);
+    this.sceneManager.scene.add(this.employeeRoom.group, this.office.group, this.vipCar, this.equipmentGlow.group);
     this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
@@ -600,7 +607,7 @@ export class Game {
     await this.customerSystem.setupReceptionist(savedPlayer &&
       !this.placementSystem.collisionSystem.isPointBlocked(savedPlayer.x, savedPlayer.z) ? savedPlayer : undefined);
     const savedOpen = this.restored?.loungeOpen ?? !!this.restored;
-    this.customerSystem.setOpen(savedOpen && !this.isNight);
+    this.customerSystem.setOpen(savedOpen);
     await this.customerSystem.spawnInitialCustomer();
     this.ready = true;
     this.updateNeighborhood();
@@ -678,7 +685,7 @@ export class Game {
 
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
       const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
-      canvas.style.cursor = sign && !this.isNight ? 'pointer' : 'default';
+      canvas.style.cursor = sign ? 'pointer' : 'default';
     });
 
     canvas.addEventListener('pointerup', (e) => {
@@ -824,7 +831,10 @@ export class Game {
 
     // System Updates
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
+    this.sceneManager.setLoungeBounds(this.expansionSystem.currentBounds);
     this.sceneManager.setLighting(period);
+    this.expansionSystem.setLighting(period);
+    this.equipmentGlow.update(deltaTime, this.placementSystem, period);
     this.gridSystem.setFloorLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
     const arena = this.neighborhood.arena;
@@ -832,17 +842,13 @@ export class Game {
     const arenaPower = arena && arenaElectricalDemand(arena.level);
     this.economySystem.powerKw = this.gameZoneKw + (arena && arenaPower ? arena.active ? arenaPower.peak : arenaPower.idle : 0);
     this.economySystem.update(deltaTime, this.gameZoneKw);
-    if (this.isNight && this.customerSystem.isOpen) {
-      this.customerSystem.setOpen(false);
-      this.save();
-    }
     this.neighborhood.update(deltaTime);
     if (arena?.active || arena?.postMatchRemaining) this.prepareArenaRoute();
     else this.arenaRouteKey = '';
     this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     this.sceneManager.adapt(frameMs);
     const reducedEffects = this.sceneManager.budget.reducedEffects;
-    this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen && !this.isNight, reducedEffects ? 0 : elapsedTime);
+    this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView);
@@ -1422,7 +1428,7 @@ export class Game {
   }
 
   private toggleLounge(): void {
-    if (!this.ready || this.isNight || this.workshopUI.isOpen || this.neighborhoodUI.isOpen ||
+    if (!this.ready || this.workshopUI.isOpen || this.neighborhoodUI.isOpen ||
       this.statsModal.isModalOpen() || this.placementSystem.busy || this.placementSystem.activeItem || this.viewingArena) return;
     this.customerSystem.setOpen(!this.customerSystem.isOpen);
     this.save();

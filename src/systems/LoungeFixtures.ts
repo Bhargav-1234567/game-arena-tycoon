@@ -58,6 +58,10 @@ export class LoungeFixtures {
   private doors: THREE.Group[] = [];
   private open = 0;
   private entranceTier = 1;
+  private mountedLights: THREE.PointLight[] = [];
+  private lightBounds?: WorldBounds;
+  private lightPeriod?: 'day' | 'evening' | 'night';
+  private lightingLevel = 1;
 
   constructor() {
     this.frontage.name = 'Lounge storefront';
@@ -65,6 +69,10 @@ export class LoungeFixtures {
   }
 
   rebuild(bounds: WorldBounds, design: LoungeDesign): void {
+    const previousPeriod = this.lightPeriod ?? 'day';
+    this.lightPeriod = undefined;
+    this.lightBounds = { ...bounds };
+    this.mountedLights = [];
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     for (const group of [this.frontage, this.interior]) {
@@ -87,6 +95,7 @@ export class LoungeFixtures {
     const entry = design.entrance ?? 1;
     const walls = design.walls ?? 1;
     const lighting = design.lighting ?? 1;
+    this.lightingLevel = lighting;
     const decor = design.decor ?? 1;
     this.entranceTier = entry;
     const frame = new THREE.MeshStandardMaterial({ color: entry >= 4 ? 0x233856 : 0x272432, roughness: .62 });
@@ -157,6 +166,7 @@ export class LoungeFixtures {
       const light = new THREE.PointLight(i === 0 ? 0xffc783 : 0x89c8ff, 7 + lighting * 2, 9);
       light.position.set(x, 2.6, minZ + .66);
       this.interior.add(light);
+      this.mountedLights.push(light);
     }
     if (lighting >= 4) box(this.interior, cool, span - .4, .025, .035, mid, 2.12, minZ + .19);
     if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .17, 1.91, maxZ - 2.04);
@@ -228,6 +238,33 @@ export class LoungeFixtures {
       }
     }
     this.updateDoor(0, false);
+    this.setLighting(previousPeriod);
+  }
+
+  setLighting(period: 'day' | 'evening' | 'night'): void {
+    if (this.lightPeriod === period || !this.lightBounds) return;
+    this.lightPeriod = period;
+    const { minX, maxX, minZ, maxZ } = this.lightBounds;
+    const width = maxX - minX, depth = maxZ - minZ;
+    const power = Math.max(26, Math.min(110, Math.sqrt(width * depth) * 2.4));
+    const anchors = [[.18, .28], [.16, .73], [.81, .22]];
+    this.mountedLights.forEach((light, i) => {
+      if (period === 'day') {
+        light.position.set(minX + 1.15 + i * (width - 2.3) / (this.mountedLights.length - 1), 2.6, minZ + .66);
+        light.color.setHex(i ? 0x89c8ff : 0xffc783);
+        light.intensity = 7 + this.lightingLevel * 2;
+        light.distance = 9;
+      } else {
+        // Reuse the existing fixture lights as broad ceiling fills over the
+        // west rooms, north rooms and tournament instead of adding more lights.
+        const [x, z] = anchors[i];
+        light.position.set(minX + width * x, 6.5, minZ + depth * z);
+        light.color.setHex(i === 2 ? 0xd8e8ff : 0xffdfbc);
+        light.intensity = power * (period === 'evening' ? .75 : 1);
+        light.distance = Math.max(18, Math.hypot(width, depth) * .8);
+        light.castShadow = false;
+      }
+    });
   }
 
   updateDoor(dt: number, near: boolean): void {

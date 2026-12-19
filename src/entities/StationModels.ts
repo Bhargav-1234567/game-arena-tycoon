@@ -111,7 +111,7 @@ export function buildStationModel(id: string): THREE.Group {
     const panelH = h * (level === 4 ? .61 : .67), y = h - panelH / 2;
     box(shell, w * .37, .025, d * .86, 0, .0125, .009, .009);
     box(metal, .052, y, .045, 0, y / 2, -.018, .007);
-    const screen = new THREE.MeshBasicMaterial({ color: [0x304c6a, 0x255969, 0x30275e, 0x213b6a][level - 1] });
+    const screen = new THREE.MeshBasicMaterial({ color: [0x4686b5, 0x409fa9, 0x7663b4, 0x4b81c5][level - 1], toneMapped: false });
     const count = level === 4 ? 3 : 1;
     for (let segment = 0; segment < count; segment++) {
       const i = segment - (count - 1) / 2, x = i * w / count, z = i ? .021 : 0;

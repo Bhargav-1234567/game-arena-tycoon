@@ -1,4 +1,11 @@
-export type GuestActivity = 'pc' | 'vr' | 'arcade' | 'sofa';
+import type { Sport } from '../data/Recreation.ts';
+export type GuestActivity = 'pc' | 'vr' | 'arcade' | 'sofa' | 'console' | 'stream' | Sport;
+export interface GuestOffering {
+  activity: GuestActivity;
+  capacity: number;
+  seconds: number;
+  price: number;
+}
 export interface GuestProfile {
   name: string;
   activity: GuestActivity;
@@ -6,6 +13,20 @@ export interface GuestProfile {
   sessionSeconds: number;
   budget: number;
   quality: number;
+  activities?: GuestActivity[];
+}
+
+export function equipmentDemand(offerings: GuestOffering[], receptionRate: number) {
+  const capacity = offerings.reduce((sum, o) => sum + o.capacity, 0);
+  const pcRate = offerings.filter(o => o.activity === 'pc').reduce((s, o) => s + o.capacity / o.seconds, 0);
+  const otherRate = offerings.filter(o => o.activity !== 'pc').reduce((s, o) => s + o.capacity / o.seconds, 0);
+  const throughput = Math.min(pcRate, receptionRate) + otherRate;
+  return {
+    capacity,
+    interval: throughput ? Math.max(.2, 1.5 / (throughput * 1.15)) : 60,
+    limit: Math.max(12, Math.ceil(capacity * 1.6 + receptionRate * 8)),
+    bus: Math.max(2, Math.min(40, Math.ceil(capacity * .18))),
+  };
 }
 
 const PROFILES: GuestProfile[] = [
@@ -35,10 +56,18 @@ export function repeatChance(score: number): number {
 
 export class GuestDemand {
   private credits = 6;
+  private budgetLimit = 12;
+  private offerings?: GuestOffering[];
+  private firstPc = false;
   private readonly returning: GuestProfile[] = [];
 
+  configure(offerings: GuestOffering[], busSize: number): void {
+    this.offerings = offerings;
+    this.budgetLimit = Math.max(12, busSize * 2);
+  }
+
   tick(seconds: number, interval: number): void {
-    this.credits = Math.min(12, this.credits + seconds / Math.max(1, interval));
+    this.credits = Math.min(this.budgetLimit, this.credits + seconds / Math.max(.2, interval));
   }
 
   take(requested = 1): number {
@@ -52,6 +81,32 @@ export class GuestDemand {
   }
 
   arriveVisit(reputation: number, random = Math.random): { profile: GuestProfile; returning: boolean } {
+    if (this.offerings?.length) {
+      const returning = !!this.returning.length && random() < .3;
+      const remembered = returning ? this.returning.shift() : undefined;
+      const pc = this.offerings.filter(o => o.activity === 'pc');
+      const other = this.offerings.filter(o => o.activity !== 'pc');
+      this.firstPc = !this.firstPc;
+      const choices = pc.length && other.length ? this.firstPc ? pc : other : this.offerings;
+      const pick = (rows: GuestOffering[]) => {
+        let target = random() * rows.reduce((s, o) => s + o.capacity / o.seconds, 0);
+        return rows.find(o => (target -= o.capacity / o.seconds) < 0) ?? rows[rows.length - 1];
+      };
+      const first = choices.find(o => o.activity === remembered?.activity) ?? pick(choices);
+      const activities: GuestActivity[] = [first.activity];
+      const roll = random(), count = roll < .6 ? 1 : roll < .9 ? 2 : 3;
+      while (activities.length < count) {
+        const remaining = this.offerings.filter(o => !activities.includes(o.activity));
+        if (!remaining.length) break;
+        activities.push(pick(remaining).activity);
+      }
+      return { returning, profile: {
+        name: remembered?.name ?? (first.activity === 'pc' ? 'Gamer' : first.activity + ' visitor'),
+        activity: first.activity, activities, patience: remembered?.patience ?? 65,
+        sessionSeconds: remembered?.sessionSeconds ?? 20, quality: remembered?.quality ?? 55,
+        budget: Math.max(remembered?.budget ?? 0, ...this.offerings.filter(o => activities.includes(o.activity)).map(o => o.price * 1.25)),
+      } };
+    }
     if (this.returning.length && random() < .3) return { profile: this.returning.shift()!, returning: true };
     const available = reputation >= 95 ? 7 : reputation >= 60 ? 6 : reputation >= 40 ? 5 : 3;
     return { profile: PROFILES[Math.floor(random() * available)], returning: false };

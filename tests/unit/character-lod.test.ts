@@ -18,9 +18,18 @@ test('character zoom changes only triangle ranges, retaining the rig, pose and o
     await prepareCharacterLod(scene);
     applyCharacterAppearance(scene, scene.userData.customHuman.defaultAppearance);
     const player = character.role === 'receptionist';
+    const protectedTriangles = new Set<string>();
+    const triangleKey = (mesh: SkinnedMesh, i: number) => [0, 1, 2].flatMap(k => {
+      const vertex = mesh.geometry.index!.getX(i + k);
+      const p = mesh.geometry.attributes.position;
+      return [p.getX(vertex), p.getY(vertex), p.getZ(vertex)];
+    }).join(',');
     let original = 0;
     scene.traverseVisible(node => {
-      if (node instanceof SkinnedMesh) original += node.geometry.index!.count;
+      if (!(node instanceof SkinnedMesh)) return;
+      original += node.geometry.index!.count;
+      if (!Array.isArray(node.material) && node.material.name === 'Hair') return;
+      for (let i = 0; i < node.geometry.index!.count; i += 3) protectedTriangles.add(triangleKey(node, i));
     });
     batchCharacter(scene, !player);
     const skeletons = new Set();
@@ -37,6 +46,7 @@ test('character zoom changes only triangle ranges, retaining the rig, pose and o
       camera.bottom = -height / 2;
       camera.updateProjectionMatrix();
       let count = 0;
+      const triangles = new Set<string>();
       scene.traverseVisible(node => {
         if (!(node instanceof SkinnedMesh)) return;
         const g = node.geometry;
@@ -48,13 +58,16 @@ test('character zoom changes only triangle ranges, retaining the rig, pose and o
           assert.ok(g.index!.getX(i) < g.attributes.skinWeight.count);
         }
         count += size;
+        for (let i = g.drawRange.start; i < g.drawRange.start + size; i += 3) triangles.add(triangleKey(node, i));
       });
+      for (const triangle of protectedTriangles) assert.ok(triangles.has(triangle),
+        'body, clothing, facial and accessory triangles must survive every detail level');
       return count;
     });
     assert.equal(counts[0], original);
     assert.equal(counts[3], original);
     if (player) assert.ok(counts.every(n => n === original));
-    else assert.ok(original > counts[1] && counts[1] > counts[2] && counts[2] < original * .3);
+    else assert.ok(original >= counts[1] && counts[1] >= counts[2] && counts[2] > 0);
     assert.equal(mixer.time, .37);
   }
 });

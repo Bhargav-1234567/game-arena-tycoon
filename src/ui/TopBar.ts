@@ -303,11 +303,11 @@ export class TopBar {
   }
 
   public updateLoungeHours(open: boolean, night: boolean, visible: boolean): void {
-    const label = open ? 'Close lounge' : night ? 'Closed for the night' : 'Open the lounge to start the day';
+    const label = open ? 'Close lounge' : night ? 'Open the lounge' : 'Open the lounge to start the day';
     if (this.loungeButton.textContent !== label) this.loungeButton.textContent = label;
     this.loungeButton.hidden = !visible;
-    this.loungeButton.disabled = night;
-    this.loungeButton.classList.toggle('lounge-hours-prompt', !open && !night);
+    this.loungeButton.disabled = false;
+    this.loungeButton.classList.toggle('lounge-hours-prompt', !open);
   }
 
   public updateResources(readings: ResourceReadings): void {

@@ -8,6 +8,7 @@ import { SECONDS_PER_GAME_HOUR } from '../../src/data/simulation.ts';
 import { StaffSystem } from '../../src/systems/StaffSystem.ts';
 import { Workforce } from '../../src/systems/Workforce.ts';
 import { CustomerSystem } from '../../src/systems/CustomerSystem.ts';
+import { GuestDemand } from '../../src/systems/GuestDemand.ts';
 import { GamingStation } from '../../src/entities/GamingStation.ts';
 import { Customer } from '../../src/entities/Customer.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../../src/entities/ReceptionDesk.ts';
@@ -567,6 +568,145 @@ test('overflow guests share one FIFO across bus passengers and walk-ins', () => 
   assert.deepEqual(queue, [second, third, fourth]);
   assert.equal(fourth.waitingForReception, false);
   assert.equal(fifth.waitingForReception, true);
+});
+
+test('planned visits reserve only the current activity and queue for each subsequent service', t => {
+  t.mock.method(SoundManager.getInstance(), 'playCash', () => {});
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  const internal = system as any;
+  system.demand = new GuestDemand();
+  t.mock.method(system.demand, 'arriveVisit', () => ({ returning: false, profile: {
+    name: 'Seeded three-activity visitor', activity: 'vr' as const,
+    activities: ['vr', 'arcade', 'pc'] as ('vr' | 'arcade' | 'pc')[],
+    patience: 60, sessionSeconds: 20, budget: 10000, quality: 50,
+  } }));
+  const vr = new FacilityEntity('vr-plan', 'vr', 0, 2);
+  const arcade = new FacilityEntity('arcade-plan', 'arcade', 3, 2);
+  placement.facilities.set(vr.id, vr);
+  placement.facilities.set(arcade.id, arcade);
+  stationAt(placement);
+  const desk = new ReceptionDesk('plan-desk', -2, 2);
+  placement.receptionDesks.set(desk.id, desk);
+  const guest = new Customer('plan');
+  guest.pathTo = destination => [destination.clone()];
+  internal.walkToEntrance(guest);
+  guest.waitForActivity();
+  guest.onEntranceReached?.();
+  assert.equal(guest.facility, vr);
+  assert.equal(arcade.reservedBy, undefined);
+  assert.equal(guest.targetDesk, undefined);
+  // Simulate completed service and the end of its existing exit animation.
+  guest.onFacilityPayment?.(20, vr);
+  vr.release(guest.id);
+  guest.facility = undefined;
+  assert.equal(guest.onVipNext?.(), true);
+  assert.equal(arcade.reservedBy, undefined);
+  internal.admitArrivals(false);
+  assert.equal(guest.facility, arcade);
+  guest.onFacilityPayment?.(30, arcade);
+  arcade.release(guest.id);
+  guest.facility = undefined;
+  assert.equal(guest.onVipNext?.(), true);
+  internal.admitArrivals(false);
+  assert.equal(guest.targetDesk, desk);
+  assert.equal(internal.visits.get(guest).profile.activity, 'pc');
+  guest.onPayment?.(40, new Vector3());
+  assert.equal(guest.onPcDeparture?.(), false);
+  assert.equal(internal.visits.get(guest).paid, 90);
+  assert.equal(system.operations.shift.visits.admitted, 1);
+});
+
+test('planned non-PC waits do not block PC admission and patience advances to a distinct next activity', () => {
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy), internal = system as any;
+  stationAt(placement);
+  const desk = new ReceptionDesk('plan-desk', -2, 2);
+  placement.receptionDesks.set(desk.id, desk);
+  const waiting = new Customer('waiting-vr');
+  const pc = new Customer('pc-after-vr');
+  for (const [guest, activities] of [[waiting, ['vr', 'pc']], [pc, ['pc']]] as const) {
+    guest.pathTo = destination => [destination.clone()];
+    guest.waitingForReception = true;
+    guest.waitForActivity();
+    internal.visits.set(guest, { profile: { activity: activities[0], activities: [...activities], patience: 60,
+      budget: 100, sessionSeconds: 20, quality: 50 }, paid: 0, completed: false, settled: false });
+    internal.arrivals.push(guest);
+  }
+  internal.admitArrivals(false);
+  assert.equal(waiting.targetDesk, undefined);
+  assert.equal(pc.targetDesk, desk);
+  assert.equal(internal.advanceVisit(waiting, true), true);
+  internal.admitArrivals(false);
+  assert.equal(waiting.targetDesk, desk);
+  assert.equal(internal.advanceVisit(waiting, true), false);
+});
+
+test('capacity and preferred equipment include premium stations and specific recreation types', () => {
+  const { scene, placement, economy, grid } = setup();
+  const system = new CustomerSystem(scene, placement, economy), internal = system as any;
+  const pc = stationAt(placement);
+  const consoleBay = stationAt(placement, 0, 0);
+  consoleBay.premium = { kind: 'console', levels: Array(10).fill(1) };
+  system.demand = new GuestDemand();
+  system.refreshDemandCapacity();
+  assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['pc', 'console']);
+  pc.powerAvailable = false;
+  system.refreshDemandCapacity();
+  assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['console']);
+  const guest = new Customer('console-only');
+  guest.pathTo = point => [point.clone()];
+  grid.findPath = (_start, target) => [target.clone()];
+  assert.equal(internal.matchActivity(guest, 'console', 100000), true);
+  assert.equal(guest.assignedStation, consoleBay);
+  assert.equal(pc.isOccupied, false);
+});
+
+test('non-PC admission bypasses full reception while preserving FIFO for each activity', () => {
+  const { scene, placement, economy } = setup();
+  stationAt(placement);
+  const system = new CustomerSystem(scene, placement, economy);
+  const desk = new ReceptionDesk('desk', -2, 2);
+  placement.receptionDesks.set(desk.id, desk);
+  const internal = system as any;
+  const arrive = (id: string, activity: 'pc' | 'arcade' | 'vr') => {
+    const guest = new Customer(id);
+    guest.group.position.set(0, 0, 7);
+    guest.pathTo = destination => [destination.clone()];
+    guest.waitingForReception = true;
+    guest.state = 'WAITING_FOR_RECEPTION';
+    internal.visits.set(guest, {
+      profile: { name: id, activity, budget: 10000, patience: 60, quality: 50, sessionSeconds: 20 },
+      paid: 0, completed: false, settled: false,
+    });
+    internal.arrivals.push(guest);
+    return guest;
+  };
+  for (let i = 0; i < 3; i++) {
+    arrive('checked-' + i, 'pc');
+    internal.admitArrivals(false);
+  }
+  const pc = arrive('pc-overflow', 'pc');
+  const first = arrive('arcade-first', 'arcade');
+  const second = arrive('arcade-second', 'arcade');
+  const vrGuest = arrive('vr', 'vr');
+  const arcade = new FacilityEntity('arcade', 'arcade', 0, 2);
+  const vr = new FacilityEntity('vr', 'vr', 3, 2);
+  placement.facilities.set(arcade.id, arcade);
+  placement.facilities.set(vr.id, vr);
+  internal.admitArrivals(false);
+  assert.equal(pc.waitingForReception, true);
+  assert.equal(first.facility, arcade);
+  assert.equal(first.waitingForReception, false);
+  assert.equal(second.waitingForReception, true);
+  assert.equal(vrGuest.facility, vr);
+  assert.deepEqual(internal.arrivals, [pc, second]);
+  assert.equal(internal.deskQueues.get(desk.id).length, 3);
+  arcade.release(first.id);
+  internal.admitArrivals(false);
+  assert.equal(second.facility, arcade);
+  assert.equal(pc.waitingForReception, true);
+  assert.deepEqual(internal.arrivals, [pc]);
 });
 
 test('a failed reception counter save keeps the original counter, walls and cash', () => {
