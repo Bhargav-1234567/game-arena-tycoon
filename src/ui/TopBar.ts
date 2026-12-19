@@ -2,7 +2,7 @@ import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
-import { ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
+import { meterState, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export class TopBar {
   private element: HTMLElement;
@@ -20,6 +20,7 @@ export class TopBar {
   public onToggleLounge?: () => void;
   public onOpenUtilities?: (resource?: ResourceKey) => void;
   private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
+  private readonly systemsPill = document.createElement('button');
   private readonly loungeButton = document.createElement('button');
   public onCrowd?: (count: 20 | 50 | 100) => Promise<void>;
   public onDevStatsPreset?: (preset: 'max' | 'starting' | 'zone') => void;
@@ -33,25 +34,61 @@ export class TopBar {
     this.loungeButton.className = 'lounge-hours-button';
     this.loungeButton.hidden = true;
     this.loungeButton.onclick = () => this.onToggleLounge?.();
+    this.resources.element.hidden = true;
+    this.systemsPill.type = 'button';
+    this.systemsPill.className = 'systems-pill';
+    this.systemsPill.dataset.state = 'good';
+    this.systemsPill.setAttribute('aria-expanded', 'false');
+    this.systemsPill.innerHTML = '<span class="systems-dot" aria-hidden="true"></span><span class="systems-text">All Systems OK</span><span class="systems-caret" aria-hidden="true">▾</span>';
+    this.systemsPill.onclick = () => {
+      const next = this.resources.element.hidden;
+      this.resources.element.hidden = !next;
+      this.systemsPill.setAttribute('aria-expanded', String(next));
+    };
     const resourceHud = document.createElement('div');
     resourceHud.className = 'resource-hud';
-    resourceHud.append(this.resources.element, this.loungeButton);
+    const resourceControls = document.createElement('div');
+    resourceControls.className = 'resource-hud-bar';
+    resourceControls.append(this.systemsPill, this.loungeButton);
+    resourceHud.append(resourceControls, this.resources.element);
     this.element.append(resourceHud);
     parent.appendChild(this.element);
+    document.addEventListener('pointerdown', (event) => {
+      if (!this.resources.element.hidden && !resourceHud.contains(event.target as Node)) {
+        this.resources.element.hidden = true;
+        this.systemsPill.setAttribute('aria-expanded', 'false');
+      }
+    });
     const rail = document.createElement('nav');
     rail.className = 'hud-rail';
     rail.setAttribute('aria-label', 'Game controls');
-    rail.innerHTML = `<button type="button" data-hud="district" aria-label="District and camera" title="District and camera" aria-expanded="false"><span class="hud-icon" aria-hidden="true">🗺️</span></button>
-      <button type="button" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span></button>
-      <button type="button" data-hud="expand" aria-label="Expand room" title="Expand room"><span class="hud-icon" aria-hidden="true">🏗️</span></button>
-      <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span></button>
-      <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="26" height="26"></button>
-      <button type="button" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span></button>
-      <button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span></button>
-      <button type="button" data-hud="utilities" aria-label="Infrastructure" title="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="26" height="26" alt=""></button>
-      <button type="button" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span></button>
-      <button type="button" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span></button>`;
+    rail.innerHTML = `<button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span><span class="hud-label">Manage</span></button>
+      <button type="button" data-hud="utilities" aria-label="Infrastructure" title="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="24" height="24" alt=""><span class="hud-label">Utilities</span></button>
+      <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span><span class="hud-label">Game Lab</span></button>
+      <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="24" height="24"><span class="hud-label">Store</span></button>
+      <button type="button" data-hud-more aria-label="More menus" title="More menus" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☰</span><span class="hud-label">More</span></button>
+      <div class="hud-more-popover" role="menu" aria-label="More game menus" hidden>
+        <button type="button" role="menuitem" data-hud="district" aria-label="District and camera" title="District and camera" aria-expanded="false"><span class="hud-icon" aria-hidden="true">🗺️</span><span>District</span></button>
+        <button type="button" role="menuitem" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span><span>Status</span></button>
+        <button type="button" role="menuitem" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span><span>Inventory</span></button>
+        <button type="button" role="menuitem" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span><span>VIP</span></button>
+        <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span><span>Sound</span></button>
+      </div>`;
     parent.appendChild(rail);
+    const moreBtn = rail.querySelector<HTMLButtonElement>('[data-hud-more]')!;
+    const morePopover = rail.querySelector<HTMLElement>('.hud-more-popover')!;
+    moreBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const next = morePopover.hidden;
+      morePopover.hidden = !next;
+      moreBtn.setAttribute('aria-expanded', String(next));
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!morePopover.hidden && !rail.contains(event.target as Node)) {
+        morePopover.hidden = true;
+        moreBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
     this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog';
     this.statusDialog.setAttribute('aria-labelledby', 'lounge-status-title');
     this.statusDialog.innerHTML = LOUNGE_STATUS_CONTENT;
@@ -62,6 +99,8 @@ export class TopBar {
     rail.addEventListener('click', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
+      morePopover.hidden = true;
+      moreBtn.setAttribute('aria-expanded', 'false');
       const action = button.dataset.hud;
       if (action === 'vip') this.onVip?.();
       if (action === 'expand') this.onExpand?.();
@@ -146,8 +185,8 @@ export class TopBar {
     } catch { /* ignore storage errors */ }
 
     const defaultPos = () => ({
-      x: 74,
-      y: Math.max(150, window.innerHeight - 68),
+      x: window.innerWidth <= 750 ? 10 : 16,
+      y: window.innerWidth <= 750 ? Math.max(120, window.innerHeight - 122) : Math.max(150, window.innerHeight - 64),
     });
 
     const initial = saved ?? defaultPos();
@@ -273,6 +312,22 @@ export class TopBar {
 
   public updateResources(readings: ResourceReadings): void {
     this.resources.update(readings);
+    const shortages: string[] = [];
+    const warnings: string[] = [];
+    for (const key of Object.keys(RESOURCE_METERS) as ResourceKey[]) {
+      const state = meterState(readings[key]);
+      if (state === 'shortage') shortages.push(RESOURCE_METERS[key].name);
+      else if (state === 'warning') warnings.push(RESOURCE_METERS[key].name);
+    }
+    const status = shortages.length ? 'shortage' : warnings.length ? 'warning' : 'good';
+    const text = shortages.length
+      ? `${shortages.length} Alert${shortages.length > 1 ? 's' : ''} · ${shortages.slice(0, 2).join(' · ')}`
+      : warnings.length
+        ? `${warnings.length} Warning${warnings.length > 1 ? 's' : ''} · ${warnings.slice(0, 2).join(' · ')}`
+        : 'All Systems OK';
+    this.systemsPill.dataset.state = status;
+    const textEl = this.systemsPill.querySelector<HTMLElement>('.systems-text');
+    if (textEl && textEl.textContent !== text) textEl.textContent = text;
   }
 
   private render() {
@@ -353,14 +408,21 @@ export class TopBar {
     if (periodLabel) periodLabel.textContent = periodName;
     this.statusDialog.querySelector<HTMLElement>('.hud-details-clock')?.replaceChildren(document.createTextNode(this.economy.getFormattedTime()));
     this.statusDialog.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
+    const compact = typeof window !== 'undefined' && window.innerWidth <= 750;
     const fixedLevel = this.economy.fixedLevel !== undefined;
-    this.element.querySelector('#level-value')!.textContent = fixedLevel ? `Lv ${this.economy.level} · Dev`
-      : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;
-    this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel;
+    this.element.querySelector('#level-value')!.textContent = compact
+      ? `Lv ${this.economy.level}`
+      : fixedLevel ? `Lv ${this.economy.level} · Dev`
+        : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;
+    this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel || compact;
     const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
     this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
     const cash = this.economy.cash;
-    this.cashDisplay.textContent = (cash < 0 ? '-$' : '$') + Math.abs(Math.floor(cash)).toLocaleString();
+    const absCash = Math.abs(Math.floor(cash));
+    const compactCash = absCash >= 1_000_000 ? `${(absCash / 1_000_000).toFixed(1)}M`
+      : absCash >= 10_000 ? `${(absCash / 1_000).toFixed(0)}K`
+      : absCash.toLocaleString();
+    this.cashDisplay.textContent = (cash < 0 ? '-$' : '$') + (compact ? compactCash : absCash.toLocaleString());
     const pending = Object.values(this.economy.piles).reduce((sum, value) => sum + value, 0);
     this.cashDisplay.title = (cash < 0 ? 'Business debt' : 'Carried cash') + ' · Uncollected $' + pending.toLocaleString();
     this.repDisplay.textContent = `${this.economy.reputation.toFixed(1)}%`;

@@ -140,16 +140,19 @@
   .utility-panel .modal-header { margin: 0 -13px 12px; padding: 12px 13px; }
 }
 @media (max-width: 750px) {
+  .resource-hud-bar { margin-right: 8px; gap: 5px; }
+  .systems-pill { min-height: 28px; padding: 4px 9px; font-size: 10px; }
   .topbar .resource-meters-compact {
-    margin-right: 7px;
-    width: calc(100vw - 63px);
+    justify-self: center;
+    margin-right: 0;
+    width: calc(100vw - 16px);
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .resource-meters-compact .resource-meter-label { font-size: .65rem; }
   .resource-meters-compact .resource-meter-label img { width: 12px; height: 12px; }
   .resource-meters-compact .resource-meter strong { white-space: normal; line-height: 1.05; }
   .resource-meters:not(.resource-meters-compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #ui-layer .district-toolbar { top: 158px; }
+  #ui-layer .district-toolbar { top: 102px; }
 }
 .floating-mode-menu {
   position: fixed;
