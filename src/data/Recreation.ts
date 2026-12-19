@@ -1,5 +1,9 @@
 import type { BuildableItem } from './assets.ts';
 import type { FacilityLayout } from './facility-layout.ts';
+
+export function racingSteeringAngle(seconds: number): number {
+  return Math.sin(seconds * 1.7) * .32 + Math.sin(seconds * .7) * .08;
+}
 import { VR_REGION } from './world-layout.ts';
 
 // Name, reserved tiles, session seconds, solid half-extents, approach depth and arcade price factor.

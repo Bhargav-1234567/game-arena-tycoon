@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { racingSteeringAngle } from '../data/Recreation.ts';
+import { buildBroadcastHeadset } from './BroadcastHeadset.ts';
 import { buildVRHeadset, buildVRBlaster, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 
 export interface OriginalHumanMetadata {
@@ -56,6 +58,10 @@ export class OriginalCharacterMotion {
     return bone;
   }
 
+  private rememberPose(bone: THREE.Bone): void {
+    if (!this.authoredPose.has(bone)) this.authoredPose.set(bone, bone.quaternion.clone());
+  }
+
   public restoreAnimationPose(): void {
     // AnimationMixer skips writes for unchanged tracks. Restore our previous IK edits first.
     for (const [bone, rotation] of this.authoredPose) bone.quaternion.copy(rotation);
@@ -69,12 +75,12 @@ export class OriginalCharacterMotion {
     this.model.position.y = floorHeight - this.parent.position.y + lift * blend;
     if (blend <= 0) return;
     const spine = this.bone('Spine');
-    this.authoredPose.set(spine, spine.quaternion.clone());
+    this.rememberPose(spine);
     const lean = Math.min(.24, Math.max(0, cushionHeight - .40) * 1.3 + Math.max(0, handDistance - .30) * .65) * blend;
     spine.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lean));
     for (const side of ['L', 'R']) for (const name of ['Thigh', 'Shin', 'UpperArm', 'Forearm', 'Hand']) {
       const bone = this.bone(`${name}.${side}`);
-      this.authoredPose.set(bone, bone.quaternion.clone());
+      this.rememberPose(bone);
     }
     for (const side of ['L', 'R']) {
       const thigh = this.bone(`Thigh.${side}`), shin = this.bone(`Shin.${side}`);
@@ -93,7 +99,7 @@ export class OriginalCharacterMotion {
     for (const side of celebration ? ['R', 'L'] : ['R']) {
       for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
         const bone = this.bone(joint + '.' + side);
-        if (!this.authoredPose.has(bone)) this.authoredPose.set(bone, bone.quaternion.clone());
+        this.rememberPose(bone);
       }
     }
     const blend = Math.min(1, Math.sin(Math.PI * t) * 3);
@@ -129,7 +135,7 @@ export class OriginalCharacterMotion {
     const gesture = Math.sin(Math.PI * THREE.MathUtils.smoothstep(phase, 3, 6));
     const reaction = Math.sin(Math.PI * THREE.MathUtils.smoothstep(phase, 7, 8.6));
     const head = this.bone('Head');
-    this.authoredPose.set(head, head.quaternion.clone());
+    this.rememberPose(head);
     head.rotateY(.08 * Math.sin(time * 2) + (consoleBay ? 0 : gesture * .22));
     head.rotateX(.06 * Math.sin(time * 5) - reaction * .19);
     const spine = this.bone('Spine');
@@ -137,6 +143,12 @@ export class OriginalCharacterMotion {
     spine.updateWorldMatrix(true, true);
     const key = String(consoleBay) + tier;
     if (!this.activityProp || key !== this.activityKey) {
+      this.activityProp?.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+          if (material.userData.ownedBroadcastMaterial) material.dispose();
+        }
+      });
       this.activityProp?.removeFromParent();
       const prop = this.activityProp = new THREE.Group();
       this.activityKey = key;
@@ -156,12 +168,7 @@ export class OriginalCharacterMotion {
         if (tier >= 4) piece(0, 0, .056, .13, .019, .01, true);
         this.parent.add(prop);
       } else {
-        piece(0, .23, 0, .32, .035, .06);
-        for (const side of [-1, 1]) {
-          piece(side * .15, .13, 0, .03, .2, .05);
-          piece(side * .15, .06, 0, .068, .105 + tier * .008, .12, tier >= 4);
-        }
-        if (tier >= 3) piece(.13, .024, .089, .017, .018, .17, tier === 5);
+        prop.add(buildBroadcastHeadset(tier));
         prop.scale.setScalar(this.metadata.height / 1.73);
         head.add(prop);
       }
@@ -186,16 +193,17 @@ export class OriginalCharacterMotion {
     const left = new THREE.Vector3(-.16, 1, .32), right = new THREE.Vector3(.16, 1, .32);
     let lean = .08, crouch = 0;
     switch (kind) {
-      case 'racing':
-        left.y = .94 + Math.sin(time * 3) * .12;
-        right.y = .94 - Math.sin(time * 3) * .12;
-        for (const side of ['L', 'R']) {
-          const foot = this.bone('Foot.' + side);
-          this.authoredPose.set(foot, foot.quaternion.clone());
-          foot.rotateX((side === 'L' ? wave : -wave) * .19);
-        }
-        lean = .06 * Math.sin(time * 3);
+      case 'racing': {
+        const steering = racingSteeringAngle(time);
+        const x = .18 * Math.cos(steering), y = .18 * Math.sin(steering);
+        left.set(-x, .94 - y, .36);
+        right.set(x, .94 + y, .36);
+        const foot = this.bone('Foot.R');
+        this.rememberPose(foot);
+        foot.rotateX(.05 + Math.sin(time * 1.3) * .025);
+        lean = .025 + Math.sin(time * 1.7) * .012;
         break;
+      }
       case 'pool': {
         const strike = Math.max(0, second ? -wave : wave);
         lean = .13 + strike * .36;
@@ -218,7 +226,7 @@ export class OriginalCharacterMotion {
           const lift = Math.max(0, side === 'L' ? wave : -wave);
           for (const joint of ['Thigh', 'Shin']) {
             const bone = this.bone(joint + '.' + side);
-            this.authoredPose.set(bone, bone.quaternion.clone());
+            this.rememberPose(bone);
             bone.rotateX(lift * (joint === 'Thigh' ? -.47 : .71));
           }
         }
@@ -233,8 +241,10 @@ export class OriginalCharacterMotion {
         lean = .18 * tap;
         break;
     }
-    left.y += (1.76 - left.y) * finishing;
-    right.y += (1.76 - right.y) * finishing;
+    if (kind !== 'racing') {
+      left.y += (1.76 - left.y) * finishing;
+      right.y += (1.76 - right.y) * finishing;
+    }
     this.workPose(left, right, crouch, lean, Math.min(1, time * 4, (1 - progress) * 28));
   }
 
@@ -244,7 +254,7 @@ export class OriginalCharacterMotion {
     const bend = Math.acos(1 - drop / (this.metadata.legUpper + this.metadata.legLower));
     const tilt = (name: string, angle: number) => {
       const bone = this.bone(name);
-      this.authoredPose.set(bone, bone.quaternion.clone());
+      this.rememberPose(bone);
       bone.rotateX(angle);
     };
     this.model.position.y -= drop;
@@ -257,7 +267,7 @@ export class OriginalCharacterMotion {
     for (const side of vending ? ['L'] : ['R', 'L']) {
       for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
         const bone = this.bone(`${joint}.${side}`);
-        this.authoredPose.set(bone, bone.quaternion.clone());
+        this.rememberPose(bone);
       }
       const tap = .02 * Math.sin(time * (vending ? 4 : 8) + (side === 'L' ? 0 : Math.PI));
       this.fitArm(side, new THREE.Vector3(side === 'L' ? -.14 : .13, height + tap, reach + tap), blend);
@@ -268,7 +278,7 @@ export class OriginalCharacterMotion {
     crouch: number, lean: number, blend: number): void {
     const tilt = (name: string, angle: number) => {
       const bone = this.bone(name);
-      this.authoredPose.set(bone, bone.quaternion.clone());
+      this.rememberPose(bone);
       bone.rotateX(angle);
     };
     const drop = crouch * blend;
@@ -285,7 +295,7 @@ export class OriginalCharacterMotion {
       if (!target) continue;
       for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
         const bone = this.bone(`${joint}.${side}`);
-        this.authoredPose.set(bone, bone.quaternion.clone());
+        this.rememberPose(bone);
       }
       this.fitArm(side, target, blend);
     }
@@ -310,7 +320,7 @@ export class OriginalCharacterMotion {
     this.model.position.y += (.012 + .009 * Math.cos(2 * phase)) * run;
     const tilt = (name: string, angle: number) => {
       const bone = this.bone(name);
-      this.authoredPose.set(bone, bone.quaternion.clone());
+      this.rememberPose(bone);
       bone.rotateX(angle);
     };
     tilt('Spine', .08 * run);
@@ -349,7 +359,7 @@ export class OriginalCharacterMotion {
       const running = this.parent.worldToLocal(blaster.localToWorld(grip));
       for (const joint of ['UpperArm', 'Forearm', 'Hand']) {
         const bone = this.bone(`${joint}.${side}`);
-        this.authoredPose.set(bone, bone.quaternion.clone());
+        this.rememberPose(bone);
       }
       this.fitArm(side, headsetSide.lerp(running, run), THREE.MathUtils.smoothstep(time, 0, .22));
     }

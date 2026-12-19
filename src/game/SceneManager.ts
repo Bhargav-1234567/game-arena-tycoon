@@ -1,6 +1,7 @@
 import { RenderBudget } from '../systems/RenderBudget.ts';
 import * as THREE from 'three';
 import type { WorldBounds } from '../data/world-layout.ts';
+import { EQUIPMENT_LIGHTING } from '../data/EquipmentLighting.ts';
 
 export class SceneManager {
   readonly budget = new RenderBudget(navigator.hardwareConcurrency <= 4 ||
@@ -13,6 +14,12 @@ export class SceneManager {
   public dirLight: THREE.DirectionalLight;
   private readonly ceilingLights: THREE.PointLight[] = [];
   private loungeBounds?: WorldBounds;
+  private officeLamp?: THREE.Vector3;
+
+  setOfficeLamp(position?: THREE.Vector3): void {
+    this.officeLamp = position?.clone();
+    this.updateInteriorLights();
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
@@ -94,6 +101,12 @@ export class SceneManager {
       light.intensity = index ? 0 : power * (this.period === 'evening' ? .8 : 1) * 1.1;
       light.distance = reach;
       light.castShadow = false;
+      if (index && this.officeLamp) {
+        light.position.copy(this.officeLamp);
+        light.color.setHex(EQUIPMENT_LIGHTING.color ?? EQUIPMENT_LIGHTING.colors.office);
+        light.intensity = EQUIPMENT_LIGHTING.officeLampPower * EQUIPMENT_LIGHTING.intensity;
+        light.distance = 5;
+      }
     });
   }
 
@@ -114,9 +127,9 @@ export class SceneManager {
     this.scene.background = new THREE.Color(colors[period]);
     this.scene.fog = new THREE.Fog(colors[period], 90, 160);
     // Darker general fill preserves night contrast around the overhead light pools.
-    this.ambientLight.intensity = period === 'day' ? 1.25 : period === 'evening' ? .75 : .55;
+    this.ambientLight.intensity = period === 'day' ? 1.45 : period === 'evening' ? .75 : .55;
     this.ambientLight.color.setHex(period === 'night' ? 0xe3edff : 0xe5ebe2);
-    this.dirLight.intensity = period === 'day' ? 2 : period === 'evening' ? .55 : .22;
+    this.dirLight.intensity = period === 'day' ? 2.25 : period === 'evening' ? .55 : .22;
     this.dirLight.color.setHex(period === 'day' ? 0xfff1da : period === 'evening' ? 0xffdcc2 : 0xcddfff);
     this.updateInteriorLights();
   }

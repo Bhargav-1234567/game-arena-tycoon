@@ -1,4 +1,5 @@
 import type { Sport } from '../data/Recreation.ts';
+export const NIGHT_DEMAND_MULTIPLIER = .2;
 export type GuestActivity = 'pc' | 'vr' | 'arcade' | 'sofa' | 'console' | 'stream' | Sport;
 export interface GuestOffering {
   activity: GuestActivity;

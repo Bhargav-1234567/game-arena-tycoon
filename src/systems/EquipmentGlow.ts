@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import type { PlacementSystem } from './PlacementSystem.ts';
+import { EQUIPMENT_LIGHTING as LIGHTING } from '../data/EquipmentLighting.ts';
+
+interface LightingArea { kind: 'office' | 'tournament'; group: THREE.Group; }
 
 // One draw for all powered screens and LEDs, with no per-machine point lights.
 export class EquipmentGlow {
@@ -28,6 +31,12 @@ export class EquipmentGlow {
   });
   private readonly floorPlane = new THREE.PlaneGeometry(1, 1);
   readonly group = new THREE.Group();
+  private readonly fittings = new THREE.Group();
+  private readonly fixtureBox = new THREE.BoxGeometry(1, 1, 1);
+  private readonly fixtureBody = new THREE.MeshStandardMaterial({ color: 0x283846, metalness: .35, roughness: .5 });
+  private readonly fixtureEmitter = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  private areas: LightingArea[] = [];
+  setAreas(areas: LightingArea[]): void { this.areas = areas; this.signature = ''; }
   private floor?: THREE.InstancedMesh;
   private readonly material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -62,49 +71,149 @@ export class EquipmentGlow {
     this.points.name = 'Powered equipment glow';
     this.group.name = 'Equipment light spill and underglow';
     this.group.add(this.points);
+    this.group.add(this.fittings);
     this.points.onBeforeRender = renderer => {
       this.material.uniforms.viewportHeight.value = renderer.getDrawingBufferSize(this.viewport).y;
     };
   }
 
   update(delta: number, placement: PlacementSystem, period: 'day' | 'evening' | 'night'): void {
-    this.material.uniforms.strength.value = period === 'day' ? .03 : period === 'evening' ? .13 : .22;
-    this.floorMaterial.uniforms.strength.value = period === 'day' ? .035 : period === 'evening' ? .35 : .55;
+    this.material.uniforms.strength.value = LIGHTING.period[period].sources * LIGHTING.intensity;
+    this.floorMaterial.uniforms.strength.value = LIGHTING.period[period].underglow * LIGHTING.intensity;
     this.elapsed -= delta;
     if (this.elapsed > 0) return;
     this.elapsed = 1;
     const items = [...placement.stations.values(), ...placement.facilities.values()];
-    const signature = placement.layoutRevision + '/' + items.map(item =>
+    const signature = JSON.stringify(LIGHTING) + '/' + this.areas.map(a =>
+      [a.kind, a.group.visible, a.group.position.toArray(), a.group.children.length,
+        a.group.children[0]?.children.length].join(':')).join('/') + '/' + placement.layoutRevision + '/' + items.map(item =>
       [item.id, item.powerAvailable, item.group.visible, item.group.children.length,
         'currentPC' in item ? item.currentPC.level + ':' + item.currentMonitor.level : item.currentTier.level].join(':')).join('/');
     if (signature === this.signature) return;
     this.signature = signature;
     const positions: number[] = [], colors: number[] = [], sizes: number[] = [];
     const p = new THREE.Vector3(), scale = new THREE.Vector3();
-    const bases = items.filter(item => item.powerAvailable && item.group.visible &&
-      !('type' in item && item.type === 'sofa'));
+    const bases = items.filter(item => item.powerAvailable && item.group.visible);
     if (this.floor) { this.floor.dispose(); this.floor.removeFromParent(); }
-    this.floor = new THREE.InstancedMesh(this.floorPlane, this.floorMaterial, bases.length);
-    this.floor.visible = bases.length > 0;
+    this.floor = undefined;
     const transform = new THREE.Object3D(), tint = new THREE.Color();
-    bases.forEach((item, index) => {
+    const pools: { matrix: THREE.Matrix4; color: number }[] = [];
+    const solidParts: THREE.Matrix4[] = [], litParts: { matrix: THREE.Matrix4; color: number }[] = [];
+    const addPool = (center: THREE.Vector3, width: number, depth: number, angle: number, color: number, y = .028) => {
+      transform.position.set(center.x, y, center.z);
+      transform.rotation.set(-Math.PI / 2, 0, -angle);
+      transform.scale.set(width * LIGHTING.spread, depth * LIGHTING.spread, 1);
+      transform.updateMatrix();
+      pools.push({ matrix: transform.matrix.clone(), color: LIGHTING.color ?? color });
+    };
+    const fitting = (parent: THREE.Group, x: number, y: number, z: number,
+      width: number, height: number, depth: number, color?: number) => {
+      transform.position.set(x, y, z);
+      transform.rotation.set(0, 0, 0);
+      transform.scale.set(width, height, depth);
+      transform.updateMatrix();
+      parent.updateWorldMatrix(true, false);
+      const matrix = parent.matrixWorld.clone().multiply(transform.matrix);
+      if (color === undefined) solidParts.push(matrix);
+      else {
+        litParts.push({ matrix, color: LIGHTING.color ?? color });
+        p.set(x, y, z); parent.localToWorld(p);
+        positions.push(p.x, p.y, p.z);
+        tint.setHex(LIGHTING.color ?? color);
+        colors.push(tint.r, tint.g, tint.b);
+        sizes.push(Math.max(.35, width * 1.7));
+      }
+    };
+    bases.forEach(item => {
       item.group.updateWorldMatrix(true, false);
       item.group.getWorldPosition(p);
-      transform.position.set(p.x, .028, p.z);
-      transform.rotation.set(-Math.PI / 2, 0, -item.group.rotation.y);
       const facility = 'layout' in item;
       const width = facility ? item.layout.halfWidth * 2 + 1 : 2.4;
       const depth = facility ? item.layout.halfDepth * 2 + 1 : 1.9;
-      transform.scale.set(width, depth, 1);
-      transform.updateMatrix();
-      this.floor!.setMatrixAt(index, transform.matrix);
-      tint.setHex(!facility ? item.premium?.kind === 'stream' ? 0x82dfff :
-        item.premium?.kind === 'console' ? 0xc59aff : 0xffcf8f :
-        item.type === 'vr' || item.sport ? 0x8bdfff : 0xffd3a0);
-      this.floor!.setColorAt(index, tint);
+      const palette = LIGHTING.colors;
+      const color = !facility ? item.premium?.kind === 'stream' ? palette.stream :
+        item.premium?.kind === 'console' ? palette.console : palette.pc :
+        item.type === 'vr' ? palette.vr : item.sport ? palette.recreation :
+        item.type === 'sofa' ? palette.seating : palette.vending;
+      if (facility && item.type === 'sofa') {
+        // Reading/stereo booths already contain a lamp. Light that shade.
+        const x = (item.currentTier.level === 4 ? -1 : 1) * (item.layout.halfWidth - .18);
+        const seat = item.layout.seat!;
+        const y = seat[1] + .83, z = seat[2];
+        if (!item.chillSeat || item.currentTier.level < 2) {
+          fitting(item.group, x, .04, z, .28, .06, .25);
+          fitting(item.group, x, y / 2, z, .035, y, .035);
+          fitting(item.group, x, y, z, .3, .16, .27, palette.seating);
+        } else fitting(item.group, x, y, z, .245, .13, .215, palette.seating);
+        item.group.localToWorld(p.set(x, 0, z));
+        addPool(p, 2, 2, item.group.rotation.y, palette.seating);
+      } else {
+        addPool(p, width, depth, item.group.rotation.y, color);
+        if (facility && item.type === 'arcade') {
+          const bounds = new THREE.Box3().setFromObject(item.group);
+          if (!Number.isFinite(bounds.max.y)) return;
+          const y = bounds.max.y - item.group.position.y - .16;
+          const z = item.layout.halfDepth + .025;
+          fitting(item.group, 0, y, z, Math.min(width - .8, 1.4), .11, .14);
+          fitting(item.group, 0, y - .035, z + .035, Math.min(width - .9, 1.3), .05, .16, palette.arcade);
+          item.group.localToWorld(p.set(0, 0, z + .25));
+          addPool(p, width, 1.4, item.group.rotation.y, palette.arcade);
+        }
+      }
+    });
+    for (const area of this.areas) {
+      if (!area.group.visible || !area.group.children.length) continue;
+      if (area.kind === 'office') {
+        const bounds = new THREE.Box3().setFromObject(area.group);
+        const mid = bounds.getCenter(new THREE.Vector3()).x - area.group.position.x;
+        const x = mid + .95, z = 5.42, color = LIGHTING.colors.office;
+        fitting(area.group, x, .96, z, .3, .04, .25);
+        fitting(area.group, x, 1.3, z, .035, .68, .035);
+        fitting(area.group, x - .16, 1.64, z, .4, .13, .27, color);
+        area.group.localToWorld(p.set(mid, 0, 5.55));
+        addPool(p, 4.5, 4, 0, color, .05);
+      } else {
+        const color = LIGHTING.colors.tournament;
+        for (const side of [-1, 1]) {
+          fitting(area.group, side * 5.8, .23, -3.8, .35, .14, .35);
+          fitting(area.group, side * 5.8, .65, -3.8, .045, .8, .045);
+          fitting(area.group, side * 5.8, 1.05, -3.8, .38, .22, .28, color);
+          area.group.localToWorld(p.set(side * 3.4, 0, -2));
+          addPool(p, 5.5, 4, 0, color, .185);
+          area.group.localToWorld(p.set(side * 3, 0, 2.5));
+          addPool(p, 4.5, 2.7, 0, color, .445);
+        }
+        // Broadcast desk lamp is independent of the competitors' equipment.
+        const stage = new THREE.Box3().setFromObject(area.group.children[0]);
+        const right = stage.max.x - area.group.position.x - 2;
+        fitting(area.group, right, .53, 1.5, .3, .08, .3);
+        fitting(area.group, right, .94, 1.5, .035, .82, .035);
+        fitting(area.group, right, 1.38, 1.5, .5, .07, .17, color);
+        area.group.localToWorld(p.set(right, 0, 1.3));
+        addPool(p, 4, 3, 0, color, .49);
+      }
+    }
+    this.floor = new THREE.InstancedMesh(this.floorPlane, this.floorMaterial, pools.length);
+    this.floor.visible = pools.length > 0;
+    pools.forEach((pool, i) => {
+      this.floor!.setMatrixAt(i, pool.matrix);
+      this.floor!.setColorAt(i, tint.setHex(pool.color));
     });
     this.floor.computeBoundingSphere();
     this.group.add(this.floor);
+    for (const child of this.fittings.children) if (child instanceof THREE.InstancedMesh) child.dispose();
+    this.fittings.clear();
+    for (const [mat, parts] of [[this.fixtureBody, solidParts.map(matrix => ({ matrix, color: 0xffffff }))],
+      [this.fixtureEmitter, litParts]] as const) {
+      const mesh = new THREE.InstancedMesh(this.fixtureBox, mat, parts.length);
+      mesh.visible = parts.length > 0;
+      parts.forEach((part, i) => {
+        mesh.setMatrixAt(i, part.matrix);
+        mesh.setColorAt(i, tint.setHex(part.color));
+      });
+      mesh.computeBoundingSphere();
+      this.fittings.add(mesh);
+    }
     for (const item of items) {
       if (!item.powerAvailable || !item.group.visible) continue;
       item.group.updateWorldMatrix(true, true);
@@ -124,7 +233,8 @@ export class EquipmentGlow {
         if (p.y < .35) continue;
         mesh.getWorldScale(scale);
         positions.push(p.x, p.y, p.z);
-        colors.push(color.r, color.g, color.b);
+        const glow = LIGHTING.color === null ? color : tint.setHex(LIGHTING.color);
+        colors.push(glow.r, glow.g, glow.b);
         sizes.push(Math.min(1.15, Math.max(.16, radius * 3 * Math.max(scale.x, scale.y, scale.z))));
       }
     }

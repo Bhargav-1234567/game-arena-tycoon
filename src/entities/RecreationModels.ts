@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Sport } from '../data/Recreation.ts';
+import { racingSteeringAngle } from '../data/Recreation.ts';
 
 const cube = new T.BoxGeometry();
 const casing = new RoundedBoxGeometry(1, 1, 1, 1, .13);
@@ -86,7 +87,7 @@ export function buildRecreation(kind: Sport, level: number): T.Group {
     piece(cube, ink, 0, 0, 0, 1.85, .28, .18, true, wheel);
     piece(disc, metal, 0, 0, .14, .29, .15, .29, true, wheel).rotation.x = Math.PI / 2;
     piece(cube, ink, 0, -.53, 0, .14, .88, .15, true, wheel);
-    ticks.push(t => wheel.rotation.z = Math.sin(t * 3) * .85);
+    ticks.push(t => wheel.rotation.z = racingSteeringAngle(t));
     for (const s of sides) {
       box(metal, s * .12, .32, -.38, .15, .25, .04).rotation.x = -.4;
       for (let tread = 0; tread < 3; tread++) {

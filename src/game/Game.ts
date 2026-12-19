@@ -13,7 +13,7 @@ import type { GamingStation } from '../entities/GamingStation.ts';
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
 import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
 import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
-import { GuestDemand, reputationDemand } from '../systems/GuestDemand.ts';
+import { GuestDemand, NIGHT_DEMAND_MULTIPLIER, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
@@ -334,7 +334,7 @@ export class Game {
       this.customerSystem.refreshDemandCapacity();
       if (!this.customerSystem.busGroupSize) return;
       this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(
-        Math.max(1, Math.round(this.customerSystem.busGroupSize * (this.isNight ? .35 : peak ? 1.2 : 1))));
+        Math.max(1, Math.round(this.customerSystem.busGroupSize * (this.isNight ? NIGHT_DEMAND_MULTIPLIER : peak ? 1.2 : 1))));
       this.exteriorEnvironmentSystem.arriveBus();
       if (this.exteriorEnvironmentSystem.busPassengerCount > 0) {
         void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
@@ -357,7 +357,7 @@ export class Game {
       const congestion = 1 + Math.max(0, this.customerSystem.getActiveCustomerCount() /
         Math.max(12, this.placementSystem.stations.size + this.placementSystem.facilities.size) - 1) * .3;
       return Math.max(.5, this.customerSystem.capacityArrivalInterval * this.economySystem.business.priceMultiplier * congestion /
-        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / (this.isNight ? .35 : 1);
+        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / (this.isNight ? NIGHT_DEMAND_MULTIPLIER : 1);
     };
     this.customerSystem.onCustomerServed = () => {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
@@ -529,6 +529,10 @@ export class Game {
       this.sceneManager.scene.add(this.zonedLobby.group);
     }
     this.sceneManager.scene.add(this.employeeRoom.group, this.office.group, this.vipCar, this.equipmentGlow.group);
+    this.equipmentGlow.setAreas([
+      { kind: 'office', group: this.office.group },
+      { kind: 'tournament', group: this.tournamentArena.group },
+    ]);
     this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
@@ -931,6 +935,9 @@ export class Game {
 
   private placeUtilitySuite(bounds: WorldBounds): void {
     if (this.zonedLobby) this.office.fit(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH, bounds.maxX);
+    const officeWidth = bounds.maxX - this.office.group.position.x;
+    this.sceneManager.setOfficeLamp(this.office.group.children.length
+      ? new THREE.Vector3(this.office.group.position.x + officeWidth / 2 + .79, 1.64, 5.42) : undefined);
     const generators = this.generatorCount, tanks = this.tankCount;
     const servers = this.utilityCount('server'), routers = this.utilityCount('network');
     const rooms = annexRooms(bounds, Math.max(generators, tanks, servers, routers));

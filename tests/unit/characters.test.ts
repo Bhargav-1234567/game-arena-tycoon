@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { ORIGINAL_CHARACTERS } from '../../src/data/characters.ts';
-import { AnimationClip, AnimationMixer, Bone, Group, QuaternionKeyframeTrack, VectorKeyframeTrack, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Bone, Box3, Group, Mesh, QuaternionKeyframeTrack, VectorKeyframeTrack, Vector3 } from 'three';
+import { buildBroadcastHeadset } from '../../src/characters/BroadcastHeadset.ts';
 import { APPEARANCE_SLOTS, wardrobeFor } from '../../src/characters/CharacterAppearance.ts';
 import { OriginalCharacterMotion } from '../../src/characters/OriginalCharacterMotion.ts';
 
@@ -228,6 +229,24 @@ function activityRig(path: string) {
   return { root, model, motion };
 }
 
+test('worn broadcast headsets fit head proportions at every tier and keep geometry shared', () => {
+  for (let tier = 1; tier <= 5; tier++) {
+    const first = buildBroadcastHeadset(tier), second = buildBroadcastHeadset(tier);
+    const bounds = new Box3().setFromObject(first);
+    assert.ok(bounds.max.y <= .22 && bounds.min.y >= -.06, 'headband rests on hair and mic stays near the mouth');
+    assert.ok(bounds.max.x - bounds.min.x < .35, 'earcups stay close to the ears');
+    const meshes: Mesh[] = [];
+    first.traverse(node => { if (node instanceof Mesh) meshes.push(node); });
+    const others: Mesh[] = [];
+    second.traverse(node => { if (node instanceof Mesh) others.push(node); });
+    assert.ok(meshes.length <= 4, 'headset parts are batched');
+    meshes.forEach((mesh, i) => {
+      assert.equal(mesh.geometry, others[i].geometry);
+      assert.notEqual(mesh.material, others[i].material, 'wearers own their disposable materials');
+    });
+  }
+});
+
 test('premium activity gear follows customer rigs and clears on standing', () => {
   for (const character of ORIGINAL_CHARACTERS) {
     const { root, motion } = activityRig(character.gamePath);
@@ -299,5 +318,29 @@ test('all recreation poses animate authored guest bones and leave finite transfo
       assert.ok(samples.every(p => p.toArray().every(Number.isFinite)));
       assert.ok(samples[0].distanceTo(samples[2]) > .01, kind);
     }
+  }
+});
+
+test('racing seat and steering layers never accumulate torso rotation across frames', () => {
+  for (const character of ORIGINAL_CHARACTERS) {
+    const { motion, model, root } = activityRig(character.gamePath);
+    const spine = model.getObjectByName('Spine')!;
+    const original = spine.quaternion.clone();
+    let first: typeof original | undefined;
+    for (let frame = 0; frame < 300; frame++) {
+      motion.restoreAnimationPose();
+      assert.ok(spine.quaternion.angleTo(original) < .00001,
+        character.id + ' must restore the authored pose before applying seated steering');
+      // Hold time fixed to separate repeatable steering from accumulated edits.
+      motion.fit(1, .44, .913, .38, .14);
+      motion.recreationPose('racing', 1, false, .4);
+      first ??= spine.quaternion.clone();
+      assert.ok(spine.quaternion.angleTo(first) < .00001, 'racing pose must be frame-independent');
+      assert.ok(spine.quaternion.angleTo(original) < .4, 'driver stays upright');
+      assert.equal(root.rotation.x, 0);
+      assert.equal(root.rotation.z, 0);
+    }
+    motion.restoreAnimationPose();
+    assert.ok(spine.quaternion.angleTo(original) < .00001);
   }
 });
