@@ -2,6 +2,9 @@ import { Vector3, type Camera } from 'three';
 import type { Activity } from '../systems/LoungeOperations.ts';
 
 interface Badge {
+  nextRefresh?: number;
+  latest?: Activity;
+  hovering?: boolean;
   element: HTMLElement;
   button: HTMLButtonElement;
   icon: HTMLImageElement;
@@ -90,7 +93,15 @@ export class ActivityBadges {
       meter: element.querySelector('.activity-meter progress')!,
       percentage: element.querySelector('.activity-meter span')!,
     };
+    const refresh = () => {
+      if (badge.latest) this.updateCustomer(badge, badge.latest, badge.title.textContent ?? '');
+      badge.nextRefresh = 0;
+    };
+    badge.button.onpointerenter = () => { badge.hovering = true; refresh(); };
+    badge.button.onpointerleave = () => { badge.hovering = false; };
+    badge.button.onfocus = refresh;
     badge.button.onclick = () => {
+      refresh();
       const wasPinned = this.pinned === badge;
       this.close();
       if (!wasPinned) {
@@ -118,7 +129,8 @@ export class ActivityBadges {
       const field = badge.customerFields.get(key)!;
       if (field.textContent !== value) field.textContent = value;
     }
-    badge.customer.dataset.mood = customer.mood.toLowerCase();
+    const mood = customer.mood.toLowerCase();
+    if (badge.customer.dataset.mood !== mood) badge.customer.dataset.mood = mood;
     if (badge.patience.parentElement!.hidden !== (value === undefined)) badge.patience.parentElement!.hidden = value === undefined;
     if (value !== undefined && badge.patience.value !== value) badge.patience.value = value;
     if (badge.patience.getAttribute('aria-label') !== meterLabel) badge.patience.setAttribute('aria-label', meterLabel);
@@ -127,6 +139,7 @@ export class ActivityBadges {
   render(rows: Activity[], camera: Camera): void {
     camera.updateMatrixWorld();
     const visible = new Set<string>();
+    const now = performance.now();
     for (const row of rows) {
       const label = row.label.replace(/ \(-?\d+, -?\d+\)/g, '').replace(/ · \d+\/\d+$/, '');
       const action = (row.employee ? label.slice(label.indexOf(' · ') + 3) : label).toLowerCase();
@@ -148,6 +161,9 @@ export class ActivityBadges {
       if (badge.element.style.left !== left) badge.element.style.left = left;
       const top = Number(y.toFixed(3)) + '%';
       if (badge.element.style.top !== top) badge.element.style.top = top;
+      badge.latest = row;
+      if (badge.nextRefresh && now < badge.nextRefresh && badge.title.textContent === label) continue;
+      badge.nextRefresh = now + 100;
       badge.element.classList.toggle('details-left', x > 50);
       badge.element.classList.toggle('details-below', y < 15);
       badge.element.classList.toggle('details-above', y > 65);
@@ -170,7 +186,9 @@ export class ActivityBadges {
         badge.title.textContent = label;
         badge.button.setAttribute('aria-label', label);
       }
+      if (!badge.hovering && this.pinned !== badge && document.activeElement !== badge.button) continue;
       this.updateCustomer(badge, row, label);
+      if (row.customer) continue;
       if (badge.meter.parentElement!.hidden !== (measured === undefined)) badge.meter.parentElement!.hidden = measured === undefined;
       if (measured !== undefined) {
         if (badge.meter.value !== fraction) badge.meter.value = fraction;

@@ -4,7 +4,7 @@ import type { Workforce } from './Workforce.ts';
 import type { Litter } from '../data/employees.ts';
 import * as THREE from 'three';
 import type { WorldBounds } from '../data/world-layout.ts';
-import { BASE_CHECK_IN_SECONDS, CUSTOMER_RADIUS } from '../data/simulation.ts';
+import { BASE_CHECK_IN_SECONDS, CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
 import { serverUnitsFor } from '../data/infrastructure.ts';
 import { NAVIGATION } from '../data/world-layout.ts';
 import { Customer } from '../entities/Customer.ts';
@@ -182,6 +182,10 @@ export class CustomerSystem {
     }
   }
   private readonly arrivals: Customer[] = [];
+  private readonly zonedPoints = [3.15, 4.02, 4.89, 5.76, 6.63, 7.50]
+    .flatMap(x => [3.45, 4.45, 5.45, 6.45, 7.35].map(z => new THREE.Vector3(x, 0, z)));
+  private readonly lobbyPoints = [1.8, 2.65, 3.5, 4.35]
+    .flatMap(x => [4.5, 5.35, 6.2, 7.05].map(z => new THREE.Vector3(x, 0, z)));
   private readonly waitingSpots = new Map<string, { point: THREE.Vector3; pause: number }>();
   public zonedWaitingRoom = false;
   private nextArrivalUsesAmenity = false;
@@ -624,6 +628,30 @@ export class CustomerSystem {
     this.walkToEntrance(customer);
   }
 
+  // Mode menu only. Stage models off-scene, then release all guests on one simulation frame.
+  public async spawnCrowd(count: 20 | 50 | 100): Promise<void> {
+    if (!this.isOpen) throw new Error('Open the lounge first.');
+    const epoch = this.admissionEpoch;
+    const guests: Customer[] = [];
+    try {
+      for (let i = 0; i < count; i++) {
+        if (i && i % 2 === 0) await new Promise(requestAnimationFrame);
+        if (epoch !== this.admissionEpoch) throw new Error('Lounge changed. Arrival cancelled.');
+        // Three lanes keep the largest wave inside the sidewalk bounds.
+        const slot = Math.floor(i / 2);
+        const distance = (slot % 17) * .55;
+        const lane = [0, -.54, .54][Math.floor(slot / 17)];
+        const x = i % 2 ? NAVIGATION.spawnRight + distance : NAVIGATION.spawnLeft - distance;
+        guests.push(await this.createCustomer('crowd', new THREE.Vector3(x, .04, NAVIGATION.sidewalkZ + lane)));
+      }
+      if (epoch !== this.admissionEpoch) throw new Error('Lounge changed. Arrival cancelled.');
+    } catch (error) {
+      for (const guest of guests) guest.dispose();
+      throw error;
+    }
+    for (const guest of guests) this.walkToEntrance(guest);
+  }
+
   public async spawnBusPassenger(index: number): Promise<void> {
     if (!this.isOpen || !this.admitPhysicalGuest()) return;
     const epoch = this.admissionEpoch;
@@ -675,32 +703,45 @@ export class CustomerSystem {
         this.waitingSpots.delete(this.arrivals.shift()!.id);
       }
     }
-    if (!moveWaitingGuests) return;
+    if (!moveWaitingGuests || !this.arrivals.length) return;
+    // Only static geometry is shared during this synchronous sweep. Seat and spot
+    // reservations still change immediately in arrival order.
+    let snapshot: ReturnType<CollisionSystem['createNavigationQuery']> | undefined;
+    let points: THREE.Vector3[] = [];
+    const sofas = [...this.placementSystem.facilities.values()].filter(facility => {
+      const { x, z } = facility.group.position;
+      return facility.type === 'sofa' && (!this.zonedWaitingRoom || (x > 2.55 && x < 8 && z > 2.9 && z < 8));
+    });
     for (const guest of this.arrivals) {
       if (!guest.waitingForReception || guest.state !== 'WAITING_FOR_RECEPTION' || guest.facility) continue;
-      const seated = !guest.isVip && [...this.placementSystem.facilities.values()].some((facility) => {
-        const { x, z } = facility.group.position;
-        return facility.type === 'sofa' && (!this.zonedWaitingRoom || (x > 2.55 && x < 8 && z > 2.9 && z < 8)) &&
-          guest.visitFacility(facility);
-      });
+      const seated = !guest.isVip && sofas.some(facility => guest.visitFacility(facility));
       if (seated) {
         this.waitingSpots.delete(guest.id);
         continue;
       }
       const spot = this.waitingSpots.get(guest.id);
       if (spot && --spot.pause > 0) continue;
-      this.roamWaitingRoom(guest);
+      if (!snapshot) {
+        const query = this.collisionSystem.createNavigationQuery(NAVIGATION_RADIUS);
+        snapshot = query;
+        points = (this.zonedWaitingRoom ? this.zonedPoints : this.lobbyPoints).filter(p => !query(p, p));
+      }
+      this.roamWaitingRoom(guest, points, snapshot);
     }
   }
 
-  private roamWaitingRoom(guest: Customer): void {
-    const points = this.zonedWaitingRoom
-      ? [3.15, 4.02, 4.89, 5.76, 6.63, 7.50].flatMap(x => [3.45, 4.45, 5.45, 6.45, 7.35].map(z => new THREE.Vector3(x, 0, z)))
-      : [1.8, 2.65, 3.5, 4.35].flatMap(x => [4.5, 5.35, 6.2, 7.05].map(z => new THREE.Vector3(x, 0, z)));
-    for (const point of points.sort((a, b) => a.distanceToSquared(guest.group.position) - b.distanceToSquared(guest.group.position))) {
-      if (point.distanceToSquared(guest.group.position) < .35 ||
-        [...this.waitingSpots.values()].some((spot) => spot.point.distanceToSquared(point) < .56)) continue;
-      const route = guest.pathTo(point);
+  private roamWaitingRoom(guest: Customer, points: THREE.Vector3[],
+    snapshot: ReturnType<CollisionSystem['createNavigationQuery']>): void {
+    const start = guest.group.position;
+    const available = points.filter(point => {
+      if (point.distanceToSquared(start) < .35) return false;
+      for (const spot of this.waitingSpots.values()) {
+        if (spot.point.distanceToSquared(point) < .56) return false;
+      }
+      return true;
+    });
+    for (const point of available.sort((a, b) => a.distanceToSquared(start) - b.distanceToSquared(start))) {
+      const route = guest.pathTo(point, start, snapshot);
       if (!route.length) continue;
       this.waitingSpots.set(guest.id, { point, pause: 5 + Math.floor(Math.random() * 7) });
       guest.setWaypoints(route, 'WALKING_IN_WAITING_ROOM');

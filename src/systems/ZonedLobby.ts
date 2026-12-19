@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import { ARCADE_FRONT, CARPETS, loungeWalkways, patternedFloor } from './LoungeWalkways.ts';
 import * as THREE from 'three';
 import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, RECEPTION_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
@@ -141,6 +142,7 @@ export class ZonedLobby {
         this.group.add(leaf);
       }
     }
+    batchFixtures(this.group);
     for (const [index, bounds] of [table, lamp, ...planters].entries()) {
       this.obstacles.push({ ...bounds, id: `lobby-fixture-${index}`, type: 'decor' });
     }

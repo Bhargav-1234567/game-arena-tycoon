@@ -1,3 +1,4 @@
+import { batchCharacter } from '../characters/CharacterBatch.ts';
 import * as THREE from 'three';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import type { Employee } from '../data/employees.ts';
@@ -45,7 +46,8 @@ export class EmployeeAvatar {
     this.animate('Idle',0,1,e.role);
   }
 
-  attach(model: THREE.Group, name: string): void {
+  attach(model: THREE.Group, name: string, allowLod = true): void {
+    batchCharacter(model, allowLod);
     this.model = model;
     this.group.add(model);
     this.rig = new OriginalCharacterMotion(model,this.group);
@@ -161,6 +163,7 @@ export class EmployeeAvatar {
       this.model.traverse(node => {
         const mesh = node as THREE.SkinnedMesh;
         if (!mesh.isMesh) return;
+        if (mesh.userData.ownedCharacterGeometry) mesh.geometry.dispose();
         if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
       });

@@ -17,7 +17,7 @@ export class Receptionist {
   async build(scene: THREE.Scene) {
     const model = await AssetManager.getInstance().loadRequiredModel(RECEPTIONIST_CHARACTER.gamePath);
     applyCharacterAppearance(model, randomCharacterAppearance('female', 'receptionist'));
-    this.avatar.attach(model, 'Receptionist_Isha');
+    this.avatar.attach(model, 'Receptionist_Isha', false);
     scene.add(this.group);
     this.enabled = true;
   }

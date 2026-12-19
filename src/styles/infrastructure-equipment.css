@@ -184,6 +184,9 @@
   background: linear-gradient(160deg, #24566a, #173a4c);
   border-color: #96f1df;
 }
+.mode-crowd { color: #c7e7fa; font-size: 12px; text-align: center; }
+.mode-crowd > div { display: flex; gap: 4px; margin-top: 4px; }
+.floating-mode-popover .mode-crowd button { flex: 1; padding: 4px; text-align: center; }
 .floating-mode-popover[hidden] {
   display: none;
 }

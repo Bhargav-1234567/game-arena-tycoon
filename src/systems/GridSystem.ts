@@ -15,6 +15,8 @@ export interface GridCell {
 }
 
 export class GridSystem {
+  private navigationQueries = new WeakMap<(a: THREE.Vector3, b: THREE.Vector3) => boolean,
+    (a: THREE.Vector3, b: THREE.Vector3) => boolean>();
   public readonly width: number;
   public readonly depth: number;
   public readonly cellSize: number = 1.0;
@@ -166,6 +168,7 @@ export class GridSystem {
   }
 
   public setZoneUnlocked(minX: number, maxX: number, minZ: number, maxZ: number, unlocked: boolean = true) {
+    this.navigationQueries = new WeakMap();
     for (let x = minX; x <= maxX; x++) {
       for (let z = minZ; z <= maxZ; z++) {
         if (unlocked && !this.getCell(x, z)) this.cells.set(this.getKey(x, z), {
@@ -208,7 +211,8 @@ export class GridSystem {
 
   /** Physical navigation can traverse reserved access tiles, but never solid or locked areas. */
   public unlockedQuery(isBlocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
-    return (a: THREE.Vector3, b: THREE.Vector3) => {
+    if (isBlocked && this.navigationQueries.has(isBlocked)) return this.navigationQueries.get(isBlocked)!;
+    const query = (a: THREE.Vector3, b: THREE.Vector3) => {
       if (isBlocked?.(a, b)) return true;
       const steps = Math.max(1, Math.ceil(a.distanceTo(b) / .2));
       for (let index = 0; index <= steps; index++) {
@@ -217,6 +221,8 @@ export class GridSystem {
       }
       return false;
     };
+    if (isBlocked) this.navigationQueries.set(isBlocked, query);
+    return query;
   }
 
   public findPath(start: THREE.Vector3, target: THREE.Vector3,

@@ -21,6 +21,7 @@ export class TopBar {
   public onOpenUtilities?: (resource?: ResourceKey) => void;
   private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
   private readonly loungeButton = document.createElement('button');
+  public onCrowd?: (count: 20 | 50 | 100) => Promise<void>;
   public onDevStatsPreset?: (preset: 'max' | 'starting' | 'zone') => void;
 
   constructor(parent: HTMLElement, economy: EconomySystem) {
@@ -98,6 +99,9 @@ export class TopBar {
         <button type="button" role="menuitem" data-dev-preset="max">Max Stats</button>
         <button type="button" role="menuitem" data-dev-preset="zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
         <button type="button" role="menuitem" data-dev-preset="starting">Starting Stats</button>
+        <div class="mode-crowd">Send customers
+          <div>${[20, 50, 100].map(n => `<button type="button" role="menuitem" data-crowd="${n}">+${n}</button>`).join('')}</div>
+        </div>
         <output class="dev-preset-error" role="status" hidden></output>
       </div>
     `;
@@ -209,6 +213,26 @@ export class TopBar {
       trigger.setAttribute('aria-expanded', String(nextOpen));
     });
 
+    const crowdButtons = popover.querySelectorAll<HTMLButtonElement>('[data-crowd]');
+    crowdButtons.forEach(button => {
+      button.onclick = async () => {
+        const count = Number(button.dataset.crowd);
+        if (!this.onCrowd || (count !== 20 && count !== 50 && count !== 100)) return;
+        crowdButtons.forEach(b => b.disabled = true);
+        status.hidden = false;
+        status.textContent = 'Preparing guests…';
+        try {
+          await this.onCrowd(count);
+          status.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+          popover.hidden = true;
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : 'Arrival failed.';
+        } finally {
+          crowdButtons.forEach(b => b.disabled = false);
+        }
+      };
+    });
     popover.querySelectorAll<HTMLButtonElement>('[data-dev-preset]').forEach(button => {
       button.addEventListener('click', () => {
         status.hidden = true;

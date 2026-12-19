@@ -14,6 +14,9 @@ importers:
       '@capacitor/core':
         specifier: ^7.6.11
         version: 7.6.11
+      meshoptimizer:
+        specifier: 0.18.1
+        version: 0.18.1
       three:
         specifier: ^0.160.0
         version: 0.160.1

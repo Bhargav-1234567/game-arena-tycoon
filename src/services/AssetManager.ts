@@ -1,3 +1,5 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
+import { prepareCharacterLod } from '../characters/CharacterLod.ts';
 import { makeBin } from '../entities/StaffProps.ts';
 import { buildStationModel } from '../entities/StationModels.ts';
 import { buildFacilityModel } from '../entities/FacilityModels.ts';
@@ -25,7 +27,13 @@ export class AssetManager {
   }
 
   public async preload(urls: string[]): Promise<void> {
-    const promises = urls.map((url) => this.loadModel(url));
+    const promises = urls.map(async url => {
+      const model = await this.loadModel(url);
+      if (model.userData.customHuman) {
+        try { await prepareCharacterLod(model); }
+        catch (error) { console.warn('Using full detail for', url, error); }
+      }
+    });
     await Promise.all(promises);
     console.log(`[AssetManager] Preloaded ${urls.length} models.`);
   }
@@ -100,6 +108,7 @@ export class AssetManager {
       let model = this.cache.get(url);
       if (!model) {
         model = url.startsWith('builtin:station-') ? buildStationModel(url) : buildFacilityModel(url);
+        if (url.startsWith('builtin:station-')) batchFixtures(model);
         this.cache.set(url, model);
       }
       return model.clone(true);

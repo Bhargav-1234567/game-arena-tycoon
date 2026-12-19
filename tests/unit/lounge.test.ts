@@ -505,6 +505,35 @@ test('closing clears reception and prevents arrivals while active PC sessions ca
   assert.ok(economy.business.today.pc > 0);
 });
 
+test('a full waiting room uses one fresh navigation snapshot per admission sweep', () => {
+  const { scene, placement, economy, collision, grid } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  const guests = Array.from({ length: 100 }, (_, i) => {
+    const guest = new Customer('overflow-' + i);
+    guest.group.position.set(0, 0, 7);
+    guest.gridSystem = grid;
+    guest.collisionSystem = collision;
+    guest.waitingForReception = true;
+    guest.state = 'WAITING_FOR_RECEPTION';
+    return guest;
+  });
+  (system as any).arrivals.push(...guests);
+  let snapshots = 0;
+  collision.createNavigationQuery = () => {
+    const blocked = ++snapshots === 1;
+    return () => blocked;
+  };
+  (system as any).admitArrivals();
+  assert.equal(snapshots, 1);
+  assert.equal((system as any).waitingSpots.size, 0);
+  (system as any).admitArrivals();
+  assert.equal(snapshots, 2);
+  const moving = guests.filter(g => g.state === 'WALKING_IN_WAITING_ROOM');
+  assert.equal(moving.length, 16);
+  assert.equal(new Set(moving.map(g => g.targetPosition.toArray().join())).size, 16);
+  assert.ok(moving.every((guest, i) => guest === guests[i]));
+});
+
 test('overflow guests share one FIFO across bus passengers and walk-ins', () => {
   const { scene, placement, economy } = setup();
   stationAt(placement);

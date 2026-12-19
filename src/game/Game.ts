@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { Customer } from '../entities/Customer.ts';
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
@@ -232,6 +233,7 @@ export class Game {
     };
     this.topBar.onToggleLounge = () => this.toggleLounge();
     this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
+    this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
     this.stationInspector.actualPower = id => this.actualPowerKw.get(id) ?? 0;
@@ -329,6 +331,9 @@ export class Game {
       this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(Math.min(12,
         (peak ? 8 : 4) + Math.min(2, Math.round(this.placementSystem.stations.size / 3))));
       this.exteriorEnvironmentSystem.arriveBus();
+      if (this.exteriorEnvironmentSystem.busPassengerCount > 0) {
+        void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
+      }
     };
     this.exteriorEnvironmentSystem.onBusPassenger = async (index) => {
       if (this.neighborhood.allowsBusArrivals()) await this.customerSystem.spawnBusPassenger(index);

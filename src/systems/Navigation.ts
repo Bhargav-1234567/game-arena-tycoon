@@ -5,6 +5,11 @@ import type { CollisionSystem } from './CollisionSystem.ts';
 import { Vector3 } from 'three';
 import type { WorldBounds } from '../data/world-layout.ts';
 
+// A failed search exhausts its reachable grid component. Reuse that proof for
+// other guests facing the same geometry, instead of flooding the lounge again.
+const failedComponents = new WeakMap<(a: Vector3, b: Vector3) => boolean,
+  { bounds: string; components: Set<string>[] }>();
+
 /** Radius-aware half-metre navigation. An impossible or blocked destination has no path. */
 export function findNavigationPath(start: Vector3, target: Vector3, bounds: WorldBounds,
   blocked: (a: Vector3, b: Vector3) => boolean): Vector3[] {
@@ -38,6 +43,25 @@ export function findNavigationPath(start: Vector3, target: Vector3, bounds: Worl
     const g = start.distanceTo(position), node = { x, z, g, f: g + position.distanceTo(target) };
     costs.set(key(x, z), g); push(node);
   }
+  const boundsKey = [bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ, start.y].join(',');
+  let previous = failedComponents.get(blocked);
+  if (previous?.bounds !== boundsKey) {
+    previous = { bounds: boundsKey, components: [] };
+    failedComponents.set(blocked, previous);
+  }
+  for (const component of previous.components) {
+    if (!heap.length || !heap.every(node => component.has(key(node.x, node.z)))) continue;
+    let connects = false;
+    for (let x = Math.ceil(target.x * 2 - 1.6); x <= target.x * 2 + 1.6 && !connects; x++) {
+      for (let z = Math.ceil(target.z * 2 - 1.6); z <= target.z * 2 + 1.6; z++) {
+        if (!component.has(key(x, z))) continue;
+        const p = point(x, z);
+        if (p.distanceTo(target) <= .8 && !blocked(p, target)) { connects = true; break; }
+      }
+    }
+    if (!connects) return [];
+    break;
+  }
   const valid = new Map<string, boolean>();
   let end: Node | undefined;
   while (heap.length) {
@@ -58,7 +82,14 @@ export function findNavigationPath(start: Vector3, target: Vector3, bounds: Worl
       costs.set(nextKey, g); push({ x, z, g, f: g + to.distanceTo(target), parent: current });
     }
   }
-  if (!end) return [];
+  if (!end) {
+    if (closed.size && !previous.components.some(component => component.size >= closed.size &&
+        [...closed].every(k => component.has(k)))) {
+      previous.components.push(closed);
+      if (previous.components.length > 8) previous.components.shift();
+    }
+    return [];
+  }
   const raw: Vector3[] = [target.clone()];
   for (let node: Node | undefined = end; node; node = node.parent) raw.unshift(point(node.x, node.z));
   raw.unshift(start.clone());
@@ -72,9 +103,10 @@ export function findNavigationPath(start: Vector3, target: Vector3, bounds: Worl
   return result;
 }
 
-export function loungeRoute(position: Vector3, destination: Vector3, grid?: GridSystem, collision?: CollisionSystem): Vector3[] {
+export function loungeRoute(position: Vector3, destination: Vector3, grid?: GridSystem, collision?: CollisionSystem,
+  snapshot?: ReturnType<CollisionSystem['createNavigationQuery']>): Vector3[] {
     const inside = new Vector3(NAVIGATION.doorX, 0, NAVIGATION.insideZ);
-    const query = collision?.createNavigationQuery(NAVIGATION_RADIUS);
+    const query = snapshot ?? collision?.createNavigationQuery(NAVIGATION_RADIUS);
     const find = (start: Vector3, end: Vector3) => grid
       ? grid.findPath(start, end, query) : query?.(start, end) ? [] : [end.clone()];
     if (destination.z > NAVIGATION.doorZ) {

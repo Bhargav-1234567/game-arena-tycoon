@@ -1,3 +1,4 @@
+import { batchCharacter } from '../characters/CharacterBatch.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
@@ -476,6 +477,7 @@ export class NeighborhoodScene {
     for (const [index, minX, maxX, z] of routes) {
       const model = await AssetManager.getInstance().loadRequiredModel(CUSTOMER_CHARACTERS[index].gamePath);
       applyCharacterAppearance(model, randomCharacterAppearance(CUSTOMER_CHARACTERS[index].gender));
+      batchCharacter(model);
       const wrapper = new THREE.Group(); wrapper.add(model); wrapper.position.set(minX, .04, z); wrapper.rotation.y = Math.PI / 2; this.group.add(wrapper);
       const clips = (model.userData.animations as THREE.AnimationClip[]) ?? [], mixer = clips.length ? new THREE.AnimationMixer(model) : undefined;
       if (mixer) { const walk = mixer.clipAction(clips.find((clip) => clip.name === 'Walk')!); walk.timeScale = .9 / model.userData.customHuman.walkSpeed; walk.play(); }

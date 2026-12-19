@@ -1,3 +1,4 @@
+import { batchCharacter } from '../characters/CharacterBatch.ts';
 import { vipCrown, VIP_STOP } from './VipModels.ts';
 import { VR_BELT_HEIGHT, VR_HEADSET_SECONDS, VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 import { loungeRoute } from '../systems/Navigation.ts';
@@ -41,6 +42,23 @@ export const WOMEN_CHARACTER_MODELS = CUSTOMER_CHARACTERS.filter((character) => 
 export const CUSTOMER_CHARACTER_MODELS = CUSTOMER_CHARACTERS.map((character) => character.gamePath);
 
 export class Customer {
+  private static prepared = new Map<string, THREE.Group>();
+  private static warming = false;
+
+  static async prepareBusModels(): Promise<void> {
+    if (this.warming || typeof requestAnimationFrame === 'undefined') return;
+    this.warming = true;
+    try {
+      for (const { gamePath } of CUSTOMER_CHARACTERS) {
+        if (this.prepared.has(gamePath)) continue;
+        await new Promise(requestAnimationFrame);
+        this.prepared.set(gamePath, await AssetManager.getInstance().loadRequiredModel(gamePath));
+      }
+    } finally {
+      this.warming = false;
+    }
+  }
+
   public displayName = 'Guest';
   public readonly id: string;
   public group: THREE.Group = new THREE.Group();
@@ -156,7 +174,8 @@ export class Customer {
     const character = CUSTOMER_CHARACTERS.find(({ gamePath, path }) => gamePath === modelUrl || path === modelUrl);
     this.displayName = character?.name ?? 'Guest';
     this.isMale = character?.gender === 'male';
-    const model = await assetMgr.loadRequiredModel(modelUrl);
+    const model = Customer.prepared.get(modelUrl) ?? await assetMgr.loadRequiredModel(modelUrl);
+    Customer.prepared.delete(modelUrl);
     const appearance = randomCharacterAppearance(this.isMale ? 'male' : 'female');
     if (this.isVip) {
       Object.assign(appearance, { top: 'blazer', bottoms: 'chinos', shoes: 'loafers', glasses: 'square',
@@ -165,6 +184,7 @@ export class Customer {
       this.crown = vipCrown(this.group);
     }
     applyCharacterAppearance(model, appearance);
+    batchCharacter(model);
     this.group.add(model);
     this.avatar = new OriginalCharacterMotion(model, this.group);
     this.group.position.copy(spawnPos);
@@ -200,8 +220,9 @@ export class Customer {
     this.currentAction = action;
   }
 
-  public pathTo(destination: THREE.Vector3, start = this.group.position): THREE.Vector3[] {
-    return loungeRoute(start, destination, this.gridSystem, this.collisionSystem);
+  public pathTo(destination: THREE.Vector3, start = this.group.position,
+    snapshot?: ReturnType<CollisionSystem['createNavigationQuery']>): THREE.Vector3[] {
+    return loungeRoute(start, destination, this.gridSystem, this.collisionSystem, snapshot);
   }
 
   public moveTo(destination: THREE.Vector3, nextState?: CustomerState): boolean {
@@ -713,6 +734,7 @@ export class Customer {
       const mesh = node as THREE.SkinnedMesh;
       if (!mesh.isMesh) return;
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
+      if (mesh.userData.ownedCharacterGeometry) mesh.geometry.dispose();
       if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
       if (mesh.userData.vipGlow) (mesh.material as THREE.MeshBasicMaterial).map?.dispose();
       if (mesh.userData.ownedVRGeometry || mesh.userData.vipGeometry) mesh.geometry.dispose();

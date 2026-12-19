@@ -15,6 +15,10 @@ export interface SolidObstacle {
 }
 
 export class CollisionSystem {
+  private navigationSnapshots = new Map<number, {
+    key: string;
+    query: (a: THREE.Vector3, b: THREE.Vector3) => boolean;
+  }>();
   public fixedObstacles: SolidObstacle[] = [];
   public vrWalls: SolidObstacle[] = [];
   public utilityEntrance?: WorldBounds;
@@ -59,6 +63,13 @@ export class CollisionSystem {
   public createNavigationQuery(radius = NAVIGATION_RADIUS, ignoreChairId?: string, supplied?: SolidObstacle[],
     playerMovement = false): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
     const obstacles = supplied ? [...this.fixedObstacles, ...this.vrWalls, ...supplied] : this.getObstacles(ignoreChairId);
+    // Compare actual collider coordinates, including upgrades, visibility and room boundaries.
+    // Only the ordinary immutable search snapshot is reused.
+    const snapshotKey = !playerMovement && !supplied && !ignoreChairId
+      ? JSON.stringify([radius, this.roomBounds, this.utilityEntrance, this.utilityDoor,
+        obstacles.map(o => [o.minX, o.maxX, o.minZ, o.maxZ])]) : '';
+    const snapshot = this.navigationSnapshots.get(radius);
+    if (snapshotKey && snapshot?.key === snapshotKey) return snapshot.query;
     if (playerMovement) {
       const { minX, maxX, minZ, maxZ } = this.roomBounds;
       const wall = (left: number, right: number, back: number, front: number): SolidObstacle =>
@@ -85,7 +96,7 @@ export class CollisionSystem {
       }
     }
     const point = { x: 0, z: 0 };
-    return (a, b) => {
+    const query = (a: THREE.Vector3, b: THREE.Vector3) => {
       const steps = Math.ceil(a.distanceTo(b) / .12);
       for (let index = 0; index <= steps; index++) {
         const t = steps ? index / steps : 0;
@@ -97,6 +108,8 @@ export class CollisionSystem {
       }
       return false;
     };
+    if (snapshotKey) this.navigationSnapshots.set(radius, { key: snapshotKey, query });
+    return query;
   }
 
   /**

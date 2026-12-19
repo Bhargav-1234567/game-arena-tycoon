@@ -1,3 +1,7 @@
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { batchFixtures } from '../services/StaticBatch.ts';
+import { batchCharacter, shareCharacterSkeleton } from '../characters/CharacterBatch.ts';
+import { selectCharacterLod } from '../characters/CharacterLod.ts';
 import { CARPETS, patternedFloor, WALKWAY_COLOR, WALKWAY_WIDTH } from './LoungeWalkways.ts';
 import { INDOOR_TOURNAMENT_RESERVATION, NAVIGATION } from '../data/world-layout.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
@@ -9,12 +13,22 @@ import { arenaCommentary, ARENA_TRAVEL_SECONDS, ARENA_CELEBRATION_SECONDS, ARENA
 import type { ArenaMatch, ArenaState } from '../data/TournamentArena.ts';
 import { AssetManager } from '../services/AssetManager.ts';
 
+// Arena outfits are fixed. Share surface data, never bones or mixer state.
+const templates = new Map<string, Promise<THREE.Group>>();
+function visitorTemplate(path: string): Promise<THREE.Group> {
+  const pending = AssetManager.getInstance().loadRequiredModel(path);
+  pending.catch(() => templates.delete(path));
+  return pending;
+}
+const finalized = new WeakSet<THREE.Group>();
+
 interface ArenaVisitor {
   group: THREE.Group;
   mixer: THREE.AnimationMixer;
   motion: OriginalCharacterMotion;
   walk: THREE.AnimationAction;
   seated: THREE.AnimationAction;
+  fixedPose?: boolean;
   stand: THREE.AnimationAction;
 }
 
@@ -319,6 +333,7 @@ export class TournamentArenaScene {
       lens.position.set(x, 1.56, -1.61);
       this.fixtures.add(lens);
     }
+    batchFixtures(this.fixtures);
   }
 
   private players(arena: ArenaState): number { return arena.level >= 3 ? 8 : 4; }
@@ -337,13 +352,27 @@ export class TournamentArenaScene {
   private async loadVisitor(index: number, player: boolean): Promise<void> {
     this.loading.add(index);
     try {
-      const model = await AssetManager.getInstance().loadRequiredModel(CUSTOMER_CHARACTERS[Math.abs(index) % CUSTOMER_CHARACTERS.length].gamePath);
+      const path = CUSTOMER_CHARACTERS[Math.abs(index) % CUSTOMER_CHARACTERS.length].gamePath;
+      if (!templates.has(path)) templates.set(path, visitorTemplate(path));
+      const template = await templates.get(path)!;
+      if (!finalized.has(template)) {
+        batchCharacter(template);
+        finalized.add(template);
+      }
+      const model = clone(template) as THREE.Group;
+      shareCharacterSkeleton(model);
+      // SkeletonUtils clones the rig but does not copy render callbacks.
+      model.traverse(node => {
+        if (node instanceof THREE.SkinnedMesh && node.geometry.userData.characterRanges) {
+          node.onBeforeRender = selectCharacterLod;
+        }
+      });
       const group = new THREE.Group();
       group.add(model);
       group.visible = false;
       this.crowd.add(group);
       const mixer = new THREE.AnimationMixer(model);
-      const clips = model.userData.animations as THREE.AnimationClip[];
+      const clips = template.userData.animations as THREE.AnimationClip[];
       const walk = mixer.clipAction(clips.find(clip => clip.name === 'Walk')!);
       const presenter = index < 0;
       const seated = mixer.clipAction(clips.find(clip => clip.name === (presenter ? 'Idle' : player ? 'Gaming' : 'SitDown'))!);
@@ -371,6 +400,14 @@ export class TournamentArenaScene {
     this.celebration.visible = phase === 'celebration';
     if (this.celebration.visible && match) this.animateConfetti(match, afterMatch);
     if (!arena || !match) {
+      if (arena && arena.level > 0 && !this.loading.size) {
+        for (let key = -2; key < 8 + arenaCapacity(arena); key++) {
+          if (key >= this.players(arena) && key < 8) continue;
+          if (this.actors.has(key) || this.failed.has(key)) continue;
+          void this.loadVisitor(key, key >= 0 && key < 8);
+          break;
+        }
+      }
       if (!this.crowd.visible) return;
       this.failed.clear();
       this.crowd.visible = false;
@@ -408,6 +445,7 @@ export class TournamentArenaScene {
       const order = player ? (index < half ? index : players - 1 - index) :
         half + Math.floor((index - players) / 8) * 4 + 3 - (index - players) % 4;
       if (postMatch && afterMatch >= ARENA_CELEBRATION_SECONDS) {
+        actor.fixedPose = false;
         this.animateExit(actor, seat, order, afterMatch - ARENA_CELEBRATION_SECONDS, delta, player);
       } else this.animateVisitor(actor, seat, elapsed, order, delta, player);
     }
@@ -520,6 +558,7 @@ export class TournamentArenaScene {
     actor.group.visible = travel >= 0;
     if (!actor.group.visible) return;
     if (travel < ARENA_TRAVEL_SECONDS) {
+      actor.fixedPose = false;
       this.walkApproach(actor, seat, travel / ARENA_TRAVEL_SECONDS, false, delta);
       return;
     }
@@ -530,6 +569,8 @@ export class TournamentArenaScene {
     const crossTime = Math.abs(seat.x - lane) / 1.85;
     const crossing = THREE.MathUtils.clamp((time - aisleTime) / crossTime, 0, 1);
     const seated = crossing >= 1;
+    if (seated && !player && actor.fixedPose && actor.group.position.equals(seat)) return;
+    actor.fixedPose = seated && !player;
     const z = THREE.MathUtils.lerp(Math.min(aisleZ, -7.85 + time * 1.92), seat.z,
       THREE.MathUtils.smoothstep(crossing, .85, 1));
     const floor = time >= aisleTime ? seat.y : this.aisleHeight(z);
