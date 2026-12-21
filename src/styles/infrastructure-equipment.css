@@ -193,7 +193,13 @@
 .floating-mode-popover[hidden] {
   display: none;
 }
+.floating-mode-popover [data-character-style][aria-checked=true] {
+  background: #196054;
+  border-color: #91ffe1;
+}
 .floating-mode-popover {
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: absolute;
   display: flex;
   flex-direction: column;

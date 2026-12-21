@@ -1,3 +1,4 @@
+import { attachCharacterStyle } from './CharacterStyle.ts';
 import * as THREE from 'three';
 import { addCharacterRanges, selectCharacterLod } from './CharacterLod.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -19,8 +20,7 @@ export function shareCharacterSkeleton(root: THREE.Group): void {
 }
 
 // Only for finalized outfits. Keep the original skeleton, clip targets and linear surface values.
-export function batchCharacter(root: THREE.Group, allowLod = true): void {
-  const sets = new Map<string, Part[]>();
+export function batchCharacter(root: THREE.Group, allowLod = true, template = false): void {
   const unused: THREE.Object3D[] = [];
   root.traverse(node => {
     // Multi-material wardrobe options are groups. Their visible children would
@@ -29,9 +29,16 @@ export function batchCharacter(root: THREE.Group, allowLod = true): void {
         (node instanceof THREE.SkinnedMesh && !node.children.length))) unused.push(node);
   });
   for (const part of unused) part.removeFromParent();
-  root.traverseVisible(node => {
+  shareCharacterSkeleton(root);
+  if (template) mergeOutfit(root, allowLod);
+  else attachCharacterStyle(root, () => mergeOutfit(root, allowLod));
+}
+
+function mergeOutfit(root: THREE.Group, allowLod: boolean): void {
+  const sets = new Map<string, Part[]>();
+  root.traverse(node => {
     const part = node as Part;
-    if (!part.isSkinnedMesh || part.children.length || part.morphTargetInfluences) return;
+    if (!part.visible || !part.isSkinnedMesh || part.children.length || part.morphTargetInfluences) return;
     const m = part.material;
     if (!m.isMeshStandardMaterial || m.transparent || m.vertexColors || m.roughnessMap ||
         m.normalMap || m.emissiveMap || m.metalnessMap || m.alphaMap || m.aoMap) return;
@@ -72,5 +79,4 @@ export function batchCharacter(root: THREE.Group, allowLod = true): void {
     };
     for (const part of parts.slice(1)) part.removeFromParent();
   }
-  shareCharacterSkeleton(root);
 }

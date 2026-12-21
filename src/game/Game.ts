@@ -67,6 +67,7 @@ import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
 import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
+import { setCharacterStyle } from '../characters/CharacterStyle.ts';
 import { TopBar } from '../ui/TopBar.ts';
 import { entranceReachability } from '../systems/Navigation.ts';
 import { revealFloorPads } from '../systems/PadVisibility.ts';
@@ -247,6 +248,7 @@ export class Game {
     };
     this.topBar.onToggleLounge = () => this.toggleLounge();
     this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
+    this.topBar.onCharacterStyle = style => setCharacterStyle(this.sceneManager.scene, style);
     this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);

@@ -46,3 +46,26 @@ export function applyCharacterFace(model: THREE.Group, expression: FaceExpressio
     }
   });
 }
+
+// The front of the square head has planar UVs. All other faces sample the
+// white margin so one vertex-coloured material can draw the entire outfit.
+export function squareFaceTexture(skin: number, expression: FaceExpression = 'happy'): THREE.CanvasTexture | null {
+  const image = images.get(expression);
+  if (!image) return null;
+  const key = 'square/' + skin + '/' + expression;
+  const cached = textures.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#' + skin.toString(16).padStart(6, '0');
+  ctx.fillRect(10, 10, 236, 236);
+  ctx.drawImage(image, 16, 39, 224, 191);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  textures.set(key, texture);
+  return texture;
+}

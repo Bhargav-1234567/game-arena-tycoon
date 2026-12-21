@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { AssetManager } from '../services/AssetManager.ts';
+import { attachCharacterStyle, characterStyle, releaseCharacterStyle, setCharacterStyle } from './CharacterStyle.ts';
 import { ORIGINAL_CHARACTERS } from '../data/characters.ts';
 import { GamingStation, DESK_SURFACES, KEYBOARD_DIMS, MOUSE_DIMS } from '../entities/GamingStation.ts';
 import { OriginalCharacterMotion, CHAIR_CUSHION_HEIGHTS } from './OriginalCharacterMotion.ts';
@@ -35,6 +36,23 @@ const chair = document.querySelector<HTMLSelectElement>('#chair')!;
 const portrait = document.querySelector<HTMLButtonElement>('#portrait')!;
 const wardrobe = document.querySelector<HTMLDivElement>('#wardrobe-panel')!;
 let appearance: CharacterAppearance;
+const style = document.createElement('select');
+style.setAttribute('aria-label', 'Character style');
+style.innerHTML = '<option value="original">Original</option><option value="square">Square</option>';
+style.value = characterStyle;
+select.after(style);
+function updateStatus(): void {
+  if (model) document.querySelector('#status')!.textContent = select.selectedOptions[0].text + ' - ' + characterStyle + ' model';
+}
+style.onchange = () => {
+  setCharacterStyle(scene, style.value === 'square' ? 'square' : 'original');
+  updateStatus();
+};
+function dress(actor: THREE.Group): void {
+  releaseCharacterStyle(actor);
+  applyCharacterAppearance(actor, appearance);
+  attachCharacterStyle(actor);
+}
 function label(value: string): string { return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 function updateWardrobe(): void {
   if (!model) return;
@@ -45,16 +63,21 @@ function updateWardrobe(): void {
 }
 wardrobe.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement | HTMLSelectElement, key = input.dataset.appearance;
-  if (model && input.hasAttribute('data-expression')) { applyCharacterFace(model, input.value as FaceExpression); return; }
+  if (model && input.hasAttribute('data-expression')) {
+    releaseCharacterStyle(model);
+    applyCharacterFace(model, input.value as FaceExpression);
+    attachCharacterStyle(model);
+    return;
+  }
   if (!model || !key) return;
   appearance = { ...appearance, [key]: input.value };
-  applyCharacterAppearance(model, appearance);
+  dress(model);
 });
 document.querySelector('#random-look')!.addEventListener('click', () => {
   if (!model) return;
   // The studio allows the complete wardrobe even when inspecting the receptionist.
   appearance = randomCharacterAppearance(model.userData.customHuman.gender);
-  applyCharacterAppearance(model, appearance); updateWardrobe();
+  dress(model); updateWardrobe();
 });
 select.innerHTML = ORIGINAL_CHARACTERS.map((character) => `<option value="${character.id}">${character.name}</option>`).join('');
 const requestedCharacter = new URLSearchParams(location.search).get('character');
@@ -97,11 +120,11 @@ async function load(): Promise<void> {
   const character = ORIGINAL_CHARACTERS.find((character) => character.id === select.value)!;
   const loaded = await AssetManager.getInstance().loadRequiredModel(character.path);
   if (request !== token) return;
-  if (model) { avatar.remove(model); mixer?.stopAllAction(); mixer?.uncacheRoot(model); }
+  if (model) { releaseCharacterStyle(model); avatar.remove(model); mixer?.stopAllAction(); mixer?.uncacheRoot(model); }
   model = loaded; avatar.add(model); appearance = { ...model.userData.customHuman.defaultAppearance };
-  applyCharacterAppearance(model, appearance); updateWardrobe();
+  dress(model); updateWardrobe();
   motion = new OriginalCharacterMotion(model, avatar); mixer = new THREE.AnimationMixer(model); animatePose();
-  document.querySelector('#status')!.textContent = `${character.name} · original model`;
+  updateStatus();
   document.body.dataset.characterReady = character.id;
   (window as unknown as { characterStudio: unknown }).characterStudio = { model, mixer, scene, camera, renderer, avatar, motion, station };
 }

@@ -1,3 +1,4 @@
+import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
@@ -23,6 +24,7 @@ export class TopBar {
   private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
   private readonly systemsPill = document.createElement('button');
   private readonly loungeButton = document.createElement('button');
+  public onCharacterStyle?: (style: CharacterStyle) => void;
   public onCrowd?: (count: 20 | 50 | 100) => Promise<void>;
   public onDevStatsPreset?: (preset: 'max' | 'starting' | 'zone') => void;
 
@@ -137,6 +139,7 @@ export class TopBar {
         <button type="button" role="menuitem" data-dev-preset="max">Max Stats</button>
         <button type="button" role="menuitem" data-dev-preset="zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
         <button type="button" role="menuitem" data-dev-preset="starting">Starting Stats</button>
+        <button type="button" role="menuitemcheckbox" data-character-style aria-checked="${characterStyle === 'square'}">Characters: ${characterStyle === 'square' ? 'Square' : 'Original'}</button>
         <div class="mode-crowd">Send customers
           <div>${[20, 50, 100].map(n => `<button type="button" role="menuitem" data-crowd="${n}">+${n}</button>`).join('')}</div>
         </div>
@@ -168,7 +171,9 @@ export class TopBar {
 
     const updatePopoverPlacement = () => {
       const rect = root.getBoundingClientRect();
-      popover.dataset.vertical = rect.top > window.innerHeight / 2 ? 'up' : 'down';
+      const above = rect.top, below = window.innerHeight - rect.bottom;
+      popover.dataset.vertical = above > below ? 'up' : 'down';
+      popover.style.maxHeight = Math.max(60, Math.max(above, below) - 32) + 'px';
       popover.dataset.horizontal = rect.left > window.innerWidth / 2 ? 'left' : 'right';
     };
 
@@ -250,6 +255,14 @@ export class TopBar {
       popover.hidden = !nextOpen;
       trigger.setAttribute('aria-expanded', String(nextOpen));
     });
+
+    const styleButton = popover.querySelector<HTMLButtonElement>('[data-character-style]')!;
+    styleButton.onclick = () => {
+      const next = characterStyle === 'square' ? 'original' : 'square';
+      this.onCharacterStyle?.(next);
+      styleButton.setAttribute('aria-checked', String(characterStyle === 'square'));
+      styleButton.textContent = characterStyle === 'square' ? 'Characters: Square' : 'Characters: Original';
+    };
 
     const crowdButtons = popover.querySelectorAll<HTMLButtonElement>('[data-crowd]');
     crowdButtons.forEach(button => {

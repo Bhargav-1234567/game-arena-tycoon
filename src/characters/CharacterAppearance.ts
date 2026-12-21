@@ -85,6 +85,7 @@ export function applyCharacterAppearance(model: THREE.Group, appearance: Charact
     if (!mesh.isMesh) return;
     for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       const surface = material as THREE.MeshStandardMaterial;
+      if (material.name === 'Skin') model.userData.skinTone = surface.color.getHex();
       const color = colors[material.name as keyof typeof colors];
       if (color && surface.color) surface.color.set(color);
       if (material.name === 'HairStrands') surface.color.set(appearance.hairColor).lerp(new THREE.Color('#c7b6a0'), .15);

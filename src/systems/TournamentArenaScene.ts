@@ -1,5 +1,6 @@
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { batchFixtures } from '../services/StaticBatch.ts';
+import { attachCharacterStyle } from '../characters/CharacterStyle.ts';
 import { batchCharacter, shareCharacterSkeleton } from '../characters/CharacterBatch.ts';
 import { selectCharacterLod } from '../characters/CharacterLod.ts';
 import { CARPETS, patternedFloor, WALKWAY_COLOR, WALKWAY_WIDTH } from './LoungeWalkways.ts';
@@ -356,11 +357,12 @@ export class TournamentArenaScene {
       if (!templates.has(path)) templates.set(path, visitorTemplate(path));
       const template = await templates.get(path)!;
       if (!finalized.has(template)) {
-        batchCharacter(template);
+        batchCharacter(template, true, true);
         finalized.add(template);
       }
       const model = clone(template) as THREE.Group;
       shareCharacterSkeleton(model);
+      attachCharacterStyle(model);
       // SkeletonUtils clones the rig but does not copy render callbacks.
       model.traverse(node => {
         if (node instanceof THREE.SkinnedMesh && node.geometry.userData.characterRanges) {
