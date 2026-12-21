@@ -25,9 +25,24 @@ export class SoundManager {
   private duckUntil = 0;
   private duckTimer?: number;
   private readonly storageKey = 'gaming-zone-user-audio-muted-v1';
+  public musicVolume = 1;
+  public effectsVolume = 1;
 
   private constructor() {
     try { this.isMuted = !AUDIO_POLICY.enabled || localStorage.getItem(this.storageKey) === 'true'; } catch { /* Optional storage. */ }
+    for (const category of ['music', 'effects'] as const) {
+      try {
+        const raw = localStorage.getItem(`gaming-zone-${category}-volume-v1`);
+        const value = raw === null ? 1 : Number(raw);
+        this[`${category}Volume`] = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
+      } catch { /* Optional storage. */ }
+    }
+  }
+  setVolume(category: 'music' | 'effects', value: number): void {
+    if (!Number.isFinite(value)) return;
+    this[`${category}Volume`] = Math.max(0, Math.min(1, value));
+    try { localStorage.setItem(`gaming-zone-${category}-volume-v1`, String(this[`${category}Volume`])); } catch { /* Optional storage. */ }
+    this.sync();
   }
   static getInstance(): SoundManager { return this.instance ??= new SoundManager(); }
 
@@ -94,7 +109,7 @@ export class SoundManager {
       if (this.isMuted || document.hidden || this.ctx?.state !== 'running' || performance.now() - now > 1000) return;
       const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
       source.buffer = decoded;
-      gain.gain.value = spec.volume * Math.min(1, strength);
+      gain.gain.value = spec.volume * this.effectsVolume * Math.min(1, strength);
       source.connect(gain).connect(this.ctx.destination);
       if (moneyTransfer) {
         if (this.moneyVoice) {
@@ -122,7 +137,7 @@ export class SoundManager {
     this.context = context; this.ambience = ambience;
     this.sync();
   }
-  private volume(key: AudioFile): number { return AUDIO_FILES[key].volume * (performance.now() < this.duckUntil ? AUDIO_POLICY.duckFactor : 1); }
+  private volume(key: AudioFile): number { return AUDIO_FILES[key].volume * this.musicVolume * (performance.now() < this.duckUntil ? AUDIO_POLICY.duckFactor : 1); }
   private release(stream: HTMLAudioElement): void { stream.pause(); stream.removeAttribute('src'); stream.load(); }
   private stream(key: AudioFile): HTMLAudioElement {
     const stream = new Audio(AUDIO_FILES[key].src); stream.loop = true; stream.preload = 'none'; return stream;
@@ -163,7 +178,7 @@ export class SoundManager {
         if (this.ambient) this.release(this.ambient);
         this.ambient = this.stream(ambient); this.ambientKey = ambient;
       }
-      this.ambient.volume = AUDIO_FILES[ambient].volume;
+      this.ambient.volume = AUDIO_FILES[ambient].volume * this.effectsVolume;
       void this.ambient.play().catch(() => {});
     }
   }

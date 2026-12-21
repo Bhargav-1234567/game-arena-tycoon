@@ -1,0 +1,29 @@
+/* Isolated startup theme: gameplay selectors and renderer settings remain unchanged. */
+body.startup-active #canvas-container,body.startup-active #ui-layer{visibility:hidden;pointer-events:none}
+.arcade-startup{--startup-ink:#142447;--startup-cream:#fff3cb;position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;overflow:auto;display:grid;place-items:center;background-color:#244a92;background-size:cover;background-position:center;color:var(--startup-cream);font:700 18px system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+.arcade-startup *{box-sizing:border-box}
+.arcade-startup::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#192c62d9,transparent 85%);pointer-events:none}
+.startup-content{position:relative;display:grid;justify-items:center;gap:16px;width:min(92vw,540px);text-align:center;animation:startup-reveal .35s ease-out}
+.startup-home{justify-items:start;padding-left:max(6vw,env(safe-area-inset-left))}
+.startup-home .startup-content{width:min(43vw,540px)}
+.startup-logo{width:100%;height:auto;max-height:32vh;object-fit:contain}
+.arcade-startup .startup-button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:150px;padding:12px 26px;border:3px solid var(--startup-ink);border-radius:16px;background:linear-gradient(#fff3a0,#ffcf48);color:var(--startup-ink);font:900 19px system-ui,sans-serif;box-shadow:0 6px #b44a25,inset 0 3px #ffffff80;cursor:pointer}
+.arcade-startup .startup-primary{min-width:250px;font-size:30px;background:linear-gradient(#9bffd0,#55dca5);box-shadow:0 7px #177953,inset 0 3px #ffffff80}
+.arcade-startup .startup-button:active{transform:translateY(3px)}
+.arcade-startup :focus-visible{outline:3px solid white;outline-offset:5px}
+.startup-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.startup-tag{color:#142447;background:#ffa34b;border:3px solid #142447;border-radius:20px;padding:6px 18px}
+.startup-panel,.startup-loading .startup-content{background:#192c62ed;border:3px solid #a8d9ff;border-radius:24px;padding:24px}
+.startup-panel .startup-logo,.startup-loading .startup-logo{max-height:18vh}
+.arcade-startup h1,.arcade-startup p{margin:0}
+.startup-note{font-size:14px;line-height:1.5;color:#d9e7ff}
+.startup-panel label{width:100%;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:44px}
+.startup-panel input{width:50%;accent-color:#55dca5;min-height:44px}
+.startup-panel a{color:#a8edff}
+.startup-loading{align-items:end}
+.startup-loading progress{width:100%;height:26px;accent-color:#55dca5}
+.startup-paused *{animation-play-state:paused!important}
+@keyframes startup-reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.startup-home{justify-items:center;background-position:65% center;padding-left:max(20px,env(safe-area-inset-left))}.startup-home .startup-content{width:min(90vw,460px);padding:20px;border-radius:24px;background:#192c62d9}.startup-actions .startup-button{min-width:120px;font-size:17px}}
+@media(max-height:500px){.arcade-startup{padding-top:12px;padding-bottom:12px}.startup-content{gap:10px}.startup-logo{max-height:25vh}.arcade-startup .startup-button{padding:6px 18px;min-height:44px}.startup-panel{gap:8px;padding:14px}.startup-panel .startup-logo{display:none}}
+@media(prefers-reduced-motion:reduce){.arcade-startup *{animation:none!important;transition:none!important}}

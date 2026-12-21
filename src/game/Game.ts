@@ -486,7 +486,8 @@ export class Game {
     this.setupPointerEvents(canvas);
   }
 
-  public async start() {
+  public async start(onProgress?: (message: string, completed?: number, total?: number) => void) {
+    onProgress?.('Loading models');
     // 1. Preload user 3D assets for instant rendering
     const assetMgr = AssetManager.getInstance();
     await assetMgr.preload([
@@ -529,9 +530,10 @@ export class Game {
       '/assets/models/environment/city/Sports Car.glb',
       '/assets/models/environment/city/SUV.glb',
       '/assets/models/environment/city/Police Car.glb'
-    ]);
+    ], (completed, total) => onProgress?.('Loading models', completed, total));
 
     // 2. Build Floor Grid
+    onProgress?.('Building your lounge');
     await this.gridSystem.buildFloor(this.sceneManager.scene);
 
     // 3. Build Perimeter Walls & Doorway from Building Kit
@@ -553,9 +555,11 @@ export class Game {
 
     // 4. Initialize Exterior City Environment & Camera Borders
     this.cameraController.setPanBounds(-14, Math.max(18, this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH + 2), -12, 14);
+    onProgress?.('Preparing the neighborhood');
     await this.exteriorEnvironmentSystem.init();
 
     // 5. Place Initial Starting Assets (Reception Counter + Receptionist + 2 Gaming Stations + Facilities)
+    onProgress?.('Preparing equipment and customers');
     if (this.restored) {
       await this.placementSystem.restore(this.restored);
       if (this.lobbyLayout === 'zoned') {

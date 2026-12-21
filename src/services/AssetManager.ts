@@ -26,13 +26,15 @@ export class AssetManager {
     return AssetManager.instance;
   }
 
-  public async preload(urls: string[]): Promise<void> {
+  public async preload(urls: string[], onProgress?: (completed: number, total: number) => void): Promise<void> {
+    let completed = 0;
     const promises = urls.map(async url => {
       const model = await this.loadModel(url);
       if (model.userData.customHuman) {
         try { await prepareCharacterLod(model); }
         catch (error) { console.warn('Using full detail for', url, error); }
       }
+      onProgress?.(++completed, urls.length);
     });
     await Promise.all(promises);
     console.log(`[AssetManager] Preloaded ${urls.length} models.`);

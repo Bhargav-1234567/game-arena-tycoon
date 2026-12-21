@@ -3,5 +3,7 @@
   "short_name": "Gaming Zone",
   "start_url": "./",
   "display": "fullscreen",
-  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    { "src": "assets/startup/branding/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
 }
