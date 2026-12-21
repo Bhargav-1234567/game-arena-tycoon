@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 
 export function buildWaterTank(tier: number): THREE.Group {
@@ -25,5 +26,6 @@ export function buildWaterTank(tier: number): THREE.Group {
   put(new THREE.CylinderGeometry(.048, .048, .29, 8), metal, -.23, .24, .39);
   put(new THREE.BoxGeometry(.16, .056, .12), metal, -.23, .39, .40);
   if (tier === 5) put(new THREE.BoxGeometry(.56, .22, .048), indicator, 0, height * .9, .41);
+  batchFixtures(group);
   return group;
 }

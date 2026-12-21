@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import { VR_REGION } from './world-layout.ts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -106,6 +107,7 @@ export function buildVRBlaster(): THREE.Group {
   rounded(prop, accent, [.106, .021, .134], 0, .054, .126);
   rounded(prop, tip, [.093, .083, .041], 0, .044, .263);
   rounded(prop, accent, [.056, .041, .008], 0, .044, .286);
+  batchFixtures(prop);
   prop.traverse((part) => { if (part instanceof THREE.Mesh) part.userData.ownedVRGeometry = true; });
   return prop;
 }
@@ -280,5 +282,8 @@ export function buildVRRoom(tier: number, equipment: readonly number[]): THREE.G
   rounded(room, light, [.075, .033, .10], .91, 1.055 + equipment[4] * .0125, -.889);
   if (equipment[4] >= 3) rounded(room, equipmentLight(4), [.12, .13, .025], .91, .94, -.841);
   if (equipment[4] >= 4) rounded(room, equipmentFinish(4), [.27, .078, .22], .91, .72, -.89);
+  // Keep display surfaces and individual emitters intact for EquipmentGlow.
+  batchFixtures(room, true);
+  batchFixtures(dock, true);
   return room;
 }

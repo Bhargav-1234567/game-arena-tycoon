@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 import { EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_WIDTH, SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
@@ -68,6 +69,7 @@ export class EmployeeRoom {
       const panel = new THREE.Mesh(new THREE.BoxGeometry(.82, 1.82, .05), cladding);
       panel.position.set(center + side * .42, .94, EMPLOYEE_ENTRY_WALL_Z + .11);
       this.group.add(panel);
+      panel.name = 'Employee door panel';
       this.doorPanels.push(panel);
     }
     const sign = (label: string, y: number, depth: number) => {
@@ -183,6 +185,7 @@ export class EmployeeRoom {
     const light = new THREE.PointLight(0xffd4a5, 10, 5);
     light.position.set(center, 2.3, 5.8);
     this.group.add(light);
+    batchFixtures(this.group);
   }
 
   idlePosition(index: number): THREE.Vector3 {

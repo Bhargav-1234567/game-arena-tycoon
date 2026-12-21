@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Only direct, stationary parts. Keep door groups, decals and transparent panes separate.
-export function batchFixtures(group: THREE.Group): void {
+export function batchFixtures(group: THREE.Group, preserveEmitters = false): void {
   const batches = new Map<string, THREE.Mesh[]>();
   for (const node of group.children) {
     if (!(node instanceof THREE.Mesh) || node.type !== 'Mesh' || node.children.length ||
         !node.visible || node.name || node.renderOrder || Array.isArray(node.material) ||
+        (preserveEmitters && node.material instanceof THREE.MeshBasicMaterial) ||
         node.material.transparent || node.material.map || node instanceof THREE.InstancedMesh) continue;
     const key = [node.material.uuid, !!node.geometry.index, node.castShadow, node.receiveShadow,
       Object.keys(node.geometry.attributes).sort()].join('/');

@@ -17,7 +17,7 @@ export function loungeArtwork(width: number, height: number, draw: (ctx: CanvasR
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    map, transparent: true, depthWrite: false, side: THREE.DoubleSide
+    map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
   }));
 }
 

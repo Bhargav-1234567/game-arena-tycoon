@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 import { RECEPTION_WALL_Z as front, SERVICE_ROOM_ENTRY_WALL_HEIGHT as height } from '../data/world-layout.ts';
 import { loungeArtwork, drawFittedText } from '../services/LoungeArtwork.ts';
@@ -183,5 +184,6 @@ export class ManagerOffice {
       box(finish(files), mid - 1, .95 + i * .085, 5.65, .4, .035, .53);
       box(cream, mid - 1, .99 + i * .085, 5.65, .36, .05, .48);
     }
+    batchFixtures(this.group);
   }
 }

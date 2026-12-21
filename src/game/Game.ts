@@ -3,6 +3,7 @@ import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { revealPurchase } from '../data/PurchaseProgression.ts';
 import { UserAudioScene } from '../services/UserAudioScene.ts';
 import { Customer } from '../entities/Customer.ts';
+import { FacilityOverview } from '../systems/FacilityOverview.ts';
 import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts';
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { maximizeZone } from './MaxZone.ts';
@@ -167,6 +168,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, uiContainer: HTMLElement) {
     this.sceneManager = new SceneManager(canvas);
+    this.facilityOverview = new FacilityOverview(this.sceneManager.scene);
     this.stationOverview = new StationOverview(this.sceneManager.scene);
     this.cameraController = new CameraController(canvas);
     this.cameraController.fitStarterLounge = this.lobbyLayout === 'zoned';
@@ -853,6 +855,7 @@ export class Game {
 
   }
 
+  private readonly facilityOverview: FacilityOverview;
   private readonly stationOverview: StationOverview;
   private readonly monitor = new FrameMonitor();
   private lastFrame = 0;
@@ -875,6 +878,9 @@ export class Game {
     if (dataset.streetCustomers !== streetCustomers) dataset.streetCustomers = streetCustomers;
     if (dataset.crossingCustomers !== crossingCustomers) dataset.crossingCustomers = crossingCustomers;
   };
+
+  private drawFacilities = () => this.facilityOverview.render(this.cameraController.zoomLevel,
+    this.placementSystem.facilities, this.drawScene);
 
   private drawScene = () => this.sceneManager.render(this.cameraController.camera);
 
@@ -967,7 +973,7 @@ export class Game {
     }
 
     // Render 3D Scene
-    this.stationOverview.render(this.cameraController.camera, this.placementSystem.stations, this.drawScene);
+    this.stationOverview.render(this.cameraController.camera, this.placementSystem.stations, this.drawFacilities);
     if (this.monitor.enabled) this.monitor.sample(frameMs, this.sceneManager,
       this.customerSystem.getActiveCustomerCount(), this.cameraController.zoomLevel);
   };

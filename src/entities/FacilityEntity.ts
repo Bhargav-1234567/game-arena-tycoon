@@ -215,6 +215,9 @@ export class FacilityEntity {
 
   public currentTier: FacilityTier;
   private mesh?: THREE.Group;
+  get overviewModel(): THREE.Group | undefined {
+    return this.mesh?.userData.overviewKey ? this.mesh : undefined;
+  }
   private selectionRing?: THREE.Mesh;
   public isSelected: boolean = false;
   public isUpgrading = false;
@@ -419,6 +422,7 @@ export class FacilityEntity {
     });
     this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
     this.selectionRing.position.y = this.type === 'sofa' ? .035 : .02;
+    this.selectionRing.visible = this.isSelected;
     this.group.add(this.selectionRing);
   }
 
@@ -447,6 +451,10 @@ export class FacilityEntity {
     this.mesh.position.set(0, tier.yOffset ?? 0, 0);
     this.mesh.rotation.y = tier.rotationOffset ?? 0;
     this.mesh.userData.facility = this;
+    if (this.type === 'vr') this.mesh.userData.overviewKey = 'vr-' + tier.level + '-' + this.vrEquipment.join('-');
+    else if (!this.sport && (this.type === 'arcade' || this.type === 'vending')) {
+      this.mesh.userData.overviewKey = this.modelPath(tier);
+    }
     this.mesh.traverse((child) => {
       child.userData.facility = this;
     });
@@ -473,6 +481,7 @@ export class FacilityEntity {
     this.isSelected = selected;
     if (this.selectionRing) {
       const mat = this.selectionRing.material as THREE.MeshBasicMaterial;
+      this.selectionRing.visible = selected;
       mat.opacity = selected ? 0.9 : 0.0;
     }
   }

@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 
 export function generatorSlot(index: number): { x: number; z: number } {
@@ -69,5 +70,6 @@ export function buildGeneratorModel(tier: number, running: boolean): THREE.Group
     const dial = cylinder(brass, x, panelY - .038, .467, .026, .018);
     dial.rotation.x = Math.PI / 2;
   }
+  batchFixtures(group);
   return group;
 }

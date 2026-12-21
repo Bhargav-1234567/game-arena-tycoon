@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 import { NAVIGATION, SERVICE_ROOM_ENTRY_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
@@ -236,7 +237,10 @@ export class LoungeFixtures {
           box(finish, decor >= 5 ? warm : metal, .23, .18, .15, x, .44, .25);
         }
       }
+      batchFixtures(finish);
     }
+    batchFixtures(this.frontage);
+    batchFixtures(this.interior);
     this.updateDoor(0, false);
     this.setLighting(previousPeriod);
   }

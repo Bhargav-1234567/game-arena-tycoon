@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 import { drawFittedText, drawLoungeController, loungeArtwork } from '../services/LoungeArtwork.ts';
 import { RECEPTION_COUNTER_SPACING, RECEPTION_GUEST_Z, RECEPTION_QUEUE_SPACING, RECEPTION_STAFF_Z } from '../data/world-layout.ts';
@@ -90,9 +91,15 @@ export class ReceptionDesk {
 
   private createCounter(level: number): THREE.Group {
     const counter = new THREE.Group();
+    const materials = new Map<number, THREE.Material>();
     counter.scale.x = RECEPTION_COUNTER_SPACING / 2.3;
     const box = (color: number, w: number, h: number, d: number, x: number, y: number, z: number, lit = false) => {
-      const material = lit ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: .65 });
+      const key = color + (lit ? 0x1000000 : 0);
+      let material = materials.get(key);
+      if (!material) {
+        material = lit ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: .65 });
+        materials.set(key, material);
+      }
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
       mesh.position.set(x, y, z);
       mesh.castShadow = !lit;
@@ -152,6 +159,7 @@ export class ReceptionDesk {
       box(0x282735, .17, .24, .17, -.75, 1.15, .39);
       box(neon, .12, .035, .015, -.75, 1.23, .48, true);
     }
+    batchFixtures(counter);
     return counter;
   }
 
@@ -177,6 +185,7 @@ export class ReceptionDesk {
     });
     this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
     this.selectionRing.position.y = 0.02;
+    this.selectionRing.visible = this.isSelected;
     this.group.add(this.selectionRing);
   }
 
@@ -209,6 +218,7 @@ export class ReceptionDesk {
     this.isSelected = selected;
     if (this.selectionRing) {
       const mat = this.selectionRing.material as THREE.MeshBasicMaterial;
+      this.selectionRing.visible = selected;
       mat.opacity = selected ? 0.9 : 0.0;
     }
   }

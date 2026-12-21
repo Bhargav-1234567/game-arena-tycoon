@@ -1,3 +1,4 @@
+import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
 
 export function buildAirConditioner(tier: number, interior = false): THREE.Group {
@@ -40,5 +41,6 @@ export function buildAirConditioner(tier: number, interior = false): THREE.Group
   for (const material of [white, metal, vent, display]) {
     if (!model.children.some(child => child instanceof THREE.Mesh && child.material === material)) material.dispose();
   }
+  batchFixtures(model);
   return model;
 }

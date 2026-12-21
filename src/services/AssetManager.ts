@@ -112,7 +112,7 @@ export class AssetManager {
       let model = this.cache.get(url);
       if (!model) {
         model = url.startsWith('builtin:station-') ? buildStationModel(url) : buildFacilityModel(url);
-        if (url.startsWith('builtin:station-')) batchFixtures(model);
+        batchFixtures(model, url.startsWith('builtin:facility-'));
         this.cache.set(url, model);
       }
       return model.clone(true);
