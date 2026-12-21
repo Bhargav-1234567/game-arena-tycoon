@@ -265,12 +265,17 @@ export class Customer {
   }
 
   private animationElapsed = 0;
+  // Stagger pose samples for a crowd that arrives on the same frame. Keep
+  // the actual elapsed animation time independent of this scheduling phase.
+  private posePhase = (this.group.id * .61803398875) % 1;
 
   public update(deltaTime: number, blocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
     animationInterval = 0): void {
     if (this.state === 'DESPAWNED') return;
     this.animationElapsed += deltaTime;
-    const pose = !!this.crown || this.animationElapsed >= animationInterval;
+    if (animationInterval > 0) this.posePhase += deltaTime / animationInterval;
+    const pose = !!this.crown || animationInterval <= 0 || this.posePhase >= 1;
+    if (this.posePhase >= 1) this.posePhase %= 1;
     try {
       if (pose) {
         this.avatar?.restoreAnimationPose();

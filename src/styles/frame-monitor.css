@@ -1,1 +1,15 @@
-.frame-monitor { position: fixed; bottom: env(safe-area-inset-bottom, 0); left: 0; pointer-events: none; z-index: 9; background: #102135ed; color: #afffda; padding: 4px; font: 11px monospace; }
+.frame-monitor {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(60px + env(safe-area-inset-top));
+  pointer-events: none;
+  z-index: 9;
+  white-space: pre;
+  background: #102135ed;
+  color: #afffda;
+  border: 1px solid #53958d;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font: 11px/1.4 monospace;
+}
+.frame-monitor[hidden] { display: none; }

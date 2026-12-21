@@ -231,6 +231,7 @@ export class GamingStation {
       opacity: this.isSelected ? 0.9 : 0.0
     });
     this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
+    this.selectionRing.visible = this.isSelected;
     this.selectionRing.position.y = 0.02;
     this.group.add(this.selectionRing);
   }
@@ -269,6 +270,7 @@ export class GamingStation {
     this.isSelected = selected;
     if (this.selectionRing) {
       const mat = this.selectionRing.material as THREE.MeshBasicMaterial;
+      this.selectionRing.visible = selected;
       mat.opacity = selected ? 0.9 : 0.0;
     }
   }

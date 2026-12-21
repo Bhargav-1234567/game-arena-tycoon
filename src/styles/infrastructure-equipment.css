@@ -193,7 +193,7 @@
 .floating-mode-popover[hidden] {
   display: none;
 }
-.floating-mode-popover [data-character-style][aria-checked=true] {
+.floating-mode-popover [role=menuitemcheckbox][aria-checked=true] {
   background: #196054;
   border-color: #91ffe1;
 }

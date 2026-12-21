@@ -5,8 +5,8 @@ export type CharacterStyle = 'original' | 'square';
 const key = 'gaming_zone_character_style_v1';
 
 function preference(): CharacterStyle {
-  try { return localStorage.getItem(key) === 'square' ? 'square' : 'original'; }
-  catch { return 'original'; }
+  try { return localStorage.getItem(key) === 'original' ? 'original' : 'square'; }
+  catch { return 'square'; }
 }
 export let characterStyle = preference();
 

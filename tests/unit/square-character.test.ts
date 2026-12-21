@@ -25,6 +25,7 @@ test('switching all six live rigs preserves pose, outfit, animation time and ori
     const { scene, animations } = await load(character.gamePath);
     const group = new Group();
     group.add(scene);
+    setCharacterStyle(group, 'original');
     const look = scene.userData.customHuman.defaultAppearance;
     applyCharacterAppearance(scene, look);
     batchCharacter(scene);

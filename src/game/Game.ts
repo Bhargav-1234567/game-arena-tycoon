@@ -3,6 +3,7 @@ import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { revealPurchase } from '../data/PurchaseProgression.ts';
 import { UserAudioScene } from '../services/UserAudioScene.ts';
 import { Customer } from '../entities/Customer.ts';
+import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts';
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
@@ -166,6 +167,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, uiContainer: HTMLElement) {
     this.sceneManager = new SceneManager(canvas);
+    this.stationOverview = new StationOverview(this.sceneManager.scene);
     this.cameraController = new CameraController(canvas);
     this.cameraController.fitStarterLounge = this.lobbyLayout === 'zoned';
     this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
@@ -248,7 +250,11 @@ export class Game {
     };
     this.topBar.onToggleLounge = () => this.toggleLounge();
     this.topBar.onDevStatsPreset = preset => this.applyDevStatsPreset(preset);
-    this.topBar.onCharacterStyle = style => setCharacterStyle(this.sceneManager.scene, style);
+    this.topBar.onCharacterStyle = style => {
+      setCharacterStyle(this.sceneManager.scene, style);
+      this.monitor.reset();
+    };
+    this.topBar.bindFrameMonitor(this.monitor);
     this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
@@ -847,7 +853,8 @@ export class Game {
 
   }
 
-  private readonly monitor = new URLSearchParams(location.search).get('perf') === '1' ? new FrameMonitor() : undefined;
+  private readonly stationOverview: StationOverview;
+  private readonly monitor = new FrameMonitor();
   private lastFrame = 0;
   private nextHud = 0;
   private readonly busArrivalScale = new BusArrivalScale();
@@ -869,6 +876,8 @@ export class Game {
     if (dataset.crossingCustomers !== crossingCustomers) dataset.crossingCustomers = crossingCustomers;
   };
 
+  private drawScene = () => this.sceneManager.render(this.cameraController.camera);
+
   private animate = () => {
     requestAnimationFrame(this.animate);
 
@@ -887,6 +896,7 @@ export class Game {
     if (this.workshopUI.isOpen) {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
       if (this.pausedBackgroundDirty) {
+        this.monitor.reset();
         this.sceneManager.render(this.cameraController.camera);
         this.pausedBackgroundDirty = false;
       }
@@ -947,7 +957,7 @@ export class Game {
     const satisfactionBonus = this.neighborhood.getSatisfactionBonus();
     this.placementSystem.stations.forEach((station) => {
       station.neighborhoodSatisfactionBonus = satisfactionBonus;
-      if (!reducedEffects) station.update(elapsedTime);
+      if (!reducedEffects && this.cameraController.zoomLevel < OVERVIEW_HEIGHT) station.update(elapsedTime);
     });
 
     // Update TopBar HUD
@@ -955,10 +965,11 @@ export class Game {
       this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
       this.nextHud = now + 100;
     }
-    this.monitor?.sample(frameMs, this.sceneManager, this.customerSystem.getActiveCustomerCount());
 
     // Render 3D Scene
-    this.sceneManager.render(this.cameraController.camera);
+    this.stationOverview.render(this.cameraController.camera, this.placementSystem.stations, this.drawScene);
+    if (this.monitor.enabled) this.monitor.sample(frameMs, this.sceneManager,
+      this.customerSystem.getActiveCustomerCount(), this.cameraController.zoomLevel);
   };
 
   private switchView(view: WorldView): void {

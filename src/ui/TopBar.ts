@@ -1,3 +1,4 @@
+import type { FrameMonitor } from './FrameMonitor.ts';
 import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
@@ -125,6 +126,17 @@ export class TopBar {
     });
     this.economy.subscribe(() => this.updateValues());
     this.mountFloatingModeMenu(parent);
+  }
+
+  private readonly fpsButton = document.createElement('button');
+
+  bindFrameMonitor(monitor: FrameMonitor): void {
+    const refresh = () => {
+      this.fpsButton.textContent = monitor.enabled ? 'FPS counter: On' : 'FPS counter: Off';
+      this.fpsButton.setAttribute('aria-checked', String(monitor.enabled));
+    };
+    this.fpsButton.onclick = () => { monitor.enable(!monitor.enabled); refresh(); };
+    refresh();
   }
 
   private mountFloatingModeMenu(parent: HTMLElement): void {
@@ -257,6 +269,9 @@ export class TopBar {
     });
 
     const styleButton = popover.querySelector<HTMLButtonElement>('[data-character-style]')!;
+    this.fpsButton.type = 'button';
+    this.fpsButton.setAttribute('role', 'menuitemcheckbox');
+    styleButton.after(this.fpsButton);
     styleButton.onclick = () => {
       const next = characterStyle === 'square' ? 'original' : 'square';
       this.onCharacterStyle?.(next);

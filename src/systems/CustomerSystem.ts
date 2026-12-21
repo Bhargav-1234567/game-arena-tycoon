@@ -1,3 +1,4 @@
+import { OVERVIEW_HEIGHT } from './StationOverview.ts';
 import { VIP_RULES, type VipVisit } from '../data/Vip.ts';
 import { VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 import { VIP_STOP } from '../entities/VipModels.ts';
@@ -506,6 +507,8 @@ export class CustomerSystem {
       camera.updateMatrixWorld();
       this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     }
+    const overview = camera instanceof THREE.OrthographicCamera &&
+      (camera.top - camera.bottom) / camera.zoom >= OVERVIEW_HEIGHT;
     // Only the ordinary walking probe shares this snapshot. Chair and route queries stay independent.
     let probe: ReturnType<CollisionSystem['createNavigationQuery']> | undefined;
     const blocked = (a: THREE.Vector3, b: THREE.Vector3) =>
@@ -569,7 +572,13 @@ export class CustomerSystem {
       this.bounds.center.copy(customer.group.position).y += 1;
       const visible = !camera || this.view.intersectsSphere(this.bounds);
       customer.group.visible = visible;
-      customer.update(deltaTime, blocked, !visible ? .2 : reduced ? 1 / 30 : 0);
+      // Only sample small distant poses less frequently. Movement, queues,
+      // service timers and seat transitions still advance on every frame.
+      const stationary = customer.state === 'GAMING' || customer.state === 'WAITING_CHECKIN' ||
+        customer.state === 'WAITING_PC' || customer.state === 'WAITING_FOR_RECEPTION' ||
+        customer.state === 'WAITING_REFRESHMENT';
+      const interval = overview && stationary ? 1 / 15 : reduced ? 1 / 30 : 0;
+      customer.update(deltaTime, blocked, visible ? interval : .2);
       if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
         this.waitTimers.set(customer.id, waited);

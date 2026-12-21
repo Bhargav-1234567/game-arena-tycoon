@@ -5,6 +5,7 @@ import { AnimationMixer, OrthographicCamera, SkinnedMesh, Texture } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ORIGINAL_CHARACTERS } from '../../src/data/characters.ts';
 import { applyCharacterAppearance } from '../../src/characters/CharacterAppearance.ts';
+import { setCharacterStyle } from '../../src/characters/CharacterStyle.ts';
 import { batchCharacter } from '../../src/characters/CharacterBatch.ts';
 import { prepareCharacterLod } from '../../src/characters/CharacterLod.ts';
 
@@ -31,6 +32,7 @@ test('character zoom changes only triangle ranges, retaining the rig, pose and o
       if (!Array.isArray(node.material) && node.material.name === 'Hair') return;
       for (let i = 0; i < node.geometry.index!.count; i += 3) protectedTriangles.add(triangleKey(node, i));
     });
+    setCharacterStyle(scene, 'original');
     batchCharacter(scene, !player);
     const skeletons = new Set();
     scene.traverseVisible(node => {

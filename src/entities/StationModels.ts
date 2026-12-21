@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CHAIR_DIMS, DESK_SURFACES, KEYBOARD_DIMS, MONITOR_DIMS, MOUSE_DIMS, PC_DIMS, SPEAKER_DIMS } from '../data/station-dimensions.ts';
 import { CHAIR_CUSHION_HEIGHTS } from '../characters/OriginalCharacterMotion.ts';
 
-export function buildStationModel(id: string): THREE.Group {
+export function buildStationModel(id: string, overview = false): THREE.Group {
   const match = /^builtin:station-(desk|chair|pc|monitor|keyboard|mouse|speaker|headphones)-([1-4])$/.exec(id);
   if (!match) throw new Error(`Unknown station model: ${id}`);
   const item = match[1], level = Number(match[2]);
@@ -32,17 +32,17 @@ export function buildStationModel(id: string): THREE.Group {
     return part;
   };
   const box = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, radius = 0) =>
-    mesh(radius ? new RoundedBoxGeometry(w, h, d, 1, Math.min(radius, w / 2, h / 2, d / 2)) :
+    mesh(radius && !overview ? new RoundedBoxGeometry(w, h, d, 1, Math.min(radius, w / 2, h / 2, d / 2)) :
       new THREE.BoxGeometry(w, h, d), material, x, y, z);
   const cylinder = (material: THREE.Material, radius: number, height: number, x: number, y: number, z: number) =>
-    mesh(new THREE.CylinderGeometry(radius, radius, height, 12), material, x, y, z);
+    mesh(new THREE.CylinderGeometry(radius, radius, height, overview ? 6 : 12), material, x, y, z);
   const disc = (material: THREE.Material, radius: number, thickness: number, x: number, y: number, z: number) => {
     const part = cylinder(material, radius, thickness, x, y, z);
     part.rotation.x = Math.PI / 2;
     return part;
   };
   const ring = (material: THREE.Material, radius: number, thickness: number, x: number, y: number, z: number) =>
-    mesh(new THREE.TorusGeometry(radius, thickness, 6, 20), material, x, y, z);
+    mesh(new THREE.TorusGeometry(radius, thickness, overview ? 3 : 6, overview ? 8 : 20), material, x, y, z);
 
   if (item === 'desk') {
     const { frontZ, backZ, surfaceY, maxRightX } = DESK_SURFACES[level];
@@ -123,22 +123,27 @@ export function buildStationModel(id: string): THREE.Group {
   } else if (item === 'keyboard') {
     const { w, h, d } = KEYBOARD_DIMS[level];
     box(shell, w, h * .68, d, 0, h * .34, 0, .007);
-    const columns = [15, 13, 16, 17][level - 1], rows = 5;
-    const key = new THREE.InstancedMesh(new THREE.BoxGeometry(w / columns * .79, h * .32, d / rows * .7), black, columns * rows);
-    const pose = new THREE.Object3D();
-    for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
-      pose.position.set((column + .5 - columns / 2) * w / columns, h * .83, (row + .5 - rows / 2) * d / rows);
-      pose.updateMatrix(); key.setMatrixAt(row * columns + column, pose.matrix);
-      if (advanced) key.setColorAt(row * columns + column, new THREE.Color(column % 5 === 0 ? 0xddd4ff : 0x9cbbdb));
+    if (overview) {
+      // Key gaps are subpixel in the arena overview.
+      box(black, w * .96, h * .32, d * .91, 0, h * .83, 0);
+    } else {
+      const columns = [15, 13, 16, 17][level - 1], rows = 5;
+      const key = new THREE.InstancedMesh(new THREE.BoxGeometry(w / columns * .79, h * .32, d / rows * .7), black, columns * rows);
+      const pose = new THREE.Object3D();
+      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+        pose.position.set((column + .5 - columns / 2) * w / columns, h * .83, (row + .5 - rows / 2) * d / rows);
+        pose.updateMatrix(); key.setMatrixAt(row * columns + column, pose.matrix);
+        if (advanced) key.setColorAt(row * columns + column, new THREE.Color(column % 5 === 0 ? 0xddd4ff : 0x9cbbdb));
+      }
+      group.add(key);
     }
-    group.add(key);
     if (level >= 2) for (let i = 0; i < level; i++) {
       box(level === 4 ? rgb[i] : accent, w / level - .003, .004, .006, (i + .5 - level / 2) * w / level, .008, d * .49);
     }
   } else if (item === 'mouse') {
     const { w, h, d } = MOUSE_DIMS[level];
     const height = Math.min(h, .055);
-    const body = mesh(new THREE.SphereGeometry(1, 14, 8), shell, 0, height * .5, 0);
+    const body = mesh(new THREE.SphereGeometry(1, overview ? 6 : 14, overview ? 4 : 8), shell, 0, height * .5, 0);
     body.scale.set(w / 2, height / 2, d / 2);
     for (const sign of [-1, 1]) box(shell, w * .37, .009, d * .4, sign * w * .2, height * .72, -d * .24, .004);
     disc(level >= 2 ? accent : black, Math.min(.009, w * .12), .012, 0, height * .91, -d * .17).rotation.z = Math.PI / 2;
@@ -156,7 +161,7 @@ export function buildStationModel(id: string): THREE.Group {
     const y = .195 + level * .012;
     box(black, .124, .017, .103, 0, .0085, 0, .01);
     cylinder(metal, .012, y - .015, 0, y / 2, -.022);
-    mesh(new THREE.TorusGeometry(.071 + level * .003, .012, 7, 20, Math.PI), shell, 0, y, 0);
+    mesh(new THREE.TorusGeometry(.071 + level * .003, .012, overview ? 3 : 7, overview ? 8 : 20, Math.PI), shell, 0, y, 0);
     for (const side of [-1, 1]) {
       const x = side * (.069 + level * .003);
       box(pad, .035, .077, .057, x, y - .028, 0, .016);
