@@ -13,12 +13,15 @@ export class ManagerOffice {
   readonly obstacles: SolidObstacle[] = [];
   readonly levels: number[];
   private width = 0;
+  readonly deskPosition = new THREE.Vector3();
+  private readonly localPlayer = new THREE.Vector3();
   private readonly doors: THREE.Mesh[] = [];
   private slide = 0;
 
   updateDoor(dt: number, player: THREE.Vector3): void {
     if (!this.width) return;
-    const near = Math.abs(player.x - this.group.position.x - this.width / 2) < 1.6 && Math.abs(player.z - front) < 1.5;
+    const local = this.group.worldToLocal(this.localPlayer.copy(player));
+    const near = Math.abs(local.x - this.width / 2) < 1.6 && Math.abs(local.z - front) < 1.5;
     this.slide = THREE.MathUtils.damp(this.slide, near ? .9 : 0, 10, dt);
     this.doors.forEach((door, i) => { door.position.x = this.width / 2 + (i ? 1 : -1) * (.45 + this.slide); });
   }
@@ -50,7 +53,7 @@ export class ManagerOffice {
   fit(left: number, right: number): void {
     const width = right - left >= 6 ? right - left : 0;
     if (this.width === width && this.group.position.x === left) return;
-    this.group.position.x = left;
+    this.group.position.set(left, 0, 0);
     this.width = width;
     this.build();
   }
@@ -70,6 +73,8 @@ export class ManagerOffice {
     const w = this.width;
     if (!w) return;
     const mid = w / 2;
+    this.group.userData.deskCenter = mid;
+    this.group.localToWorld(this.deskPosition.set(mid, 0, 5.55));
     const [desk, seat, pc, locker, board, chart, files] = this.levels;
     const finish = (level: number) => [0, 0x93644a, 0x477e79, 0x436598, 0x70528c, 0xd8a354][level];
     const ink = 0x273345, cream = 0xfce6ba, mint = 0x67e6cb;
@@ -82,9 +87,11 @@ export class ManagerOffice {
       return mesh;
     };
     const block = (x: number, z: number, dx: number, dz: number, type: SolidObstacle['type']) => {
+      const center = this.group.localToWorld(new THREE.Vector3(x, 0, z));
+      const halfX = dx / 2, halfZ = dz / 2;
       this.obstacles.push({ id: 'office-' + this.obstacles.length, type,
-        minX: this.group.position.x + x - dx / 2, maxX: this.group.position.x + x + dx / 2,
-        minZ: z - dz / 2, maxZ: z + dz / 2 });
+        minX: center.x - halfX, maxX: center.x + halfX,
+        minZ: center.z - halfZ, maxZ: center.z + halfZ });
     };
     box(0x436061, mid, .013, (8 + front) / 2, w - .05, .02, 8 - front);
     box(0xbc9767, mid, .029, 5.45, w - 1.5, .01, 4.44);
@@ -102,7 +109,7 @@ export class ManagerOffice {
       leaf.add(handle);
       handle.position.set(-side * .36, 0, .05);
       this.doors.push(leaf);
-      box(ink, mid + side * .9, height / 2, front, .08, height, .2);
+      box(ink, mid + side * .86, .96, front, .08, 1.92, .2);
       box(mint, mid + side * .9, 1.2, front + .11, .025, 1.3, .02);
     }
     box(ink, mid, 2.04, front, 1.84, .28, .21);

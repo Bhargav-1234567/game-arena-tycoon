@@ -107,3 +107,10 @@ The playable avatar at `public/assets/models/characters/playable-custom.glb` use
 
 ### Playful Arcade startup kit
 Startup artwork in public/assets/startup was supplied by the user from Gaming_Zone_Tycoon_Playful_Arcade_Kit. Its ASSET_LICENSES.md describes original programmatically authored mascot, logo, room illustrations and layouts; reused controls/icons from the earlier kit; system fonts only and no included audio. No external stock or third-party brand logos are declared. No trademark clearance is supplied.
+
+### Cartoon facial expressions
+public/assets/characters/faces/*.png: seven transparent expression images supplied by the user from cartoon_face_expressions. No license or author metadata was supplied; retained as user-provided assets. Head meshes remain project-authored.
+
+Facial PNG replacements supplied from clean_cartoon_faces/PNG by the user. No separate license/author metadata accompanied the images.
+
+The cordless vacuum cleaner is original project-authored procedural geometry; no external assets.

@@ -6,6 +6,8 @@ import { GamingStation, DESK_SURFACES, KEYBOARD_DIMS, MOUSE_DIMS } from '../enti
 import { OriginalCharacterMotion, CHAIR_CUSHION_HEIGHTS } from './OriginalCharacterMotion.ts';
 import { APPEARANCE_SLOTS, applyCharacterAppearance, randomCharacterAppearance } from './CharacterAppearance.ts';
 import type { CharacterAppearance } from './CharacterAppearance.ts';
+import { FACE_EXPRESSIONS, applyCharacterFace } from './CharacterFaces.ts';
+import type { FaceExpression } from './CharacterFaces.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#studio')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -38,10 +40,12 @@ function updateWardrobe(): void {
   if (!model) return;
   const options = model.userData.customHuman.appearanceOptions as Record<string, string[]>;
   wardrobe.innerHTML = APPEARANCE_SLOTS.map((slot) => `<label>${label(slot)}<select data-appearance="${slot}" aria-label="${label(slot)}">${options[slot].map((value) => `<option value="${value}" ${appearance[slot] === value ? 'selected' : ''}>${label(value)}</option>`).join('')}</select></label>`).join('')
+    + `<label>Expression<select data-expression aria-label="Facial expression">${FACE_EXPRESSIONS.map(value => `<option value="${value}" ${model!.userData.faceExpression === value ? 'selected' : ''}>${label(value)}</option>`).join('')}</select></label>`
     + (['shirtColor', 'pantsColor', 'shoeColor', 'hairColor', 'accentColor', 'soleColor', 'frameColor'] as const).map((color) => `<label>${label(color.replace('Color', ' colour'))}<input type="color" data-appearance="${color}" aria-label="${color}" value="${appearance[color]}"></label>`).join('');
 }
 wardrobe.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement | HTMLSelectElement, key = input.dataset.appearance;
+  if (model && input.hasAttribute('data-expression')) { applyCharacterFace(model, input.value as FaceExpression); return; }
   if (!model || !key) return;
   appearance = { ...appearance, [key]: input.value };
   applyCharacterAppearance(model, appearance);

@@ -1,4 +1,3 @@
-import { renderDistrictControls } from './district/DistrictControls.ts';
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
@@ -6,8 +5,8 @@ import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
 import { DISTRICT_PLACES } from '../data/world-layout.ts';
 import type { WorldLocation } from '../data/world-layout.ts';
-import { EVENT_GOAL, FRONTAGE_NAMES } from '../systems/NeighborhoodSystem.ts';
-import type { NeighborhoodSystem, WorldLighting, WorldView } from '../systems/NeighborhoodSystem.ts';
+import { EVENT_GOAL } from '../systems/NeighborhoodSystem.ts';
+import type { NeighborhoodSystem, WorldView } from '../systems/NeighborhoodSystem.ts';
 import { escapeHtml } from './html.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { renderPropertyDialog } from './property/PropertyDialog.ts';
@@ -19,7 +18,6 @@ import { renderVisitorAccessDialog } from './visitor-access/VisitorAccessDialog.
 
 export class NeighborhoodUI {
   private root: HTMLDivElement;
-  private toolbar: HTMLDialogElement;
   private labels: HTMLDivElement;
   private dialog: HTMLDivElement;
   private facilityDialog = document.createElement('dialog');
@@ -41,6 +39,7 @@ export class NeighborhoodUI {
   private arenaBar: HTMLDivElement;
   public hasTournamentPass: () => boolean = () => false;
   public canReachArena?: () => boolean;
+  public onPlanMatch?: (game?: string) => void;
   public onArenaView?: () => void;
   public onExitArena?: () => void;
   public onView?: (view: WorldView) => void;
@@ -59,15 +58,8 @@ export class NeighborhoodUI {
   constructor(parent: HTMLElement, system: NeighborhoodSystem) {
     this.system = system;
     this.root = document.createElement('div'); this.root.className = 'district-ui';
-    this.toolbar = document.createElement('dialog');
-    this.toolbar.id = 'district-controls';
-    this.toolbar.className = 'stats-modal-card utility-panel district-facility-dialog district-controls';
-    this.toolbar.setAttribute('aria-labelledby', 'district-controls-title');
-    dismissOnBackdrop(this.toolbar, () => this.toolbar.close(), event => isOutsideDialog(event, this.toolbar));
-    this.toolbar.addEventListener('close', () => {
-      if (!this.toolbar.open) parent.querySelector('[data-hud="district"]')?.setAttribute('aria-expanded', 'false');
-    });
     this.labels = document.createElement('div'); this.labels.className = 'district-labels';
+    this.labels.hidden = true;
     this.dialog = document.createElement('div'); this.dialog.className = 'district-backdrop'; this.dialog.hidden = true;
     this.labels.innerHTML = DISTRICT_PLACES.map((place) => `<button class="world-hotspot" data-place="${place.id}"><span>${({ lounge: '⌂', workshop: '🎮', cafe: '☕', plaza: '🏆', bus: '▣', parking: 'P', expansion: '+' })[place.id]}</span>${place.label}</button>`).join('');
     this.arenaBar = document.createElement('div');
@@ -76,11 +68,10 @@ export class NeighborhoodUI {
     this.arenaBar.innerHTML = '<button data-world-action="arena-exit">Back</button><button data-world-action="arena-manage">Tournament controls</button><span data-arena-live></span><span data-commentary aria-live="polite" hidden></span>';
     dismissOnBackdrop(this.facilityDialog, () => this.close(), event => isOutsideDialog(event, this.facilityDialog));
     this.facilityDialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
-    this.root.append(this.labels, this.toolbar, this.arenaBar, this.dialog, this.facilityDialog); parent.append(this.root);
+    this.root.append(this.labels, this.arenaBar, this.dialog, this.facilityDialog); parent.append(this.root);
     this.root.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button || button.disabled) return;
-      if (button.dataset.worldAction === 'close-district-controls') { this.toolbar.close(); return; }
       if (this.usesFacilityDialog && button.dataset.worldAction === 'close') { this.close(); return; }
       if (!this.canOpen()) return;
       const tab = button.dataset.propertyTab;
@@ -102,11 +93,6 @@ export class NeighborhoodUI {
       else if (button.dataset.zoom) this.onZoom?.(Number(button.dataset.zoom));
       else void this.action(button.dataset.worldAction ?? '');
     });
-    this.root.addEventListener('change', (event) => {
-      if ((event.target as HTMLElement).id === 'district-lighting') {
-        this.run(() => this.system.setLighting((event.target as HTMLSelectElement).value as WorldLighting));
-      }
-    });
     window.addEventListener('keydown', (event) => {
       if (!this.isOpen) return;
       event.stopImmediatePropagation();
@@ -118,7 +104,7 @@ export class NeighborhoodUI {
         else if (!event.shiftKey && (document.activeElement === last || !this.dialog.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
       }
     }, true);
-    system.subscribe(() => this.updateSummary()); this.renderToolbar();
+    system.subscribe(() => this.updateSummary()); this.updateSummary();
   }
 
   setArenaViewing(viewing: boolean): void {
@@ -139,7 +125,6 @@ export class NeighborhoodUI {
     if (!this.canOpen()) return;
     if (place === 'lounge') { this.close(); this.onView?.('lounge'); return; }
     if (place === 'workshop') { this.close(); this.onPuzzle?.(); return; }
-    this.toolbar.close();
     if (!this.isOpen) this.lastFocus = document.activeElement as HTMLElement;
     this.selected = place;
     this.error = '';
@@ -153,22 +138,10 @@ export class NeighborhoodUI {
     this.activeDialog.querySelector<HTMLElement>('[data-world-action="close"]')?.focus();
   }
 
-  refresh(): void { this.renderToolbar(); this.updateSummary(); if (this.isOpen) this.renderDialog(); }
-  private renderToolbar(): void {
-    const state = this.system.state;
-    this.toolbar.innerHTML = renderDistrictControls(state.shopName, state.view);
-    this.toolbar.querySelector<HTMLSelectElement>('#district-lighting')!.value = state.lighting;
-    this.root.dataset.view = state.view; this.updateSummary();
-  }
-
+  refresh(): void { this.updateSummary(); if (this.isOpen) this.renderDialog(); }
   private updateSummary(): void {
     const state = this.system.state;
     this.root.dataset.view = state.view;
-    this.toolbar.querySelector('[data-shop-name]')!.textContent = state.shopName;
-    this.toolbar.querySelector('[data-district-status]')!.textContent = state.event?.status === 'active'
-      ? `Cup: ${state.event.served}/${EVENT_GOAL} served · ${Math.ceil(state.event.remaining)}s left`
-      : this.system.allowsBusArrivals() ? `Next bus in ${Math.ceil(state.busIn)}s · ${FRONTAGE_NAMES[state.frontageLevel]}` : this.system.isLoungeOpen() ? `Bus service requires ${BUS_MIN_REPUTATION}% popularity` : 'Lounge closed · Bus arrivals paused';
-    this.toolbar.querySelectorAll<HTMLElement>('[data-view]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.view === state.view)));
     const status = this.activeDialog.querySelector('[data-event-status]');
     if (status) status.textContent = state.event?.status === 'active'
       ? `${state.event.served}/${EVENT_GOAL} customers served · ${Math.ceil(state.event.remaining)} seconds remaining`
@@ -269,20 +242,24 @@ export class NeighborhoodUI {
   private run(action: () => void): void {
     this.error = '';
     try { action(); } catch (error) { this.error = error instanceof Error ? error.message : 'Please try again.'; }
-    this.renderToolbar(); if (this.isOpen) this.renderDialog();
+    this.updateSummary(); if (this.isOpen) this.renderDialog();
   }
 
   private async action(action: string): Promise<void> {
     if (action === 'close') { this.close(); return; }
     if (action === 'cooling') { this.close(); this.onOpenCooling?.(); return; }
+    if (this.onPlanMatch && (action === 'arena-start' || action.startsWith('publisher-'))) {
+      this.close();
+      this.onPlanMatch(action.startsWith('publisher-') ? action.slice(10) : undefined);
+      return;
+    }
     if (action === 'arena-enter') { this.close(); if (!this.arenaViewing) this.onArenaView?.(); return; }
     if (action === 'arena-exit') { this.onExitArena?.(); return; }
     if (action === 'arena-manage') { this.open('plaza'); return; }
     if (action === 'guide') { this.open('guide'); return; }
     if (action === 'vr-view' || action === 'vr-reception') {
       this.close();
-      this.toolbar.close();
-      const toggle = this.root.parentElement?.querySelector<HTMLElement>('[data-hud="district"]');
+        const toggle = this.root.parentElement?.querySelector<HTMLElement>('[data-hud="district"]');
       toggle?.setAttribute('aria-expanded', 'false');
       toggle?.focus();
       if (action === 'vr-view') this.onViewVRWing?.();
@@ -323,18 +300,7 @@ export class NeighborhoodUI {
     });
   }
 
-  update(camera: THREE.Camera): void {
-    const state = this.system.state;
-    this.labels.hidden = this.arenaViewing || state.view !== 'neighborhood';
-    if (this.labels.hidden) return;
-    for (const place of DISTRICT_PLACES) {
-      const entrance = place.id === 'plaza' && state.arena;
-      const point = (entrance ? new THREE.Vector3(7, 2.5, -30) :
-        this.getLocationPoint?.(place.id) ?? new THREE.Vector3(place.x, place.y, place.z)).project(camera);
-      const button = this.labels.querySelector<HTMLElement>(`[data-place="${place.id}"]`)!;
-      button.hidden = Math.abs(point.x) > .98 || Math.abs(point.y) > .95 || point.z < -1 || point.z > 1;
-      button.style.left = `${(point.x + 1) / 2 * window.innerWidth}px`;
-      button.style.top = `${(1 - point.y) / 2 * window.innerHeight}px`;
-    }
+  update(_camera: THREE.Camera): void {
+    this.labels.hidden = true;
   }
 }

@@ -29,23 +29,22 @@ test('pad stays on its original tile when all nearby alternatives are unreachabl
 });
 
 test('utility pads remain in the entrance aisle across every equipment depth and lounge width', () => {
-  const power = new UtilitySuite(), server = new UtilitySuite('server');
+  const power = new UtilitySuite();
   for (const maxX of [13, 15, 19, 21]) {
     const lounge = { ...bounds, maxX, maxZ: 8 };
-    const kinds = ['generator', 'waterTank', 'network', 'server'] as const;
+    const kinds = ['generator', 'waterTank'] as const;
     const positions = kinds.map(kind => utilityPadPosition(lounge, kind));
-    assert.equal(new Set(positions.map(p => p.z)).size, 4);
+    assert.equal(new Set(positions.map(p => p.z)).size, 2);
     for (let count = 1; count <= 5; count++) {
       const rooms = annexRooms(lounge, count);
       power.move(rooms.power, count, count, true);
-      server.move(rooms.server, count, count, true);
-      const obstacles = [...power.obstacles, ...server.obstacles];
+      const obstacles = power.obstacles;
       const pads = positions.map(({ x, z }) => ({ ...pad(x, z), fixedUtility: true }));
-      const annex = { ...rooms.power, minX: maxX, minZ: rooms.server.minZ };
+      const annex = { ...rooms.power, minX: rooms.server.minX };
       revealFloorPads(pads, obstacles, lounge, annex, camera, () => true);
       assert.deepEqual(pads.map(({ x, z }) => ({ x, z })), positions);
       for (const { x, z } of pads) {
-        assert.ok(x > maxX + .5 && x < rooms.power.minX);
+        assert.ok(x > rooms.power.minX + .5 && x < rooms.power.minX + 1.5);
         assert.ok(!obstacles.some(b => x + .5 > b.minX && x - .5 < b.maxX && z + .5 > b.minZ && z - .5 < b.maxZ));
       }
     }

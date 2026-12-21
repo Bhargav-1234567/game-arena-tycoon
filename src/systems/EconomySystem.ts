@@ -195,6 +195,16 @@ export class EconomySystem {
     return this.cash >= amount;
   }
 
+  public purchaseUpgrade(price: number, popularity: number, persist: () => boolean): boolean {
+    const previous = this.reputation;
+    const saved = this.purchaseAndSave(price, () => {
+      this.reputation = Math.min(100, previous + popularity);
+      return persist();
+    });
+    if (!saved) this.reputation = previous;
+    return saved;
+  }
+
   public purchaseAndSave(price: number, persist: () => boolean): boolean {
     if (!Number.isFinite(price) || price <= 0 || !this.canAfford(price)) return false;
     const cash = this.cash, purchases = this.business.today.purchases;

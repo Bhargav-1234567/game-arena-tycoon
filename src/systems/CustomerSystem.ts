@@ -3,6 +3,7 @@ import { VR_SESSION_SECONDS } from '../data/VRRoom.ts';
 import { VIP_STOP } from '../entities/VipModels.ts';
 import type { Workforce } from './Workforce.ts';
 import type { Litter } from '../data/employees.ts';
+import { BALANCE } from '../data/EquipmentBalance.ts';
 import * as THREE from 'three';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { BASE_CHECK_IN_SECONDS, CUSTOMER_RADIUS, NAVIGATION_RADIUS, SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
@@ -41,6 +42,7 @@ export class CustomerSystem {
   private demandRefresh = 0;
   private readonly visits = new WeakMap<Customer, Visit>();
   readonly recentVisits: { profile: string; paid: number; satisfaction: number; cause?: string; secondary?: string }[] = [];
+  public onArrival?: () => void;
   public onCustomerServed?: () => void;
   private admissionTimer = 0;
   private spawning = false;
@@ -52,8 +54,10 @@ export class CustomerSystem {
     if (visit) visit.admitted = true;
   }
   private demandCapacity = equipmentDemand([], 0);
+  private plantComfort = 0;
 
   refreshDemandCapacity(): void {
+    this.plantComfort = this.placementSystem.decorObjects.filter(o => o.visible && o.userData.item?.id === 'plant_indoor').length;
     const offerings: GuestOffering[] = [];
     for (const station of this.placementSystem.stations.values()) {
       if (!station.group.visible || !station.powerAvailable || station.isUpgrading || station.needsService || station.serviceOwner || station.accessIssue) continue;
@@ -141,10 +145,12 @@ export class CustomerSystem {
     };
     guest.onPayment = amount => {
       const key = guest.assignedStation?.premium?.kind ?? 'pc';
+      if (guest.sessionDeliveredFully && guest.assignedStation) this.economySystem.addReputation(guest.assignedStation.balance.popularity);
       this.recordVipActivity(visit, key, amount);
     };
     guest.onFacilityPayment = (amount, facility) => {
       const key = facility.type === 'vending' ? facility.vendingProduct : facility.sport?.kind ?? facility.type;
+      this.economySystem.addReputation(facility.rewards().popularity);
       this.recordVipActivity(visit, key, amount);
       if (facility.type === 'vending') guest.needs.serve(facility.vendingProduct, facility.currentTier.level);
     };
@@ -395,7 +401,7 @@ export class CustomerSystem {
   }
 
   private available(station: GamingStation) {
-    return station.powerAvailable && station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.isOccupied && !station.needsService && !station.accessIssue;
+    return !station.tournamentReserved && station.powerAvailable && station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.isOccupied && !station.needsService && !station.accessIssue;
   }
 
   private dispatchGuest(head: Customer, station: GamingStation): boolean {
@@ -615,7 +621,7 @@ export class CustomerSystem {
       this.counterProgress.set(desk.id, Math.min(1,progress));
       if (progress < 1) continue;
       this.workforce?.checkedIn(desk);
-      head.serviceBonus = (receptionist || counter === desk ? 5 : 0) +
+      head.serviceBonus = (desk.currentTier.level - 1) + (receptionist || counter === desk ? 5 : 0) +
         ((this.waitTotals.get(head.id) ?? 0) <= 8 ? 5 : 0);
       if (head === this.vipGuest && this.vipVisit) {
         const visit = this.vipVisit;
@@ -740,6 +746,7 @@ export class CustomerSystem {
   }
 
   private walkToEntrance(customer: Customer, route: THREE.Vector3[] = []): void {
+    if (customer.id.startsWith('cust') || customer.id.startsWith('bus')) this.onArrival?.();
     customer.setWaypoints([
       ...route,
       new THREE.Vector3(NAVIGATION.doorX, 0, NAVIGATION.sidewalkZ),
@@ -878,7 +885,8 @@ export class CustomerSystem {
   }
 
   private patienceLimit(customer: Customer): number {
-    const limit = this.visits.get(customer)?.profile?.patience ?? 60;
+    const seating = customer.facility?.type === 'sofa' ? customer.facility.currentTier.level - 1 : 0;
+    const limit = (this.visits.get(customer)?.profile?.patience ?? 60) + seating * BALANCE.extraPatience;
     return customer.needs.mood === 'Angry' ? limit * .75 : limit;
   }
 
@@ -889,7 +897,7 @@ export class CustomerSystem {
     const facilityIssue = machine?.inUse && (machine.type === 'arcade' || machine.type === 'vr') &&
       serverUnitsFor(machine.type, machine.currentTier.level) > 0 && this.facilityServerRate < 1;
     const onlineIssue = customer.state === 'GAMING' && customer.onlineGame && this.onlineSessionRate < 1;
-    const pcHot = !!station && this.isPcHot(station.id);
+    const pcHot = station ? this.isPcHot(station.id) : !!machine && this.isPcHot(machine.id);
     const disruption = Math.max(poweredOff ? 35 : 0,
       onlineIssue || facilityIssue ? (Math.min(this.onlineSessionRate, this.facilityServerRate) < .7 ? 25 : 5) : 0,
       pcHot ? 10 : 0,
@@ -903,7 +911,9 @@ export class CustomerSystem {
       else if (cause !== visit.cause && !visit.secondary) visit.secondary = cause;
     }
     const wait = this.waitTotals.get(customer.id) ?? Number(customer.group.userData.waitSeconds ?? 0);
-    const baseline = 88 - Math.min(20, wait * .5) - Math.min(20, (this.workforce?.litter.length ?? 0) * 2) -
+    const experience = machine && !disruption ? (machine.currentTier.level - 1) * BALANCE.comfort +
+      (machine.type === 'vr' ? machine.vrSatisfaction : 0) : 0;
+    const baseline = 88 + this.plantComfort + experience - Math.min(20, wait * .5) - Math.min(20, (this.workforce?.litter.length ?? 0) * 2) -
       (this.economySystem.business.priceMultiplier - 1) * 50 +
       (station ? Math.min(10, station.getSatisfactionScore() / 10) : 0);
     customer.needs.update(seconds, { baseline, tooHot: this.isPersonHot(customer.id), crowd, disruption,
@@ -1030,7 +1040,10 @@ export class CustomerSystem {
       return true;
     };
     customer.onSofaFinished = () => {
-      if (!customer.waitingForPc && !customer.waitingForReception) visit.completed = true;
+      if (!customer.waitingForPc && !customer.waitingForReception) {
+        visit.completed = true;
+        if (customer.facility) this.economySystem.addReputation(customer.facility.rewards().popularity);
+      }
       if (profile?.activities && profile.activity === 'sofa' && !customer.waitingForReception && !customer.waitingForPc) visit.stepDone = true;
       waste('wrapper',customer.facility?.getApproachPosition());
       this.operations.shift.served++; this.recordWait(customer);
@@ -1041,6 +1054,9 @@ export class CustomerSystem {
       amount *= customer.libraryBonus;
       amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', customer.needs.satisfaction, false, false,
         customer.targetDeskId ?? this.placementSystem.receptionDesk?.id ?? 'front', customer.assignedStation?.id);
+      if (customer.sessionDeliveredFully && customer.assignedStation) {
+        this.economySystem.addReputation(customer.assignedStation.balance.popularity);
+      }
       if (customer.gameId && customer.sessionDeliveredFully) {
         this.onGameCompleted?.(customer.gameId, customer.needs.satisfaction >= 70 ? customer.gamePopularity : 0);
       }
@@ -1057,6 +1073,7 @@ export class CustomerSystem {
     customer.onFacilityPayment = (amount, facility) => {
       const source = facility.type === 'vr' ? 'vr' : facility.type === 'arcade' ? 'arcade' : 'vending';
       const vip = this.useVIPInvitation();
+      this.economySystem.addReputation(facility.rewards().popularity);
       const snack = source === 'vending' && facility.vendingProduct === 'food';
       if (source === 'vending') customer.needs.serve(facility.vendingProduct, facility.currentTier.level);
       amount = this.economySystem.revenue(vip ? amount * 2 : amount, snack ? 'foodVending' : source,

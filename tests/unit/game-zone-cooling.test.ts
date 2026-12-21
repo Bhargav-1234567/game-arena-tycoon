@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Box3 } from 'three';
+import { serviceWing, WAITING_ROOM_BOUNDS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { CoolingSystem } from '../../src/systems/CoolingSystem.ts';
 import type { InfrastructureProvider } from '../../src/systems/InfrastructureSystem.ts';
 import { acCapacity, acMount, allocatePcCooling } from '../../src/systems/GameZoneCooling.ts';
@@ -14,9 +16,30 @@ test('PC upgrades consume additional units from the shared AC capacity', () => {
   assert.equal(allocatePcCooling(pcs, acCapacity(2).pc).size, 0);
 });
 
-test('wall mounts follow expansion', () => {
-  const bounds = { minX: -9, maxX: 9, minZ: -10, maxZ: 10 };
-  assert.equal(acMount({ ...bounds, maxX: 12 }, 8).x - acMount(bounds, 8).x, 3);
+test('waiting and office ACs stay on the wall through expansions and all upgrades', () => {
+  const cooling = new CoolingSystem();
+  for (const employeeX of [8, 11]) {
+    const { office, doors } = serviceWing(employeeX);
+    for (const bounds of ZONED_ROOM_FOOTPRINTS) {
+      assert.equal(acMount(bounds, 5).z, bounds.minZ + .27);
+      assert.equal(acMount(bounds, 7).x, bounds.minX + .27);
+      for (let tier = 1; tier <= 5; tier++) {
+        const units: InfrastructureProvider[] = [8, 9].map(mount => ({
+          id: 'ac-' + mount, kind: 'airConditioner', tier, mount, commissionedOrder: mount, condition: 100,
+        }));
+        cooling.update(bounds, units, [], [], new Set(), employeeX);
+        assert.equal(cooling.group.children.length, 2);
+        cooling.group.children.forEach((model, index) => {
+          const room = index ? office : WAITING_ROOM_BOUNDS;
+          const box = new Box3().setFromObject(model);
+          assert.ok(Math.abs(box.min.z - room.minZ - .08) < .0001);
+          assert.ok(box.min.x > (index ? doors[1] + .9 : room.minX) && box.max.x < room.maxX);
+          assert.ok(box.min.y > 1.83 && box.max.y < 2.18);
+          assert.equal(model.rotation.y, 0);
+        });
+      }
+    }
+  }
 });
 
 test('the eleventh occupant feels heat and coverage recovers when occupancy drops', () => {

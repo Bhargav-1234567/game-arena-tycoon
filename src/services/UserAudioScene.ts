@@ -13,7 +13,7 @@ export class UserAudioScene {
   private vipId = '';
   update(dt: number, position: { x: number; z: number }, moving: boolean, night: boolean,
     crowd: number, watching: boolean, arena: Readonly<ArenaState> | undefined,
-    vipId: string | undefined, officeX: number | undefined, bounds: WorldBounds, districtView: boolean): void {
+    vipId: string | undefined, office: { x: number; z: number } | undefined, bounds: WorldBounds, districtView: boolean): void {
     this.elapsed += dt;
     this.phoneTime += dt;
     if (this.elapsed < AUDIO_POLICY.backgroundCheckSeconds) return;
@@ -24,9 +24,9 @@ export class UserAudioScene {
     const nearDoor = moving && portals.some(portal => Math.hypot(portal.x - position.x, portal.z - position.z) < .8);
     if (nearDoor && !this.atDoor) audio.playEvent('doorOpen');
     this.atDoor = nearDoor;
-    if (!districtView && !watching && officeX !== undefined && this.phoneTime >= AUDIO_POLICY.phoneIntervalSeconds &&
-      Math.hypot(position.x - officeX, position.z - 5.4) < AUDIO_POLICY.phoneRange) {
-      audio.playNear('officePhone', officeX, 5.4, position.x, position.z);
+    if (!districtView && !watching && office !== undefined && this.phoneTime >= AUDIO_POLICY.phoneIntervalSeconds &&
+      Math.hypot(position.x - office.x, position.z - office.z) < AUDIO_POLICY.phoneRange) {
+      audio.playNear('officePhone', office.x, office.z, position.x, position.z);
       this.phoneTime = 0;
     }
     if (watching && arena?.active && !this.matchActive) {

@@ -38,7 +38,8 @@ test('Max Zone fills the fixed layout and survives repeated application without 
   assert.equal(loaded.facilities.filter(f => f.vendingStock).length, 8);
   assert.equal(loaded.receptions?.length, 4);
   assert.equal(loaded.workforce?.employees.length, 10);
-  assert.equal(loaded.infrastructure?.providers.length, 30);
+  assert.equal(loaded.infrastructure?.providers.length, 20);
+  assert.ok(loaded.infrastructure?.providers.every(unit => unit.kind !== 'server' && unit.kind !== 'network'));
   assert.equal(loaded.neighborhood?.arena?.level, 5);
   const firstSave = structuredClone(loaded);
   const legacy = structuredClone(loaded);
@@ -53,7 +54,9 @@ test('Max Zone fills the fixed layout and survives repeated application without 
   assert.deepEqual(manager.load(), firstSave);
 });
 
-test('four hired receptionists and a full support crew survive save and reload', () => {
+test('four hired receptionists and a full support crew survive save and reload', t => {
+  // Seed the same name pool for all ten hires, including the two overflow names.
+  t.mock.method(crypto, 'getRandomValues', (values: Uint32Array) => values.fill(0));
   const staff = new StaffSystem(new EconomySystem());
   for (const role of staff.roles) {
     const hires = role.id === 'receptionist' ? 4 : 2;
@@ -216,4 +219,20 @@ test('recreation saves preserve deposits, ownership, income and upgrades without
   assert.ok(game.save(loaded));
   assert.deepEqual(game.load(), loaded);
   assert.deepEqual(original.load()!.facilities, []);
+});
+
+test('Max Zone preserves hidden network equipment and ISP tier through reload', () => {
+  const state = snapshot();
+  const manager = new SaveManager(storage());
+  const hidden = (['network', 'server'] as const).map((kind, i) => ({
+    id: 'saved-' + kind, kind, tier: 3, condition: 47, position: { x: i, z: 1 }, commissionedOrder: i,
+  }));
+  state.infrastructure!.providers.push(...hidden);
+  state.infrastructure!.ispTier = 2;
+  maximizeZone(state);
+  maximizeZone(state);
+  assert.ok(manager.save(state));
+  const saved = manager.load()!.infrastructure!;
+  assert.equal(saved.ispTier, 2);
+  assert.deepEqual(saved.providers.filter(unit => ['network', 'server'].includes(unit.kind)), hidden);
 });

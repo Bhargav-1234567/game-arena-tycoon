@@ -73,6 +73,7 @@ export interface SavedObjectData {
 }
 
 export interface GameSaveState {
+  purchaseUnlocks?: string[];
   infrastructure?: InfrastructureState;
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
@@ -183,6 +184,7 @@ function validateSave(state: GameSaveState): void {
   const identifier = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,150}$/.test(value);
   const array = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 10000;
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
+    (state.purchaseUnlocks !== undefined && (!array(state.purchaseUnlocks) || !state.purchaseUnlocks.every(identifier))) ||
     (state.loungeOpen !== undefined && typeof state.loungeOpen !== 'boolean') ||
     (state.vip !== undefined && !validVip(state.vip)) ||
     (state.officeLevels !== undefined && (!Array.isArray(state.officeLevels) || state.officeLevels.length !== 7 ||

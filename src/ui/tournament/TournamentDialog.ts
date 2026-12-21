@@ -1,4 +1,5 @@
 import type { NeighborhoodSystem } from '../../systems/NeighborhoodSystem.ts';
+import { BALANCE, upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { arenaElectricalDemand } from '../../data/infrastructure.ts';
 import { ARENA_EQUIPMENT, ARENA_PRICES, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer } from '../../data/TournamentArena.ts';
 import type { ArenaState } from '../../data/TournamentArena.ts';
@@ -25,8 +26,8 @@ function button(id: string, label: string, primary = false, disabled = false, id
 }
 
 export function arenaPowerStatus(arena: ArenaState): string {
-  const demand = arenaElectricalDemand(arena.level);
-  const next = arena.level < 5 ? ` · ${arenaElectricalDemand(arena.level + 1).peak.toFixed(2)} kW after expansion` : '';
+  const demand = arenaElectricalDemand(arena.level, arena.equipment);
+  const next = arena.level < 5 ? ` · ${arenaElectricalDemand(arena.level + 1, arena.equipment).peak.toFixed(2)} kW after expansion` : '';
   return `Electricity · ${(arena.active ? demand.peak : demand.idle).toFixed(2)} kW now · ${demand.peak.toFixed(2)} kW peak${next}`;
 }
 
@@ -35,6 +36,8 @@ function upgradeCard(title: string, level: number, details: string, actions: str
     <div class="inspector-card-art tournament-card-art">${icon('upgrades')}</div>
     <div class="inspector-card-info">
       <strong>${escapeHtml(title)}</strong>
+      ${actions ? `<small class="upgrade-benefits">+$${BALANCE.arenaStep.sponsors} sponsors · +${BALANCE.arenaStep.popularity}% per event<br>
+        +${upgradePopularity(level + 1)}% now · +${livePower ? .22 : BALANCE.arenaStep.kw} kW peak</small>` : ''}
       <div class="tournament-level-pips" role="img" aria-label="Level ${level} of 5">${Array.from({ length: 5 }, (_, index) => `<i class="${index < level ? 'filled' : ''}"></i>`).join('')}</div>
     </div>
     <span class="inspector-card-level">Lv. ${level}</span>
@@ -87,20 +90,20 @@ export function renderTournamentDialog(
         <div class="tournament-metrics">
           <div>Expected crowd<strong>${offer.attendance} / ${arenaCapacity(arena)}</strong></div>
           <div>Ticket price<strong>${money(offer.ticket)}</strong></div>
-          <div>Prize fund<strong>${money(offer.prize)}</strong></div>
+          <div>Pass prize<strong>${money(offer.prize)}</strong></div>
         </div>
         <details class="tournament-match-details"><summary>Match details</summary>
-          <p>Hosting reserves the prize. A pass covers it instead. Expected proceeds of ${money(gross)} include ${money(offer.sponsorRevenue)} from sponsors. Collect the cash just inside the tournament entrance after the match.</p>
+          <p>Choose your prize and league in the office. With a pass, expected proceeds of ${money(gross)} include ${money(offer.sponsorRevenue)} from sponsors. Collect the cash just inside the tournament entrance after the match.</p>
         </details>
         <div class="utility-card-actions">
-          ${button('arena-start', 'Host match · ' + money(offer.prize), true, busy, true)}
+          ${button('arena-start', 'Plan tournament', true, busy, true)}
           ${hasPass ? button('arena-pass', 'Use Tournament Pass', false, busy, true) : ''}
           ${button('arena-enter', busy ? 'Watch match' : 'View arena')}
         </div>
       </section>`;
       content += '<section class="utility-unit-card"><h4>Publisher collaborations</h4><p>Completed game sessions attract publishers. Each collaboration requires a cash investment.</p>' +
         (publishers.map(({ game, sessions, required, ready, investment, reward }) =>
-          `<p><strong>${escapeHtml(game.name)}</strong> · ${sessions}/${required} sessions</p><p>Investment ${money(investment + offer.prize)} · Publisher payout ${money(reward)} · +8 popularity</p>${button('publisher-' + game.id, 'Host ' + game.name, false, busy || !ready, true)}`
+          `<p><strong>${escapeHtml(game.name)}</strong> · ${sessions}/${required} sessions</p><p>Investment ${money(investment)} + event costs · 4 inventory copies · Publisher payout ${money(reward)} · +8 popularity</p>${button('publisher-' + game.id, 'Host ' + game.name, false, busy || !ready, true)}`
         ).join('') || '<p>Install store games and complete customer sessions to build publisher interest.</p>') + '</section>';
     }
   }

@@ -2,7 +2,7 @@ import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
-import { meterState, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
+import { meterState, VISIBLE_RESOURCES, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export class TopBar {
   private element: HTMLElement;
@@ -14,6 +14,7 @@ export class TopBar {
   private readonly statusDialog = document.createElement('dialog');
   private soundBtn!: HTMLButtonElement;
 
+  public onTogglePurchases?: () => boolean;
   public onVip?: () => void;
   public onExpand?: () => void;
   public onOpenStats?: () => void;
@@ -68,10 +69,10 @@ export class TopBar {
       <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="24" height="24"><span class="hud-label">Store</span></button>
       <button type="button" data-hud-more aria-label="More menus" title="More menus" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☰</span><span class="hud-label">More</span></button>
       <div class="hud-more-popover" role="menu" aria-label="More game menus" hidden>
-        <button type="button" role="menuitem" data-hud="district" aria-label="District and camera" title="District and camera" aria-expanded="false"><span class="hud-icon" aria-hidden="true">🗺️</span><span>District</span></button>
         <button type="button" role="menuitem" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span><span>Status</span></button>
         <button type="button" role="menuitem" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span><span>Inventory</span></button>
         <button type="button" role="menuitem" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span><span>VIP</span></button>
+        <button type="button" role="menuitem" data-hud="purchases" aria-pressed="false"><span>Show optional purchases</span></button>
         <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span><span>Sound</span></button>
       </div>`;
     parent.appendChild(rail);
@@ -102,16 +103,14 @@ export class TopBar {
       morePopover.hidden = true;
       moreBtn.setAttribute('aria-expanded', 'false');
       const action = button.dataset.hud;
+      if (action === 'purchases') {
+        const shown = this.onTogglePurchases?.() ?? false;
+        button.setAttribute('aria-pressed', String(shown));
+        button.textContent = shown ? 'Hide optional purchases' : 'Show optional purchases';
+      }
       if (action === 'vip') this.onVip?.();
       if (action === 'expand') this.onExpand?.();
       if (action === 'utilities') this.onOpenUtilities?.();
-      if (action === 'district') {
-        const district = parent.querySelector<HTMLDialogElement>('#district-controls');
-        if (district && !district.open) {
-          district.showModal();
-          button.setAttribute('aria-expanded', 'true');
-        }
-      }
       if (action === 'status' && !this.statusDialog.open) {
         this.statusDialog.showModal();
         button.setAttribute('aria-expanded', 'true');
@@ -314,7 +313,7 @@ export class TopBar {
     this.resources.update(readings);
     const shortages: string[] = [];
     const warnings: string[] = [];
-    for (const key of Object.keys(RESOURCE_METERS) as ResourceKey[]) {
+    for (const key of VISIBLE_RESOURCES) {
       const state = meterState(readings[key]);
       if (state === 'shortage') shortages.push(RESOURCE_METERS[key].name);
       else if (state === 'warning') warnings.push(RESOURCE_METERS[key].name);

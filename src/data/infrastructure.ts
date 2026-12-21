@@ -1,3 +1,5 @@
+import { BALANCE, arenaSteps } from './EquipmentBalance.ts';
+
 export const GAME_ZONE = 'GAME_ZONE';
 
 export function conditionFactor(condition: number): number {
@@ -6,10 +8,10 @@ export function conditionFactor(condition: number): number {
 
 export const INFRASTRUCTURE_CATALOG = {
   // Upper tiers cover the full fixed layout, tournament and ordinary condition loss.
-  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 8, 12, 22, 36] },
+  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 8, 12, 22, BALANCE.maxGeneratorKw] },
   waterTank: { maxUnits: 5, resource: 'waterLitres', capacities: [500, 1200, 2500, 5000, 10000] },
   // Ten industrial units supply 200 PC-tier units versus 152 in the maxed layout.
-  airConditioner: { maxUnits: 10, resource: 'coolingTons', capacities: [1, 1.5, 2, 5, 10], powerKw: [1, 1.4, 1.8, 2.6, 4] },
+  airConditioner: { maxUnits: 10, resource: 'coolingTons', capacities: [1, 1.5, 2, 5, BALANCE.maxAcUnits], powerKw: [1, 1.4, 1.8, 2.6, 4] },
   network: { maxUnits: 5, resource: 'bandwidthMbps', capacities: [100, 300, 1000, 2500, 10000] },
   server: { maxUnits: 5, resource: 'serverUnits', capacities: [55, 95, 150, 235, 350] },
 } as const;
@@ -32,8 +34,9 @@ export function serverUnitsFor(kind: 'pc' | 'reception' | 'vr' | 'arcade', level
 export type ElectricalConsumer = 'pc' | 'vr' | 'arcade' | 'reception' | 'foodVending' | 'drinkVending' |
   'server' | 'network' | 'pump' | 'airConditioner' | 'lighting';
 
-export function arenaElectricalDemand(level: number) {
-  return { idle: .12, peak: 1.2 + level * .22 };
+export function arenaElectricalDemand(level: number, equipment: readonly number[] = []) {
+  const extra = arenaSteps(1, equipment) * BALANCE.arenaStep.kw;
+  return { idle: .12 + extra * .2, peak: 1.2 + level * .22 + extra };
 }
 
 export function electricalDemand(kind: ElectricalConsumer, level = 1, accessoriesKw = 0) {

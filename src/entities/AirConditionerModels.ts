@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function buildAirConditioner(tier: number): THREE.Group {
+export function buildAirConditioner(tier: number, interior = false): THREE.Group {
   const model = new THREE.Group();
   const white = new THREE.MeshStandardMaterial({ color: 0xd8e4e9, roughness: .45 });
   const metal = new THREE.MeshStandardMaterial({ color: 0xc3d3dc, metalness: .42, roughness: .45 });
@@ -12,22 +12,26 @@ export function buildAirConditioner(tier: number): THREE.Group {
     model.add(mesh);
   };
   if (tier === 3) {
-    box(white, .92, .16, .92, 0, 2.08, .61);
-    box(metal, .41, .025, .41, 0, 1.985, .61);
+    const center = interior ? .31 : .61;
+    box(white, .92, .16, .92, 0, 2.08, center);
+    box(metal, .41, .025, .41, 0, 1.985, center);
     for (const offset of [-.34, .34]) {
-      box(vent, .66, .025, .07, 0, 1.985, .61 + offset);
-      box(vent, .07, .025, .56, offset, 1.985, .61);
+      box(vent, .66, .025, .07, 0, 1.985, center + offset);
+      box(vent, .07, .025, .56, offset, 1.985, center);
     }
   } else {
     const duct = tier >= 4;
-    const length = [1.12, 1.44, 1.45, 2.7, 3.2][tier - 1];
-    const y = duct ? 2.02 : 1.98;
+    const length = interior && duct ? 1.9 : [1.12, 1.44, 1.45, 2.7, 3.2][tier - 1];
+    const y = duct ? 2.02 : interior ? 2 : 1.98;
     box(duct ? metal : white, length, duct ? .29 : .33, .30, 0, y, 0);
     for (let slot = 0; slot < 4; slot++) {
       box(vent, length * .78, .018, .025, 0, y - .10 + slot * .039, .165);
     }
     if (tier === 2) box(display, .18, .041, .024, .47, y + .11, .157);
-    if (tier === 5) {
+    if (tier === 5 && interior) {
+      // Keep the control display on the duct, above the office chart.
+      box(display, .12, .05, .02, .84, y, .16);
+    } else if (tier === 5) {
       box(white, .26, .3, .11, length / 2 - .18, 1.48, .02);
       box(display, .16, .084, .017, length / 2 - .18, 1.54, .084);
     }

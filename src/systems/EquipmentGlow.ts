@@ -165,13 +165,13 @@ export class EquipmentGlow {
       if (!area.group.visible || !area.group.children.length) continue;
       if (area.kind === 'office') {
         const bounds = new THREE.Box3().setFromObject(area.group);
-        const mid = bounds.getCenter(new THREE.Vector3()).x - area.group.position.x;
+        const mid = area.group.userData.deskCenter ?? bounds.getCenter(new THREE.Vector3()).x - area.group.position.x;
         const x = mid + .95, z = 5.42, color = LIGHTING.colors.office;
         fitting(area.group, x, .96, z, .3, .04, .25);
         fitting(area.group, x, 1.3, z, .035, .68, .035);
         fitting(area.group, x - .16, 1.64, z, .4, .13, .27, color);
         area.group.localToWorld(p.set(mid, 0, 5.55));
-        addPool(p, 4.5, 4, 0, color, .05);
+        addPool(p, 4.5, 4, area.group.rotation.y, color, .05);
       } else {
         const color = LIGHTING.colors.tournament;
         for (const side of [-1, 1]) {

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { applyCharacterFace } from './CharacterFaces.ts';
+import type { FaceExpression } from './CharacterFaces.ts';
 
 export const HAIRSTYLES = {
   male: ['crop', 'side_part', 'quiff', 'curls', 'bun'],
@@ -90,4 +92,5 @@ export function applyCharacterAppearance(model: THREE.Group, appearance: Charact
     }
   });
   model.userData.appearance = { ...appearance };
+  applyCharacterFace(model, model.userData.faceExpression as FaceExpression | undefined);
 }

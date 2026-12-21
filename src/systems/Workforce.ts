@@ -484,7 +484,7 @@ export class Workforce {
       job.elapsed+=dt*speed; w.progress=Math.min(1,job.elapsed/duration); w.duty=true;
       const pose: WorkerPose=job.stage==='dispose'?'Dispose':job.stage==='supply'?'Collect':
         job.kind==='repair'?'Repair':job.target==='water-refill'?'FillWater':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
-      const action={Dispose:bin || destination.distanceToSquared(stockroom) < .001 ? 'Emptying bag' : 'Bagging litter for collection',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Picking up'}[pose];
+      const action={Dispose:bin || destination.distanceToSquared(stockroom) < .001 ? 'Emptying bag' : 'Bagging litter for collection',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Vacuuming'}[pose];
       w.status = site ? action + ' · ' + site.label : action;
       const facility=machine && 'type' in machine ? machine : undefined;
       w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);

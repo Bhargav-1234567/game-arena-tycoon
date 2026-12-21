@@ -1,7 +1,8 @@
+import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import * as THREE from 'three';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
-import { SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
+import { serviceWing, EMPLOYEE_ROOM_WIDTH, SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import { tankSlot } from './GameZoneWater.ts';
 import { UTILITY_AISLE_WIDTH } from './UtilitySuite.ts';
@@ -13,8 +14,9 @@ export class UtilityAnnex {
   entrance?: WorldBounds;
   private leaves: THREE.Group[] = [];
   private slide = 0;
+  doorX = 0;
   doorZ = 0;
-  readonly doorWidth = 2;
+  readonly doorWidth = NETWORK_ENABLED ? 2 : 1.68;
 
   readonly waterPanelPosition = new THREE.Vector3();
   private waterGauge?: THREE.Mesh;
@@ -38,10 +40,16 @@ export class UtilityAnnex {
   }
 
   move(server: WorldBounds, power: WorldBounds, lounge: WorldBounds, sharesEmployeeWall: boolean, tanks = 1): void {
-    const minX = server.minX - UTILITY_AISLE_WIDTH, minZ = server.minZ, maxX = power.maxX, front = power.maxZ;
-    const width = maxX - minX, center = (minX + maxX) / 2;
-    const doorZ = front - 7;
-    this.entrance = { minX, maxX, minZ, maxZ: front };
+    const row = !NETWORK_ENABLED;
+    const minX = row ? power.minX : server.minX - UTILITY_AISLE_WIDTH;
+    const minZ = row ? .14 : server.minZ;
+    const maxX = power.maxX, front = power.maxZ;
+    const wingStart = row ? server.minX : minX;
+    const width = maxX - wingStart, center = (wingStart + maxX) / 2;
+    const doorZ = row ? power.minZ : front - 7;
+    const doorX = row ? serviceWing(wingStart - EMPLOYEE_ROOM_WIDTH).doors[2] : minX;
+    this.doorX = doorX;
+    this.entrance = { minX: wingStart, maxX, minZ, maxZ: front };
     this.doorZ = doorZ;
     const disposed = new Set<THREE.Material>();
     this.group.traverse(node => {
@@ -78,22 +86,44 @@ export class UtilityAnnex {
       this.obstacles.push({ id: 'annex-wall-' + this.obstacles.length, type: 'wall', opaqueHeight: height,
         minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
     };
-    box(floor, width, .16, front - minZ, center, -.08, (minZ + front) / 2);
-    wall(center, front, width, .16, SERVICE_ROOM_LOW_WALL_HEIGHT);
-    wall(center, minZ + .08, width, .16, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
     const gap = this.doorWidth;
-    for (const [start, end] of [
-      [lounge.minZ, doorZ - gap / 2],
-      [doorZ + gap / 2, sharesEmployeeWall ? 3 : front],
-    ]) {
-      const length = end - start;
-      if (length <= 0) continue;
-      wall(minX - .08, (start + end) / 2, .16, length, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
+    if (row) {
+      const high = SERVICE_ROOM_ENTRY_WALL_HEIGHT, low = SERVICE_ROOM_LOW_WALL_HEIGHT;
+      // Only extend the slab beyond the current lounge floor. Keep one wall per shared edge.
+      const extension = maxX - lounge.maxX;
+      const edge = (lounge.maxX + maxX) / 2;
+      box(floor, extension, .16, front - minZ, edge, -.08, (minZ + front) / 2);
+      wall(lounge.maxX - .08, (lounge.minZ + minZ) / 2, .16, minZ - lounge.minZ, low);
+      wall(edge - .08, minZ + .08, extension + .16, .16, low);
+      wall(center, front - .08, width, .16, low);
+      const dividerStart = doorZ + .08, dividerEnd = front - .16;
+      wall(power.minX - .08, (dividerStart + dividerEnd) / 2, .16, dividerEnd - dividerStart, low);
+      wall(maxX - .08, (dividerStart + dividerEnd) / 2, .16, dividerEnd - dividerStart, low);
+      wall(maxX - .08, (minZ + .16 + doorZ - .08) / 2, .16, doorZ - .08 - minZ - .16, low);
+      for (const [start, end] of [[minX, doorX - gap / 2], [doorX + gap / 2, power.maxX]]) {
+        wall((start + end) / 2, doorZ, end - start, .16, high);
+      }
+      for (const side of [-1, 1]) box(frame, .07, 1.94, .19, doorX + side * (gap / 2 - .035), .97, doorZ);
+      box(frame, gap, .24, .2, doorX, high - .12, doorZ);
+      box(trim, gap - .18, .03, .22, doorX, high - .26, doorZ);
+    } else {
+      box(floor, width, .16, front - minZ, center, -.08, (minZ + front) / 2);
+      wall(center, front, width, .16, SERVICE_ROOM_LOW_WALL_HEIGHT);
+      wall(center, minZ + .08, width, .16, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
+      for (const [start, end] of [
+        [lounge.minZ, doorZ - gap / 2],
+        [doorZ + gap / 2, sharesEmployeeWall ? 3 : front],
+      ]) {
+        const length = end - start;
+        if (length <= 0) continue;
+        wall(minX - .08, (start + end) / 2, .16, length, SERVICE_ROOM_ENTRY_WALL_HEIGHT);
+      }
     }
     // Terminal faces into the annex beside the entrance.
     this.terminal.clear();
-    this.terminal.position.set(minX + .12, 1.25, doorZ + 1.45);
-    this.terminal.rotation.y = Math.PI / 2;
+    if (row) this.terminal.position.set(minX + 3, 1.25, doorZ + .17);
+    else this.terminal.position.set(minX + .12, 1.25, doorZ + 1.45);
+    this.terminal.rotation.y = row ? 0 : Math.PI / 2;
     this.group.add(this.terminal);
     box(frame, .68, .49, .13, 0, 0, 0, this.terminal);
     const screen = loungeArtwork(.56, .36, (ctx, aspect) => {
@@ -127,7 +157,10 @@ export class UtilityAnnex {
       panel.add(display);
       this.group.add(panel);
     };
-    if (!sharesEmployeeWall) {
+    if (row) {
+      meter('POWER METER', minX + 4.35, doorZ + .17, 0, .85, '#ffc471');
+      meter('BREAKER PANEL', minX + 6.15, doorZ + .17, 0, .92, '#ffad67');
+    } else if (!sharesEmployeeWall) {
       meter('POWER METER', minX + .07, doorZ + 3.6, Math.PI / 2, .76, '#ffc471');
       meter('BREAKER PANEL', minX + .07, doorZ + 2.65, Math.PI / 2, .92, '#ffad67');
     } else {
@@ -137,7 +170,8 @@ export class UtilityAnnex {
     if (tanks > 0) {
       const panel = new THREE.Group();
       const panelZ = doorZ + 1.55;
-      panel.position.set(minX + .08, 1.22, panelZ);
+      if (row) box(frame, .12, 1.5, .18, minX + .04, .75, panelZ);
+      panel.position.set(minX + (row ? .18 : .08), 1.22, panelZ);
       panel.rotation.y = Math.PI / 2;
       this.group.add(panel);
       this.waterPanelPosition.set(minX + .22, 0, panelZ);
@@ -191,10 +225,12 @@ export class UtilityAnnex {
       }
       this.animateWater();
     }
-    meter('NETWORK STATUS', minX + 1.05, minZ + .23, 0, .85, '#62dcff');
-    meter('SERVER LOAD', server.minX + 1.25, minZ + .23, 0, .96, '#7aebc1');
-    box(frame, .16, .26, gap + .16, minX, 2.42, doorZ);
-    box(trim, .17, .028, gap, minX, 2.28, doorZ);
+    if (NETWORK_ENABLED) meter('NETWORK STATUS', minX + 1.05, minZ + .23, 0, .85, '#62dcff');
+    if (NETWORK_ENABLED) meter('SERVER LOAD', server.minX + 1.25, minZ + .23, 0, .96, '#7aebc1');
+    if (!row) {
+      box(frame, .16, .26, gap + .16, minX, 2.42, doorZ);
+      box(trim, .17, .028, gap, minX, 2.28, doorZ);
+    }
     const sign = loungeArtwork(gap - .08, .23, (ctx, aspect) => {
       ctx.fillStyle = '#fff2ff';
       ctx.font = '900 265px system-ui';
@@ -202,28 +238,37 @@ export class UtilityAnnex {
       ctx.textBaseline = 'middle';
       drawFittedText(ctx, aspect, 'UTILITY ROOM', 256, 256, 470);
     });
-    sign.position.set(minX - .09, 2.42, doorZ);
-    sign.rotation.y = -Math.PI / 2;
+    if (row) sign.position.set(doorX, 2.06, doorZ + .11);
+    else sign.position.set(minX - .09, 2.42, doorZ);
+    sign.rotation.y = row ? 0 : -Math.PI / 2;
     this.group.add(sign);
     this.slide = 0;
     this.leaves = [-1, 1].map(side => {
       const leaf = new THREE.Group();
+      this.group.add(leaf);
+      if (row) {
+        leaf.position.set(doorX + side * gap / 4, 0, doorZ - .13);
+        box(glass, gap / 2 - .03, 1.87, .04, 0, .96, 0, leaf);
+        box(timber, .06, .3, .07, -side * .33, .96, .06, leaf);
+        return leaf;
+      }
       leaf.position.set(minX - .05, 0, doorZ + side * gap / 4);
       leaf.rotation.y = -Math.PI / 2;
       box(glass, gap / 2 - .035, 2.17, .04, 0, 1.16, 0, leaf);
       box(frame, gap / 2, .055, .06, 0, .075, 0, leaf);
       box(timber, .065, .27, .075, -side * .42, 1.05, 0, leaf);
-      this.group.add(leaf);
       return leaf;
     });
   }
 
   updateDoor(seconds: number, player: THREE.Vector3): void {
     if (!this.entrance) return;
-    const open = Math.abs(player.x - this.entrance.minX) < 1.6 && Math.abs(player.z - this.doorZ) < 1.45;
+    const open = Math.abs(player.x - this.doorX) < 1.6 && Math.abs(player.z - this.doorZ) < 1.45;
     this.slide += (Number(open) - this.slide) * Math.min(1, seconds * 8);
     this.leaves.forEach((leaf, index) => {
-      leaf.position.z = this.doorZ + (index ? 1 : -1) * (this.doorWidth / 4 + this.slide);
+      const offset = (index ? 1 : -1) * (this.doorWidth * (.25 + .5 * this.slide));
+      if (NETWORK_ENABLED) leaf.position.z = this.doorZ + offset;
+      else leaf.position.x = this.doorX + offset;
     });
   }
 }

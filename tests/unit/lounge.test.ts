@@ -17,6 +17,12 @@ import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, WAITING_SOFA, ZONED_STARTER_RECEPTION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { MAX_HIRED_WORKERS } from '../../src/data/employees.ts';
+import { serviceWing } from '../../src/data/world-layout.ts';
+import { walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
+import { annexRooms, UtilitySuite } from '../../src/systems/UtilitySuite.ts';
+import { UtilityAnnex } from '../../src/systems/UtilityAnnex.ts';
+import { VISIBLE_RESOURCES } from '../../src/ui/ResourceMeters.ts';
+import { unrestrictedService } from '../../src/systems/GameZoneNetwork.ts';
 import { ManagerOffice } from '../../src/systems/ManagerOffice.ts';
 import { EmployeeRoom } from '../../src/systems/EmployeeRoom.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
@@ -1225,4 +1231,79 @@ test('zoned starter reception placement clears the entrance check while doorway 
   const { gridX, gridZ, rotationIndex } = ZONED_STARTER_RECEPTION;
   assert.equal(placement.validateGeometry(geometryFor(item('reception_counter'), gridX, gridZ, rotationIndex)), '');
   assert.match(placement.validateGeometry(geometryFor(item('sofa_lvl1'), -1, 7, 0)), /entrance/);
+});
+
+test('hidden networking leaves check-in and sessions unrestricted without utility costs', () => {
+  assert.deepEqual(VISIBLE_RESOURCES, ['power', 'water', 'cooling', 'peopleCooling', 'food', 'drinks']);
+  const service = unrestrictedService();
+  assert.ok(service.bandwidth > 0 && service.serverCapacity > 0);
+  assert.equal(service.sessionRate, 1);
+  assert.equal(service.serverRate, 1);
+  assert.equal(service.waterPerHour + service.power + service.runningServers.size, 0);
+});
+
+test('all service doors share a continuous path and aligned walls through each expansion', () => {
+  const { collision } = setup();
+  const office = new ManagerOffice(), annex = new UtilityAnnex(), power = new UtilitySuite();
+  const staff = new EmployeeRoom(8);
+  const { doors } = serviceWing();
+  for (const [stage, footprint] of ZONED_ROOM_FOOTPRINTS.entries()) {
+    const maxX = stage < 2 ? 13 : stage < 4 ? 15 : stage < 10 ? 19 : 21;
+    const bounds = { ...footprint, maxX, minZ: Math.min(-4, footprint.minZ) };
+    const rooms = annexRooms(bounds, 5);
+    assert.equal(rooms.server.minX, staff.x + EMPLOYEE_ROOM_WIDTH);
+    assert.equal(rooms.server.maxX, rooms.power.minX);
+    office.fit(rooms.server.minX, rooms.server.maxX);
+    power.move(rooms.power, 5, 5, true);
+    annex.move(rooms.server, rooms.power, bounds, maxX === 13, 5);
+    assert.equal(annex.doorX, doors[2]);
+    assert.equal(office.deskPosition.x, doors[1]);
+    assert.ok(annex.waterPanelPosition.x > rooms.power.minX);
+    collision.setRoomBounds(bounds.minX + .2, maxX - .2, bounds.minZ + .2, 7.8);
+    collision.utilityEntrance = annex.entrance;
+    collision.utilityDoor = { z: 1.13, width: 1.8 };
+    collision.fixedObstacles = [...staff.obstacles, ...office.obstacles, ...annex.obstacles, ...power.obstacles];
+    const strips = walkwayLayout(bounds, [], 8);
+    const at = (x: number, z: number) => new Vector3(x, 0, z);
+    for (const player of [false, true]) {
+      const blocked = collision.createNavigationQuery(.32, undefined, undefined, player);
+      assert.equal(blocked(at(9, 1.13), at(doors[2], 1.13)), false, 'main path at ' + stage);
+      for (const x of doors) {
+        assert.ok(strips.some(s => x > s.minX && x < s.maxX && s.maxZ === RECEPTION_WALL_Z));
+        assert.equal(blocked(at(x, 1.13), at(x, 3.22)), false, 'door ' + x + ' at ' + stage);
+      }
+      assert.equal(blocked(at(doors[2], 3.22), at(doors[2], 7)), false);
+      assert.equal(blocked(at(doors[1], 3.22), office.deskPosition), true);
+      assert.equal(blocked(at(23, 1.13), at(23, 3)), true);
+    }
+    const walls = collision.fixedObstacles.filter(o => o.type === 'wall' &&
+      Math.abs(o.minZ - (RECEPTION_WALL_Z - .08)) < .001 && Math.abs(o.maxZ - (RECEPTION_WALL_Z + .08)) < .001)
+      .sort((a, b) => a.minX - b.minX);
+    assert.equal(walls.length, 6);
+    assert.equal(walls[1].maxX, walls[2].minX);
+    assert.equal(walls[3].maxX, walls[4].minX);
+  }
+});
+
+test('a completed upgraded PC session pays and awards equipment popularity once, interrupted play receives no bonus', () => {
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  const station = stationAt(placement);
+  station.installedParts = { gpu: 3 };
+  const before = economy.reputation;
+  const serve = (id: string, seconds: number) => {
+    const guest = new Customer(id);
+    (system as any).addCustomer(guest);
+    guest.assignedStation = station;
+    guest.state = 'GAMING';
+    guest.gamingDuration = 20;
+    guest.finishSession(seconds);
+    guest.finishSession(seconds);
+  };
+  serve('interrupted', 5);
+  assert.equal(economy.reputation, before);
+  serve('completed', 20);
+  assert.equal(economy.reputation, before + station.balance.popularity);
+  assert.equal(economy.business.today.pc, Math.round(station.getHourlyRevenue() * 5 / SECONDS_PER_GAME_HOUR) +
+    Math.round(station.getHourlyRevenue() * 20 / SECONDS_PER_GAME_HOUR));
 });

@@ -1,3 +1,4 @@
+import { upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../../data/LoungeDesign.ts';
 import { VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION, VR_UNLOCK_WING } from '../../data/VRRoom.ts';
 import { MAX_LOUNGE_EXPANSIONS } from '../../data/world-layout.ts';
@@ -63,7 +64,7 @@ export function renderPropertyDialog(
         icon: 'design', title: item.label, subtitle: item.tiers[tier - 1],
         meter: { current: tier, maximum: 5, label: `Lv. ${tier}` },
         actions: tier < 5 ? action(`finish-${key}`, `Upgrade $${(item.price * tier).toLocaleString()}`, true) : undefined,
-        details: tier < 5 ? `Next upgrade adds ${item.tiers[tier]}.` : 'Fully upgraded.',
+        details: tier < 5 ? `Next upgrade adds ${item.tiers[tier]} and +${upgradePopularity(tier + 1)}% popularity.` : 'Fully upgraded.',
       });
     }).join('');
   } else if (tab === 'vr') {

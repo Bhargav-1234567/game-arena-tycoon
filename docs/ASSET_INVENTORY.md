@@ -90,3 +90,10 @@ The Tournament Arena uses original procedural architecture, seating, stations, a
 
 ## Playful Arcade startup
 public/assets/startup/backgrounds: SVG originals and WebP runtime splash, home and loading backgrounds. public/assets/startup/branding: logo, app and adaptive icon variants. public/assets/startup/icons: startup control icons. Source: user-supplied Gaming_Zone_Tycoon_Playful_Arcade_Kit. Startup UI uses HTML/CSS, without an additional WebGL scene.
+
+## Character expression textures
+public/assets/characters/faces: neutral, happy, excited, angry, sad, sleeping, surprised (PNG). Shared cached skin/expression textures on the existing cylindrical head UVs; no additional face mesh. Character Studio exposes all seven expressions. Original character generator removes raised nose, eyes, lids, brows and lips while retaining head, ears, wardrobe, joints and clips.
+
+Face images updated from user-supplied clean_cartoon_faces/PNG: 13 expressions/styles including thinking, worried, love_vip, minimal_clean, bold_cartoon and square_pixel. All available in Character Studio's Expression selector; enlarged UV layout retained.
+
+Cordless vacuum cleaner: original procedural low-poly geometry in src/entities/StaffProps.ts, used by manual and staff dry-litter cleaning animations. Spills retain the mop animation.

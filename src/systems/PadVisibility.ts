@@ -46,7 +46,7 @@ export function revealFloorPads(pads: PurchasePad[], obstacles: SolidObstacle[],
       Number(obscured(x-r, z+r)) + Number(obscured(x+r, z+r));
     let best = score(pad.x, pad.z);
     if (!best) continue;
-    const area = annex && pad.x >= annex.minX ? annex : bounds;
+    const area = annex && pad.x >= annex.minX && pad.z >= annex.minZ ? annex : bounds;
     const half = pad.size / 2;
     const origin = { x: pad.x, z: pad.z };
     for (const offset of offsets) {

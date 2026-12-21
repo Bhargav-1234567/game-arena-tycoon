@@ -53,8 +53,8 @@ export class EmployeeAvatar {
     this.rig = new OriginalCharacterMotion(model,this.group);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of model.userData.animations as THREE.AnimationClip[]) this.clips.set(clip.name,this.mixer.clipAction(clip));
-    const { mop, crate, kit, bag, scanner, panel } = this.tools;
-    this.group.add(mop,crate,kit,bag,scanner,panel);
+    const { vacuum, mop, crate, kit, bag, scanner, panel } = this.tools;
+    this.group.add(vacuum,mop,crate,kit,bag,scanner,panel);
     this.group.name = name;
     this.ready = true;
   }
@@ -75,10 +75,11 @@ export class EmployeeAvatar {
     rig.fit(0);
     const blend = THREE.MathUtils.smoothstep(t, 0, .23);
     const reachPhase = Math.sin(Math.PI * THREE.MathUtils.smoothstep(progress, 0, 1));
-    const { mop, kit, lid, bag, crate, scanner, panel } = this.tools;
+    const { vacuum, mop, kit, lid, bag, crate, scanner, panel } = this.tools;
+    vacuum.visible = pose === 'PickUp';
     mop.visible = pose === 'Mop' || (role === 'janitor' && pose === 'Walk');
     kit.visible = pose === 'Repair' || (role === 'technician' && pose === 'Walk');
-    bag.visible = pose === 'CarryBag' || pose === 'Dispose' || (pose === 'PickUp' && progress > .54);
+    bag.visible = pose === 'CarryBag' || pose === 'Dispose';
     crate.visible = pose === 'CarryCrate' || pose === 'Restock' || (pose === 'Collect' && progress > .46);
     scanner.visible = pose === 'Assist';
     panel.visible = pose === 'Restock' && machine?.type === 'vending';
@@ -118,10 +119,18 @@ export class EmployeeAvatar {
       lid.position.z = 0;
     }
 
-    if (pose === 'PickUp' || pose === 'Collect') {
+    if (pose === 'PickUp') {
+      // Keep the nozzle at floor height; move the tool instead of repeatedly crouching.
+      const stroke = Math.sin(t * 3.2);
+      vacuum.position.set(stroke * .075, 0, stroke * .075);
+      vacuum.rotation.set(0, stroke * .08, 0);
+      const lowerGrip = this.left.set(0, .72, .17).applyEuler(vacuum.rotation).add(vacuum.position);
+      const upperGrip = this.right.set(0, .94, .08).applyEuler(vacuum.rotation).add(vacuum.position);
+      rig.workPose(lowerGrip, upperGrip, .025, .12, blend);
+    } else if (pose === 'Collect') {
       const height = .85 - reachPhase * .43;
-      const left = this.left.set(pose === 'Collect' ? -.20 : -.10, height, .25);
-      const right = pose === 'Collect' ? this.right.set(.20, height, .25) : undefined;
+      const left = this.left.set(-.20, height, .25);
+      const right = this.right.set(.20, height, .25);
       rig.workPose(left, right, reachPhase * .43, reachPhase * .56, blend);
     } else if (pose === 'CarryBag' || pose === 'Dispose') {
       const lift = pose === 'Dispose' ? reachPhase : 0;
@@ -169,9 +178,9 @@ export class EmployeeAvatar {
       });
       this.model=undefined;
     }
-    const {mop,crate,kit,bag,scanner,panel}=this.tools;
+    const {vacuum,mop,crate,kit,bag,scanner,panel}=this.tools;
     panel.removeFromParent();
-    for (const prop of [mop,crate,kit,bag,scanner,panel]) prop.traverse(node=>{
+    for (const prop of [vacuum,mop,crate,kit,bag,scanner,panel]) prop.traverse(node=>{
       const mesh=node as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });

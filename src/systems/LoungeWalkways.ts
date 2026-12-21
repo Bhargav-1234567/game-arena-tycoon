@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHILL_PORTAL, LOBBY_PORTALS, RECEPTION_WALL_Z, VR_REGION, type WorldBounds } from '../data/world-layout.ts';
+import { serviceWing, CHILL_PORTAL, LOBBY_PORTALS, RECEPTION_WALL_Z, VR_REGION, type WorldBounds } from '../data/world-layout.ts';
 
 export const WALKWAY_WIDTH = 1.2;
 export const WALKWAY_COLOR = 0x593b49;
@@ -38,7 +38,7 @@ export function carpetLayout(bounds: WorldBounds, gates: readonly Gate[]) {
   return sections;
 }
 
-export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[]): WorldBounds[] {
+export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[], employeeX?: number): WorldBounds[] {
   const radius = WALKWAY_WIDTH / 2;
   const strips: WorldBounds[] = [];
   const across = (x: number, end: number, z: number) =>
@@ -56,7 +56,9 @@ export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[]): Worl
   const entrance = LOBBY_PORTALS[0];
   along(entrance.x, vr ? vr.z : rear - radius, entrance.z);
   across(-1.1, entrance.x, -1.5);
-  across(entrance.x, bounds.maxX, 1.13);
+  const doors = employeeX === undefined ? undefined : serviceWing(employeeX).doors;
+  across(entrance.x, doors ? doors[2] + radius : bounds.maxX, 1.13);
+  if (doors) for (const x of doors) along(x, 1.13, RECEPTION_WALL_Z);
   along(right, rear, 1.13);
   if (vr) {
     across(entrance.x, 3 + radius, -5.5);
@@ -77,9 +79,9 @@ export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[]): Worl
 }
 
 // Draw the union of all aisle rectangles in one mesh. Only exposed edges get trim.
-export function loungeWalkways(bounds: WorldBounds, gates: readonly Gate[]): THREE.Mesh {
+export function loungeWalkways(bounds: WorldBounds, gates: readonly Gate[], employeeX?: number): THREE.Mesh {
   const areas = carpetLayout(bounds, gates).map(area => ({ ...area, height: .019 }));
-  const mesh = patternedFloor(areas, walkwayLayout(bounds, gates));
+  const mesh = patternedFloor(areas, walkwayLayout(bounds, gates, employeeX));
   mesh.name = 'Lounge walkways';
   return mesh;
 }

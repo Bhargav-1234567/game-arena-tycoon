@@ -2,6 +2,7 @@ import type { EconomySystem } from '../systems/EconomySystem.ts';
 import { recreationSlots } from '../data/Recreation.ts';
 import { buildRecreation } from './RecreationModels.ts';
 import { buildChillSeat } from './ChillSeat.ts';
+import { facilityHeat, facilityPrice, sessionPopularity, upgradePopularity } from '../data/EquipmentBalance.ts';
 import { chillSeatName } from '../data/ChillLayout.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier, type VendingProduct } from '../data/vending.ts';
 import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
@@ -190,12 +191,17 @@ export class FacilityEntity {
 
   public get vrCleanupSeconds(): number { return 3 - (this.vrEquipment[4] - 1) * .5; }
   public get vrSatisfaction(): number { return (this.vrEquipment[5] - 1) * 3 + (this.vrEquipment[6] - 1) * 2; }
-  public get payment(): number {
-    const base = this.currentTier.pricePerUse ?? 0;
-    if (this.type === 'vending' && this.vendingProduct === 'food') return 12 + (this.currentTier.level - 1) * 5;
-    if (this.type !== 'vr') return base;
-    const [headset, sensors, controllers] = this.vrEquipment;
-    return base + (headset - 1) * 10 + (sensors - 1) * 6 + (controllers - 1) * 8;
+  rewards(tier = this.currentTier, equipment = this.vrEquipment) {
+    const vr = this.type === 'vr' ? equipment : undefined;
+    return {
+      heat: facilityHeat(this.sport?.kind ?? this.type, tier.level, equipment),
+      payment: facilityPrice(tier.pricePerUse ?? 0, tier.level, this.type === 'vending' && this.vendingProduct === 'food', vr),
+      popularity: sessionPopularity([tier.level, ...(vr ?? [])]),
+    };
+  }
+  get payment(): number {
+    return facilityPrice(this.currentTier.pricePerUse ?? 0, this.currentTier.level,
+      this.type === 'vending' && this.vendingProduct === 'food', this.type === 'vr' ? this.vrEquipment : undefined);
   }
   public upgradeVRComponent(index: number, spend: (amount: number) => boolean): boolean {
     const component = VR_EQUIPMENT[index];
@@ -478,7 +484,7 @@ export class FacilityEntity {
     await this.upgrade(next, () => {
       const committed = economy.purchaseAndSave(next.price, () => {
         this.currentTier = next;
-        economy.reputation = Math.min(100, reputation + next.reputationBonus - previous.reputationBonus);
+        economy.reputation = Math.min(100, reputation + upgradePopularity(next.level));
         return save();
       });
       if (!committed) {

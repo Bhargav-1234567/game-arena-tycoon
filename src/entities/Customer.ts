@@ -369,7 +369,8 @@ export class Customer {
         }
         if (this.assignedStation?.powerAvailable === false) {
           this.powerWait += deltaTime;
-          if (this.powerWait >= 10) this.finishSession(this.gamingTimer);
+          // Timed tournaments own their pause, refund and departure rules.
+          if (this.powerWait >= 10 && Number.isFinite(this.gamingDuration)) this.finishSession(this.gamingTimer);
           return;
         }
         this.powerWait = 0;
@@ -557,7 +558,9 @@ export class Customer {
   public finishSession(deliveredSeconds = this.gamingDuration): void {
     if (this.state !== 'GAMING' || !this.assignedStation) return;
     if (deliveredSeconds > 0) this.assignedStation.sessionsSinceService++;
-    const revenue = Math.round(this.assignedStation.getHourlyRevenue() * deliveredSeconds / SECONDS_PER_GAME_HOUR * (this.performanceBonus ? 1.25 : 1));
+    const session = this.assignedStation.getHourlyRevenue() * deliveredSeconds / SECONDS_PER_GAME_HOUR * (this.performanceBonus ? 1.25 : 1);
+    // The shorter VIP session is rounded once, after the lounge price multiplier.
+    const revenue = this.isVip ? session : Math.round(session);
     this.sessionDeliveredFully = deliveredSeconds >= this.gamingDuration;
     if (revenue > 0) this.onPayment?.(revenue, this.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
     this.chairSide = this.availableChairSide() ?? this.chairSide;

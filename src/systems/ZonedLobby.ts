@@ -12,7 +12,7 @@ export class ZonedLobby {
   private readonly doors: THREE.Group[][] = [];
   private readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
-  constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true) {
+  constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true, employeeX?: number) {
     this.group.name = 'Reception and waiting lounge';
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
@@ -91,7 +91,7 @@ export class ZonedLobby {
     const hasVR = rooms.portals.some(portal => portal.label === 'VR WING');
     if (chillPartition) this.group.add(chillCarpet(bounds.minX, hasVR ? VR_REGION.maxZ : bounds.minZ));
     if (hasVR) this.group.add(vrCarpet(bounds.minX));
-    if (chillPartition) this.group.add(loungeWalkways(bounds, rooms.portals));
+    if (chillPartition) this.group.add(loungeWalkways(bounds, rooms.portals, employeeX));
     const waiting = WAITING_ROOM_BOUNDS;
     const rug = loungeArtwork(waiting.maxX - waiting.minX - .28, waiting.maxZ - waiting.minZ - .28, (ctx) => {
       ctx.fillStyle = '#443949';

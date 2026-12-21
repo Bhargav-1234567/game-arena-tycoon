@@ -75,3 +75,13 @@
   }
   .inspector-card-details summary { margin-left: auto; }
 }
+
+.utility-panel .upgrade-benefits {
+  display: block;
+  color: #85ebc3;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.inspector-card-info .upgrade-info .upgrade-benefits { margin-top: 5px; }

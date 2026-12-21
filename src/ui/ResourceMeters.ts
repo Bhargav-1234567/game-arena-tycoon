@@ -1,15 +1,17 @@
+import { utilityEnabled } from '../data/NetworkPolicy.ts';
 export const RESOURCE_METERS = {
   power: { name: 'Power', unit: 'kW', icon: 'electricity' },
   water: { name: 'Water', unit: 'L', icon: 'water-bottle' },
   internet: { name: 'Internet', unit: 'Mbps', icon: 'network' },
   server: { name: 'Servers', unit: 'units', icon: 'computer' },
-  cooling: { name: 'PC Cooling', unit: '', icon: 'sun' },
+  cooling: { name: 'Equipment Cooling', unit: '', icon: 'sun' },
   peopleCooling: { name: 'People Cooling', unit: '', icon: 'sun' },
   food: { name: 'Snacks', unit: '', icon: 'food' },
   drinks: { name: 'Drinks', unit: '', icon: 'coffee' },
 } as const;
 
 export type ResourceKey = keyof typeof RESOURCE_METERS;
+export const VISIBLE_RESOURCES = (Object.keys(RESOURCE_METERS) as ResourceKey[]).filter(utilityEnabled);
 export interface ResourceMeterReading {
   value: number;
   capacity: number;
@@ -35,7 +37,7 @@ export class ResourceMeters {
   constructor(onSelect: (key: ResourceKey) => void, compact = false) {
     this.element.className = compact ? 'resource-meters resource-meters-compact' : 'resource-meters';
     this.element.setAttribute('aria-label', 'Game Zone resources');
-    for (const key of Object.keys(RESOURCE_METERS) as ResourceKey[]) {
+    for (const key of VISIBLE_RESOURCES) {
       const { name, icon } = RESOURCE_METERS[key];
       const button = document.createElement('button');
       button.type = 'button';
@@ -57,7 +59,7 @@ export class ResourceMeters {
   }
 
   update(readings: ResourceReadings): void {
-    const format = (number: number) => number.toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const format = (number: number) => number.toLocaleString(undefined, { maximumFractionDigits: 2 });
     for (const [key, card] of this.cards) {
       const reading = readings[key];
       const { name, unit } = RESOURCE_METERS[key];

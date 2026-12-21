@@ -1,3 +1,4 @@
+import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import type { GameSaveState, SavedStationData } from '../services/SaveManager.ts';
 import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
 import { recreationSlots } from '../data/Recreation.ts';
@@ -102,8 +103,13 @@ export function maximizeZone(save: GameSaveState): void {
   }
 
   const utilities = newInfrastructureState();
-  utilities.ispTier = 5;
+  if (NETWORK_ENABLED) utilities.ispTier = 5;
+  else if (save.infrastructure) {
+    utilities.ispTier = save.infrastructure.ispTier;
+    utilities.providers.push(...save.infrastructure.providers.filter(unit => !utilityEnabled(unit.kind)));
+  }
   for (const kind of Object.keys(INFRASTRUCTURE_CATALOG) as InfrastructureProviderKind[]) {
+    if (!utilityEnabled(kind)) continue;
     const { capacities, maxUnits } = INFRASTRUCTURE_CATALOG[kind];
     const tier = capacities.length;
     for (let i = 0; i < maxUnits; i++) {

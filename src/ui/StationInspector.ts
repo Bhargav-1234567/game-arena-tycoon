@@ -1,3 +1,5 @@
+import { BALANCE, stationStats, upgradePopularity } from '../data/EquipmentBalance.ts';
+import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import { premiumCost, premiumNames, premiumParts } from '../data/PremiumStation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
@@ -221,6 +223,7 @@ export class StationInspector {
   public serverHeadroom = () => 0;
 
   private serverDetails(id: string, current: number, next?: number, online = false): string {
+    if (!NETWORK_ENABLED) return '';
     if (!current && !next) return '';
     const increase = next === undefined ? 0 : next - current;
     const headroom = this.serverHeadroom();
@@ -231,6 +234,29 @@ export class StationInspector {
         ` → ${next} after upgrade (+${increase})`}</small>
       ${next !== undefined && needed > headroom ? `<div class="upgrade-error">${Math.ceil(needed - headroom)} more server units needed to run at the next tier</div>` : ''}
       </div></div>`;
+  }
+
+  private rewardPreview(level: number, before: number, after: number, current: number, next: number, unit: string) {
+    return '<small class="upgrade-benefits">' +
+      (after ? '$' + before + ' → $' + after + '/' + unit + ' (+$' + (after - before) + ')<br>' : '') +
+      'Popularity ' + current + ' → ' + next + '%/' + (unit === 'hr' ? 'session' : unit) +
+      ' · +' + upgradePopularity(level) + '% now</small>';
+  }
+
+  private facilityPreview(f: FacilityEntity, tier: FacilityEntity['currentTier'], component?: number) {
+    const equipment = f.vrEquipment.slice();
+    const level = component === undefined ? tier.level : ++equipment[component];
+    const before = f.rewards(), after = f.rewards(tier, equipment);
+    const vending = f.type === 'vending';
+    let detail = '';
+    if (vending) {
+      const amount = f.vendingProduct === 'food' ? foodUnitsPerSale : drinkWaterPerSale;
+      detail = 'Stock ' + f.vendingSpec.stock + ' → ' + vendingTier(level).stock + ' · ' +
+        amount(level - 1) + ' → ' + amount(level) + (f.vendingProduct === 'food' ? ' units' : ' L') + '/sale';
+    } else if (f.type === 'sofa') detail = '+' + BALANCE.extraPatience + 's patience · +' + BALANCE.comfort + ' comfort';
+    if (after.heat) detail += ' Cooling ' + before.heat + ' → ' + after.heat + ' units';
+    return this.rewardPreview(level, before.payment, after.payment, before.popularity, after.popularity,
+      vending ? 'sale' : f.sport?.paired ? 'player' : 'session') + (detail ? '<small>' + detail + '</small>' : '');
   }
 
   private powerPreview(current: { idle: number; peak: number }, next: { idle: number; peak: number }): string {
@@ -292,10 +318,10 @@ export class StationInspector {
     if (!station || this.isUpgrading) return;
     if (this.pcTab === 'games' && this.rentalExpiry && Date.now() >= this.rentalExpiry) this.renderStation();
     const status = this.element.querySelector('.status-text');
-    if (status) status.textContent = !station.powerAvailable ? 'Offline: insufficient power' : station.accessIssue ? `Unavailable: ${station.accessIssue}` : station.serviceOwner ? 'Technician assigned' : station.needsService ? 'Repair at the PC' : station.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers';
+    if (status) status.textContent = !station.powerAvailable ? 'Offline: insufficient power' : station.accessIssue ? `Unavailable: ${station.accessIssue}` : station.serviceOwner ? 'Technician assigned' : station.needsService ? 'Repair at the PC' : station.tournamentReserved ? 'Tournament reservation 🏆' : station.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers';
     this.element.querySelector('.inspector-status-card')?.classList.toggle('occupied', station.isOccupied);
     const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');
-    if (move) move.disabled = !!station.serviceOwner || station.isOccupied || !!station.currentGamerId || station.isUpgrading;
+    if (move) move.disabled = station.tournamentReserved || !!station.serviceOwner || station.isOccupied || !!station.currentGamerId || station.isUpgrading;
     for (const [selector, next] of [['#upgrade-chair-btn', chairUpgrades.find((tier) => tier.level === station.currentChair.level + 1)],
       ['#upgrade-desk-btn', deskUpgrades.find((tier) => tier.level === station.currentDesk.level + 1)]] as const) {
       const button = this.element.querySelector<HTMLButtonElement>(selector);
@@ -340,7 +366,7 @@ export class StationInspector {
             <details id="reception-details" class="utility-details" ${detailsOpen ? 'open' : ''}>
               <summary>More information</summary>
               <dl class="utility-specs">
-                <dt>Reputation bonus</dt><dd>+${r.currentTier.reputationBonus} pts</dd>
+                <dt>Check-in speed</dt><dd>×${r.currentTier.checkInMultiplier}</dd>
                 <dt>Efficiency</dt><dd>+${r.currentTier.level * 25}% speed</dd>
                 <dt>Desktop items</dt><dd>${r.currentTier.desktopItems}</dd>
               </dl>
@@ -353,6 +379,7 @@ export class StationInspector {
             <div class="utility-card-titles"><strong>Front Counter Upgrade</strong>
               <span>${nextTier ? nextTier.name : 'Fully Upgraded Arena Desk'}</span></div>
             ${this.renderTierPips(r.currentTier.level, RECEPTION_TIERS.length)}
+            ${nextTier ? '<small class="upgrade-benefits">Check-in ×' + r.currentTier.checkInMultiplier + ' → ×' + nextTier.checkInMultiplier + ' · +' + upgradePopularity(nextTier.level) + '% popularity</small>' : ''}
             ${nextTier ? this.powerPreview(electricalDemand('reception', r.currentTier.level), electricalDemand('reception', nextTier.level)) : ''}
             <div class="utility-card-actions">
               ${nextTier ? `<button id="upgrade-reception-btn" class="staff-action-btn utility-btn-upgrade"
@@ -422,10 +449,8 @@ export class StationInspector {
       this.closeAll();
       this.onViewVRWing?.();
     });
-    if (nextTier) this.bindUpgrade('#upgrade-reception-btn', async (commit) => {
-      const oldRep = r.currentTier.reputationBonus;
-      await r.upgrade(nextTier, () => commit(nextTier.price));
-      this.economySystem.addReputation(nextTier.reputationBonus - oldRep);
+    if (nextTier) this.bindUpgrade('#upgrade-reception-btn', async () => {
+      await r.upgrade(nextTier, () => this.commitTier(r, 'currentTier', nextTier));
       this.celebrateUpgrade(r.group.position, 0x38bdf8);
     });
     this.renderUpgradeState();
@@ -442,10 +467,18 @@ export class StationInspector {
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
       button.onclick = () => {
-        if (f.upgradeVRComponent(Number(button.dataset.vrUpgrade), price => this.economySystem.spend(price))) {
+        const index = Number(button.dataset.vrUpgrade);
+        const level = f.vrEquipment[index];
+        if (f.upgradeVRComponent(index, price => this.economySystem.purchaseUpgrade(price, upgradePopularity(level + 1), () => {
+          f.vrEquipment[index]++;
+          try { return this.onUpgradeComplete?.() === true; }
+          finally { f.vrEquipment[index]--; }
+        }))) {
           this.celebrateUpgrade(f.group.position, theme[f.type]);
-          this.onUpgradeComplete?.();
           this.inspectFacility(f);
+        } else {
+          this.upgradeError = 'Upgrade unavailable or could not be saved.';
+          this.renderFacility();
         }
       };
     });
@@ -473,16 +506,14 @@ export class StationInspector {
       }
     });
 
-    if (nextTier) this.bindUpgrade('#upgrade-facility-btn', async (commit) => {
-      const oldRep = f.currentTier.reputationBonus;
+    if (nextTier) this.bindUpgrade('#upgrade-facility-btn', async () => {
       if (f.sport) {
         await f.upgradeRecreation(nextTier, this.economySystem, () => this.onUpgradeComplete?.() === true);
       } else {
-        await f.upgrade(nextTier, () => commit(nextTier.price));
-        this.economySystem.addReputation(nextTier.reputationBonus - oldRep);
+        await f.upgrade(nextTier, () => this.commitTier(f, 'currentTier', nextTier));
       }
       this.celebrateUpgrade(f.group.position, theme[f.type]);
-    }, !!f.sport);
+    });
     this.renderUpgradeState();
   }
 
@@ -507,7 +538,8 @@ export class StationInspector {
           <article class="utility-unit-card">
             <div class="utility-card-titles"><strong>${upgradeTitle}</strong><span>${nextTier ? nextTier.name : 'Maximum tier reached'}</span></div>
             ${this.renderTierPips(tier.level, tiers)}
-            ${nextTier && !sofa ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, nextTier.level)) : ''}
+            ${nextTier ? this.facilityPreview(facility, nextTier) : ''}
+            ${nextTier && (!sofa || facility.chillSeat === 'Stereo Booth') ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, nextTier.level)) : ''}
             <div class="utility-card-actions">
               ${nextTier ? `<button id="upgrade-facility-btn" class="staff-action-btn utility-btn-upgrade"
                 ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>Upgrade ${price(nextTier.price)}</button>`
@@ -536,7 +568,7 @@ export class StationInspector {
               <dl class="utility-specs">
                 ${sofa ? '<dt>Visitor seating</dt><dd>Free</dd>' : `<dt>${vending ? 'Sale income' : facility.sport?.paired ? 'Income per player' : arcade ? 'Completed game' : 'Session income'}</dt>
                 <dd>${price(facility.payment)} / ${vending ? 'sale' : arcade ? 'play' : 'session'}</dd>`}
-                <dt>Reputation bonus</dt><dd>+${tier.reputationBonus} pts</dd>
+                <dt>Popularity per use</dt><dd>+${facility.rewards().popularity}%</dd>
                 <dt>Features and perks</dt><dd>${tier.perkDescription}</dd>
                 ${vending ? `<dt>Service time</dt><dd>${facility.vendingSpec.serviceSeconds}s</dd>
                   <dt>Product quality</dt><dd>${facility.vendingSpec.quality}</dd>
@@ -573,6 +605,7 @@ export class StationInspector {
               <div class="utility-card-titles"><strong>${component.name} · Level ${level}/5</strong></div>
               <p>${component.benefit} per upgrade</p>
               ${this.renderTierPips(level, 5)}
+              ${level < 5 ? this.facilityPreview(facility, tier, index) : ''}
               ${level < 5 ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, tier.level, index)) : ''}
               <div class="utility-card-actions">
                 ${level < 5 ? `<button class="staff-action-btn utility-btn-upgrade" data-vr-upgrade="${index}" data-price="${cost}">Upgrade ${price(cost)}</button>
@@ -651,12 +684,12 @@ export class StationInspector {
         <div class="utility-telemetry-bar">
       <div class="inspector-status-card ${s.isOccupied ? 'occupied' : 'idle'}">
         <span class="status-dot"></span>
-        <span class="status-text">${!s.powerAvailable ? 'Offline: insufficient power' : s.accessIssue ? `Unavailable: ${escapeHtml(s.accessIssue)}` : s.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers'}</span>
+        <span class="status-text">${!s.powerAvailable ? 'Offline: insufficient power' : s.accessIssue ? `Unavailable: ${escapeHtml(s.accessIssue)}` : s.tournamentReserved ? 'Tournament reservation 🏆' : s.isOccupied ? 'Reserved for customer 🎮' : 'Available for customers'}</span>
       </div>
 
       <div class="metrics-grid">
         <div class="metric-item">
-          <span class="metric-label">Hourly Revenue</span>
+          <span class="metric-label">Base hourly revenue</span>
           <span class="metric-val text-teal">+$${s.getHourlyRevenue()}/hr</span>
         </div>
         <div class="metric-item">
@@ -667,6 +700,7 @@ export class StationInspector {
 
       <details class="utility-details" ${showDetails ? 'open' : ''}>
         <summary>More information</summary>
+        <p>Popularity +${s.balance.popularity}% per completed session · Cooling ${s.balance.heat} units</p>
         ${this.powerDetails(s.id, stationDemand(s))}
         ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
           this.pcTab === 'upgrades' && nextPC ? serverUnitsFor('pc', nextPC.level) : undefined, true)}
@@ -874,7 +908,7 @@ export class StationInspector {
           premium.levels[index]++;
           s.refreshPremium();
           this.upgradeError = '';
-          if (!economy.purchaseAndSave(price, () => this.onUpgradeComplete?.() === true)) {
+          if (!economy.purchaseUpgrade(price, upgradePopularity(level + 1), () => this.onUpgradeComplete?.() === true)) {
             premium.levels[index]--;
             s.refreshPremium();
             this.upgradeError = 'Upgrade could not be saved. No cash was taken.';
@@ -883,36 +917,36 @@ export class StationInspector {
         };
       }
     }
-    if (nextPC) this.bindUpgrade('#upgrade-pc-btn', async (commit) => {
-      await s.upgradePC(nextPC, () => commit(nextPC.price));
+    if (nextPC) this.bindUpgrade('#upgrade-pc-btn', async () => {
+      await s.upgradePC(nextPC, () => this.commitTier(s, 'currentPC', nextPC));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextMonitor) this.bindUpgrade('#upgrade-monitor-btn', async (commit) => {
-      await s.upgradeMonitor(nextMonitor, () => commit(nextMonitor.price));
+    if (nextMonitor) this.bindUpgrade('#upgrade-monitor-btn', async () => {
+      await s.upgradeMonitor(nextMonitor, () => this.commitTier(s, 'currentMonitor', nextMonitor));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextChair) this.bindUpgrade('#upgrade-chair-btn', async (commit) => {
-      await s.upgradeChair(nextChair, () => commit(nextChair.price));
+    if (nextChair) this.bindUpgrade('#upgrade-chair-btn', async () => {
+      await s.upgradeChair(nextChair, () => this.commitTier(s, 'currentChair', nextChair));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextDesk) this.bindUpgrade('#upgrade-desk-btn', async (commit) => {
-      await s.upgradeDesk(nextDesk, () => commit(nextDesk.price));
+    if (nextDesk) this.bindUpgrade('#upgrade-desk-btn', async () => {
+      await s.upgradeDesk(nextDesk, () => this.commitTier(s, 'currentDesk', nextDesk));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextKB) this.bindUpgrade('#upgrade-kb-btn', async (commit) => {
-      await s.upgradeKeyboard(nextKB, () => commit(nextKB.price));
+    if (nextKB) this.bindUpgrade('#upgrade-kb-btn', async () => {
+      await s.upgradeKeyboard(nextKB, () => this.commitTier(s, 'currentKeyboard', nextKB));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextMouse) this.bindUpgrade('#upgrade-mouse-btn', async (commit) => {
-      await s.upgradeMouse(nextMouse, () => commit(nextMouse.price));
+    if (nextMouse) this.bindUpgrade('#upgrade-mouse-btn', async () => {
+      await s.upgradeMouse(nextMouse, () => this.commitTier(s, 'currentMouse', nextMouse));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextSpeaker) this.bindUpgrade('#upgrade-speaker-btn', async (commit) => {
-      await s.upgradeSpeaker(nextSpeaker, () => commit(nextSpeaker.price));
+    if (nextSpeaker) this.bindUpgrade('#upgrade-speaker-btn', async () => {
+      await s.upgradeSpeaker(nextSpeaker, () => this.commitTier(s, 'currentSpeaker', nextSpeaker));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextHeadphones) this.bindUpgrade('#upgrade-headphones-btn', async (commit) => {
-      await s.upgradeHeadphones(nextHeadphones, () => commit(nextHeadphones.price));
+    if (nextHeadphones) this.bindUpgrade('#upgrade-headphones-btn', async () => {
+      await s.upgradeHeadphones(nextHeadphones, () => this.commitTier(s, 'currentHeadphones', nextHeadphones));
       this.celebrateUpgrade(s.group.position);
     });
     if (s.accessIssue) {
@@ -955,6 +989,8 @@ export class StationInspector {
       for (const child of [...card.children]) {
         if (child !== actions && child !== levelBar) details.append(child);
       }
+      const benefit = details.querySelector('.upgrade-benefits') ?? title?.querySelector('.upgrade-benefits');
+      if (benefit) info.append(benefit);
       for (const metric of title?.querySelectorAll('.power-preview') ?? []) details.append(metric);
 
       card.classList.add('inspector-upgrade-card');
@@ -979,6 +1015,19 @@ export class StationInspector {
     };
     cards.forEach((card, index) => {
       card.classList.add('utility-unit-card');
+      const station = this.currentStation!;
+      const levels = station.componentLevels();
+      if (levels[index] < (premium ? 5 : 4)) {
+        const level = ++levels[index];
+        const current = station.balance;
+        const next = stationStats(levels, station.installedParts, premium?.kind);
+        card.querySelector('.upgrade-info')!.insertAdjacentHTML('beforeend',
+          this.rewardPreview(level, current.hourly, next.hourly, current.popularity, next.popularity, 'hr') +
+          '<small class="power-preview">Satisfaction ' + station.getSatisfactionScore() + ' → ' +
+          station.getSatisfactionScore(levels) + ' pts</small>' +
+          '<small class="power-preview">Cooling ' + current.heat + ' → ' + next.heat + ' units</small>' +
+          (premium ? this.powerPreview(stationDemand(station), stationDemand(station, index)) : ''));
+      }
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'utility-equipment-slot';
@@ -999,14 +1048,25 @@ export class StationInspector {
     if (this.isUpgrading) this.element.querySelectorAll<HTMLButtonElement>('button:not(#close-inspector-btn)').forEach((button) => { button.disabled = true; });
   }
 
-  private bindUpgrade(selector: string, action: (commit: (price: number) => boolean) => Promise<void>, savedByAction = false): void {
+  private commitTier<T, K extends keyof T>(owner: T, field: K, tier: T[K] & { price: number; level: number }) {
+    // Serialize the proposed tier while the loaded model is still staged.
+    const previous = owner[field];
+    const ok = this.economySystem.purchaseUpgrade(tier.price, upgradePopularity(tier.level), () => {
+      owner[field] = tier;
+      try { return this.onUpgradeComplete?.() === true; }
+      finally { owner[field] = previous; }
+    });
+    if (!ok) throw new Error('Upgrade could not be saved. Check your cash and storage.');
+    return true;
+  }
+
+  private bindUpgrade(selector: string, action: () => Promise<void>): void {
     this.element.querySelector(selector)?.addEventListener('click', async () => {
       if (this.isUpgrading) return;
       this.isUpgrading = true; this.upgradeError = '';
       this.renderUpgradeState();
       try {
-        await action((price) => this.economySystem.spend(price));
-        if (!savedByAction) this.onUpgradeComplete?.();
+        await action();
       }
       catch (error) { this.upgradeError = error instanceof Error ? error.message : 'The upgrade could not be loaded. Please try again.'; }
       finally {
@@ -1057,6 +1117,13 @@ export class StationInspector {
     });
   }
 
+  private partPreview(slot: PartSlot, tier: number) {
+    const pc = this.currentStation!;
+    const next = stationStats(pc.componentLevels(), { ...pc.installedParts, [slot]: tier }, pc.premium?.kind);
+    return '$' + next.hourly + '/hr · ' + next.popularity + '%/session · ' +
+      electricalDemand('pc', pc.premium?.levels[0] ?? pc.currentPC.level, next.kw).peak.toFixed(3) + ' kW · ' + next.heat + ' cooling';
+  }
+
   private renderHardware(stationId: string): string {
     if (!this.workshop) return '';
     const { parts } = this.workshop.state;
@@ -1076,7 +1143,7 @@ export class StationInspector {
             <small class="slot-avail-pill ${free.length ? 'has-free' : ''}">${free.length} free</small>
           </div>
           ${installed || free.length ? `<div class="hardware-slot-actions">
-            ${free.length ? `<select data-hardware-select="${slot}" aria-label="${SLOT_LABELS[slot]} part">${free.map((part) => `<option value="${escapeHtml(part.id)}">${getPart(part.partId).name}</option>`).join('')}</select>
+            ${free.length ? `<select data-hardware-select="${slot}" aria-label="${SLOT_LABELS[slot]} part">${free.map((part) => `<option value="${escapeHtml(part.id)}">${getPart(part.partId).name} · ${this.partPreview(slot, getPart(part.partId).tier)}</option>`).join('')}</select>
             <button class="slot-attach-btn" data-hardware-attach="${slot}">${installed ? 'Replace' : 'Equip'}</button>` : ''}
             ${installed ? `<button class="slot-detach-btn" data-hardware-detach="${escapeHtml(installed.id)}">Detach</button>` : ''}
           </div>` : ''}</div>`;

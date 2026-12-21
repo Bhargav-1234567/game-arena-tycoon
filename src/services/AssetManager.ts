@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyCharacterAppearance } from '../characters/CharacterAppearance.ts';
+import { prepareCharacterFaces } from '../characters/CharacterFaces.ts';
 
 export class AssetManager {
   private static instance: AssetManager;
@@ -105,6 +106,7 @@ export class AssetManager {
   }
 
   public async loadModel(url: string): Promise<THREE.Group> {
+    if (url.includes('/characters/original/')) await prepareCharacterFaces();
     if (url === 'builtin:lounge-bin') return makeBin();
     if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-')) {
       let model = this.cache.get(url);

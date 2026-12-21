@@ -1,3 +1,4 @@
+import { COMPONENTS, stationStats } from '../data/EquipmentBalance.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { conditionFactor, electricalDemand, INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import { allocateResource } from './InfrastructureSystem.ts';
@@ -6,21 +7,16 @@ import type { PlacementSystem } from './PlacementSystem.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 
-export const STATION_POWER_COMPONENTS = {
-  currentMonitor: .025, currentChair: .008, currentDesk: .012, currentKeyboard: .008,
-  currentMouse: .005, currentSpeaker: .018, currentHeadphones: .006,
-} as const;
-
-export function stationDemand(station: GamingStation, upgrade?: keyof typeof STATION_POWER_COMPONENTS | 'currentPC') {
-  let accessories = 0;
-  for (const key of Object.keys(STATION_POWER_COMPONENTS) as (keyof typeof STATION_POWER_COMPONENTS)[]) {
-    accessories += (station[key].level - 1 + Number(key === upgrade)) * STATION_POWER_COMPONENTS[key];
-  }
-  return electricalDemand('pc', station.currentPC.level + Number(upgrade === 'currentPC'), accessories);
+export function stationDemand(station: GamingStation, upgrade?: typeof COMPONENTS[number] | number) {
+  if (upgrade === undefined) return electricalDemand('pc', station.premium?.levels[0] ?? station.currentPC.level, station.balance.kw);
+  const levels = station.componentLevels();
+  levels[typeof upgrade === 'number' ? upgrade : COMPONENTS.indexOf(upgrade)]++;
+  return electricalDemand('pc', levels[0], stationStats(levels, station.installedParts, station.premium?.kind).kw);
 }
 
 export function facilityDemand(facility: FacilityEntity, level = facility.currentTier.level, componentUpgrade?: number) {
   const kind = facility.type === 'vending' ? facility.vendingProduct === 'food' ? 'foodVending' : 'drinkVending' : facility.type;
+  if (facility.chillSeat === 'Stereo Booth') return { idle: .01 * level, peak: .04 * level };
   if (kind === 'sofa' || (facility.sport?.kind === 'pool' && level < 3)) return { idle: 0, peak: 0 };
   const accessories = kind === 'vr' ? facility.vrEquipment.reduce((sum, tier, index) =>
     sum + (tier - 1 + Number(index === componentUpgrade)) * (index === 3 ? .005 : .025), 0) : 0;
@@ -83,7 +79,7 @@ export function gameZoneLoads(placement: PlacementSystem, lighting = 1, activeSt
     const active = activeStations?.has(station.id) ?? station.isOccupied;
     add(station.id, active ? peak : idle, peak, station.isOccupied ? 1 : 3);
   }
-  for (const facility of placement.facilities.values()) if (facility.group.visible && facility.type !== 'sofa') {
+  for (const facility of placement.facilities.values()) if (facility.group.visible && (facility.type !== 'sofa' || facility.chillSeat === 'Stereo Booth')) {
     const { idle, peak } = facilityDemand(facility);
     add(facility.id, facility.inUse ? peak : idle, peak, facility.reservedBy ? 1 : 3);
   }

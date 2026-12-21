@@ -1,5 +1,6 @@
+import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import * as THREE from 'three';
-import { SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
+import { serviceWing, SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { InfrastructureProvider } from './InfrastructureSystem.ts';
@@ -22,14 +23,22 @@ export function utilityDepth(generators: number): number {
   return Math.max(1, generators) + 2;
 }
 
-export function annexRooms(bounds: WorldBounds, count: number): { power: WorldBounds; server: WorldBounds } {
+export function annexRooms(bounds: WorldBounds, count: number, employeeX?: number): { power: WorldBounds; server: WorldBounds } {
+  if (!NETWORK_ENABLED) {
+    const { power, office } = serviceWing(employeeX);
+    return { power, server: office };
+  }
   const x = bounds.maxX + UTILITY_AISLE_WIDTH, front = bounds.maxZ;
   const power = { minX: x, maxX: x + utilityDepth(count), minZ: front - WIDTH, maxZ: front };
   return { power, server: { ...power, minZ: power.minZ - WIDTH, maxZ: power.minZ } };
 }
 
-// The annex grows away from the lounge. Keep the four pads on its entrance side.
-export function utilityPadPosition(bounds: WorldBounds, kind: 'generator' | 'waterTank' | 'network' | 'server') {
+// Keep purchase pads on the open end of the equipment rows.
+export function utilityPadPosition(bounds: WorldBounds, kind: 'generator' | 'waterTank' | 'network' | 'server', employeeX?: number) {
+  if (!NETWORK_ENABLED && (kind === 'generator' || kind === 'waterTank')) {
+    const { power } = serviceWing(employeeX);
+    return { x: power.minX + 1.1, z: power.minZ + (kind === 'generator' ? 2.25 : 4.54) };
+  }
   const row = kind === 'server' || kind === 'network' ? bounds.maxZ - 2 * WIDTH : bounds.maxZ - WIDTH;
   const offset = kind === 'generator' || kind === 'server' ? 1.95 : 4.48;
   return { x: bounds.maxX + .82, z: row + offset };
@@ -105,7 +114,7 @@ export class UtilitySuite {
     if (!annex) partition(.08, depth / 2, WALL_THICKNESS, sideLength);
     if (!annex || this.room === 'server') partition(width - .08, depth / 2, WALL_THICKNESS, sideLength,
       annex ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
-    partition(center, .08, width, WALL_THICKNESS, annex ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
+    if (!annex || NETWORK_ENABLED) partition(center, .08, width, WALL_THICKNESS, annex ? SERVICE_ROOM_LOW_WALL_HEIGHT : WALL_HEIGHT);
     if (!annex) {
       const doorZ = depth - .08;
       const opening = 1.72;

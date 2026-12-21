@@ -1,3 +1,4 @@
+import { arenaSteps, BALANCE } from './EquipmentBalance.ts';
 import { STORE_GAMES } from './GameStore.ts';
 import type { WorldBounds } from './world-layout.ts';
 
@@ -67,10 +68,12 @@ export function arenaCapacity(arena: ArenaState): number {
 
 export function arenaOffer(arena: ArenaState, reputation: number) {
   const [pc, desk, chair, scoreboard, , lights, broadcast, camera] = arena.equipment;
+  const steps = arenaSteps(arena.level, arena.equipment);
   return {
     attendance: Math.min(arenaCapacity(arena), Math.max(1, Math.floor(3 + reputation / 10) + desk + chair + lights - 3)),
     ticket: 30 + arena.level * 8 + (pc + scoreboard - 2) * 2,
-    sponsorRevenue: (broadcast - 1) * 45 + (camera - 1) * 25,
+    popularity: +(steps * BALANCE.arenaStep.popularity).toFixed(2),
+    sponsorRevenue: steps * BALANCE.arenaStep.sponsors + (broadcast - 1) * 45 + (camera - 1) * 25,
     prize: 180 + (arena.level - 1) * 100
   };
 }
@@ -115,8 +118,8 @@ export function validateArena(arena: ArenaState): void {
       Array.from(match.teams).some(team => !team || typeof team.name !== 'string' || !/^[A-Za-z ]{1,30}$/.test(team.name) ||
         typeof team.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(team.color)) ||
       match.teams[0].name === match.teams[1].name || match.teams[0].color === match.teams[1].color)) throw new Error('Invalid arena teams.');
-    if (!match || !whole(match.attendance, 1, arenaCapacity(arena)) || !whole(match.ticketRevenue, 0, 10000) ||
-      !whole(match.sponsorRevenue, 0, 10000) || !whole(match.prize, 1, 10000) ||
+    if (!match || !whole(match.attendance, 1, arenaCapacity(arena)) || !whole(match.ticketRevenue, 0, 400000) ||
+      !whole(match.sponsorRevenue, 0, 400000) || !whole(match.prize, 1, 40000) ||
       !Array.isArray(match.rounds) || match.rounds.length < 2 || match.rounds.length > 3 ||
       Array.from(match.rounds).some(team => team !== 0 && team !== 1) ||
       (match.rounds.length === 2) !== (match.rounds[0] === match.rounds[1]) ||

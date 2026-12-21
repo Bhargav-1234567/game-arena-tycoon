@@ -364,7 +364,9 @@ export class PlacementSystem {
     }
   }
 
+  configureHardware?: (station: GamingStation) => void;
   private configureStation(station: GamingStation): void {
+    this.configureHardware?.(station);
     station.getTechnicianMultiplier = () => this.getTechnicianMultiplier();
     const item = BUILDABLE_ITEMS.find((item) => item.category === 'station')!;
     station.prepareUpgradePlacement = (chairLevel, deskLevel) =>
@@ -1258,7 +1260,7 @@ export class PlacementSystem {
   }
 
   public async startMoveStation(station: GamingStation): Promise<void> {
-    if (station.serviceOwner || station.isOccupied || station.currentGamerId || station.isUpgrading) return;
+    if (station.tournamentReserved || station.serviceOwner || station.isOccupied || station.currentGamerId || station.isUpgrading) return;
     await this.startMove({ type: 'station', station, item: BUILDABLE_ITEMS.find((item) => item.category === 'station')!,
       originalGridX: station.gridX, originalGridZ: station.gridZ, originalRotationIndex: station.rotationIndex });
   }
@@ -1311,7 +1313,7 @@ export class PlacementSystem {
 
   public getAvailableStation(): GamingStation | null {
     for (const station of this.stations.values()) {
-      if (station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.needsService && !station.accessIssue && !station.isOccupied) {
+      if (!station.tournamentReserved && station.group.visible && !station.serviceOwner && !station.isUpgrading && !station.needsService && !station.accessIssue && !station.isOccupied) {
         return station;
       }
     }

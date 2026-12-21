@@ -26,6 +26,14 @@ export const SERVICE_ROOM_ENTRY_WALL_HEIGHT = 2.18;
 export const RECEPTION_WALL_Z = 2.1;
 export const EMPLOYEE_ENTRY_WALL_Z = RECEPTION_WALL_Z;
 
+// Anchor service rooms to the staff room, independently of eastward PC expansions.
+export function serviceWing(employeeX = EMPLOYEE_ROOM_X) {
+  const start = employeeX + EMPLOYEE_ROOM_WIDTH;
+  const office = { minX: start, maxX: start + 6, minZ: EMPLOYEE_ENTRY_WALL_Z, maxZ: 8 };
+  const power = { ...office, minX: office.maxX, maxX: office.maxX + 8 };
+  return { office, power, doors: [employeeX + EMPLOYEE_ROOM_WIDTH / 2, start + 3, power.minX + 1.68] as const };
+}
+
 export const MAX_LOUNGE_EXPANSIONS = ROOM_FOOTPRINTS.length - 1;
 export const RESERVED_PROPERTY = ROOM_FOOTPRINTS[MAX_LOUNGE_EXPANSIONS];
 export const ZONED_ROOM_FOOTPRINTS = ROOM_FOOTPRINTS.map((bounds) => ({

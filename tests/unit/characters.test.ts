@@ -38,7 +38,8 @@ test('every runtime person is an original, reproducible asset with embedded auth
     assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256);
     assert.match(gltf.asset.generator, /original character authoring/);
     assert.equal(gltf.scenes[0].extras.customHuman.original, true);
-    assert.ok(gltf.images.length >= 2); assert.ok(gltf.images.every((image: any) => image.bufferView !== undefined && !image.uri));
+    assert.ok(gltf.images.length >= 1); // Fabric remains embedded; expressions are shared external PNGs.
+    assert.ok(gltf.images.every((image: any) => image.bufferView !== undefined && !image.uri));
     assert.deepEqual(gltf.animations.map((clip: any) => clip.name), ['Idle', 'Walk', 'SitDown', 'Gaming', 'StandUp', 'Wave', 'CheckIn']);
     assert.ok(gltf.materials.every((material: any) => material.pbrMetallicRoughness.metallicFactor === 0));
   }

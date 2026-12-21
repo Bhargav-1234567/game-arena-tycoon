@@ -1,5 +1,6 @@
 import { premiumModel } from './PremiumModels.ts';
 import type { PremiumStation } from '../data/PremiumStation.ts';
+import { COMPONENTS, STOCK, stationStats, type InstalledParts } from '../data/EquipmentBalance.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import * as THREE from 'three';
 import { AssetManager } from '../services/AssetManager.ts';
@@ -88,6 +89,7 @@ export class GamingStation {
   public isSelected: boolean = false;
 
   // Station status
+  public tournamentReserved = false;
   public isOccupied: boolean = false;
   public currentGamerId?: string;
 
@@ -275,6 +277,7 @@ export class GamingStation {
     mesh: () => THREE.Group | undefined, apply: (tier: T, model: THREE.Group) => void,
     beforeCommit: () => boolean, preparePlacement?: () => (() => void) | undefined): Promise<void> {
     if (this.serviceOwner) throw new Error('Wait for the technician to finish this repair.');
+    if (this.tournamentReserved) throw new Error('This PC is reserved for the tournament.');
     if (this.isUpgrading || !this.group.visible || tier.level !== current().level + 1) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
@@ -331,28 +334,38 @@ export class GamingStation {
       (next, model) => { this.currentHeadphones = next; this.headphonesMesh = model; }, beforeCommit);
   }
 
-  public getHourlyRevenue(): number {
-    return (
-      this.currentPC.hourlyRevenue +
-      (this.premium?.levels.filter(level => level === 5).length ?? 0) +
-      (this.currentKeyboard.bonus ? Math.floor(this.currentKeyboard.bonus / 5) : 0) +
-      (this.currentMouse.bonus ? Math.floor(this.currentMouse.bonus / 5) : 0) +
-      (this.currentSpeaker.bonus ? Math.floor(this.currentSpeaker.bonus / 5) : 0)
-    );
+  installedParts: InstalledParts = STOCK;
+  private cached?: { key: number; parts: InstalledParts; stats: ReturnType<typeof stationStats> };
+
+  componentLevels() {
+    return this.premium?.levels.slice() ?? COMPONENTS.map(key => this[key].level);
   }
 
-  public getSatisfactionScore(): number {
-    return Math.round(this.getTechnicianMultiplier() * (
-      this.neighborhoodSatisfactionBonus +
-      (this.premium?.levels.slice(8).reduce((total, level) => total + level - 1, 0) ?? 0) +
-      this.currentPC.performance +
-      this.currentChair.comfort +
-      this.currentMonitor.satisfactionBonus +
-      this.currentKeyboard.bonus +
-      this.currentMouse.bonus +
-      this.currentSpeaker.bonus +
-      this.currentHeadphones.bonus
-    ));
+  get balance() {
+    let key = this.premium ? (this.premium.kind === 'stream' ? 2 : 1) : 0;
+    if (this.premium) for (const n of this.premium.levels) key = key * 6 + n;
+    else for (const field of COMPONENTS) key = key * 6 + this[field].level;
+    if (this.cached?.key !== key || this.cached.parts !== this.installedParts) {
+      this.cached = { key, parts: this.installedParts,
+        stats: stationStats(this.componentLevels(), this.installedParts, this.premium?.kind) };
+    }
+    return this.cached.stats;
+  }
+
+  public getHourlyRevenue(): number {
+    return this.balance.hourly;
+  }
+
+  public getSatisfactionScore(preview?: number[]): number {
+    const tier = (i: number) => Math.min(4, preview?.[i] ?? 1) - 1;
+    const extra = preview ? stationStats(preview, this.installedParts, this.premium?.kind) : this.balance;
+    const base = preview
+      ? pcUpgrades[tier(0)].performance + monitorUpgrades[tier(1)].satisfactionBonus + chairUpgrades[tier(2)].comfort +
+        keyboardUpgrades[tier(4)].bonus + mouseUpgrades[tier(5)].bonus + speakerUpgrades[tier(6)].bonus +
+        headphoneUpgrades[tier(7)].bonus
+      : this.currentPC.performance + this.currentMonitor.satisfactionBonus + this.currentChair.comfort +
+        this.currentKeyboard.bonus + this.currentMouse.bonus + this.currentSpeaker.bonus + this.currentHeadphones.bonus;
+    return Math.round(this.getTechnicianMultiplier() * (this.neighborhoodSatisfactionBonus + extra.satisfaction + base));
   }
 
   public getTechnicianPosition(): THREE.Vector3 {

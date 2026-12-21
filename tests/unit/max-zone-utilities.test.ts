@@ -12,7 +12,7 @@ import { forecastGameZonePower, gameZoneLoads, infrastructureLoads } from '../..
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { newInfrastructureState } from '../../src/systems/InfrastructureSystem.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
-import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
+import { newWorkshopState, WorkshopSystem } from '../../src/systems/WorkshopSystem.ts';
 
 test('fully purchased Max Zone has power and cooling reserve with every device running', async (t) => {
   // Use the actual development preset and restored equipment tiers, not a hand-counted load.
@@ -29,10 +29,12 @@ test('fully purchased Max Zone has power and cooling reserve with every device r
   grid.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1, true);
   const placement = new PlacementSystem(new Scene(), grid, new EconomySystem());
   placement.collisionSystem.setRoomBounds(bounds.minX + .2, bounds.maxX - .2, bounds.minZ + .2, bounds.maxZ - .2);
+  const workshop = new WorkshopSystem(save.workshop);
+  placement.configureHardware = pc => { pc.installedParts = workshop.installedTiers(pc.id); };
   await placement.restore(save);
   const infrastructure = save.infrastructure!;
   const loads = [...gameZoneLoads(placement, 5), ...infrastructureLoads(infrastructure)];
-  const arena = arenaElectricalDemand(save.neighborhood!.arena!.level);
+  const arena = arenaElectricalDemand(save.neighborhood!.arena!.level, save.neighborhood!.arena!.equipment);
   for (const [id, peakKw] of [['water-pump', INFRASTRUCTURE_DEMAND.pump.activeKw], ['tournament', arena.peak]] as const) {
     loads.push({ id, peakKw, currentKw: peakKw, priority: 0, commissionedOrder: loads.length });
   }
@@ -40,7 +42,13 @@ test('fully purchased Max Zone has power and cooling reserve with every device r
   const power = forecastGameZonePower(infrastructure, peakLoads);
   assert.ok(power.availableKw >= power.peakKw * 1.2,
     `Maximum power ${power.availableKw} kW must cover ${power.peakKw.toFixed(2)} kW with 20% reserve`);
-  const pcs = [...placement.stations.values()].map(pc => ({ id: pc.id, tier: pc.currentPC.level }));
+  const pcs = [...placement.stations.values()].map(pc => ({ id: pc.id, tier: pc.balance.heat }));
+  for (const f of placement.facilities.values()) {
+    const tier = f.rewards().heat;
+    if (tier) pcs.push({ id: f.id, tier });
+  }
+  t.diagnostic('Full load ' + power.peakKw.toFixed(2) + '/' + power.availableKw + ' kW, cooling demand ' +
+    pcs.reduce((total, pc) => total + pc.tier, 0).toFixed(2));
   const people = Array.from({ length: 162 }, (_, index) => 'occupant-' + index);
   const cooling = new CoolingSystem();
   for (const condition of [100, 60]) {

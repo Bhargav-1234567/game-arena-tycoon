@@ -6,8 +6,8 @@
       "id": "customer_aarav",
       "file": "public/assets/models/characters/original/customer_aarav.glb",
       "height": 1.74,
-      "triangles": 91816,
-      "maxActiveTriangles": 42328,
+      "triangles": 87272,
+      "maxActiveTriangles": 37784,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -55,7 +55,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 16832
+          "base": 12288
         },
         "top": {
           "polo": 3052,
@@ -99,8 +99,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4068212,
-      "sha256": "c718480e0f36dbe60f80a32e3066aae5d1a26e833c8e005e3171dac89067ac4d",
+      "bytes": 3849292,
+      "sha256": "2b28f843866af6d92d72a0f8a40f298963a6df2251d0f1c45e60009389f6477a",
       "clips": [
         "Idle",
         "Walk",
@@ -115,8 +115,8 @@
       "id": "customer_aarav_game",
       "file": "public/assets/models/characters/original/customer_aarav_game.glb",
       "height": 1.74,
-      "triangles": 35662,
-      "maxActiveTriangles": 15462,
+      "triangles": 34010,
+      "maxActiveTriangles": 13810,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -164,7 +164,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 5506
+          "base": 3854
         },
         "top": {
           "polo": 1144,
@@ -208,8 +208,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1868044,
-      "sha256": "cc0ffef796e6c7401e96a7bd4bfe19dc9937cbdb42c69ff2c6867ce8d26f5f1f",
+      "bytes": 1761024,
+      "sha256": "6b47b1c302acbf906a8e889072dd223c68bb7ad8ee695c9efc91501eb93609cd",
       "clips": [
         "Idle",
         "Walk",
@@ -224,8 +224,8 @@
       "id": "customer_kabir",
       "file": "public/assets/models/characters/original/customer_kabir.glb",
       "height": 1.8,
-      "triangles": 91816,
-      "maxActiveTriangles": 42328,
+      "triangles": 87272,
+      "maxActiveTriangles": 37784,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -273,7 +273,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 16832
+          "base": 12288
         },
         "top": {
           "polo": 3052,
@@ -317,8 +317,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4068268,
-      "sha256": "2ad6c4f62fbd4464b2afa164630444ab50afa656e0d2be4ec86eead870920da2",
+      "bytes": 3849356,
+      "sha256": "db5e4f5eac9d8834392a5f6cd482ed90f35b5c72dc6c275aea8aecfca4e7b9fb",
       "clips": [
         "Idle",
         "Walk",
@@ -333,8 +333,8 @@
       "id": "customer_kabir_game",
       "file": "public/assets/models/characters/original/customer_kabir_game.glb",
       "height": 1.8,
-      "triangles": 35662,
-      "maxActiveTriangles": 15462,
+      "triangles": 34010,
+      "maxActiveTriangles": 13810,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -382,7 +382,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 5506
+          "base": 3854
         },
         "top": {
           "polo": 1144,
@@ -426,8 +426,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1868036,
-      "sha256": "4dcb0be1781d4a4cfbd51d54069f548695b1d35e0e7911f44b962c25b21fb06f",
+      "bytes": 1761012,
+      "sha256": "8cd4b392f757efd9479e1b3f34dcfe85d5c133c685a7ac53ad4d358bede13e56",
       "clips": [
         "Idle",
         "Walk",
@@ -442,8 +442,8 @@
       "id": "customer_rohan",
       "file": "public/assets/models/characters/original/customer_rohan.glb",
       "height": 1.69,
-      "triangles": 91816,
-      "maxActiveTriangles": 42328,
+      "triangles": 87272,
+      "maxActiveTriangles": 37784,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -491,7 +491,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 16832
+          "base": 12288
         },
         "top": {
           "polo": 3052,
@@ -535,8 +535,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4068284,
-      "sha256": "cb14d6360efaeb596b702d4eaa484cb587d3d6823439c3cf0557307829900d69",
+      "bytes": 3849368,
+      "sha256": "4e0beb00080a3228d148b61fec985baee692bf1ecd13508ea53ec0ae5651d080",
       "clips": [
         "Idle",
         "Walk",
@@ -551,8 +551,8 @@
       "id": "customer_rohan_game",
       "file": "public/assets/models/characters/original/customer_rohan_game.glb",
       "height": 1.69,
-      "triangles": 35662,
-      "maxActiveTriangles": 15462,
+      "triangles": 34010,
+      "maxActiveTriangles": 13810,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -600,7 +600,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 5506
+          "base": 3854
         },
         "top": {
           "polo": 1144,
@@ -644,8 +644,8 @@
         }
       },
       "joints": 29,
-      "bytes": 1868044,
-      "sha256": "560aee642ece0c7da40a44ae878c95d57c708b4f59a1a6163401890bfa5a4449",
+      "bytes": 1761024,
+      "sha256": "6d439a7d6d5e868e6c97d5af9fedf99168b865f73624267788b248283cdfd25b",
       "clips": [
         "Idle",
         "Walk",
@@ -660,8 +660,8 @@
       "id": "customer_meera",
       "file": "public/assets/models/characters/original/customer_meera.glb",
       "height": 1.67,
-      "triangles": 113924,
-      "maxActiveTriangles": 44176,
+      "triangles": 109380,
+      "maxActiveTriangles": 39632,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -714,7 +714,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 17912
+          "base": 13368
         },
         "top": {
           "polo": 3532,
@@ -763,8 +763,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4982484,
-      "sha256": "fbf09e214bd5128c504254c92d8206fa9b0b321995331cde7cdd2805cc30bf9a",
+      "bytes": 4765160,
+      "sha256": "20c68d35049ad7e13fba4d7e5fa7cdb0d1ebfb82a66751b98b80252a74feaad2",
       "clips": [
         "Idle",
         "Walk",
@@ -779,8 +779,8 @@
       "id": "customer_meera_game",
       "file": "public/assets/models/characters/original/customer_meera_game.glb",
       "height": 1.67,
-      "triangles": 45080,
-      "maxActiveTriangles": 16374,
+      "triangles": 43428,
+      "maxActiveTriangles": 14722,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -833,7 +833,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 5986
+          "base": 4334
         },
         "top": {
           "polo": 1360,
@@ -882,8 +882,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2282488,
-      "sha256": "405b9f10763eed14339e5244532e229675daee514eefcec03e635b271a76a34a",
+      "bytes": 2177028,
+      "sha256": "22785114cda3a5a512219b0239ebb146269c5b47d556f10ef78ebf24bfe32535",
       "clips": [
         "Idle",
         "Walk",
@@ -898,8 +898,8 @@
       "id": "customer_anaya",
       "file": "public/assets/models/characters/original/customer_anaya.glb",
       "height": 1.71,
-      "triangles": 113924,
-      "maxActiveTriangles": 44176,
+      "triangles": 109380,
+      "maxActiveTriangles": 39632,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -952,7 +952,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 17912
+          "base": 13368
         },
         "top": {
           "polo": 3532,
@@ -1001,8 +1001,8 @@
         }
       },
       "joints": 29,
-      "bytes": 4982524,
-      "sha256": "a5e79b8087dc3995cae0b3f7af3bea3696643624e001caf78510d950832203ac",
+      "bytes": 4765200,
+      "sha256": "156e8b61ad39efd59701d42b4737a28c688030add0540a436aeab162de9e2448",
       "clips": [
         "Idle",
         "Walk",
@@ -1017,8 +1017,8 @@
       "id": "customer_anaya_game",
       "file": "public/assets/models/characters/original/customer_anaya_game.glb",
       "height": 1.71,
-      "triangles": 45080,
-      "maxActiveTriangles": 16374,
+      "triangles": 43428,
+      "maxActiveTriangles": 14722,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1071,7 +1071,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 5986
+          "base": 4334
         },
         "top": {
           "polo": 1360,
@@ -1120,8 +1120,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2282476,
-      "sha256": "94705ceafa10034ada9ceaebe9697a7f7017412aa1a9564ac85d8df2bb7a59d1",
+      "bytes": 2177020,
+      "sha256": "26ef0ed10e34d863720588f2ad08c55f7833fb850da25fb2bd476b78ba21137b",
       "clips": [
         "Idle",
         "Walk",
@@ -1136,8 +1136,8 @@
       "id": "receptionist_isha",
       "file": "public/assets/models/characters/original/receptionist_isha.glb",
       "height": 1.69,
-      "triangles": 114356,
-      "maxActiveTriangles": 44608,
+      "triangles": 109812,
+      "maxActiveTriangles": 40064,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1190,7 +1190,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 18344
+          "base": 13800
         },
         "top": {
           "polo": 3532,
@@ -1239,8 +1239,8 @@
         }
       },
       "joints": 29,
-      "bytes": 5001088,
-      "sha256": "7490f93f980f0b93fcf4386c583aa3ed1d335df872e30bb85e5618acb92e99f5",
+      "bytes": 4783772,
+      "sha256": "9b8fc6726c740ea331d375182899dd55640e944035178962885eff4267f6153c",
       "clips": [
         "Idle",
         "Walk",
@@ -1255,8 +1255,8 @@
       "id": "receptionist_isha_game",
       "file": "public/assets/models/characters/original/receptionist_isha_game.glb",
       "height": 1.69,
-      "triangles": 45224,
-      "maxActiveTriangles": 16518,
+      "triangles": 43572,
+      "maxActiveTriangles": 14866,
       "appearanceOptions": {
         "hair": [
           "crop",
@@ -1309,7 +1309,7 @@
       },
       "slotTriangles": {
         "body": {
-          "base": 6130
+          "base": 4478
         },
         "top": {
           "polo": 1360,
@@ -1358,8 +1358,8 @@
         }
       },
       "joints": 29,
-      "bytes": 2289824,
-      "sha256": "aa48ef34fc2776ff2ef853240aceec5475855fd46a13ae0e7aa7a04bd45d762c",
+      "bytes": 2184368,
+      "sha256": "bae1311a21d957a1953d22fd3d6de4158550f9b369770dac3d76e66106ba1e77",
       "clips": [
         "Idle",
         "Walk",

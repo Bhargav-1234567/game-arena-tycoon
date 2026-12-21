@@ -28,3 +28,48 @@
   .manager-office .office-row { font-size: 12px; padding: 9px; gap: 8px; }
   .manager-office .office-row button { padding: 0 8px; }
 }
+.utility-panel.manager-office .utility-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.utility-panel.manager-office .utility-tabs button { min-height: 36px; aspect-ratio: auto; font-size: 12px; }
+.utility-panel.manager-office .utility-tabs [aria-pressed=true] {
+  border-color: #ffd473;
+  background: #354f72;
+  color: #fff1c4;
+}
+.manager-office .office-options { display: grid; gap: 10px; margin: 12px 0; }
+.manager-office .office-options label { display: grid; gap: 5px; color: #cfe6ff; font-size: 13px; }
+.manager-office .office-options select {
+  color: white;
+  background: #152943;
+  border: 1px solid #43698d;
+  padding: 9px;
+  border-radius: 8px;
+  width: 100%;
+  font: inherit;
+}
+.manager-office .office-options input { width: 100%; accent-color: #ffd473; }
+.manager-office .office-warning { color: #ffb4aa; margin: 6px 0; }
+.manager-office .office-row small { line-height: 1.55; }
+.community-score {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 21%;
+  z-index: 12;
+  width: max-content;
+  max-width: 88%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  color: #ffe8a9;
+  background: #122940f5;
+  border: 1px solid #ffc45a;
+  font: bold 13px/1.4 system-ui;
+  cursor: pointer;
+}
+.community-burst { pointer-events: none; position: fixed; inset: 0; overflow: hidden; z-index: 13; }
+.community-burst i { position: absolute; width: 9px; height: 16px; top: -18px; animation: cup-fall 3s ease-in forwards; }
+@keyframes cup-fall {
+  45% { transform: translate(-24px, 32vh) rotate(310deg) rotateX(240deg); }
+  to { transform: translate(30px, 110vh) rotate(740deg) rotateX(650deg); }
+}
+@media (prefers-reduced-motion: reduce) { .community-burst { display: none; } }

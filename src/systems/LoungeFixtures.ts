@@ -68,7 +68,7 @@ export class LoungeFixtures {
     this.interior.name = 'Lounge finishes';
   }
 
-  rebuild(bounds: WorldBounds, design: LoungeDesign): void {
+  rebuild(bounds: WorldBounds, design: LoungeDesign, frontageEnd = bounds.maxX): void {
     const previousPeriod = this.lightPeriod ?? 'day';
     this.lightPeriod = undefined;
     this.lightBounds = { ...bounds };
@@ -132,7 +132,7 @@ export class LoungeFixtures {
     box(this.frontage, frame, 2.32, .27, .24, doorX, 2.79, doorZ);
     box(this.frontage, neon, Math.min(4.8, 2.8 + entry * .35), .065, .22, doorX, 2.96, doorZ + .12);
     for (const side of [-1, 1]) {
-      const edge = side < 0 ? minX : maxX;
+      const edge = side < 0 ? minX : frontageEnd;
       const width = Math.abs(edge - doorX) - 1.08;
       const x = (edge + doorX + side * 1.08) / 2;
       box(this.frontage, cladding, width, .47, .12, x, .235, doorZ);

@@ -173,14 +173,19 @@ export class WorkshopSystem {
     return this.value.parts.some(part => part.stationId === stationId && ['cpu', 'gpu'].includes(getPart(part.partId).slot));
   }
 
-  stationTiers(stationId: string): Record<PartSlot, number> {
-    const tiers = Object.fromEntries(PART_SLOTS.map((slot) => [slot, 1])) as Record<PartSlot, number>;
+  installedTiers(stationId: string): Partial<Record<PartSlot, number>> {
+    const result: Partial<Record<PartSlot, number>> = {};
     for (const instance of this.value.parts) {
       if (instance.stationId !== stationId) continue;
       const part = getPart(instance.partId);
-      tiers[part.slot] = part.tier;
+      result[part.slot] = part.tier;
     }
-    return tiers;
+    return result;
+  }
+
+  stationTiers(stationId: string): Record<PartSlot, number> {
+    const tiers = Object.fromEntries(PART_SLOTS.map((slot) => [slot, 1])) as Record<PartSlot, number>;
+    return Object.assign(tiers, this.installedTiers(stationId));
   }
 
   stationBuild(stationId: string): number {
@@ -208,7 +213,11 @@ export class WorkshopSystem {
       STORE_GAMES.some((game) => game.id === copy.gameId && game.tier <= build)).map((copy) => copy.gameId);
   }
 
+  reservedCopy = (_id: string) => false;
+  reservedPC = (_id: string) => false;
+
   installGame(copyId: string, stationId: string): void {
+    if (this.reservedCopy(copyId)) throw new Error('This copy is reserved for the tournament.');
     if (!this.stationExists(stationId)) throw new Error('That PC no longer exists.');
     const build = this.stationBuild(stationId);
     this.transact((draft) => {
@@ -611,6 +620,7 @@ export class WorkshopSystem {
   }
 
   attach(instanceId: string, stationId: string, slot: PartSlot): void {
+    if (this.reservedPC(stationId)) throw new Error('Tournament hardware is locked.');
     this.transact((draft) => {
       if (!this.stationExists(stationId)) throw new Error('This PC no longer exists.');
       const part = draft.parts.find((entry) => entry.id === instanceId);
@@ -624,6 +634,7 @@ export class WorkshopSystem {
   }
 
   detach(instanceId: string, stationId: string): void {
+    if (this.reservedPC(stationId)) throw new Error('Tournament hardware is locked.');
     this.transact((draft) => {
       const part = draft.parts.find((entry) => entry.id === instanceId && entry.stationId === stationId);
       if (!part) throw new Error('This part is no longer attached to that PC.');

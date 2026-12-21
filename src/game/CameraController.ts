@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY_BOUNDS, districtLayout } from '../data/world-layout.ts';
+import { CITY_BOUNDS } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { WorldView } from '../systems/NeighborhoodSystem.ts';
 
@@ -176,22 +176,23 @@ export class CameraController {
 
   public fitStarterLounge = false;
 
-  public setView(view: WorldView, room: WorldBounds, immediate = false): void {
+  public setView(_view: WorldView, room: WorldBounds, immediate = false): void {
     this.followingPlayer = false;
     this.targetAngleY = Math.PI / 4;
     if (immediate) this.isoAngleY = this.targetAngleY;
     this.focusedBounds = undefined;
+    const view: WorldView = 'lounge';
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
     this.touches.clear(); this.pinchDistance = 0;
     if (view === 'lounge' && !this.fitStarterLounge && room.maxX - room.minX === 12 && room.maxZ - room.minZ === 10) {
       this.target.set(0, 0, 0);
       this.targetZoom = this.aspect < 1 ? Math.max(8, 14 / this.aspect) : 8;
     } else {
-      const bounds = view === 'neighborhood' ? districtLayout(room).bounds : room;
+      const bounds = room;
       this.target.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
       const width = bounds.maxX - bounds.minX, depth = bounds.maxZ - bounds.minZ;
       const screenWidth = (width + depth) * Math.SQRT1_2;
-      const screenHeight = (width + depth) / Math.sqrt(6) + (view === 'neighborhood' ? 5 : 2);
+      const screenHeight = (width + depth) / Math.sqrt(6) + 2;
       this.targetZoom = Math.max(screenHeight, screenWidth / this.aspect) * 1.06;
     }
     this.setPanBounds(CITY_BOUNDS.minX, CITY_BOUNDS.maxX, CITY_BOUNDS.minZ, CITY_BOUNDS.maxZ);

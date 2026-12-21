@@ -4,6 +4,7 @@ import { LoungeFixtures } from './LoungeFixtures.ts';
 import { LoungeLighting } from './LoungeLighting.ts';
 import type { LoungeDesign } from '../data/LoungeDesign.ts';
 import * as THREE from 'three';
+import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import { GridSystem } from './GridSystem.ts';
 import { EconomySystem } from './EconomySystem.ts';
 import { ParticleSystem } from '../services/ParticleSystem.ts';
@@ -98,6 +99,7 @@ export class ExpansionSystem {
   private readonly fixtures = new LoungeFixtures();
   private readonly lighting = new LoungeLighting();
   private readonly zonedLights: boolean;
+  private readonly frontageEnd?: number;
   private loungeDesign: LoungeDesign = {};
 
   // Scene Groups
@@ -132,6 +134,7 @@ export class ExpansionSystem {
   ) {
     this.scene = scene;
     this.zonedLights = zoned;
+    if (!NETWORK_ENABLED) this.frontageEnd = employeeRoomRight;
     this.gridSystem = gridSystem;
     this.economySystem = economySystem;
     this.particleSystem = particleSystem;
@@ -282,7 +285,7 @@ export class ExpansionSystem {
     solid((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16);
     solid(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16);
 
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
     this.lighting.rebuild(this.currentBounds, this.zonedLights);
 
     this.setCutaway(this.cutaway);
@@ -292,7 +295,7 @@ export class ExpansionSystem {
     if (JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
     this.loungeDesign = { ...design };
     if (!this.wallsReady) return;
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
   }
 
   public updateEntrance(dt: number, occupied: boolean): void {

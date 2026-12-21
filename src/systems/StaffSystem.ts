@@ -69,7 +69,10 @@ export class StaffSystem {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     const names = seed % 5 < 3 ? ['Dev', 'Nikhil', 'Om', 'Ravi', 'Jay', 'Arun', 'Neel', 'Manav'] :
       ['Tara', 'Diya', 'Pia', 'Kavya', 'Ria', 'Mira', 'Nina', 'Avni'];
-    const name = names.map((_,i) => names[(seed % names.length + i) % names.length]).find(n => !this.employees.some(e => e.name === n))!;
+    const candidates = names.map((_, i) => names[(seed % names.length + i) % names.length]);
+    // A full ten-person crew can exhaust either eight-name pool.
+    const name = candidates.find(n => !this.employees.some(e => e.name === n)) ??
+      candidates.map(n => n + ' II').find(n => !this.employees.some(e => e.name === n))!;
     this.employees.push({ id: crypto.randomUUID(), name, role, seed, raises: 0, jobs: 0,
       priority: role === 'receptionist' ? 'unassigned' : 'auto', x: 0, z: 8.85 });
   }

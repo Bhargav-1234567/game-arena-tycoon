@@ -11,6 +11,19 @@ function setup() {
   return { system, cash: () => cash, reputation: () => reputation };
 }
 
+test('retired neighborhood view resumes in the lounge without losing district progression', () => {
+  const state = newNeighborhoodState();
+  state.view = 'neighborhood'; state.cafePartner = true; state.frontageLevel = 2;
+  const system = new NeighborhoodSystem(state);
+  assert.equal(system.state.view, 'lounge');
+  assert.equal(system.state.cafePartner, true);
+  assert.equal(system.state.frontageLevel, 2);
+  system.persist = () => true;
+  system.setView('neighborhood');
+  assert.equal(system.state.view, 'lounge');
+  assert.equal(state.view, 'neighborhood', 'Loading must not mutate the saved input');
+});
+
 test('every expansion fits reserved land and all neighboring buildings stay outside it', () => {
   for (const bounds of ROOM_FOOTPRINTS) {
     assert.ok(bounds.minX >= RESERVED_PROPERTY.minX && bounds.maxX <= RESERVED_PROPERTY.maxX);

@@ -1,6 +1,9 @@
+import { ADS, campaign, newOffice, validateOffice, type EventPlan, type OfficeState } from '../data/OfficeBusiness.ts';
+import { buyAd, book, finishBooking, report, type OfficeAccess } from './OfficeActions.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import type { LoungeDesign, LoungeFinish } from '../data/LoungeDesign.ts';
+import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import { lightPeriod } from '../data/world-layout.ts';
@@ -25,6 +28,7 @@ export interface NeighborhoodState {
   eventsWon: number;
   busIn: number;
   arena?: ArenaState;
+  office?: OfficeState;
   gameSessions?: Record<string, number>;
   publisherEvents?: Record<string, number>;
   loungeDesign?: LoungeDesign;
@@ -37,10 +41,10 @@ export const EVENT_SECONDS = 120;
 
 export function newNeighborhoodState(): NeighborhoodState {
   return { shopName: 'ZONE Gaming Lounge', frontageLevel: 0, cafePartner: false,
-    view: 'neighborhood', lighting: 'auto', event: null, eventsWon: 0, busIn: 24 };
+    view: 'lounge', lighting: 'auto', event: null, eventsWon: 0, busIn: 24 };
 }
 
-export interface ArenaSettlement { tickets: number; sponsors: number; prize: number }
+export interface ArenaSettlement { community?: boolean; refund?: boolean; tickets: number; sponsors: number; prize: number }
 
 export class NeighborhoodSystem {
   private value: NeighborhoodState;
@@ -55,6 +59,7 @@ export class NeighborhoodSystem {
   constructor(state = newNeighborhoodState()) {
     NeighborhoodSystem.validate(state);
     this.value = structuredClone(state);
+    this.value.view = 'lounge';
   }
   get arena(): Readonly<ArenaState> | undefined { return this.value.arena; }
   get state(): NeighborhoodState { return structuredClone(this.value); }
@@ -80,6 +85,12 @@ export class NeighborhoodSystem {
       throw new Error('The saved lounge design is invalid.');
     }
     if (state.arena !== undefined) validateArena(state.arena);
+    if (state.office !== undefined) {
+      validateOffice(state.office);
+      const booking = state.office.booking;
+      if (booking && (booking.stations.length ? !!state.arena?.active : !state.arena?.active))
+        throw new Error('Invalid tournament venue.');
+    }
     const event = state.event;
     if (event !== null && (!event || typeof event.id !== 'string' || !event.id ||
       !['active', 'won', 'expired'].includes(event.status) || !whole(event.served, EVENT_GOAL) ||
@@ -99,13 +110,13 @@ export class NeighborhoodSystem {
     if (!/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(trimmed)) throw new Error('Use 2–28 letters, numbers, spaces or simple punctuation for your lounge name.');
     this.transact((state) => { state.shopName = trimmed; });
   }
-  setView(view: WorldView): void { this.transact((state) => { state.view = view; }); }
+  setView(_view: WorldView): void { this.transact((state) => { state.view = 'lounge'; }); }
   setLighting(lighting: WorldLighting): void { this.transact((state) => { state.lighting = lighting; }); }
   upgradeLoungeFinish(key: LoungeFinish): void {
     if (!LOUNGE_FINISH_KEYS.includes(key)) throw new Error('Unknown lounge finish.');
     const tier = this.value.loungeDesign?.[key] ?? 1;
     if (tier >= 5) throw new Error('This finish is fully upgraded.');
-    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier);
+    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier, upgradePopularity(tier + 1));
   }
   upgradeFrontage(): void {
     const cost = FRONTAGE_PRICES[this.value.frontageLevel];
@@ -148,7 +159,7 @@ export class NeighborhoodSystem {
     this.transact(state => {
       if (component === undefined) state.arena!.level++;
       else state.arena!.equipment[component]++;
-    }, -price);
+    }, -price, upgradePopularity(level + 1));
   }
 
   publisherOffers() {
@@ -169,7 +180,73 @@ export class NeighborhoodSystem {
     }, 0, popularity);
   }
 
+  baseInterval = () => 5;
+  officeAccess?: OfficeAccess;
+  get office(): Readonly<OfficeState> { return this.value.office ??= newOffice(); }
+  get trafficBoost(): number {
+    return Math.min(70, this.value.office?.campaigns.reduce((sum, c) => sum + c.boost, 0) ?? 0);
+  }
+  recordArrival(): void {
+    this.value.office?.campaigns.forEach(c => c.arrivals++);
+  }
+  advertise(index: number): void {
+    const levels = this.officeAccess!.levels;
+    this.transact(state => buyAd(state, index, levels, this.getPlayerLevel()), -campaign(index, levels).cost);
+  }
+  host(plan: EventPlan): void {
+    const booking = book(this, plan);
+    this.transact(state => {
+      (state.office ??= newOffice()).booking = booking;
+      if (state.arena) state.arena.active = { ...booking.match };
+    }, -booking.cost, 0, { tickets: 0, sponsors: 0, prize: booking.cost });
+  }
+  cancelBooking(): void {
+    const booking = this.value.office?.booking;
+    if (!booking?.preparation) throw new Error('Only preparing tournaments can be cancelled.');
+    this.transact(state => {
+      report(state.office!, 'Community cup cancelled · $' + booking.cost + ' refunded');
+      delete state.office!.booking;
+    }, booking.cost, 0, { tickets: 0, sponsors: 0, prize: -booking.cost, refund: true });
+  }
+  private updateOffice(dt: number): void {
+    const office = this.value.office;
+    if (!office) return;
+    office.cooldown = Math.max(0, office.cooldown - dt);
+    for (let i = office.campaigns.length - 1; i >= 0; i--) {
+      const c = office.campaigns[i];
+      c.left = Math.max(0, c.left - dt);
+      if (!c.left) {
+        report(office, ADS[c.index][0] + ' · $' + c.cost + ' spent · ' + c.arrivals + ' arrivals during campaign');
+        office.campaigns.splice(i, 1);
+      }
+    }
+    const b = office.booking;
+    if (!b?.stations.length || !this.officeAccess) return;
+    const seated = this.officeAccess.seated();
+    if (!seated) {
+      if (!b.preparation) b.preparation = 120;
+      if (b.preparation <= dt) {
+        b.preparation = 1;
+        this.cancelBooking();
+      }
+      else b.preparation -= dt;
+      return;
+    }
+
+    b.preparation = 0;
+    const match = b.match;
+    if (!match.remaining && this.uiTimer + dt < 1) return;
+    match.remaining = Math.max(0, match.remaining - dt);
+    if (match.remaining === 0) this.transact(state => finishBooking(state, this.officeAccess!.levels),
+      match.sponsorRevenue, b.popularity, { community: true, tickets: 0, sponsors: match.sponsorRevenue, prize: 0 });
+  }
+
   startArenaMatch(usePass = false, gameId?: string): void {
+    if (this.value.office?.booking || this.value.office?.cooldown) throw new Error('Wait until the current event and cooldown end.');
+    if (this.officeAccess && !usePass) {
+      this.host({ rank: 0, prize: 200, game: gameId, publisher: !!gameId });
+      return;
+    }
     const arena = this.value.arena;
     if (!arena || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
     const offer = arenaOffer(arena, this.getReputation());
@@ -198,6 +275,8 @@ export class NeighborhoodSystem {
   }
   update(deltaTime: number): void {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) return;
+    try { this.updateOffice(deltaTime); }
+    catch (error) { console.warn('Office transaction will retry.', error); }
     if (this.allowsBusArrivals()) {
       this.value.busIn = Math.max(0, this.value.busIn - deltaTime);
       if (this.value.busIn <= 0) {
@@ -224,10 +303,11 @@ export class NeighborhoodSystem {
               const events = state.publisherEvents ??= {};
               events[match.publisherGameId] = (events[match.publisherGameId] ?? 0) + 1;
             }
+            if (state.office?.booking) finishBooking(state, this.officeAccess?.levels ?? Array(7).fill(1));
             state.arena!.last = state.arena!.active;
             state.arena!.active = null;
             state.arena!.postMatchRemaining = ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS;
-          }, ticketRevenue + sponsorRevenue, match.publisherGameId ? 8 : 2, { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
+          }, ticketRevenue + sponsorRevenue, this.value.office?.booking?.popularity ?? ((match.publisherGameId ? 8 : 2) + arenaOffer(arena, this.getReputation()).popularity), { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
         } catch (error) {
           console.warn('Tournament settlement will retry after the game can save.', error);
         }
@@ -236,7 +316,10 @@ export class NeighborhoodSystem {
     this.uiTimer += deltaTime;
     if (this.uiTimer >= 1) { this.uiTimer = 0; this.notify(); }
   }
-  getSatisfactionBonus(): number { return this.value.cafePartner ? 5 : 0; }
+  getSatisfactionBonus(): number {
+    const design = this.value.loungeDesign;
+    return (this.value.cafePartner ? 5 : 0) + (design?.lighting ?? 1) + (design?.walls ?? 1) - 2;
+  }
   getSpawnInterval(reputation: number): number { return Math.max(2.5, 20 - Math.max(0, Math.min(100, reputation)) * .17 - this.value.frontageLevel * .4); }
   getLighting(minutes: number): 'day' | 'evening' | 'night' {
     return this.value.lighting === 'auto' ? lightPeriod(minutes) : this.value.lighting;

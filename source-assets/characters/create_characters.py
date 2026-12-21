@@ -85,15 +85,8 @@ class Character:
                 weave=253 + .6*math.sin(x*math.pi/2)*math.sin(y*math.pi/2)+rng.uniform(-.6,.6)
                 pixels.extend([max(0,min(255,round(weave)))]*3)
         fabric=self.image('Original woven cotton',png(size,size,pixels))
-        size=256; pixels=[]
-        for y in range(size):
-            for x in range(size):
-                u=x/size; v=1-y/size; noise=rng.uniform(-1.5,1.5)
-                cheek=sum(math.exp(-((u-c)/.052)**2-((v-.38)/.12)**2) for c in (.085,.915))
-                beard=0 if self.female else (5 if v<.30 and min(u,1-u)<.18 and rng.random()<.17 else 0)
-                pixels.extend([round(max(0,min(255,252+noise-beard))),round(max(0,min(255,251+noise-cheek*13-beard))),round(max(0,min(255,250+noise-cheek*9-beard)))])
-        face=self.image('Original face tone and pores',png(size,size,pixels))
-        self.mat('Skin',self.spec['skin'],.76); self.mat('Face',self.spec['skin'],.72,face)
+        # Smooth skin; illustrated expression maps are shared at runtime.
+        self.mat('Skin',self.spec['skin'],.76); self.mat('Face',self.spec['skin'],.82)
         shadow=self.spec['skin']; self.mat('SkinShadow',''.join(f'{round(int(shadow[i:i+2],16)*.83):02x}' for i in (0,2,4)),.85)
         self.mat('Cotton',self.spec['shirt'],.93,fabric); self.mat('Denim',self.spec['pants'],.96,fabric)
         self.mat('Trim',self.spec['trim'],.9); self.mat('Hair',self.spec['hair'],.87)
@@ -476,9 +469,6 @@ class Character:
             for k in range(segments+1):
                 a=TAU*k/segments; c=math.cos(a)
                 x=math.sin(a)*rx*width; z=c*(front if c>=0 else back)-.003
-                if c>.35:
-                    def feature(cx,cy,sx,sy):return math.exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)
-                    z+=(max(0,c-.35)/.65)*sum(-.004*feature(sign*.032,1.594,.018,.012)+.003*feature(sign*.035,1.616,.020,.010)+.003*feature(sign*.046,1.570,.020,.015) for sign in [-1,1])
                 verts.append((x,y,z))
                 uvs.append((k/segments,(y-1.49)/.221))
         for ring in range(len(dense)-1):
@@ -486,44 +476,12 @@ class Character:
                 a=ring*(segments+1)+k; b=a+1; c=a+segments+1
                 faces.extend([(a,b,c),(b,c+1,c)])
         self.patch(verts,faces,'Face',self.weight('Head'),uvs)
-        # Facial planes: bridge, tip, nostrils, cupid's bow and softly defined chin.
-        nose=[]; nose_faces=[]
-        for y,width,base,front in [(1.609,.006,.063,.068),(1.596,.007,.063,.073),(1.579,.008,.064,.081),
-                                   (1.566,.010,.065,.090),(1.558,.011,.065,.095),(1.552,.010,.065,.086),(1.548,.006,.065,.072)]:
-            for k in range(9):
-                u=(k-4)/4; nose.append((u*width,y,base+(front-base)*math.cos(u*math.pi/2)**1.2))
-        for row in range(6):
-            for k in range(8):
-                a=row*9+k; nose_faces.extend([(a,a+9,a+1),(a+1,a+9,a+10)])
-        self.patch(nose,nose_faces,'Skin',self.weight('Head'))
+        # Keep the ears, head rig and accessory anchors; no raised facial features.
         for sign,side in [(-1,'L'),(1,'R')]:
-            self.ellipsoid((sign*.009,1.553,.079),(.0045,.0035,.0055),'Skin','Head',16,8)
-            self.ellipsoid((sign*.008,1.551,.082),(.0025,.001,.001),'SkinShadow','Head',12,6)
-            x=sign*.032; y=1.594; z=.065
-            self.ellipsoid((x,y,z),(.014,.0048,.006),'EyeWhite','Head',24,12)
-            self.ellipsoid((x,y,z+.0053),(.0048,.0048,.0013),'Iris','Head',20,10)
-            self.ellipsoid((x,y,z+.0065),(.0021,.0028,.0007),'Pupil','Head',16,8)
-            self.ellipsoid((x-.0015,y+.0017,z+.0071),(.0008,.0008,.0003),'Catchlight','Head',10,6)
-            # The upper lid is weighted to a dedicated blink bone.
-            self.line([(x-.014,1.594,.065),(x-.008,1.599,.069),(x,1.600,.071),(x+.008,1.598,.069),(x+.014,1.594,.065)],.0014,'Skin','Lid.'+side,10)
-            self.line([(x-.014,1.593,.065),(x-.007,1.590,.068),(x+.005,1.590,.069),(x+.014,1.593,.065)],.0009,'Skin','Head')
-            self.line([(sign*.017,1.614,.067),(sign*.028,1.616,.068),(sign*.041,1.614,.063),(sign*.048,1.611,.058)],.0015 if female else .002,'Hair','Head',8)
             self.ellipsoid((sign*.080,1.568,-.007),(.010,.021,.011),'Skin','Head',18,12)
             self.ellipsoid((sign*.088,1.568,.001),(.0025,.013,.004),'SkinShadow','Head',16,10)
             self.ellipsoid((sign*.089,1.565,.004),(.002,.008,.003),'Skin','Head',14,8)
             if self.spec.get('staff'): self.ellipsoid((sign*.085,1.549,.003),(.003,.0035,.002),'Badge','Head',12,8)
-        lips=[]; faces=[]
-        for row in range(3):
-            for i in range(25):
-                u=(i-12)/12; x=u*.021
-                seam=1.527+.0005*abs(u)
-                y=seam+(.002*(1-u*u) if row==0 else -.0028*(1-u*u) if row==2 else 0)
-                z=.065*math.sqrt(1-(x/.074)**2)-.003+.002*(1-u*u)*(1 if row==1 else .3)
-                lips.append((x,y,z))
-        for row in range(2):
-            for i in range(24):
-                a=row*25+i; faces.extend([(a,a+25,a+1),(a+1,a+25,a+26)])
-        self.patch(lips,faces,'Lips',self.weight('Head'))
         for style in HAIRSTYLES['female' if self.female else 'male']: self.make_hair(style)
         for style in ['square','round']: self.make_glasses(style)
         self.select_part('body','base')

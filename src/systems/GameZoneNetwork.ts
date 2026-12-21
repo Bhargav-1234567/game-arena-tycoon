@@ -59,3 +59,11 @@ export function networkForecast(providers: readonly InfrastructureProvider[], is
     bandwidthLimited: bandwidthDemand > bandwidth ? onlineStations : 0,
     serverLimited: serverDemand > serverCapacity ? loads.sessions : 0 };
 }
+
+export function unrestrictedService(): ReturnType<typeof networkForecast> {
+  return {
+    bandwidth: Infinity, serverCapacity: Infinity, bandwidthDemand: 0, serverDemand: 0,
+    serverRate: 1, sessionRate: 1, connectivity: 'Smooth', serverStatus: 'Ready',
+    power: 0, waterPerHour: 0, runningServers: new Set(), bandwidthLimited: 0, serverLimited: 0,
+  };
+}

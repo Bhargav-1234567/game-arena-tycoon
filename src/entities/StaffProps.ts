@@ -37,6 +37,22 @@ export function makeCrate() {
   return crate;
 }
 export function makeTools() {
+  const vacuum = new THREE.Group();
+  vacuum.name = 'Cordless floor vacuum';
+  // Broad suction head, rubber wheels, angled wand and compact dust canister.
+  vacuum.add(box(.30,.065,.16,0x263746,0,.052,.40),
+    box(.23,.018,.025,0x68c8bf,0,.068,.485),
+    box(.16,.012,.11,0x405668,0,.091,.40));
+  for (const x of [-.127,.127]) {
+    const wheel = part(new THREE.CylinderGeometry(.038,.038,.025,10),0x18232c,x,.041,.36);
+    wheel.rotation.z = Math.PI / 2; vacuum.add(wheel);
+  }
+  const wand = part(new THREE.CylinderGeometry(.014,.014,.90,8),0xaebac1,0,.49,.25);
+  wand.rotation.x = -.34; vacuum.add(wand);
+  vacuum.add(box(.10,.17,.10,0x368b87,0,.72,.17),
+    box(.072,.13,.075,0xb1c6c2,0,.58,.22),
+    box(.065,.065,.12,0x263746,0,.94,.08),
+    box(.042,.012,.035,0x68c8bf,0,.98,.08));
   const mop = new THREE.Group();
   mop.add(box(.035,.92,.035,0xd6c79d,0,.49),box(.29,.06,.13,0x75b6aa,0,.045));
   const crate = makeCrate();
@@ -48,5 +64,5 @@ export function makeTools() {
   const panel = new THREE.Group();
   panel.name = 'Vending service hatch';
   panel.add(box(.27,.32,.025,0x526771,.135),box(.03,.065,.035,0xdce3cc,.23,0,.025));
-  return { mop, crate, kit, lid, bag, scanner, panel };
+  return { vacuum, mop, crate, kit, lid, bag, scanner, panel };
 }

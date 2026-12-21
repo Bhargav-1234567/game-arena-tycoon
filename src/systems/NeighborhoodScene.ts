@@ -320,7 +320,8 @@ export class NeighborhoodScene {
     for (const z of [12.9, 18.6]) this.box(ground, width, .18, .2, centerX, .04, z, 0xd8dacb);
     this.box(ground, 6.5, .08, 11, parkingX, -.01, 4, 0x52646a);
     for (let z = 0; z <= 9; z += 3) this.box(ground, 5.4, .02, .09, parkingX, .05, z, 0xe9e6d8);
-    const annexEdge = annexRooms(room, 5).power.maxX;
+    const rooms = annexRooms(room, 5);
+    const annexEdge = Math.max(room.maxX, rooms.power.maxX, rooms.server.maxX);
     for (const x of [room.minX - 2.25, annexEdge + 1.2]) {
       const walkStart = rearZ + 2.9;
       this.box(ground, 1.6, .08, 9 - walkStart, x, -.06, (9 + walkStart) / 2, 0xaeb5a1);

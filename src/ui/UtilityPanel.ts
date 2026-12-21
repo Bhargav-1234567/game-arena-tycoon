@@ -1,9 +1,11 @@
+import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
 import type { PowerForecast } from '../systems/GameZonePower.ts';
 import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
 import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
+import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { AC_NAMES, AC_PRICES, acCapacity } from '../systems/GameZoneCooling.ts';
 import type { CoolingReadout } from '../systems/CoolingSystem.ts';
 import { ISP_PLANS, ISP_UPGRADE_PRICES, NETWORK_NAMES, NETWORK_PRICES } from '../systems/GameZoneNetwork.ts';
@@ -136,6 +138,7 @@ export class UtilityPanel {
       '<path d="M5 8h14l-2 13H7zM12 8l3-6h4M4 8h16"/>'
     ];
     categories.forEach(([key, label], i) => {
+      if (!utilityEnabled(key)) return;
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.resource = key;
       button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[i]}</svg><span>${label}</span>`;
@@ -151,7 +154,7 @@ export class UtilityPanel {
   close(): void { this.dialog.close(); }
 
   open(providers: InfrastructureProvider[], ispTier = 1, network = false, selected?: ResourceKey): void {
-    const next = selected ?? (network ? 'internet' : 'power');
+    const next = selected && utilityEnabled(selected) ? selected : NETWORK_ENABLED && network ? 'internet' : 'power';
     if (next !== this.selected) { this.activeEquipment = 0; this.equipmentKey = ''; }
     this.selected = next;
     this.meters.setSelected(this.selected);
@@ -206,7 +209,7 @@ export class UtilityPanel {
     const request = this.units.querySelector<HTMLButtonElement>('[data-request-water]');
     if (request) request.disabled = capacity - litres < 1;
     if (this.selected === 'water') this.setSummary(`${litres.toFixed(0)} / ${capacity.toLocaleString()} L`, state, powered && litres > 0);
-    this.waterStatus.textContent = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${(serverDemand + drinkDemand).toFixed(1)} L/hr demand (${serverDemand.toFixed(1)} server + ${drinkDemand.toFixed(1)} drinks) · ${powered ? pumpRate : 0} L/s pump`;
+    this.waterStatus.textContent = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${(serverDemand + drinkDemand).toFixed(1)} L/hr demand${NETWORK_ENABLED ? ` (${serverDemand.toFixed(1)} server + ${drinkDemand.toFixed(1)} drinks)` : ''} · ${powered ? pumpRate : 0} L/s pump`;
   }
 
   private setSummary(value: string, status: string, good: boolean): void {
@@ -218,7 +221,7 @@ export class UtilityPanel {
 
   updateCooling(readout: CoolingReadout): void {
     if (!this.isOpen) return;
-    const pcs = `PCs ${readout.pcDemand} / ${readout.pcCapacity}`;
+    const pcs = `Equipment ${readout.pcDemand} / ${readout.pcCapacity}`;
     const people = `People ${readout.peopleDemand} / ${readout.peopleCapacity}`;
     if (this.selected === 'cooling') this.setSummary(`${pcs} · ${people}`,
       `${readout.powered}/${readout.installed} ACs powered`,
@@ -227,6 +230,7 @@ export class UtilityPanel {
   }
 
   updateNetwork(readout: ReturnType<typeof networkForecast>): void {
+    if (!NETWORK_ENABLED) return;
     if (!this.isOpen) return;
     if (this.selected === 'internet') this.setSummary(`${readout.bandwidthDemand}/${readout.bandwidth.toFixed(0)} Mbps`, String(readout.connectivity), readout.bandwidthLimited === 0);
     if (this.selected === 'server') this.setSummary(`${readout.serverDemand}/${readout.serverCapacity.toFixed(0)} units`, String(readout.serverStatus), readout.serverLimited === 0);
@@ -453,7 +457,7 @@ export class UtilityPanel {
   private networkTab = false;
 
   renderUnits(providers: InfrastructureProvider[], ispTier = 1, network = this.networkTab): void {
-    network = this.selected ? this.selected === 'internet' || this.selected === 'server' : network;
+    network = !NETWORK_ENABLED ? false : this.selected ? this.selected === 'internet' || this.selected === 'server' : network;
     this.networkTab = network;
     this.meters.setSelected(this.selected);
     this.tabs.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.resource === this.selected)));
@@ -564,7 +568,7 @@ export class UtilityPanel {
           powerGrid.append(this.createUnitCard({
             icon: 'electricity', art: 'generator',
             title: `Generator ${index + 1}`,
-            subtitle: 'Primary power unit',
+            subtitle: 'Primary power unit' + (provider.tier < 5 ? ' · +' + upgradePopularity(provider.tier + 1) + '% popularity on upgrade' : ''),
             tier: provider.tier,
             badge: `${capacities[provider.tier - 1]} kW`,
             condition: provider.condition,
@@ -620,7 +624,7 @@ export class UtilityPanel {
           waterGrid.append(this.createUnitCard({
             icon: 'water-bottle', art: 'tank',
             title: `Tank ${index + 1}`,
-            subtitle: 'Pressurized water reserve',
+            subtitle: 'Pressurized water reserve' + (tank.tier < 5 ? ' · +' + upgradePopularity(tank.tier + 1) + '% popularity on upgrade' : ''),
             tier: tank.tier,
             badge: `${tankCapacity(tank.tier).toLocaleString()} L`,
             specs,
@@ -651,9 +655,9 @@ export class UtilityPanel {
           badge: `Mount ${unit.mount! + 1}`,
           condition: unit.condition,
           specs: [
-            { label: 'PC cooling units', value: String(acCapacity(unit.tier).pc) },
+            { label: 'Equipment cooling units', value: String(acCapacity(unit.tier).pc) },
             { label: 'People capacity', value: String(acCapacity(unit.tier).people) },
-            ...(unit.tier < 5 ? [{ label: 'Next tier capacity', value: `${acCapacity(unit.tier + 1).pc} PC units · ${acCapacity(unit.tier + 1).people} people` }] : []),
+            ...(unit.tier < 5 ? [{ label: 'Next tier capacity', value: `${acCapacity(unit.tier + 1).pc} cooling units · ${acCapacity(unit.tier + 1).people} people · +${upgradePopularity(unit.tier + 1)}% popularity` }] : []),
             ...this.powerSpecs(unit.id, 'airConditioner', unit.tier),
           ],
           actions,
