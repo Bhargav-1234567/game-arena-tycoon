@@ -20,7 +20,7 @@ import { CollisionSystem } from './CollisionSystem.ts';
 import { circleOverlaps, geometryFor, overlaps, rotatedPoint, wallOffset } from './LayoutGeometry.ts';
 import type { PlacementGeometry } from './LayoutGeometry.ts';
 import { CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
-import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, WAITING_ROOM_BOUNDS, WAITING_SOFA, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 export interface MovingItemContext {
   type: 'station' | 'facility' | 'object';
@@ -239,6 +239,23 @@ export class PlacementSystem {
     this.onValidationChanged?.(blocked ? `${blocked} PC${blocked === 1 ? ' has' : 's have'} blocked chair access. Move nearby furniture to clear a route.` : '');
   }
 
+  public alignWaitingFurniture(): void {
+    const room = WAITING_ROOM_BOUNDS;
+    const sofa = [...this.facilities.values()].find(facility => facility.type === 'sofa' &&
+      facility.gridX >= room.minX && facility.gridX < room.maxX &&
+      facility.gridZ >= room.minZ && facility.gridZ < room.maxZ);
+    const { gridX, gridZ, rotationIndex } = WAITING_SOFA;
+    if (!sofa || (sofa.gridX === gridX && sofa.gridZ === gridZ && sofa.rotationIndex === rotationIndex)) return;
+    const item = this.facilityCatalogItem(sofa);
+    const { center } = geometryFor(item, gridX, gridZ, rotationIndex, sofa.id, 1, 1, sofa.currentTier.level);
+    this.gridSystem.releaseOwner(sofa.id);
+    Object.assign(sofa, WAITING_SOFA);
+    sofa.group.position.set(center.x, 0, center.z);
+    sofa.group.rotation.y = rotationIndex * Math.PI / 2;
+    this.reserve(item, gridX, gridZ, rotationIndex, sofa.id);
+    this.refreshLayout();
+  }
+
   public alignChillFurniture(stage: number): void {
     const slots = chillSlots(stage);
     const byPosition = new Map<string, typeof slots[number]>();
@@ -298,7 +315,8 @@ export class PlacementSystem {
     facility.prepareUpgradePlacement = (tier) => {
       if (facility.sport || facility.type === 'vr') return; // Recreation and VR upgrades share a fixed bay and interaction anchors.
       if (isChillMachine(item.id, facility.gridX, facility.gridZ, facility.rotationIndex) ||
-        (facility.type === 'sofa' && facility.gridX < 0)) {
+        (facility.type === 'sofa' && (facility.gridX < 0 ||
+          (facility.gridX === WAITING_SOFA.gridX && facility.gridZ === WAITING_SOFA.gridZ && facility.rotationIndex === WAITING_SOFA.rotationIndex)))) {
         const geometry = geometryFor(item, facility.gridX, facility.gridZ, facility.rotationIndex, facility.id, 1, 1, tier.level);
         const error = this.validateGeometry(geometry, true);
         if (error) throw new Error(error);

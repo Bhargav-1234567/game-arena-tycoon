@@ -15,7 +15,7 @@ import { ReceptionDesk, RECEPTION_TIERS } from '../../src/entities/ReceptionDesk
 import { FacilityEntity, SOFA_TIERS, VENDING_TIERS } from '../../src/entities/FacilityEntity.ts';
 import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
-import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, ZONED_STARTER_RECEPTION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, WAITING_SOFA, ZONED_STARTER_RECEPTION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { MAX_HIRED_WORKERS } from '../../src/data/employees.ts';
 import { ManagerOffice } from '../../src/systems/ManagerOffice.ts';
 import { EmployeeRoom } from '../../src/systems/EmployeeRoom.ts';
@@ -120,6 +120,56 @@ test('both saved and new starter sofas can upgrade through tier four', async () 
       placement.facilities.delete(sofa.id);
     }
   } finally { manager.loadModel = original; }
+});
+
+test('waiting lounge keeps its doorway, cross-room aisle and sofa approach clear through every upgrade', async (t) => {
+  t.mock.method(AssetManager.getInstance(), 'loadModel', async () => new Group());
+  for (const bounds of [ZONED_ROOM_FOOTPRINTS[0], ZONED_ROOM_FOOTPRINTS.at(-1)!]) {
+    const { placement, grid, collision } = setup();
+    grid.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1, true);
+    collision.setRoomBounds(bounds.minX + .2, bounds.maxX - .2, bounds.minZ + .2, bounds.maxZ - .2);
+    const lobby = new ZonedLobby(false, true, bounds);
+    collision.fixedObstacles = lobby.obstacles;
+    const { gridX, gridZ, rotationIndex } = WAITING_SOFA;
+    const sofa = new FacilityEntity('waiting-sofa', 'sofa', gridX, gridZ, rotationIndex);
+    const { center } = geometryFor(item('sofa_lvl1'), gridX, gridZ, rotationIndex);
+    sofa.group.position.set(center.x, 0, center.z);
+    (placement as any).registerFacility(sofa, item('sofa_lvl1'));
+    (placement as any).reserve(item('sofa_lvl1'), gridX, gridZ, rotationIndex, sofa.id);
+    for (const tier of SOFA_TIERS) {
+      assert.equal(placement.validateGeometry(geometryFor(item('sofa_lvl1'), gridX, gridZ, rotationIndex,
+        sofa.id, 1, 1, tier.level), true), '', `Tier ${tier.level} fits the fixtures`);
+      if (tier.level > 1) await sofa.upgrade(tier);
+      assert.deepEqual([sofa.gridX, sofa.gridZ, sofa.rotationIndex], [gridX, gridZ, rotationIndex]);
+      assert.ok(placement.routeTo(sofa.getApproachPosition()).length, `Tier ${tier.level} seating is reachable`);
+      const blocked = collision.createNavigationQuery(.32);
+      assert.equal(blocked(new Vector3(2, 0, 6.4), new Vector3(7.2, 0, 6.4)), false,
+        `Tier ${tier.level} leaves a direct clear aisle through the doorway`);
+      assert.ok(placement.routeTo({ x: 7.2, z: 6.4 }).length);
+    }
+    lobby.dispose();
+  }
+});
+
+test('existing waiting sofa moves away from the entrance without losing its identity or upgrade', () => {
+  for (const [x, z, rotation] of [[3, 6, 2], [6, 5, 3], [5, 5, 3]]) {
+    const { placement, grid, collision } = setup();
+    grid.setZoneUnlocked(-6, 11, -4, 7, true);
+    collision.setRoomBounds(-5.8, 11.8, -3.8, 7.8);
+    const sofa = new FacilityEntity('owned-waiting-sofa', 'sofa', x, z, rotation, 4);
+    (placement as any).registerFacility(sofa, item('sofa_lvl1'));
+    (placement as any).reserve(item('sofa_lvl1'), x, z, rotation, sofa.id);
+    placement.alignWaitingFurniture();
+    assert.equal(placement.facilities.get(sofa.id), sofa);
+    assert.equal(sofa.currentTier.level, 4);
+    assert.deepEqual([sofa.gridX, sofa.gridZ, sofa.rotationIndex],
+      [WAITING_SOFA.gridX, WAITING_SOFA.gridZ, WAITING_SOFA.rotationIndex]);
+    assert.equal(grid.canOccupy(x, z), true, 'Old entrance-side reservation is released');
+    assert.equal(grid.canOccupy(WAITING_SOFA.gridX, WAITING_SOFA.gridZ), false);
+    const revision = placement.layoutRevision;
+    placement.alignWaitingFurniture();
+    assert.equal(placement.layoutRevision, revision, 'Rebuilding the room does not keep moving furniture');
+  }
 });
 
 test('L03: the entrance and existing service routes stay connected', () => {

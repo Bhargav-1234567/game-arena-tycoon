@@ -1,7 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { equipmentDemand, GuestDemand, repeatChance, reputationDemand, type GuestOffering } from '../../src/systems/GuestDemand.ts';
+import { BusArrivalScale, customerFlowMultiplier, equipmentDemand, GuestDemand, repeatChance, reputationDemand, type GuestOffering } from '../../src/systems/GuestDemand.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
+
+test('daytime flow is 80% of the previous rate and nighttime is 10% of reduced daytime', () => {
+  assert.equal(customerFlowMultiplier(false), .8);
+  assert.ok(Math.abs(customerFlowMultiplier(true) / customerFlowMultiplier(false) - .1) < 1e-12);
+  const previousInterval = 4;
+  const dayInterval = previousInterval / customerFlowMultiplier(false);
+  const nightInterval = previousInterval / customerFlowMultiplier(true);
+  assert.equal(dayInterval, 5);
+  assert.ok(Math.abs(nightInterval - 50) < 1e-12);
+});
+
+test('bus flow preserves fractional passengers instead of forcing oversized nighttime crowds', () => {
+  for (const base of [2, 10, 20, 40]) {
+    const scale = new BusArrivalScale();
+    let day = 0, night = 0;
+    for (let bus = 0; bus < 100; bus++) {
+      day += scale.next(base, false);
+      night += scale.next(base, true);
+    }
+    assert.equal(day, base * 80);
+    assert.equal(night, day / 10);
+  }
+});
 
 test('street and bus arrivals draw from the same bounded budget', () => {
   const demand = new GuestDemand();
@@ -32,7 +55,7 @@ test('separate service payments can defer popularity to a single visit settlemen
   assert.equal(economy.business.lifetimeRevenue, 65);
   assert.equal(economy.reputation, 50);
   economy.applyVisitSatisfaction(90);
-  assert.equal(economy.reputation, 51);
+  assert.equal(economy.reputation, 50.16);
 });
 
 test('equipment throughput scales arrivals, buses and crowd capacity beyond starter limits', () => {

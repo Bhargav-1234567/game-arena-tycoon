@@ -67,6 +67,10 @@ export class Customer {
 
   public assignedStation?: GamingStation;
   public gameTitle?: string;
+  public gameId?: string;
+  public libraryBonus = 1;
+  public gamePopularity = 0;
+  public sessionDeliveredFully = false;
   public onlineGame = false;
   public onlineRate = 1;
   public facilityServerRate = 1;
@@ -554,6 +558,7 @@ export class Customer {
     if (this.state !== 'GAMING' || !this.assignedStation) return;
     if (deliveredSeconds > 0) this.assignedStation.sessionsSinceService++;
     const revenue = Math.round(this.assignedStation.getHourlyRevenue() * deliveredSeconds / SECONDS_PER_GAME_HOUR * (this.performanceBonus ? 1.25 : 1));
+    this.sessionDeliveredFully = deliveredSeconds >= this.gamingDuration;
     if (revenue > 0) this.onPayment?.(revenue, this.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
     this.chairSide = this.availableChairSide() ?? this.chairSide;
     this.state = 'UNSEATING';

@@ -1,5 +1,16 @@
 # Asset Licenses & Attribution Log
 
+## User-provided audio
+
+The 16 recordings under `public/assets/audio/` were supplied in the user's `BGM`
+and `New folder` directories. The manifest records original filenames, source
+checksums and conversion steps. External authors and licenses were not supplied;
+no CC0 or other license is inferred. Runtime copies preserve full duration and
+have been loudness-normalized and encoded as MP3. The original files are unchanged.
+See [USER_AUDIO.md](USER_AUDIO.md) for mappings and configuration.
+
+The rejected third-party replacement audio is not included.
+
 ## Game-icons.net interface icons
 
 The icons in public/assets/icons/game-icons/ are adapted from the user-provided

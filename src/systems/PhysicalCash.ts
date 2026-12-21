@@ -1,3 +1,4 @@
+import { SoundManager } from '../services/SoundManager.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import type { EconomySystem } from './EconomySystem.ts';
@@ -110,6 +111,7 @@ export class PhysicalCash {
   private time = 0;
   private busy = false;
   private cooldown = 0;
+  private readonly collectionPlans = new Map<string, { amount: number; stacks: number }>();
 
   constructor(scene: THREE.Scene, economy: EconomySystem) {
     this.scene = scene;
@@ -168,6 +170,16 @@ export class PhysicalCash {
     return amount <= 0 ? 0 : Math.min(7, Math.ceil(Math.log2(1 + amount / 20)));
   }
 
+  private pileCount(id: string): number {
+    const amount = this.economy.piles[id] ?? 0;
+    const plan = this.collectionPlans.get(id);
+    if (amount <= 0) { this.collectionPlans.delete(id); return 0; }
+    if (plan?.amount === amount) return plan.stacks;
+    // New revenue or an operating-expense deduction changes this pile's value.
+    this.collectionPlans.delete(id);
+    return this.bundleCount(amount) + (id.startsWith('vip-') ? 2 : 0);
+  }
+
   private readonly counts = new Map<string, number>();
 
   private fly(from: THREE.Vector3, to: THREE.Vector3) {
@@ -194,6 +206,7 @@ export class PhysicalCash {
       f.mesh.visible = f.t < 1;
     }
     this.cooldown -= dt;
+    for (const id of this.collectionPlans.keys()) if (!economy.piles[id]) this.collectionPlans.delete(id);
     let size = 0;
     for (const id in economy.piles) {
       let pos = this.positions.get(id);
@@ -203,12 +216,24 @@ export class PhysicalCash {
         this.positions.set(id, pos);
         this.dirty = true;
       }
-      if (enabled && !this.busy && this.cooldown <= 0 && player.position.distanceToSquared(pos) < .95 ** 2) {
-        if (economy.collect(id, save)) this.fly(pos, this.carried.getWorldPosition(this.back));
-        else report('Cash collection could not be saved.');
+      if (economy.piles[id] > 0 && enabled && !this.busy && this.cooldown <= 0 &&
+        this.flights.some(flight => flight.t >= 1) && player.position.distanceToSquared(pos) < .95 ** 2) {
+        const stacks = this.pileCount(id);
+        const amount = economy.piles[id];
+        const collected = economy.collect(id, save, Math.ceil(amount / stacks));
+        if (collected) {
+          const remaining = economy.piles[id] ?? 0;
+          if (remaining > 0 && remaining === amount - collected && stacks > 1) this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
+          else this.collectionPlans.delete(id);
+          const top = pos.clone();
+          top.y += (stacks - 1) * .099;
+          this.fly(top, this.carried.getWorldPosition(this.back));
+          SoundManager.getInstance().playCash();
+          this.dirty = true;
+        } else report('Cash collection could not be saved.');
         this.cooldown = .25;
       }
-      const count = this.bundleCount(economy.piles[id] ?? 0) + (id.startsWith('vip-') && economy.piles[id] ? 2 : 0);
+      const count = this.pileCount(id);
       if (count !== this.counts.get(id)) this.dirty = true;
       size += count;
     }
@@ -218,7 +243,7 @@ export class PhysicalCash {
       for (const id in economy.piles) {
         const pos = this.positions.get(id)!;
         const royal = id.startsWith('vip-');
-        const count = this.bundleCount(economy.piles[id]) + (royal ? 2 : 0);
+        const count = this.pileCount(id);
         // Instance tint multiplies the green banknote vertex colors.
         const tint = royal ? new THREE.Color(5.6, .95, 1.5) : new THREE.Color(0xffffff);
         this.counts.set(id, count);
@@ -250,17 +275,20 @@ export class PhysicalCash {
     this.time = .48;
     if ((economy.deposits[pad.id] ?? 0) < pad.price) {
       if (economy.cash <= 0) return;
+      if (!this.flights.some(flight => flight.t >= 1)) return;
       if (!economy.deposit(pad.id, pad.price, Math.ceil(pad.price / 18), save)) {
         report('Payment could not be saved.');
         this.time = -2;
         return;
       }
+      SoundManager.getInstance().playEvent('cashSpend');
       this.surfaces.get(pad.id)!.draw(economy.deposits[pad.id]);
       this.fly(this.carried.getWorldPosition(this.back), new THREE.Vector3(pad.x, .12, pad.z));
     }
     if (economy.deposits[pad.id] !== pad.price) return;
     this.busy = true;
     void Promise.resolve().then(pad.complete).then(() => {
+      SoundManager.getInstance().playPlacement();
       if (pad.fixedUtility) this.spentPad = pad;
     }).catch((error: Error) => {
       report(error.message);

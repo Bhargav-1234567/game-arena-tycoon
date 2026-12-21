@@ -5,9 +5,11 @@ export function conditionFactor(condition: number): number {
 }
 
 export const INFRASTRUCTURE_CATALOG = {
-  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 8, 12, 18, 26] },
+  // Upper tiers cover the full fixed layout, tournament and ordinary condition loss.
+  generator: { maxUnits: 5, resource: 'powerKw', capacities: [5, 8, 12, 22, 36] },
   waterTank: { maxUnits: 5, resource: 'waterLitres', capacities: [500, 1200, 2500, 5000, 10000] },
-  airConditioner: { maxUnits: 10, resource: 'coolingTons', capacities: [1, 1.5, 2, 3, 5], powerKw: [1, 1.4, 1.8, 2.6, 4] },
+  // Ten industrial units supply 200 PC-tier units versus 152 in the maxed layout.
+  airConditioner: { maxUnits: 10, resource: 'coolingTons', capacities: [1, 1.5, 2, 5, 10], powerKw: [1, 1.4, 1.8, 2.6, 4] },
   network: { maxUnits: 5, resource: 'bandwidthMbps', capacities: [100, 300, 1000, 2500, 10000] },
   server: { maxUnits: 5, resource: 'serverUnits', capacities: [55, 95, 150, 235, 350] },
 } as const;

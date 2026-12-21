@@ -372,13 +372,7 @@ export class StationInspector {
         </section>
         <section class="utility-units" data-reception-section="staff" ${this.receptionTab === 'staff' ? '' : 'hidden'}>
           <article class="utility-unit-card">
-            <label class="counter-assignment">Assigned receptionist
-              <select id="counter-employee">
-                <option value="">Unassigned</option>
-                ${(this.workforce?.receptionists ?? []).map(employee => `<option value="${escapeHtml(employee.id)}"
-                  ${employee.priority === r.id ? 'selected' : ''}>${escapeHtml(employee.name)}</option>`).join('')}
-              </select>
-            </label>
+            <p class="counter-assignment">Automatically assigned receptionist: ${escapeHtml(this.workforce?.receptionists.find(employee => employee.priority === r.id)?.name ?? 'Waiting for staff')}</p>
             ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
           </article>
         </section>
@@ -421,9 +415,6 @@ export class StationInspector {
     handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectReception(null); };
 
     this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['desk', 'group']);
-    const assignment = this.element.querySelector<HTMLSelectElement>('#counter-employee')!;
-    assignment.disabled = !this.workforce?.receptionists.length;
-    assignment.addEventListener('change', () => this.workforce?.assignReceptionist(r.id, assignment.value || undefined));
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
     });
@@ -844,6 +835,7 @@ export class StationInspector {
         try {
           if (button.dataset.pcInstall) this.workshop?.installGame(button.dataset.pcInstall, s.id);
           else this.workshop?.uninstallGame(button.dataset.pcUninstall!, s.id);
+          SoundManager.getInstance().playEvent('install');
         } catch (error) { this.hardwareError = error instanceof Error ? error.message : 'Unable to change this game.'; }
         this.renderStation();
       };
@@ -859,6 +851,7 @@ export class StationInspector {
             const select = this.element.querySelector<HTMLSelectElement>(`[data-hardware-select="${slot}"]`);
             if (select?.value) this.workshop?.attach(select.value, s.id, slot);
           }
+          SoundManager.getInstance().playEvent('install');
         } catch (error) { this.hardwareError = error instanceof Error ? error.message : 'Unable to update this part.'; }
         this.renderStation();
       });
@@ -1106,6 +1099,7 @@ export class StationInspector {
         ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">Uninstall</button>`
           : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>Install</button>`}</article>`;
     return `<section class="pc-game-list"><header><h4>Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
+      <p>Compatible games increase session income and popularity. Library bonuses have diminishing returns, up to 25%. Completed sessions build publisher interest for the game played.</p>
       ${installed.map((copy) => row(STORE_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
       <h4>Available in Inventory</h4>
       ${STORE_GAMES.map((game) => {

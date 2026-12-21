@@ -15,7 +15,6 @@ import { Receptionist } from '../entities/Receptionist.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import { LoungeOperations, shiftVisits } from './LoungeOperations.ts';
 import type { Activity } from './LoungeOperations.ts';
-import { SoundManager } from '../services/SoundManager.ts';
 import { CollisionSystem } from './CollisionSystem.ts';
 import { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { VendingProduct } from '../data/vending.ts';
@@ -311,7 +310,8 @@ export class CustomerSystem {
     const guests = [...this.customers.values()].filter(guest => !['SPAWNING', 'WALKING_TO_ENTRANCE', 'LEAVING', 'DESPAWNED'].includes(guest.state));
     return guests.length ? guests.reduce((sum, guest) => sum + guest.needs.satisfaction, 0) / guests.length : undefined;
   }
-  public selectStationGame?: (stationId: string) => { name: string; requiresOnline: boolean } | undefined;
+  public onGameCompleted?: (gameId: string, popularity: number) => void;
+  public selectStationGame?: (stationId: string) => { id?: string; name: string; requiresOnline: boolean; libraryBonus?: number; popularity?: number } | undefined;
 
   onlineStationIds(): ReadonlySet<string> {
     const ids = new Set<string>();
@@ -408,6 +408,9 @@ export class CustomerSystem {
     const game = this.selectStationGame?.(station.id);
     head.gameTitle = game?.name;
     head.onlineGame = game?.requiresOnline ?? false;
+    head.gameId = game?.id;
+    head.libraryBonus = game?.libraryBonus ?? 1;
+    head.gamePopularity = game?.popularity ?? 0;
     const pendingIndex = this.pending.indexOf(head);
     if (pendingIndex >= 0) this.pending.splice(pendingIndex, 1);
     this.recordWait(head);
@@ -1035,15 +1038,18 @@ export class CustomerSystem {
     // Revenue callback
     customer.onPayment = (amount, worldPos) => {
       const vip = this.useVIPInvitation();
+      amount *= customer.libraryBonus;
       amount = this.economySystem.revenue(vip ? amount * 2 : amount, 'pc', customer.needs.satisfaction, false, false,
         customer.targetDeskId ?? this.placementSystem.receptionDesk?.id ?? 'front', customer.assignedStation?.id);
+      if (customer.gameId && customer.sessionDeliveredFully) {
+        this.onGameCompleted?.(customer.gameId, customer.needs.satisfaction >= 70 ? customer.gamePopularity : 0);
+      }
       visit.paid += amount;
       visit.completed = true;
       if (profile?.activities) visit.stepDone = true;
       this.operations.shift.pc += amount;
       this.operations.shift.served++;
       this.onCustomerServed?.();
-      SoundManager.getInstance().playCash();
       if (this.onFloatingText) {
         this.onFloatingText(`+$${amount} ${vip ? 'VIP' : '💵'}`, worldPos, '#10b981');
       }
@@ -1059,7 +1065,6 @@ export class CustomerSystem {
       visit.paid += amount;
       visit.completed = true;
       if (profile?.activities && facility.type !== 'vending') visit.stepDone = true;
-      SoundManager.getInstance().playCash();
       this.operations.shift.served++;
       this.recordWait(customer);
       const arcade = source !== 'vending';

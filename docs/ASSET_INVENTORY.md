@@ -1,5 +1,13 @@
 # Asset Inventory & Progression Tracker
 
+## Audio status
+
+User-supplied audio is installed under `public/assets/audio/`: 16 MP3 recordings,
+approximately 5.58 MiB total. The original desktop files are unchanged.
+See [USER_AUDIO.md](USER_AUDIO.md) and the per-file `manifest.json`.
+All runtime mappings and tuning live in `src/data/AudioConfig.ts`.
+The previous rejected third-party sound selection remains removed.
+
 The imported equipment/environment records below cover the earlier Kenney and
 Quaternius assets. Current people are original project assets; see Section 5.
 

@@ -115,6 +115,20 @@ export class Workforce {
     }
   }
 
+  private autoAssignReceptionists(): void {
+    const occupied = new Set<string>();
+    for (const employee of this.receptionists) {
+      if (this.placement.receptionDesks.has(employee.priority) && !occupied.has(employee.priority)) {
+        occupied.add(employee.priority);
+        continue;
+      }
+      const desk = [...this.placement.receptionDesks.values()].find(counter => counter.group.visible && !occupied.has(counter.id));
+      const target = desk?.id ?? 'unassigned';
+      if (employee.priority !== target) this.postReceptionist(employee, target);
+      if (desk) occupied.add(desk.id);
+    }
+  }
+
   private postReceptionist(employee: Employee, deskId: string): void {
     employee.priority = deskId;
     employee.job = undefined;
@@ -125,7 +139,7 @@ export class Workforce {
       worker.progress = undefined;
       worker.goal = undefined;
       worker.retry = 0;
-      worker.status = deskId === 'unassigned' ? 'Awaiting counter assignment' : 'Heading to counter';
+      worker.status = deskId === 'unassigned' ? 'Waiting for an available counter' : 'Heading to counter';
     }
   }
 
@@ -387,6 +401,7 @@ export class Workforce {
   }
 
   update(dt: number, counterProgress?: ReadonlyMap<string, number>, receptionOpen = true) {
+    this.autoAssignReceptionists();
     this.sync(); this.dirtUpdate(dt);
     const changed=this.revision!==this.placement.layoutRevision;
     this.revision=this.placement.layoutRevision;
@@ -412,7 +427,7 @@ export class Workforce {
       const job=e.job;
       if (!job) {
         const home = this.idleRoomPosition?.(index) ?? point((index%2 ? -1 : 1)*(1.6+Math.floor(index/2)*.68),6.35);
-        const idle=w.blocked ? 'Blocked · '+w.blocked : e.priority==='unassigned' ? 'Awaiting counter assignment' : 'On call';
+        const idle=w.blocked ? 'Blocked · '+w.blocked : e.priority==='unassigned' ? 'Waiting for an available counter' : 'On call';
         if (this.navigate(e,w,home,dt,'Walk',idle)) { w.status=idle; w.avatar.animate('Idle',dt,1,e.role); }
         continue;
       }

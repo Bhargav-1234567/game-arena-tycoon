@@ -10,7 +10,7 @@ import { STORE_GAMES } from '../data/GameStore.ts';
 import { vendingTier } from '../data/vending.ts';
 import { MAX_HIRED_RECEPTIONISTS, MAX_RAISES, STAFF_ROLES } from '../data/employees.ts';
 import { EMPLOYEE_ROOM_X, EMPLOYEE_ROOM_WIDTH, MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS,
-  RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, ZONED_ROOM_FOOTPRINTS, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+  RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, WAITING_SOFA, ZONED_ROOM_FOOTPRINTS, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 import { INFRASTRUCTURE_CATALOG, type InfrastructureProviderKind } from '../data/infrastructure.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { tankCapacity, tankSlot } from '../systems/GameZoneWater.ts';
@@ -81,7 +81,7 @@ export function maximizeZone(save: GameSaveState): void {
   save.facilities = [];
   save.objects = [];
   for (const [item, , , gridX, gridZ, rotationIndex, key] of [...chillSlots(stage), ...vrRefreshments(stage),
-    ['sofa_lvl1', '', '', 3, 6, 2, 'waiting'] as const]) {
+    ['sofa_lvl1', '', '', WAITING_SOFA.gridX, WAITING_SOFA.gridZ, WAITING_SOFA.rotationIndex, 'waiting'] as const]) {
     const anchor = { gridX, gridZ, rotationIndex };
     const itemId = item.split('_')[0];
     if (!['vending', 'arcade', 'sofa'].includes(itemId)) {

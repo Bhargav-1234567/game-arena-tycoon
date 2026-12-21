@@ -296,6 +296,7 @@ export class WorkshopUI {
 
   private render(): void {
     this.backdrop.dataset.view = this.view ?? '';
+    SoundManager.getInstance().setContext('main', 'quiet');
     const walletOpen = this.backdrop.querySelector<HTMLDetailsElement>('.pass-vault')?.open;
     const passScroll = this.backdrop.querySelector('.pass-timeline')?.scrollTop;
     const scroll = this.backdrop.querySelector('.workshop-dialog')?.scrollTop ?? 0;
@@ -1087,7 +1088,7 @@ export class WorkshopUI {
     const state = this.system.state, session = state.session;
     if (this.showMap) return this.campaignContent();
     if (!session) return `<div class="puzzle-welcome"><div class="workshop-hero-chip">CPU</div><span class="workshop-eyebrow">MATCH. COLLECT. CONNECT.</span>
-      <h3>Your next upgrade starts here.</h3><p>Match three hardware tiles. Finish the objective before moves run out to earn Pass XP and ${WIN_DIAMONDS} diamonds.</p>
+      <h3>Your next upgrade starts here.</h3><p>Your first five Game Lab wins each award a random PC part. Higher tiers unlock with progression. Parts are saved in Inventory.</p><p>Match three hardware tiles. Finish the objective before moves run out to earn Pass XP and ${WIN_DIAMONDS} diamonds.</p>
       <div class="puzzle-feature-row"><span>7 × 7 circuits</span><span>100 levels</span><span>30 hardware parts</span></div>
       <button class="workshop-primary" data-action="start">Start Puzzle 1 →</button>
       <p class="workshop-muted">First clears earn 10 Pass XP. Replays earn 1 Pass XP.</p></div>`;
@@ -1327,7 +1328,7 @@ export class WorkshopUI {
   private run(action: () => void): void {
     if (this.busy) return;
     this.error = '';
-    try { action(); } catch (error) { this.error = error instanceof Error ? error.message : 'Please try again.'; }
+    try { action(); } catch (error) { this.error = error instanceof Error ? error.message : 'Please try again.'; SoundManager.getInstance().playError(); }
     this.render();
   }
 
@@ -1472,7 +1473,7 @@ export class WorkshopUI {
         this.selected = null;
         if (kind === 'cooling') { this.booster = kind; void this.resolveMove(() => this.system.useBooster(kind)); }
         else { this.booster = this.booster === kind ? null : kind; this.message = this.booster ? LIFELINES[kind].instruction : 'Lifeline cancelled. No charge used.'; }
-      } else if (button.dataset.buyGame) this.system.buyGame(button.dataset.buyGame);
+      } else if (button.dataset.buyGame) { this.system.buyGame(button.dataset.buyGame); SoundManager.getInstance().playEvent('install'); }
       else if (button.dataset.exchangePart) this.system.redeemSpare(button.dataset.exchangePart);
       else if (button.dataset.rentGame) {
         this.system.rentGame(button.dataset.rentGame);
@@ -1480,7 +1481,7 @@ export class WorkshopUI {
         this.view = 'inventory';
       } else if (button.dataset.installLicense) {
         const target = this.backdrop.querySelector<HTMLSelectElement>(`[data-copy-target="${button.dataset.copyGame}"]`);
-        if (target?.value) this.system.installGame(button.dataset.installLicense, target.value);
+        if (target?.value) { this.system.installGame(button.dataset.installLicense, target.value); SoundManager.getInstance().playEvent('install'); }
       } else if (button.dataset.uninstallLicense) {
         this.system.uninstallGame(button.dataset.uninstallLicense, button.dataset.station!);
       }
@@ -1491,6 +1492,7 @@ export class WorkshopUI {
       else if (button.dataset.attach) {
         const station = this.backdrop.querySelector<HTMLSelectElement>(`[data-equip-station="${button.dataset.part}"]`)!.value;
         this.system.attach(button.dataset.attach, station, button.dataset.slot as PartSlot);
+        SoundManager.getInstance().playEvent('install');
       } else if (button.dataset.detach) this.system.detach(button.dataset.detach, button.dataset.station!);
     });
     if (button.dataset.booster && this.booster && event.detail === 0) {

@@ -102,7 +102,7 @@ export class StatsModal {
       <p class="employee-status-line" data-staff-status="${e.id}">${escapeHtml(this.employeeStatus(e))}</p>
       </div><div class="employee-controls"><div class="staff-actions-row">
       ${e.raises < MAX_RAISES ? `<button class="staff-action-btn promote-btn" data-raise="${e.id}">Promote</button>` : '<span class="max-rank-pill">MAX RANK</span>'}
-      <button class="staff-action-btn fire-btn" data-dismiss="${e.id}">Dismiss</button></div></div><details class="management-details employee-details"><summary>Details</summary><p>Next promotion: ${e.raises < MAX_RAISES ? `$${wage(next)}/hr · ${seconds(e)}→${seconds(next)}s` : 'Max rank'}</p><label class="employee-select-label"><span>${e.role === 'receptionist' ? 'Assigned counter' : 'Priority'}</span> <select data-priority="${e.id}">${options.map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === e.priority ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>
+      <button class="staff-action-btn fire-btn" data-dismiss="${e.id}">Dismiss</button></div></div><details class="management-details employee-details"><summary>Details</summary><p>Next promotion: ${e.raises < MAX_RAISES ? `$${wage(next)}/hr · ${seconds(e)}→${seconds(next)}s` : 'Max rank'}</p>${e.role === 'receptionist' ? '<p>Counter assigned automatically</p>' : `<label class="employee-select-label"><span>Priority</span> <select data-priority="${e.id}">${options.map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === e.priority ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>`}
       </details></article>`;
   }
   private notice?: HTMLButtonElement;

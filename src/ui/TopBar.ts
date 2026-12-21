@@ -72,7 +72,7 @@ export class TopBar {
         <button type="button" role="menuitem" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span><span>Status</span></button>
         <button type="button" role="menuitem" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span><span>Inventory</span></button>
         <button type="button" role="menuitem" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span><span>VIP</span></button>
-        <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔊</span><span>Sound</span></button>
+        <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span><span>Sound</span></button>
       </div>`;
     parent.appendChild(rail);
     const moreBtn = rail.querySelector<HTMLButtonElement>('[data-hud-more]')!;
@@ -360,7 +360,7 @@ export class TopBar {
           <span>📊 Management</span>
         </button>
         <button id="btn-sound-toggle" class="topbar-btn icon-btn" title="Toggle Sound">
-          <span id="sound-icon">🔊</span>
+          <span id="sound-icon">🔇</span>
         </button>
       </div>
     `;
@@ -376,6 +376,13 @@ export class TopBar {
       if (this.onOpenStats) this.onOpenStats();
     });
 
+    this.soundBtn.setAttribute('title', 'Toggle sound');
+    this.soundBtn.setAttribute('aria-label', 'Toggle sound');
+    const initialMuted = SoundManager.getInstance().isMuted;
+    const initialIcon = this.element.querySelector('#sound-icon');
+    if (initialIcon) initialIcon.textContent = initialMuted ? '🔇' : '🔊';
+    const initialRailIcon = document.querySelector('[data-hud="sound"] .hud-icon');
+    if (initialRailIcon) initialRailIcon.textContent = initialMuted ? '🔇' : '🔊';
     this.soundBtn.addEventListener('click', () => {
       const isMuted = SoundManager.getInstance().toggleMute();
       const railIcon = document.querySelector<HTMLElement>('[data-hud="sound"] .hud-icon');

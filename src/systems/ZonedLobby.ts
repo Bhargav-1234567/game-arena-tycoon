@@ -1,7 +1,7 @@
 import { batchFixtures } from '../services/StaticBatch.ts';
 import { ARCADE_FRONT, CARPETS, loungeWalkways, patternedFloor } from './LoungeWalkways.ts';
 import * as THREE from 'three';
-import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, RECEPTION_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES } from '../data/world-layout.ts';
+import { VR_REGION, loungeRooms, ZONED_ROOM_FOOTPRINTS, RECEPTION_WALL_Z, LOBBY_PARTITIONS, LOBBY_PORTALS, SERVICE_ROOM_ENTRY_WALL_HEIGHT, WAITING_FIXTURES, WAITING_ROOM_BOUNDS } from '../data/world-layout.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { CustomerSystem } from './CustomerSystem.ts';
@@ -92,7 +92,8 @@ export class ZonedLobby {
     if (chillPartition) this.group.add(chillCarpet(bounds.minX, hasVR ? VR_REGION.maxZ : bounds.minZ));
     if (hasVR) this.group.add(vrCarpet(bounds.minX));
     if (chillPartition) this.group.add(loungeWalkways(bounds, rooms.portals));
-    const rug = loungeArtwork(4.92, 4.62, (ctx) => {
+    const waiting = WAITING_ROOM_BOUNDS;
+    const rug = loungeArtwork(waiting.maxX - waiting.minX - .28, waiting.maxZ - waiting.minZ - .28, (ctx) => {
       ctx.fillStyle = '#443949';
       ctx.fillRect(0, 0, 512, 512);
       ctx.strokeStyle = '#bd9d88';
@@ -107,7 +108,8 @@ export class ZonedLobby {
         ctx.stroke();
       }
     });
-    rug.position.set(5.25, .019, 5.25);
+    rug.name = 'Waiting lounge carpet';
+    rug.position.set((waiting.minX + waiting.maxX) / 2, .019, (waiting.minZ + waiting.maxZ) / 2);
     rug.rotation.x = -Math.PI / 2;
     this.group.add(floorLayer(rug));
 

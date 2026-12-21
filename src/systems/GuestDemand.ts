@@ -1,5 +1,22 @@
 import type { Sport } from '../data/Recreation.ts';
-export const NIGHT_DEMAND_MULTIPLIER = .2;
+export const CUSTOMER_FLOW_MULTIPLIER = .8;
+export const NIGHT_DEMAND_MULTIPLIER = .1;
+export function customerFlowMultiplier(night: boolean): number {
+  return CUSTOMER_FLOW_MULTIPLIER * (night ? NIGHT_DEMAND_MULTIPLIER : 1);
+}
+
+/** Carry fractional passengers forward, so small buses also average the requested rate. */
+export class BusArrivalScale {
+  private dayRemainder = 0;
+  private nightRemainder = 0;
+  next(basePassengers: number, night: boolean): number {
+    const total = basePassengers * customerFlowMultiplier(night) + (night ? this.nightRemainder : this.dayRemainder);
+    const count = Math.floor(total + 1e-9);
+    if (night) this.nightRemainder = Math.max(0, total - count);
+    else this.dayRemainder = Math.max(0, total - count);
+    return count;
+  }
+}
 export type GuestActivity = 'pc' | 'vr' | 'arcade' | 'sofa' | 'console' | 'stream' | Sport;
 export interface GuestOffering {
   activity: GuestActivity;

@@ -111,8 +111,11 @@ export function loungeRooms(bounds: WorldBounds, separateVR = true) {
   return { panels, portals };
 }
 
+export const WAITING_ROOM_BOUNDS = { minX: 2.55, maxX: 8, minZ: RECEPTION_WALL_Z, maxZ: 8 } as const;
+// Face into the room from the rear wall, leaving the entrance at z=6.4 clear.
+export const WAITING_SOFA = { gridX: 4, gridZ: 3, rotationIndex: 0 } as const;
 export const WAITING_FIXTURES = {
-  table: { minX: 4.1, maxX: 5.55, minZ: 3.7, maxZ: 4.42 },
+  table: { minX: 6.2, maxX: 7.65, minZ: 5, maxZ: 5.72 },
   lamp: { minX: 6.81, maxX: 7.21, minZ: 3.55, maxZ: 3.95 },
   planters: [
     { minX: 2.74, maxX: 3.2, minZ: 3.22, maxZ: 3.68 },

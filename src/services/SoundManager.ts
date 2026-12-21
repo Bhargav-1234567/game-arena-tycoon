@@ -1,280 +1,187 @@
-/**
- * Procedural Web Audio API Sound Manager.
- * Generates zero-latency retro & modern synthesizer sound effects
- * without needing external audio files.
- */
+import { AUDIO_AMBIENCE, AUDIO_EVENTS, AUDIO_FILES, AUDIO_MUSIC, AUDIO_POLICY } from '../data/AudioConfig.ts';
+import type { AudioEvent, AudioFile } from '../data/AudioConfig.ts';
+
+/** All recordings and tuning come from AudioConfig.ts. No synthesis or vibration. */
 export class SoundManager {
   private static instance: SoundManager;
+  public isMuted = !AUDIO_POLICY.enabled;
   private ctx?: AudioContext;
-  public isMuted: boolean = false;
-  private isMusicPlaying: boolean = false;
-  private musicInterval?: number;
+  private ready = false;
+  private attached = false;
+  private buffers = new Map<AudioFile, Promise<AudioBuffer>>();
+  private failed = new Set<AudioFile>();
+  private cooldowns = new Map<AudioFile, number>();
+  private voices = new Set<AudioBufferSourceNode>();
+  private pending = 0;
+  private moneyVoice?: { source: AudioBufferSourceNode; gain: GainNode };
+  private music: HTMLAudioElement[] = [];
+  private musicKey?: AudioFile;
+  private ambient?: HTMLAudioElement;
+  private ambientKey?: AudioFile;
+  private context: keyof typeof AUDIO_MUSIC = 'lounge';
+  private ambience: keyof typeof AUDIO_AMBIENCE = 'quiet';
+  private fade?: number;
+  private generation = 0;
+  private duckUntil = 0;
+  private duckTimer?: number;
+  private readonly storageKey = 'gaming-zone-user-audio-muted-v1';
 
-  private constructor() {}
+  private constructor() {
+    try { this.isMuted = !AUDIO_POLICY.enabled || localStorage.getItem(this.storageKey) === 'true'; } catch { /* Optional storage. */ }
+  }
+  static getInstance(): SoundManager { return this.instance ??= new SoundManager(); }
 
-  public static getInstance(): SoundManager {
-    if (!SoundManager.instance) {
-      SoundManager.instance = new SoundManager();
-    }
-    return SoundManager.instance;
+  attach(): void {
+    if (this.attached || typeof document === 'undefined') return;
+    this.attached = true;
+    const unlock = () => { void this.unlock(); };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause(); else if (this.ready && !this.isMuted) { void this.ctx?.resume().catch(() => {}); this.sync(); }
+    });
+    window.addEventListener('pagehide', () => this.pause());
+    window.addEventListener('pageshow', () => { if (this.ready && !document.hidden) this.sync(); });
+    document.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('button')) this.playClick();
+    });
   }
 
-  private initContext() {
-    if (!this.ctx) {
-      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioContextClass();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
+  async unlock(): Promise<void> {
+    if (!AUDIO_POLICY.enabled || this.isMuted || typeof window === 'undefined' || document.hidden) return;
+    try {
+      if (!this.ctx) this.ctx = new AudioContext();
+      if (!this.ready) { this.ready = true; this.sync(); }
+      else if (this.music.some(stream => stream.paused)) this.sync();
+      if (this.ctx.state !== 'running') await this.ctx.resume();
+    } catch { /* Audio support/autoplay never blocks gameplay. */ }
   }
 
-  public toggleMute(): boolean {
+  toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    if (this.isMuted && this.isMusicPlaying) {
-      this.stopLoungeMusic();
-    } else if (!this.isMuted && !this.isMusicPlaying) {
-      this.startLoungeMusic();
-    }
+    try { localStorage.setItem(this.storageKey, String(this.isMuted)); } catch { /* Optional storage. */ }
+    if (this.isMuted) this.pause(); else { void this.unlock(); this.sync(); }
     return this.isMuted;
   }
-
-  public playPuzzle(cue: 'select' | 'match' | 'line' | 'rgb' | 'gpu' | 'cpu' | 'mouse' | 'cooling' | 'reward' | 'invalid'): void {
-    if (this.isMuted) return;
-    try { this.initContext(); } catch { return; }
-    if (!this.ctx) return;
-    const notes: Record<typeof cue, number[]> = {
-      select: [440], match: [523, 659], line: [330, 660, 990], rgb: [523, 659, 784, 1047],
-      gpu: [196, 294, 392], cpu: [440, 554, 659], mouse: [660, 880], cooling: [784, 587, 392],
-      reward: [523, 659, 784, 1047], invalid: [147, 110]
-    };
-    notes[cue].forEach((frequency, index) => {
-      const start = this.ctx!.currentTime + index * .055;
-      const oscillator = this.ctx!.createOscillator(), gain = this.ctx!.createGain();
-      oscillator.type = cue === 'invalid' ? 'sawtooth' : 'triangle';
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(.025, start); gain.gain.exponentialRampToValueAtTime(.0001, start + .16);
-      oscillator.connect(gain).connect(this.ctx!.destination); oscillator.start(start); oscillator.stop(start + .17);
-    });
+  private pause(): void {
+    for (const stream of this.music) stream.pause();
+    this.ambient?.pause();
+    for (const voice of this.voices) { try { voice.stop(); } catch { /* Already ended. */ } }
+    void this.ctx?.suspend().catch(() => {});
   }
 
-  /**
-   * Cash / Revenue Collected Sound: bright dual-frequency coin register chime
-   */
-  public playCash() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc1.type = 'sine';
-    osc2.type = 'sine';
-
-    osc1.frequency.setValueAtTime(987.77, now); // B5
-    osc1.frequency.setValueAtTime(1318.51, now + 0.08); // E6
-
-    osc2.frequency.setValueAtTime(1975.53, now + 0.08); // B6
-    osc2.frequency.exponentialRampToValueAtTime(2637.02, now + 0.28); // E7
-
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    osc1.start(now);
-    osc2.start(now + 0.08);
-    osc1.stop(now + 0.35);
-    osc2.stop(now + 0.35);
+  playEvent(event: AudioEvent, strength = 1): void {
+    if (!this.ready || !this.ctx || this.ctx.state !== 'running' || this.isMuted || document.hidden || strength <= 0) return;
+    const key = AUDIO_EVENTS[event];
+    if (!key || this.failed.has(key)) return;
+    const spec = AUDIO_FILES[key], now = performance.now();
+    const moneyTransfer = event === 'cashCollect' || event === 'cashSpend';
+    if (this.pending >= AUDIO_POLICY.maxEffects) return;
+    if (this.voices.size + this.pending >= AUDIO_POLICY.maxEffects && !moneyTransfer) return;
+    if (!moneyTransfer && now - (this.cooldowns.get(key) ?? -Infinity) < spec.cooldownMs) return;
+    this.cooldowns.set(key, now);
+    this.pending++;
+    let buffer = this.buffers.get(key);
+    if (!buffer) {
+      const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(8000) : undefined;
+      buffer = fetch(spec.src, { signal }).then(response => {
+        if (!response.ok) throw new Error('Audio file unavailable');
+        return response.arrayBuffer();
+      }).then(data => this.ctx!.decodeAudioData(data));
+      this.buffers.set(key, buffer);
+    }
+    void buffer.then(decoded => {
+      if (this.isMuted || document.hidden || this.ctx?.state !== 'running' || performance.now() - now > 1000) return;
+      const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      source.buffer = decoded;
+      gain.gain.value = spec.volume * Math.min(1, strength);
+      source.connect(gain).connect(this.ctx.destination);
+      if (moneyTransfer) {
+        if (this.moneyVoice) {
+          const fade = AUDIO_POLICY.cashRetriggerFadeMs / 1000;
+          this.moneyVoice.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 3);
+          this.moneyVoice.source.stop(this.ctx.currentTime + fade);
+        } else if (this.voices.size >= AUDIO_POLICY.maxEffects) this.voices.values().next().value?.stop();
+        this.moneyVoice = { source, gain };
+      }
+      this.voices.add(source);
+      source.onended = () => {
+        if (this.moneyVoice?.source === source) this.moneyVoice = undefined;
+        this.voices.delete(source); source.disconnect(); gain.disconnect();
+      };
+      source.start();
+    }).catch(() => this.failed.add(key)).finally(() => { this.pending--; });
+  }
+  playNear(event: AudioEvent, x: number, z: number, listenerX: number, listenerZ: number): void {
+    const distance = Math.hypot(x - listenerX, z - listenerZ);
+    if (distance < AUDIO_POLICY.effectRange) this.playEvent(event, (1 - distance / AUDIO_POLICY.effectRange) ** 2);
   }
 
-  /**
-   * Component Hardware Upgrade Fanfare: triumphant ascending arpeggio
-   */
-  public playUpgrade() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-    notes.forEach((freq, i) => {
-      const osc = this.ctx!.createOscillator();
-      const gain = this.ctx!.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.07);
-
-      gain.gain.setValueAtTime(0.2, now + i * 0.07);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.25);
-
-      osc.connect(gain);
-      gain.connect(this.ctx!.destination);
-
-      osc.start(now + i * 0.07);
-      osc.stop(now + i * 0.07 + 0.26);
-    });
+  setContext(context: keyof typeof AUDIO_MUSIC, ambience: keyof typeof AUDIO_AMBIENCE = 'quiet'): void {
+    if (this.context === context && this.ambience === ambience) return;
+    this.context = context; this.ambience = ambience;
+    this.sync();
   }
-
-  /**
-   * Object Placement Sound: deep tactile click with thud
-   */
-  public playPlacement() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(180, now);
-    osc.frequency.exponentialRampToValueAtTime(45, now + 0.12);
-
-    gain.gain.setValueAtTime(0.25, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.14);
+  private volume(key: AudioFile): number { return AUDIO_FILES[key].volume * (performance.now() < this.duckUntil ? AUDIO_POLICY.duckFactor : 1); }
+  private release(stream: HTMLAudioElement): void { stream.pause(); stream.removeAttribute('src'); stream.load(); }
+  private stream(key: AudioFile): HTMLAudioElement {
+    const stream = new Audio(AUDIO_FILES[key].src); stream.loop = true; stream.preload = 'none'; return stream;
   }
-
-  /**
-   * Mechanical Keyboard Key Click (Simulates active gamer typing)
-   */
-  public playKeyClick() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(1200 + Math.random() * 400, now);
-
-    gain.gain.setValueAtTime(0.02, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.03);
-  }
-
-  /**
-   * UI Click Sound
-   */
-  public playClick() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(800, now);
-    osc.frequency.exponentialRampToValueAtTime(400, now + 0.05);
-
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.05);
-  }
-
-  /**
-   * Insufficient Funds / Error buzz
-   */
-  public playError() {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.setValueAtTime(110, now + 0.08);
-
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + 0.2);
-  }
-
-  /**
-   * Subtle ambient lounge synth chords
-   */
-  public startLoungeMusic() {
-    if (this.isMusicPlaying || this.isMuted) return;
-    this.initContext();
-    if (!this.ctx) return;
-
-    this.isMusicPlaying = true;
-    const chordProgression = [
-      [220.0, 261.63, 329.63], // Am
-      [174.61, 220.0, 261.63], // F
-      [196.0, 246.94, 293.66], // G
-      [164.81, 196.0, 246.94]  // Em
-    ];
-    let step = 0;
-
-    const playChord = () => {
-      if (!this.isMusicPlaying || this.isMuted || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const freqs = chordProgression[step % chordProgression.length];
-      step++;
-
-      freqs.forEach((freq) => {
-        const osc = this.ctx!.createOscillator();
-        const gain = this.ctx!.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.015, now + 1.2);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
-
-        osc.connect(gain);
-        gain.connect(this.ctx!.destination);
-
-        osc.start(now);
-        osc.stop(now + 3.9);
-      });
-    };
-
-    playChord();
-    this.musicInterval = window.setInterval(playChord, 4000);
-  }
-
-  public stopLoungeMusic() {
-    this.isMusicPlaying = false;
-    if (this.musicInterval) {
-      clearInterval(this.musicInterval);
-      this.musicInterval = undefined;
+  private sync(): void {
+    if (!this.ready || this.isMuted || document.hidden || !AUDIO_POLICY.enabled) return;
+    const key = AUDIO_MUSIC[this.context];
+    if (!key) {
+      this.generation++; if (this.fade !== undefined) cancelAnimationFrame(this.fade);
+      for (const stream of this.music) this.release(stream);
+      this.music = []; this.musicKey = undefined;
+    } else if (key !== this.musicKey || !this.music.length) {
+      const generation = ++this.generation;
+      if (this.fade !== undefined) cancelAnimationFrame(this.fade);
+      while (this.music.length > 1) this.release(this.music.shift()!);
+      const old = this.music[0], next = this.stream(key);
+      this.music.push(next); this.musicKey = key; next.volume = 0;
+      void next.play().then(() => {
+        if (generation !== this.generation) return;
+        const start = performance.now(), previousVolume = old?.volume ?? 0;
+        const fade = () => {
+          if (generation !== this.generation) return;
+          const t = Math.min(1, (performance.now() - start) / Math.max(1, AUDIO_POLICY.crossfadeMs));
+          next.volume = this.volume(key) * t;
+          if (old) old.volume = previousVolume * (1 - t);
+          if (t < 1) this.fade = requestAnimationFrame(fade);
+          else { if (old) this.release(old); this.music = [next]; this.fade = undefined; }
+        };
+        this.fade = requestAnimationFrame(fade);
+      }).catch(() => { /* Retry media playback on the next interaction. */ });
+    } else for (const stream of this.music) { stream.volume = this.volume(key); void stream.play().catch(() => {}); }
+    const ambient = AUDIO_AMBIENCE[this.ambience];
+    if (!ambient) {
+      if (this.ambient) this.release(this.ambient);
+      this.ambient = undefined; this.ambientKey = undefined;
+    } else {
+      if (!this.ambient || this.ambientKey !== ambient) {
+        if (this.ambient) this.release(this.ambient);
+        this.ambient = this.stream(ambient); this.ambientKey = ambient;
+      }
+      this.ambient.volume = AUDIO_FILES[ambient].volume;
+      void this.ambient.play().catch(() => {});
     }
   }
+  duck(durationMs = AUDIO_POLICY.duckMs): void {
+    if (typeof window === 'undefined') return;
+    this.duckUntil = performance.now() + durationMs;
+    if (this.duckTimer !== undefined) clearTimeout(this.duckTimer);
+    this.sync(); this.duckTimer = window.setTimeout(() => this.sync(), durationMs + 50);
+  }
+  playPuzzle(cue: 'select' | 'match' | 'line' | 'rgb' | 'gpu' | 'cpu' | 'mouse' | 'cooling' | 'reward' | 'invalid'): void {
+    this.playEvent(cue === 'select' ? 'minigameSelect' : cue === 'reward' ? 'minigameWin' : cue === 'invalid' ? 'minigameLoss' : cue === 'match' || cue === 'mouse' ? 'minigameMatch' : 'minigameBooster');
+  }
+  playCash(): void { this.playEvent('cashCollect'); }
+  playUpgrade(): void { this.playEvent('equipmentUpgrade'); }
+  playPlacement(): void { this.playEvent('purchaseComplete'); }
+  playKeyClick(): void { this.playEvent('keyboard'); }
+  playClick(): void { this.playEvent('menuSelect'); }
+  playError(): void { this.playEvent('failedAction'); }
+  startLoungeMusic(): void { this.setContext('lounge'); }
+  stopLoungeMusic(): void { for (const stream of this.music) stream.pause(); }
 }
-

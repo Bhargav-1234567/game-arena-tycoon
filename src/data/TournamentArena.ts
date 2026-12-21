@@ -1,3 +1,4 @@
+import { STORE_GAMES } from './GameStore.ts';
 import type { WorldBounds } from './world-layout.ts';
 
 export const ARENA_BOUNDS: WorldBounds = { minX: 5, maxX: 19, minZ: 20, maxZ: 30 };
@@ -42,6 +43,7 @@ export function generateArenaTeams(previous?: ArenaMatch | null): [ArenaTeam, Ar
 }
 
 export interface ArenaMatch {
+  publisherGameId?: string;
   remaining: number;
   teams?: [ArenaTeam, ArenaTeam];
   attendance: number;
@@ -108,6 +110,7 @@ export function validateArena(arena: ArenaState): void {
     (arena.postMatchRemaining > 0 && (!arena.last || !!arena.active)))) throw new Error('Invalid arena exit time.');
   for (const match of [arena.active, arena.last]) {
     if (match === null) continue;
+    if (match?.publisherGameId !== undefined && !STORE_GAMES.some(game => game.id === match.publisherGameId)) throw new Error('Invalid publisher game.');
     if (match?.teams !== undefined && (!Array.isArray(match.teams) || match.teams.length !== 2 ||
       Array.from(match.teams).some(team => !team || typeof team.name !== 'string' || !/^[A-Za-z ]{1,30}$/.test(team.name) ||
         typeof team.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(team.color)) ||
@@ -131,7 +134,7 @@ export function arenaCommentary(arena: ArenaState): { host: number; line: string
   const teams = arenaTeams(match);
   const leader = teams[a > b ? 0 : 1].name;
   if (phase === 'celebration') {
-    return { host: 0, line: `${leader} win the tournament, ${Math.max(a, b)} to ${Math.min(a, b)}!` };
+    return { host: 0, line: `${leader} win ${match.publisherGameId ? STORE_GAMES.find(game => game.id === match.publisherGameId)?.name + ' publisher tournament' : 'the tournament'}, ${Math.max(a, b)} to ${Math.min(a, b)}!` };
   }
   const round = arenaRound(match);
   const seconds = match.remaining % ARENA_ROUND_SECONDS || ARENA_ROUND_SECONDS;

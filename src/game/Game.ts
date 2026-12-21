@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { UserAudioScene } from '../services/UserAudioScene.ts';
 import { Customer } from '../entities/Customer.ts';
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { maximizeZone } from './MaxZone.ts';
@@ -13,7 +14,7 @@ import type { GamingStation } from '../entities/GamingStation.ts';
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
 import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
 import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
-import { GuestDemand, NIGHT_DEMAND_MULTIPLIER, reputationDemand } from '../systems/GuestDemand.ts';
+import { BusArrivalScale, GuestDemand, customerFlowMultiplier, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { InfrastructureSystem } from '../systems/InfrastructureSystem.ts';
 import { CoolingSystem } from '../systems/CoolingSystem.ts';
@@ -29,7 +30,7 @@ import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
+import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, WAITING_SOFA, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { recreationItems, availableRecreation } from '../data/Recreation.ts';
@@ -333,8 +334,10 @@ export class Game {
       const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
       this.customerSystem.refreshDemandCapacity();
       if (!this.customerSystem.busGroupSize) return;
+      const passengers = this.busArrivalScale.next(this.customerSystem.busGroupSize * (!this.isNight && peak ? 1.2 : 1), this.isNight);
+      if (!passengers) return;
       this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(
-        Math.max(1, Math.round(this.customerSystem.busGroupSize * (this.isNight ? NIGHT_DEMAND_MULTIPLIER : peak ? 1.2 : 1))));
+        passengers);
       this.exteriorEnvironmentSystem.arriveBus();
       if (this.exteriorEnvironmentSystem.busPassengerCount > 0) {
         void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
@@ -357,7 +360,7 @@ export class Game {
       const congestion = 1 + Math.max(0, this.customerSystem.getActiveCustomerCount() /
         Math.max(12, this.placementSystem.stations.size + this.placementSystem.facilities.size) - 1) * .3;
       return Math.max(.5, this.customerSystem.capacityArrivalInterval * this.economySystem.business.priceMultiplier * congestion /
-        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / (this.isNight ? NIGHT_DEMAND_MULTIPLIER : 1);
+        (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / customerFlowMultiplier(this.isNight);
     };
     this.customerSystem.onCustomerServed = () => {
       try { this.neighborhood.recordCustomer(); } catch (error) { console.warn('Tournament progress could not be saved:', error); }
@@ -438,8 +441,17 @@ export class Game {
       if (actor) { this.switchView('lounge'); this.cameraController.setCenter(actor.avatar.group.position); }
     };
     this.customerSystem.selectStationGame = (stationId) => {
-      const title = this.workshop.playableGames(stationId)[0];
-      return STORE_GAMES.find((game) => game.id === title);
+      const titles = this.workshop.playableGames(stationId);
+      const title = titles[Math.floor(Math.random() * titles.length)];
+      const game = STORE_GAMES.find(entry => entry.id === title);
+      if (!game) return;
+      const variety = Math.min(1, Math.log2(1 + titles.length) / 4);
+      return { ...game, libraryBonus: 1 + variety * .25 + (game.tier - 1) * .025,
+        popularity: .02 + variety * .06 + (game.tier - 1) * .01 };
+    };
+    this.customerSystem.onGameCompleted = (gameId, popularity) => {
+      try { this.neighborhood.recordGameSession(gameId, popularity); }
+      catch (error) { console.warn('Game session progression could not be saved.', error); }
     };
     this.customerSystem.getInstalledGameName = (stationId) => this.customerSystem.selectStationGame?.(stationId)?.name;
     this.customerSystem.hasPerformancePart = id => this.workshop.hasPerformancePart(id);
@@ -633,7 +645,7 @@ export class Game {
       ['reception_counter', ZONED_STARTER_RECEPTION.gridX, ZONED_STARTER_RECEPTION.gridZ, ZONED_STARTER_RECEPTION.rotationIndex],
       ['station_bundle', STARTER_PC_ROW.firstX, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
       ['station_bundle', STARTER_PC_ROW.firstX + 2, STARTER_PC_ROW.z, STARTER_PC_ROW.rotation],
-      ['sofa_lvl1', 6, 5, 3],
+      ['sofa_lvl1', WAITING_SOFA.gridX, WAITING_SOFA.gridZ, WAITING_SOFA.rotationIndex],
     ] as const;
     for (const [id, x, z, rotation] of layout) {
       this.placementSystem.setBuildItem(BUILDABLE_ITEMS.find((item) => item.id === id));
@@ -786,6 +798,8 @@ export class Game {
   private readonly monitor = new URLSearchParams(location.search).get('perf') === '1' ? new FrameMonitor() : undefined;
   private lastFrame = 0;
   private nextHud = 0;
+  private readonly busArrivalScale = new BusArrivalScale();
+  private readonly userAudio = new UserAudioScene();
 
   private updateView = (deltaTime: number): void => {
     const player = this.customerSystem.player;
@@ -835,6 +849,7 @@ export class Game {
 
     // System Updates
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
+
     this.sceneManager.setLoungeBounds(this.expansionSystem.currentBounds);
     this.sceneManager.setLighting(period);
     this.expansionSystem.setLighting(period);
@@ -857,6 +872,10 @@ export class Game {
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView);
     this.updateVip(deltaTime);
+    this.userAudio.update(deltaTime, this.customerSystem.player.group.position, this.customerSystem.player.moving,
+      period === 'night', this.customerSystem.getActiveCustomerCount(), this.viewingArena, this.neighborhood.arena,
+      this.vip.state.active?.id, this.office.group.children.length ? this.office.group.position.x + 3 : undefined,
+      this.expansionSystem.currentBounds, this.cameraController.mode === 'neighborhood' && !this.viewingArena);
     this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
@@ -910,6 +929,7 @@ export class Game {
     const old = this.zonedLobby;
     if (!old) return;
     this.placementSystem.alignChillFurniture(this.expansionSystem.currentStage);
+    this.placementSystem.alignWaitingFurniture();
     const placement = this.placementSystem;
     const lobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X, true,
       this.expansionSystem.currentBounds, !placement.usesLegacyVR);
@@ -1804,7 +1824,8 @@ export class Game {
       }
       furniture(item, label, icon, x, z, rotation, key);
     }
-    furniture('sofa_lvl1', 'SOFA', '🛋', 3, 6, 2);
+    // Keep the payment key so a partially funded sofa follows its new fixed slot.
+    furniture('sofa_lvl1', 'SOFA', '🛋', WAITING_SOFA.gridX, WAITING_SOFA.gridZ, WAITING_SOFA.rotationIndex, 'sofa_lvl1_3_6');
 
     const next = this.expansionSystem.getCurrentStageDef();
     this.expansionSystem.markerGroup.visible = false;

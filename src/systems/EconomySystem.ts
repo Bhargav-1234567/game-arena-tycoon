@@ -56,15 +56,19 @@ export class EconomySystem {
   public piles: Record<string, number> = {};
   public deposits: Record<string, number> = {};
 
-  public collect(id: string, persist: () => boolean): number {
-    const amount = this.piles[id];
-    if (!amount) return 0;
+  public collect(id: string, persist: () => boolean, maximum = Infinity): number {
+    const balance = this.piles[id];
+    const amount = Math.min(balance ?? 0, maximum);
+    if (!Number.isFinite(amount) || amount <= 0) return 0;
     const before = this.cash;
-    delete this.piles[id];
+    if (amount === balance) delete this.piles[id];
+    else this.piles[id] = balance - amount;
     this.cash += amount;
-    if (!persist()) {
+    let saved = false;
+    try { saved = persist(); } catch { /* A failed collection leaves both balances untouched. */ }
+    if (!saved) {
       this.cash = before;
-      this.piles[id] = amount;
+      this.piles[id] = balance;
       return 0;
     }
     this.notify();
@@ -143,7 +147,9 @@ export class EconomySystem {
     return paid;
   }
   public applyVisitSatisfaction(satisfaction: number): void {
-    this.addReputation((Math.max(0, Math.min(100, satisfaction)) - this.reputation) * .025);
+    const quality = Math.max(0, Math.min(100, satisfaction));
+    // Good visits grow the business, ordinary visits hold steady, poor service costs trust.
+    this.addReputation(quality >= 70 ? .08 + (quality - 70) * .004 : quality < 45 ? -(45 - quality) * .012 : 0);
   }
   public lostCustomer(): void {
     this.business.today.lost++;

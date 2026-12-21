@@ -26,11 +26,11 @@ function winningState(): WorkshopState {
   return state;
 }
 
-test('puzzle win contributes to the pass without dropping a part on every clear', () => {
+test('first puzzle win awards hardware alongside unchanged pass progress', () => {
   const system = setup(winningState());
   system.play(2, 9);
   assert.equal(system.state.session!.status, 'won');
-  assert.equal(system.state.parts.length, 0);
+  assert.equal(system.state.parts.length, 1);
   assert.equal(system.state.pass?.points, 10);
   assert.equal(system.state.diamonds, 30);
   assert.equal(system.state.highestUnlocked, 2);
@@ -59,7 +59,7 @@ test('first clears award the catalog booster once while replays earn spare credi
   const replay = winningState(); replay.completed = [1];
   const second = setup(replay), replayResult = second.play(2, 9);
   assert.equal(replayResult.firstClearReward, undefined); assert.equal(second.state.boosters.mouse, 2);
-  assert.equal(second.state.parts.length, 0);
+  assert.equal(second.state.parts.length, 1);
   assert.deepEqual(second.state.pass, { points: 1, spares: 1, nextReward: 0 });
 });
 
@@ -128,7 +128,7 @@ test('malformed balances, duplicate instances and duplicate PC slots are rejecte
 test('replays cannot select a locked level', () => {
   const system = setup(winningState()); system.play(2, 9);
   assert.throws(() => system.start(100), /locked/);
-  system.start(1); assert.equal(system.state.session!.level, 1); assert.equal(system.state.parts.length, 0);
+  system.start(1); assert.equal(system.state.session!.level, 1); assert.equal(system.state.parts.length, 1);
 });
 
 test('invalid move never spends a lifeline or changes saved state', () => {
@@ -176,12 +176,12 @@ test('two clears across Game Lab games earn enough credits to exchange for a sta
     sessionWon: true,
   });
   assert.equal(awarded, undefined);
-  assert.equal(system.state.parts.length, 0);
+  assert.equal(system.state.parts.length, 1);
   system.recordMiniGameResult('game_04', { completedLevel: 1, sessionWon: true });
   assert.equal(system.state.pass?.points, 20);
-  assert.equal(system.state.parts.length, 0);
+  assert.equal(system.state.parts.length, 2);
   system.redeemSpare('cpu_t1');
-  assert.equal(system.state.parts.length, 1);
+  assert.equal(system.state.parts.length, 3);
   assert.equal(system.state.diamonds, 30);
   assert.deepEqual(system.state.miniGames?.game_02, {
     currentLevel: 2,
@@ -289,7 +289,7 @@ test('Tier 5 hardware exchange requires expert clears or preserves old eligibili
   system.recordMiniGameResult('game_02', { completedLevel: 12, sessionWon: true });
   system.recordMiniGameResult('game_04', { completedLevel: 8, sessionWon: true });
   system.redeemSpare('gpu_t5');
-  assert.equal(system.state.parts[0].partId, 'gpu_t5');
+  assert.ok(system.state.parts.some(part => part.partId === 'gpu_t5'));
 });
 
 test('store eligibility needs a full build on one PC and library purchases save atomically', () => {

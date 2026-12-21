@@ -603,7 +603,7 @@ export class ExpansionSystem {
     this.currentStage++;
 
     // 1. Audio Fanfare & VFX
-    SoundManager.getInstance().playUpgrade();
+    SoundManager.getInstance().playEvent('expansion');
     this.particleSystem.spawnBurst(
       nextStage.markerPos.clone().add(new THREE.Vector3(0, 0.4, 0)),
       0x10b981,

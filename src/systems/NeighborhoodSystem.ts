@@ -1,3 +1,4 @@
+import { STORE_GAMES } from '../data/GameStore.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import type { LoungeDesign, LoungeFinish } from '../data/LoungeDesign.ts';
 import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
@@ -24,6 +25,8 @@ export interface NeighborhoodState {
   eventsWon: number;
   busIn: number;
   arena?: ArenaState;
+  gameSessions?: Record<string, number>;
+  publisherEvents?: Record<string, number>;
   loungeDesign?: LoungeDesign;
 }
 export const FRONTAGE_PRICES = [500, 1200, 2500];
@@ -59,6 +62,11 @@ export class NeighborhoodSystem {
   private notify(): void { for (const listener of this.listeners) listener(); }
 
   static validate(state: NeighborhoodState): void {
+    if (!state) throw new Error('The saved neighborhood is invalid.');
+    for (const counters of [state.gameSessions, state.publisherEvents]) {
+      if (counters !== undefined && (!counters || typeof counters !== 'object' || Array.isArray(counters) ||
+        Object.entries(counters).some(([id, count]) => !STORE_GAMES.some(game => game.id === id) || !Number.isSafeInteger(count) || count < 0))) throw new Error('Invalid publisher progression.');
+    }
     const whole = (value: number, max: number) => Number.isSafeInteger(value) && value >= 0 && value <= max;
     if (!state || typeof state.shopName !== 'string' || !/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(state.shopName) ||
       state.shopName.trim() !== state.shopName || !whole(state.frontageLevel, 3) || typeof state.cafePartner !== 'boolean' ||
@@ -143,11 +151,32 @@ export class NeighborhoodSystem {
     }, -price);
   }
 
-  startArenaMatch(usePass = false): void {
+  publisherOffers() {
+    return STORE_GAMES.map(game => {
+      const completed = this.value.publisherEvents?.[game.id] ?? 0;
+      const required = 25 + game.tier * 5 + completed * 25;
+      const sessions = this.value.gameSessions?.[game.id] ?? 0;
+      return { game, sessions, required, ready: sessions >= required,
+        investment: 600 + game.tier * 400, reward: 1800 + game.tier * 900 };
+    }).filter(offer => offer.sessions > 0);
+  }
+
+  recordGameSession(gameId: string, popularity: number): void {
+    if (!STORE_GAMES.some(game => game.id === gameId)) return;
+    this.transact(state => {
+      const sessions = state.gameSessions ??= {};
+      sessions[gameId] = (sessions[gameId] ?? 0) + 1;
+    }, 0, popularity);
+  }
+
+  startArenaMatch(usePass = false, gameId?: string): void {
     const arena = this.value.arena;
     if (!arena || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
     const offer = arenaOffer(arena, this.getReputation());
-    const cost = usePass ? 0 : offer.prize;
+    const publisher = gameId ? this.publisherOffers().find(entry => entry.game.id === gameId && entry.ready) : undefined;
+    if (gameId && !publisher) throw new Error('Complete more sessions of this game to attract its publisher.');
+    if (publisher && usePass) throw new Error('Publisher investment requires cash.');
+    const cost = publisher ? offer.prize + publisher.investment : usePass ? 0 : offer.prize;
     if (this.getCash() < cost) throw new Error('Keep enough cash on hand to guarantee the prize.');
     const coin = (): 0 | 1 => Math.random() < .5 ? 0 : 1;
     const rounds = [coin(), coin()];
@@ -156,7 +185,7 @@ export class NeighborhoodSystem {
       state.arena!.active = {
         remaining: ARENA_CHECK_IN_SECONDS + ARENA_ROUND_SECONDS * rounds.length,
         attendance: offer.attendance, ticketRevenue: offer.attendance * offer.ticket,
-        sponsorRevenue: offer.sponsorRevenue, prize: offer.prize, rounds, teams: generateArenaTeams(arena.last)
+        sponsorRevenue: offer.sponsorRevenue + (publisher?.reward ?? 0), prize: cost || offer.prize, publisherGameId: gameId, rounds, teams: generateArenaTeams(arena.last)
       };
     }, -cost, 0, { tickets: 0, sponsors: 0, prize: cost }, usePass);
   }
@@ -191,10 +220,14 @@ export class NeighborhoodSystem {
         const { ticketRevenue, sponsorRevenue } = match;
         try {
           this.transact(state => {
+            if (match.publisherGameId) {
+              const events = state.publisherEvents ??= {};
+              events[match.publisherGameId] = (events[match.publisherGameId] ?? 0) + 1;
+            }
             state.arena!.last = state.arena!.active;
             state.arena!.active = null;
             state.arena!.postMatchRemaining = ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS;
-          }, ticketRevenue + sponsorRevenue, 2, { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
+          }, ticketRevenue + sponsorRevenue, match.publisherGameId ? 8 : 2, { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
         } catch (error) {
           console.warn('Tournament settlement will retry after the game can save.', error);
         }

@@ -1,3 +1,4 @@
+import type { NeighborhoodSystem } from '../../systems/NeighborhoodSystem.ts';
 import { arenaElectricalDemand } from '../../data/infrastructure.ts';
 import { ARENA_EQUIPMENT, ARENA_PRICES, ARENA_UNLOCK_LEVEL, arenaCapacity, arenaOffer } from '../../data/TournamentArena.ts';
 import type { ArenaState } from '../../data/TournamentArena.ts';
@@ -45,6 +46,7 @@ function upgradeCard(title: string, level: number, details: string, actions: str
 export function renderTournamentDialog(
   tab: TournamentTab, arena: ArenaState | undefined, playerLevel: number, reputation: number,
   hasPass: boolean, titlesWon: number, error: string, arenaStatus: string,
+  publishers: ReturnType<NeighborhoodSystem['publisherOffers']> = [],
 ): string {
   let content: string;
   if (tab === 'cup') {
@@ -80,6 +82,7 @@ export function renderTournamentDialog(
       content = `<section class="utility-unit-card tournament-overview">
         <h4>Level ${arena.level} · ${arena.level >= 3 ? '4v4' : '2v2'} · Best of three</h4>
         <strong data-arena-status>${escapeHtml(arenaStatus)}</strong>
+        ${report?.publisherGameId ? `<p>Publisher collaboration · ${escapeHtml(publishers.find(entry => entry.game.id === report.publisherGameId)?.game.name ?? report.publisherGameId)}</p>` : ''}
         ${report ? `<p>${report.attendance} tickets · ${money(report.ticketRevenue)} ticket sales · ${money(report.sponsorRevenue)} sponsors</p>` : ''}
         <div class="tournament-metrics">
           <div>Expected crowd<strong>${offer.attendance} / ${arenaCapacity(arena)}</strong></div>
@@ -95,6 +98,10 @@ export function renderTournamentDialog(
           ${button('arena-enter', busy ? 'Watch match' : 'View arena')}
         </div>
       </section>`;
+      content += '<section class="utility-unit-card"><h4>Publisher collaborations</h4><p>Completed game sessions attract publishers. Each collaboration requires a cash investment.</p>' +
+        (publishers.map(({ game, sessions, required, ready, investment, reward }) =>
+          `<p><strong>${escapeHtml(game.name)}</strong> · ${sessions}/${required} sessions</p><p>Investment ${money(investment + offer.prize)} · Publisher payout ${money(reward)} · +8 popularity</p>${button('publisher-' + game.id, 'Host ' + game.name, false, busy || !ready, true)}`
+        ).join('') || '<p>Install store games and complete customer sessions to build publisher interest.</p>') + '</section>';
     }
   }
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>

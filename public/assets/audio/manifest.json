@@ -1,0 +1,114 @@
+[
+  {
+    "file": "cash.mp3",
+    "original": "BGM/coin-stack ollect and spend.mp3",
+    "originalSha256": "db03f4aa20f92517ec40c6893b4df6c19eb8643a2d41f789fd38c3e3a1032e5e",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "upgrade.mp3",
+    "original": "BGM/level up.wav",
+    "originalSha256": "8da83b49ceb580493ba7c7081ec3d176fe069d4505474b604f6fb08b339bd32a",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "lounge.mp3",
+    "original": "BGM/lounge view.wav",
+    "originalSha256": "b17d8a3b519988a1ccb4a11863f91db5ab632b0de3de8d70669fe7ed17638c56",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "main.mp3",
+    "original": "BGM/Main sound BGM.mp3",
+    "originalSha256": "4b7bc45aedd38bf43e67d550177aeaafa367ec32a3a6498f8ffd9ec5132e268e",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "telephone.mp3",
+    "original": "BGM/manager room telephone.wav",
+    "originalSha256": "cd6598dae145d3e97b3cc379f0cf540c3be0612ce5083e83d343ff17fb994210",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "menu.mp3",
+    "original": "BGM/menu-select.mp3",
+    "originalSha256": "987e789cc2aad52ac5044dbd5aa3e439ecdd0462205e14f5af13375532e3a7ef",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "crowd.mp3",
+    "original": "BGM/mixkit-city-downtown-crowd-ambience-361.wav",
+    "originalSha256": "84bcf7e5c37a5e80678d945ff142b286485d441f526d92858b94cbd21cebd355",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "door.mp3",
+    "original": "BGM/mixkit-heavy-sliding-door-1523.wav",
+    "originalSha256": "b61787d524e16e11675b07b578fb0b9322bbae9aa220936e7a89b72c143837fb",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "tournament-intro.mp3",
+    "original": "BGM/tournament.wav",
+    "originalSha256": "b0fb72f657698b0188ab56f8b603d98a663278e0699c8d27c5a1b9632826eac3",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "day-street.mp3",
+    "original": "New folder/Busy City Street Daytime.mp3",
+    "originalSha256": "888a1c1cb8abac5e23ac878f6f557b43fface2a11a6cce48ac2cd7b632a451b7",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "success.mp3",
+    "original": "New folder/Game Success Sound Alt.mp3",
+    "originalSha256": "1b8dd7e6c4ba215832ae15ae38944440fccdc463c85a1baabc92f4f633a91ff1",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "negative.mp3",
+    "original": "New folder/Negative Game Over Beeps.mp3",
+    "originalSha256": "29305607ffd370bb98f4b80218fb27b9c48b0134279a59d12c455b654d590df6",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "night-street.mp3",
+    "original": "New folder/Night City Traffic India.mp3",
+    "originalSha256": "fca10653cb65d9c50e1a5d9234c18be661d819e9b47f671d08088e37eaab3fa8",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "expansion.mp3",
+    "original": "New folder/On expantion.mp3",
+    "originalSha256": "3c641d4d6ea0c6b65423d8fe1a7d72bf7bfb08a91c1640f9e9a0ab9d5d23b265",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "power-up.mp3",
+    "original": "New folder/Success Power Up Chime.mp3",
+    "originalSha256": "078c0b5ef438b3dcb416c4ee861d3dc59f04567c031147d10781db765ec815b2",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  },
+  {
+    "file": "vip.mp3",
+    "original": "New folder/VIP arrival.mp3",
+    "originalSha256": "9de748b259d851eb3e3de80df0e7f4f4f99fb9842bf65f7b26f8a5bbe7eae0e0",
+    "origin": "User-provided local recording; external author/license not supplied",
+    "edits": "Full duration retained; loudness normalization; MP3 conversion; metadata removed"
+  }
+]

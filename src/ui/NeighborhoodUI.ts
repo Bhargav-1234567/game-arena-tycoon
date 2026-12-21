@@ -1,7 +1,6 @@
 import { renderDistrictControls } from './district/DistrictControls.ts';
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
-import { SoundManager } from '../services/SoundManager.ts';
 import { arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
@@ -39,8 +38,6 @@ export class NeighborhoodUI {
   private error = '';
   private lastFocus: HTMLElement | null = null;
   private arenaViewing = false;
-  private spokenLine = '';
-  private utterance?: SpeechSynthesisUtterance;
   private arenaBar: HTMLDivElement;
   public hasTournamentPass: () => boolean = () => false;
   public canReachArena?: () => boolean;
@@ -208,25 +205,7 @@ export class NeighborhoodUI {
     const text = cue ? (cue.host ? 'Analyst · ' : 'Anchor · ') + cue.line : '';
     if (caption.textContent !== text) caption.textContent = text;
     caption.hidden = !cue;
-    if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
-    const line = SoundManager.getInstance().isMuted || document.hidden ? '' : cue?.line ?? '';
-    if (line === this.spokenLine) return;
-    this.spokenLine = line;
-    const synth = window.speechSynthesis;
-    if (this.utterance) synth.cancel();
-    this.utterance = undefined;
-    if (!line || !cue) return;
-    const speech = new SpeechSynthesisUtterance(line);
-    speech.lang = 'en-US';
-    speech.pitch = cue.host ? .87 : 1.13;
-    speech.rate = 1.06;
-    const voices = synth.getVoices().filter(voice => voice.lang.startsWith('en') && voice.localService);
-    speech.voice = voices[cue.host] ?? voices[0] ?? null;
-    this.utterance = speech;
-    speech.onend = speech.onerror = () => {
-      if (this.utterance === speech) this.utterance = undefined;
-    };
-    synth.speak(speech);
+
   }
 
   private arenaStatus(arena: ArenaState): string {
@@ -264,7 +243,7 @@ export class NeighborhoodUI {
     if (this.selected === 'plaza') {
       this.facilityDialog.innerHTML = renderTournamentDialog(
         this.tournamentTab, state.arena, this.system.getPlayerLevel(), this.system.getReputation(),
-        this.hasTournamentPass(), state.eventsWon, this.error, state.arena ? this.arenaStatus(state.arena) : '',
+        this.hasTournamentPass(), state.eventsWon, this.error, state.arena ? this.arenaStatus(state.arena) : '', this.system.publisherOffers(),
       );
       this.updateSummary();
       return;
@@ -331,11 +310,11 @@ export class NeighborhoodUI {
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
 
-      else if (action === 'arena-start' || action === 'arena-pass') {
+      else if (action === 'arena-start' || action === 'arena-pass' || action.startsWith('publisher-')) {
         if (this.canReachArena && !this.canReachArena()) {
           throw new Error('Clear a path from the main gate to the tournament entrance before hosting.');
         }
-        this.system.startArenaMatch(action === 'arena-pass');
+        this.system.startArenaMatch(action === 'arena-pass', action.startsWith('publisher-') ? action.slice(10) : undefined);
         this.close();
         if (!this.arenaViewing) this.onArenaView?.();
       }

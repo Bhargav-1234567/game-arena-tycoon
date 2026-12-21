@@ -47,6 +47,7 @@ export interface LivesSnapshot extends LivesState {
   msUntilNext: number;
 }
 export interface WorkshopState {
+  hardwareDropClears?: string[];
   diamonds: number;
   highestUnlocked: number;
   completed: number[];
@@ -370,6 +371,19 @@ export class WorkshopSystem {
     });
   }
 
+  private awardHardwareDrop(draft: WorkshopState, clearId: string): void {
+    const clears = draft.hardwareDropClears ??= [];
+    if (clears.length >= 5 || clears.includes(clearId)) return;
+    clears.push(clearId);
+    const progress = passProgress(draft).level;
+    const maxTier = progress >= 46 ? 5 : progress >= 34 ? 4 : progress >= 20 ? 3 : progress >= 10 ? 2 : 1;
+    const roll = Math.random();
+    const tier = Math.min(maxTier, roll < .60 ? 1 : roll < .85 ? 2 : roll < .96 ? 3 : roll < .995 ? 4 : 5);
+    const pool = HARDWARE_PARTS.filter(part => part.tier === tier);
+    const part = pool[Math.floor(Math.random() * pool.length)];
+    draft.parts.push({ id: crypto.randomUUID(), partId: part.id, stationId: null });
+  }
+
   private awardPassProgress(draft: WorkshopState, firstClear: boolean): void {
     const pass = draft.pass ??= { points: 0, nextReward: 0, spares: 0 };
     pass.spares += firstClear ? 3 : 1;
@@ -401,6 +415,9 @@ export class WorkshopSystem {
       state.ownedGames.some((id) => !STORE_GAMES.some((game) => game.id === id)))) {
       throw new Error('The saved game library is invalid.');
     }
+    if (state.hardwareDropClears !== undefined && (!Array.isArray(state.hardwareDropClears) ||
+      state.hardwareDropClears.length > 5 || new Set(state.hardwareDropClears).size !== state.hardwareDropClears.length ||
+      state.hardwareDropClears.some(id => typeof id !== 'string' || !/^game_0[1-4]:[0-9]+$/.test(id)))) throw new Error('Invalid hardware drop rewards.');
     if (state.gameLicenses !== undefined) {
       const ids = new Set<string>();
       const installations = new Set<string>();
@@ -569,6 +586,7 @@ export class WorkshopSystem {
         const firstClear = !draft.completed.includes(session.level);
         draft.diamonds += WIN_DIAMONDS;
         draft.wins++;
+        this.awardHardwareDrop(draft, `game_01:${draft.wins}`);
         if (firstClear) {
           draft.completed.push(session.level);
           result.firstClearReward = level.rewardBooster;
@@ -684,7 +702,10 @@ export class WorkshopSystem {
       }
       if (result.score !== undefined) entry.bestScore = Math.max(entry.bestScore, result.score);
       if (result.distance !== undefined) entry.bestDistance = Math.max(entry.bestDistance, result.distance);
-      if (result.sessionWon) entry.sessionsCompleted++;
+      if (result.sessionWon) {
+        entry.sessionsCompleted++;
+        this.awardHardwareDrop(draft, `${gameId}:${entry.sessionsCompleted}`);
+      }
       draft.miniGames[gameId] = entry;
 
       if (result.sessionWon && (firstClear || gameId === 'game_02' || gameId === 'game_04' ||

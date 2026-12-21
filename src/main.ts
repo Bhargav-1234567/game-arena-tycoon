@@ -1,3 +1,4 @@
+import { SoundManager } from './services/SoundManager.ts';
 import './styles/common.css';
 import './styles/gamelab.css';
 import './styles/puzzle.css';
@@ -12,6 +13,7 @@ import { SaveManager } from './services/SaveManager.ts';
 import { Game } from './game/Game.ts';
 
 window.addEventListener('DOMContentLoaded', async () => {
+  SoundManager.getInstance().attach();
   if (matchMedia('(pointer: coarse)').matches && document.fullscreenEnabled) {
     document.addEventListener('pointerup', () => {
       if (!document.fullscreenElement) {

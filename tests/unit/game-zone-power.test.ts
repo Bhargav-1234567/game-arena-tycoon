@@ -80,8 +80,11 @@ test('existing peak load is provisioned using up to five generator slots', () =>
   const state = newInfrastructureState();
   assert.equal(initialGenerators(2)[0].tier, 1);
   state.providers = initialGenerators(123);
-  assert.equal(state.providers.length, 5);
+  assert.ok(state.providers.length <= 5);
   assert.ok(forecastGameZonePower(state, []).availableKw >= 123);
+  state.providers = initialGenerators(165);
+  assert.equal(state.providers.length, 5);
+  assert.ok(forecastGameZonePower(state, []).availableKw >= 165);
   assert.equal(initialGenerators(600).length, 5);
 });
 
