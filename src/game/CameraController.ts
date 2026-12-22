@@ -11,6 +11,38 @@ export class CameraController {
   private pinchDistance = 0;
   public enabled = true;
   private measuring = false;
+  private lookPointer?: number;
+  private readonly eyes = new THREE.PerspectiveCamera(70, 1, .045, 300);
+  private subject?: THREE.Object3D;
+
+  get firstPerson(): boolean { return !!this.subject; }
+  get viewCamera(): THREE.Camera { return this.subject ? this.eyes : this.camera; }
+
+  previewPlayer(player?: THREE.Object3D): void {
+    this.subject = player;
+    this.lookPointer = undefined;
+    this.lockForMeasurement(this.measuring);
+    if (!player) return;
+    this.eyes.aspect = this.aspect;
+    this.eyes.updateProjectionMatrix();
+    this.eyes.rotation.set(-.14, player.rotation.y + Math.PI, 0, 'YXZ');
+    this.followEyes();
+  }
+
+  private followEyes(): void {
+    if (!this.subject) return;
+    this.eyes.position.copy(this.subject.position);
+    this.eyes.position.y += 1.58;
+    this.eyes.updateMatrixWorld();
+  }
+
+  orientInput(input: THREE.Vector2): void {
+    if (!this.subject) return;
+    // Receptionist movement already rotates screen input by -45 degrees.
+    const angle = Math.PI / 4 - this.eyes.rotation.y;
+    const { x, y } = input;
+    input.set(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle));
+  }
 
   lockForMeasurement(locked: boolean): void {
     this.measuring = locked;
@@ -81,6 +113,13 @@ export class CameraController {
     // Mouse events
     this.domElement.addEventListener('pointerdown', (e) => {
       if (this.measuring || !this.enabled || (e.pointerType === 'touch' && this.placementActive())) return;
+      if (this.subject) {
+        if (this.lookPointer !== undefined) return;
+        this.lookPointer = e.pointerId;
+        this.dragStart.set(e.clientX, e.clientY);
+        this.domElement.setPointerCapture(e.pointerId);
+        return;
+      }
       if (e.pointerType === 'touch') {
         this.touches.set(e.pointerId, new THREE.Vector2(e.clientX, e.clientY));
         this.domElement.setPointerCapture(e.pointerId);
@@ -94,6 +133,15 @@ export class CameraController {
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (this.subject) {
+        if (this.measuring || !this.enabled || e.pointerId !== this.lookPointer) return;
+        const rotation = this.eyes.rotation;
+        rotation.y -= (e.clientX - this.dragStart.x) * .005;
+        rotation.x = THREE.MathUtils.clamp(rotation.x - (e.clientY - this.dragStart.y) * .005, -1.35, 1.35);
+        this.dragStart.set(e.clientX, e.clientY);
+        this.eyes.updateMatrixWorld();
+        return;
+      }
       if (this.measuring || !this.enabled || !this.isDragging || (e.pointerType === 'touch' && this.placementActive())) return;
       if (e.pointerType === 'touch') {
         if (!this.touches.has(e.pointerId)) return;
@@ -121,6 +169,7 @@ export class CameraController {
     });
 
     const releaseDrag = (event: PointerEvent) => {
+      if (event.pointerId === this.lookPointer) this.lookPointer = undefined;
       if (event.pointerType === 'touch') {
         if (!this.touches.delete(event.pointerId)) return;
         this.pinchDistance = 0;
@@ -136,7 +185,7 @@ export class CameraController {
     // Zoom via Wheel
     this.domElement.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (this.measuring || !this.enabled) return;
+      if (this.subject || this.measuring || !this.enabled) return;
       const zoomFactor = e.deltaY > 0 ? 1.15 : 0.85;
       this.targetZoom = THREE.MathUtils.clamp(
         this.targetZoom * zoomFactor,
@@ -151,6 +200,8 @@ export class CameraController {
     // Window resize
     window.addEventListener('resize', () => {
       this.aspect = window.innerWidth / window.innerHeight;
+      this.eyes.aspect = this.aspect;
+      this.eyes.updateProjectionMatrix();
       this.updateProjection();
       if (this.focusedBounds) this.focusBounds(this.focusedBounds);
       else if (this.roomBounds) this.setView(this.mode, this.roomBounds);
@@ -261,6 +312,7 @@ export class CameraController {
 
   public update(deltaTime: number, movingPlayer?: THREE.Vector3) {
     if (this.measuring) return;
+    if (this.subject) return this.followEyes();
     const playerMoving = !!movingPlayer && this.enabled && this.mode === 'lounge';
     if (!playerMoving || !this.wasPlayerMoving) this.followingPlayer = playerMoving;
     this.wasPlayerMoving = playerMoving;

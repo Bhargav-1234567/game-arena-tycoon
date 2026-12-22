@@ -187,6 +187,8 @@
   background: linear-gradient(160deg, #24566a, #173a4c);
   border-color: #96f1df;
 }
+.mode-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.floating-mode-popover .mode-time button { padding: 7px 2px; text-align: center; font-size: 12px; }
 .mode-crowd { color: #c7e7fa; font-size: 12px; text-align: center; }
 .mode-crowd > div { display: flex; gap: 4px; margin-top: 4px; }
 .floating-mode-popover .mode-crowd button { flex: 1; padding: 4px; text-align: center; }

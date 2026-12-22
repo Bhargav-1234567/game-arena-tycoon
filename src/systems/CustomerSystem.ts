@@ -308,7 +308,7 @@ export class CustomerSystem {
 
   private readonly playerCheckIns = new WeakSet<Customer>();
   private customers: Map<string, Customer> = new Map();
-  get guestModels(): Iterable<{ group: THREE.Group }> { return this.customers.values(); }
+  get guestModels(): Iterable<Customer> { return this.customers.values(); }
   // Multi-desk queues (keyed by deskId)
   private deskQueues: Map<string, Customer[]> = new Map();
   public getInstalledGameName: (stationId: string) => string | undefined = () => undefined;

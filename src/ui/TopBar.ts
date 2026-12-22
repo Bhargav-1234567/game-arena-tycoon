@@ -1,3 +1,4 @@
+import { lightPeriod } from '../data/world-layout.ts';
 import type { FrameMonitor } from './FrameMonitor.ts';
 import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
@@ -130,6 +131,27 @@ export class TopBar {
   }
 
   private readonly fpsButton = document.createElement('button');
+  private readonly rearButton = document.createElement('button');
+
+  bindRearSection(setHidden: (hidden: boolean) => void): void {
+    const key = 'lounge-hide-rear';
+    let hidden = false;
+    try { hidden = localStorage.getItem(key) === 'on'; } catch { /* In memory only. */ }
+    const apply = () => {
+      this.rearButton.textContent = hidden ? 'Show rear half' : 'Hide rear half';
+      this.rearButton.setAttribute('aria-checked', String(hidden));
+      setHidden(hidden);
+    };
+    this.rearButton.onclick = () => {
+      hidden = !hidden;
+      try { localStorage.setItem(key, hidden ? 'on' : 'off'); } catch { /* In memory only. */ }
+      apply();
+    };
+    apply();
+  }
+
+  onToggleFirstPerson?: () => boolean;
+  onTimePreset?: (minutes: number) => void;
   onPerformanceDebug?: () => void;
 
   bindFrameMonitor(monitor: FrameMonitor): void {
@@ -154,6 +176,12 @@ export class TopBar {
         <button type="button" role="menuitem" data-dev-preset="zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
         <button type="button" role="menuitem" data-dev-preset="starting">Starting Stats</button>
         <button type="button" role="menuitemcheckbox" data-character-style aria-checked="${characterStyle === 'square'}">Characters: ${characterStyle === 'square' ? 'Square' : 'Original'}</button>
+        <div class="mode-time" role="group" aria-label="Time of day">
+          <button type="button" role="menuitem" data-hour="9">Day</button>
+          <button type="button" role="menuitem" data-hour="14">Afternoon</button>
+          <button type="button" role="menuitem" data-hour="19">Evening</button>
+          <button type="button" role="menuitem" data-hour="23">Night</button>
+        </div>
         <div class="mode-crowd">Send customers
           <div>${[20, 50, 100].map(n => `<button type="button" role="menuitem" data-crowd="${n}">+${n}</button>`).join('')}</div>
         </div>
@@ -283,7 +311,21 @@ export class TopBar {
       trigger.setAttribute('aria-expanded', 'false');
       this.onPerformanceDebug?.();
     };
-    this.fpsButton.after(debug);
+    this.rearButton.type = 'button';
+    this.rearButton.setAttribute('role', 'menuitemcheckbox');
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.setAttribute('role', 'menuitemcheckbox');
+    preview.setAttribute('aria-checked', 'false');
+    preview.textContent = 'First person: Off';
+    preview.onclick = () => {
+      const enabled = !!this.onToggleFirstPerson?.();
+      preview.setAttribute('aria-checked', String(enabled));
+      preview.textContent = enabled ? 'First person: On' : 'First person: Off';
+      popover.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    this.fpsButton.after(preview, this.rearButton, debug);
     styleButton.onclick = () => {
       const next = characterStyle === 'square' ? 'original' : 'square';
       this.onCharacterStyle?.(next);
@@ -291,6 +333,13 @@ export class TopBar {
       styleButton.textContent = characterStyle === 'square' ? 'Characters: Square' : 'Characters: Original';
     };
 
+    for (const button of popover.querySelectorAll<HTMLButtonElement>('[data-hour]')) {
+      button.onclick = () => {
+        this.onTimePreset?.(Number(button.dataset.hour) * 60);
+        popover.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+      };
+    }
     const crowdButtons = popover.querySelectorAll<HTMLButtonElement>('[data-crowd]');
     crowdButtons.forEach(button => {
       button.onclick = async () => {
@@ -434,8 +483,8 @@ export class TopBar {
   }
 
   public updateValues(gamersCount: number = 0) {
-    const hour = this.economy.timeMinutes / 60;
-    const period = hour < 6 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+    const lighting = lightPeriod(this.economy.timeMinutes);
+    const period = lighting === 'day' ? (this.economy.timeMinutes < 720 ? 'morning' : 'afternoon') : lighting;
     const scene = this.statusDialog.querySelector<HTMLElement>('.time-scene');
     if (scene) scene.dataset.period = period;
     const periodName = period[0].toUpperCase() + period.slice(1);

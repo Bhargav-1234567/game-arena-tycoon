@@ -34,7 +34,7 @@ export class FloatingTextManager {
     });
   }
 
-  public update(deltaTime: number) {
+  public update(deltaTime: number, minZ = -Infinity, camera = this.camera) {
     const width = window.innerWidth;
     const height = window.innerHeight;
 
@@ -48,11 +48,19 @@ export class FloatingTextManager {
         continue;
       }
 
+      if (item.worldPos.z < minZ) {
+        item.element.style.opacity = '0';
+        continue;
+      }
       // Project world to screen
       const currentPos = item.worldPos.clone();
       currentPos.y += item.life * 0.8; // rise up
 
-      const proj = currentPos.project(this.camera);
+      const proj = currentPos.project(camera);
+      if (proj.z < -1 || proj.z > 1) {
+        item.element.style.opacity = '0';
+        continue;
+      }
       const x = ((proj.x + 1) * width) / 2;
       const y = ((-proj.y + 1) * height) / 2;
 

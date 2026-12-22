@@ -60,6 +60,7 @@ export class LoungeFixtures {
   private open = 0;
   private entranceTier = 1;
   private mountedLights: THREE.PointLight[] = [];
+  get fixtureLights(): readonly THREE.PointLight[] { return this.mountedLights; }
   private lightBounds?: WorldBounds;
   private lightPeriod?: 'day' | 'evening' | 'night';
   private lightingLevel = 1;

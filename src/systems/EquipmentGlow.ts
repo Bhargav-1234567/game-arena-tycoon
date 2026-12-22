@@ -77,7 +77,7 @@ export class EquipmentGlow {
       void main() {
         vGlowColor = glowColor;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(glowSize * projectionMatrix[1][1] * viewportHeight * .5, 1.0, 128.0);
+        gl_PointSize = clamp(glowSize * projectionMatrix[1][1] * viewportHeight * .5 / max(gl_Position.w, .01), 1.0, 128.0);
       }`,
     fragmentShader: `
       ${lookup}
@@ -106,14 +106,24 @@ export class EquipmentGlow {
     };
   }
 
-  update(delta: number, placement: PlacementSystem, period: 'day' | 'evening' | 'night'): void {
+  private drawFilter?: (group: THREE.Group) => boolean;
+
+  update(delta: number, placement: PlacementSystem, period: 'day' | 'evening' | 'night',
+    include?: (group: THREE.Group) => boolean): void {
+    if (this.drawFilter !== include) {
+      this.drawFilter = include;
+      this.elapsed = 0;
+      this.signature = '';
+    }
     this.material.uniforms.strength.value = LIGHTING.period[period].sources * LIGHTING.intensity;
     this.floorMaterial.uniforms.strength.value = LIGHTING.period[period].underglow * LIGHTING.intensity;
     this.elapsed -= delta;
     if (this.elapsed > 0) return;
     this.elapsed = 1;
-    const items = [...placement.stations.values(), ...placement.facilities.values()];
-    const signature = JSON.stringify(LIGHTING) + '/' + this.areas.map(a =>
+    const all = [...placement.stations.values(), ...placement.facilities.values()];
+    const items = include ? all.filter(item => include(item.group)) : all;
+    const areas = include ? this.areas.filter(area => include(area.group)) : this.areas;
+    const signature = JSON.stringify(LIGHTING) + '/' + areas.map(a =>
       [a.kind, a.group.visible, a.group.position.toArray(), a.group.children.length,
         a.group.children[0]?.children.length].join(':')).join('/') + '/' + placement.layoutRevision + '/' + items.map(item =>
       [item.id, item.powerAvailable, item.group.visible, item.group.children.length,
@@ -190,7 +200,7 @@ export class EquipmentGlow {
         }
       }
     });
-    for (const area of this.areas) {
+    for (const area of areas) {
       if (!area.group.visible || !area.group.children.length) continue;
       if (area.kind === 'office') {
         const bounds = new THREE.Box3().setFromObject(area.group);

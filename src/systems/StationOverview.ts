@@ -4,6 +4,7 @@ import { buildStationModel } from '../entities/StationModels.ts';
 import { StaticPalette } from '../services/StaticBatch.ts';
 
 export const OVERVIEW_HEIGHT = 20;
+const FAR_STATION_HEIGHT = 30;
 
 // At arena scale a keyboard may be only a few pixels wide. Reuse the same
 // tier-specific geometry across all matching desks for the render pass only.
@@ -24,8 +25,8 @@ export class StationOverview {
     scene.add(this.group);
   }
 
-  private create(name: string): THREE.InstancedMesh[] {
-    const model = buildStationModel(name, true);
+  private create(name: string, key: string, far: boolean): THREE.InstancedMesh[] {
+    const model = buildStationModel(name, far ? 'far' : 'medium');
     this.palette.batch(model);
     const parts: THREE.InstancedMesh[] = [];
     for (const node of model.children) {
@@ -38,12 +39,14 @@ export class StationOverview {
       parts.push(mesh);
       this.group.add(mesh);
     }
-    this.batches.set(name, parts);
+    this.batches.set(key, parts);
     return parts;
   }
 
   render(camera: THREE.OrthographicCamera, stations: ReadonlyMap<string, GamingStation>, draw: () => void): void {
-    if ((camera.top - camera.bottom) / camera.zoom < OVERVIEW_HEIGHT || stations.size < 4) {
+    const height = (camera.top - camera.bottom) / camera.zoom;
+    const far = height >= FAR_STATION_HEIGHT;
+    if (height < OVERVIEW_HEIGHT || (!far && stations.size < 4)) {
       draw();
       return;
     }
@@ -61,7 +64,8 @@ export class StationOverview {
         for (const node of root.children) {
           if (!node.visible || !node.name.startsWith('builtin:station-')) continue;
           if (visible) {
-            const parts = this.batches.get(node.name) ?? this.create(node.name);
+            const key = far ? 'far/' + node.name : node.name;
+            const parts = this.batches.get(key) ?? this.create(node.name, key, far);
             if (!parts.length || parts[0].count >= parts[0].instanceMatrix.count) continue;
             node.updateMatrix();
             this.transform.multiplyMatrices(root.matrix, node.matrix);

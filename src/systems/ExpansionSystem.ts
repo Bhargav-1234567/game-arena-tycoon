@@ -302,6 +302,8 @@ export class ExpansionSystem {
     this.fixtures.updateDoor(dt, occupied);
   }
 
+  get fixtureLights(): readonly THREE.PointLight[] { return this.fixtures.fixtureLights; }
+
   public setLighting(period: 'day' | 'evening' | 'night'): void {
     this.lighting.setLighting(period);
     this.fixtures.setLighting(period);

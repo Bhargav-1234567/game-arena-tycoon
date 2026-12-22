@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export const probes = {
+  branches: 'Compare both branches',
   equipment: 'Hide PCs, facilities & counters',
   characters: 'Hide character models',
   poses: 'Freeze guest poses',

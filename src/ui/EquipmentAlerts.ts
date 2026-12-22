@@ -90,19 +90,23 @@ export class EquipmentAlerts {
     this.panel.hidden = false;
   }
 
-  update(alerts: readonly EquipmentAlert[], camera: Camera): void {
+  private minZ = -Infinity;
+
+  update(alerts: readonly EquipmentAlert[], camera: Camera, minZ = -Infinity): void {
     if (!alerts.length && !this.buttons.size) { this.lastAlerts = undefined; return; }
     const width = this.root.clientWidth, height = this.root.clientHeight;
     // Game publishes a new alert snapshot when the utility state refreshes.
-    if (!this.selected && this.lastAlerts === alerts && width === this.lastWidth && height === this.lastHeight &&
+    if (minZ === this.minZ && !this.selected && this.lastAlerts === alerts && width === this.lastWidth && height === this.lastHeight &&
         this.lastView.equals(camera.matrixWorldInverse) && this.lastProjection.equals(camera.projectionMatrix)) return;
     this.lastView.copy(camera.matrixWorldInverse);
     this.lastProjection.copy(camera.projectionMatrix);
+    this.minZ = minZ;
     this.lastAlerts = alerts;
     this.lastWidth = width;
     this.lastHeight = height;
     const visible = new Set<string>();
     for (const alert of alerts) {
+      if (alert.position.z < minZ) continue;
       const fault = alert.faults[0];
       if (!fault) continue;
       this.projected.copy(alert.position).project(camera);

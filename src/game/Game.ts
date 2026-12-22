@@ -8,6 +8,8 @@ import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts'
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { GuestBatch } from '../characters/GuestBatch.ts';
 import { PerformancePanel } from '../ui/PerformancePanel.ts';
+import { RearSection, REAR_CUT, inFront } from './RearSection.ts';
+import { BranchBenchmark } from './BranchBenchmark.ts';
 import { renderProbe } from './PerformanceProbe.ts';
 import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
@@ -260,8 +262,27 @@ export class Game {
       setCharacterStyle(this.sceneManager.scene, style);
       this.monitor.reset();
     };
+    this.topBar.onTimePreset = minutes => {
+      if (this.neighborhood.state.lighting !== 'auto') this.neighborhood.setLighting('auto');
+      this.economySystem.timeMinutes = minutes;
+    };
     this.topBar.bindFrameMonitor(this.monitor);
     this.debugPanel = new PerformancePanel(this.sceneManager, this.cameraController);
+    this.topBar.bindRearSection(hidden => {
+      this.debugPanel.cancel();
+      this.hideRear = hidden;
+      this.debugPanel.setRearHidden(hidden);
+      this.monitor.reset();
+      this.pausedBackgroundDirty = true;
+    });
+    this.topBar.onToggleFirstPerson = () => {
+      this.debugPanel.cancel();
+      const camera = this.cameraController;
+      camera.previewPlayer(camera.firstPerson ? undefined : this.customerSystem.player.group);
+      this.monitor.reset();
+      this.pausedBackgroundDirty = true;
+      return camera.firstPerson;
+    };
     this.topBar.onPerformanceDebug = () => this.debugPanel.open();
     this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
@@ -769,7 +790,7 @@ export class Game {
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
-      this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
+      this.raycaster.setFromCamera(this.mousePos, this.cameraController.viewCamera);
       const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
       canvas.style.cursor = sign ? 'pointer' : 'default';
     });
@@ -789,8 +810,8 @@ export class Game {
       const viewport = canvas.getBoundingClientRect();
       this.mousePos.set((e.clientX - viewport.left) / viewport.width * 2 - 1,
         1 - (e.clientY - viewport.top) / viewport.height * 2);
-      this.cameraController.camera.updateMatrixWorld();
-      this.raycaster.setFromCamera(this.mousePos, this.cameraController.camera);
+      this.cameraController.viewCamera.updateMatrixWorld();
+      this.raycaster.setFromCamera(this.mousePos, this.cameraController.viewCamera);
 
       if (e.pointerType !== 'touch' && e.button !== 0) return;
       if (this.neighborhood.arena && this.tournamentArena.hitTest(this.raycaster)) {
@@ -877,7 +898,7 @@ export class Game {
       !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
-    this.neighborhoodUI.update(this.cameraController.camera);
+    this.neighborhoodUI.update(this.cameraController.viewCamera);
     const { dataset } = document.body;
     const cameraMoving = String(this.cameraController.isTransitioning);
     const streetCustomers = String(this.customerSystem.getStreetCount());
@@ -891,12 +912,43 @@ export class Game {
     this.placementSystem.facilities, this.drawScene, this.cameraController.camera);
 
   private drawScene = () => this.guestBatch.render(this.customerSystem.guestModels, this.renderScene);
-  private renderScene = () => this.sceneManager.render(this.cameraController.camera);
+  private renderScene = () => {
+    const camera = this.cameraController;
+    if (!camera.firstPerson) return this.sceneManager.render(camera.camera);
+    const player = this.customerSystem.player.group;
+    const visible = player.visible;
+    player.visible = false;
+    try { this.sceneManager.render(camera.viewCamera); }
+    finally { player.visible = visible; }
+  };
 
-  private drawOverview = () => this.stationOverview.render(this.cameraController.camera,
+  private drawOverview = () => this.cameraController.firstPerson ? this.drawScene() : this.stationOverview.render(this.cameraController.camera,
     this.placementSystem.stations, this.drawFacilities);
 
+  private hideRear = false;
+  private readonly rearSection = new RearSection();
+  private get rearHidden(): boolean {
+    return this.hideRear && this.expansionSystem.currentBounds.minZ < REAR_CUT;
+  }
+
+  private drawView = (draw: () => void) => {
+    if (!this.rearHidden) return draw();
+    this.rearSection.render(this.sceneManager.renderer, this.sceneManager.scene, this.placementSystem,
+      this.customerSystem.guestModels, this.tournamentArena.group, this.expansionSystem.fixtureLights, draw);
+  };
+
+  private drawDebugView = () => this.drawView(this.drawDiagnostic);
+
+  private readonly branchBenchmark = new BranchBenchmark();
+
   private drawDiagnostic = () => {
+    if (this.debugPanel.comparingBranches) {
+      const profile = this.branchBenchmark.render(this.sceneManager.scene, this.sceneManager.renderer,
+        this.debugPanel.needsProfile, this.drawOverview);
+      if (profile) this.debugPanel.profile = profile;
+      this.branchBenchmark.clear();
+      return;
+    }
     const test = this.debugPanel.active;
     if (!test || test === 'pixels' || test === 'poses') return this.drawOverview();
     const roots: THREE.Object3D[] = [];
@@ -920,6 +972,7 @@ export class Game {
     this.lastFrame = now;
     const elapsedTime = this.clock.elapsedTime;
     this.receptionUI.readInput();
+    this.cameraController.orientInput(this.customerSystem.player.input);
     if (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy) this.updateView(deltaTime);
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.community.near(0, 8) || this.tournamentArena.isDoorwayBusy());
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, (x, z) => this.community.near(x, z) || this.tournamentArena.isDoorwayBusy(x, z));
@@ -933,14 +986,14 @@ export class Game {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
       if (this.pausedBackgroundDirty) {
         this.monitor.reset();
-        this.sceneManager.render(this.cameraController.camera);
+        this.drawView(this.renderScene);
         this.pausedBackgroundDirty = false;
       }
       return;
     }
     this.pausedBackgroundDirty = true;
     if (!this.ready || this.placementSystem.busy) {
-      this.sceneManager.render(this.cameraController.camera);
+      this.drawView(this.renderScene);
       return;
     }
     this.autoSaveTimer += deltaTime;
@@ -952,7 +1005,14 @@ export class Game {
     this.sceneManager.setLoungeBounds(this.expansionSystem.currentBounds);
     this.sceneManager.setLighting(period);
     this.expansionSystem.setLighting(period);
-    this.equipmentGlow.update(deltaTime, this.placementSystem, period);
+    const branch = this.debugPanel.branch;
+    if (branch || this.debugPanel.needsProfile) {
+      this.branchBenchmark.prepare(branch, this.placementSystem, this.customerSystem.guestModels,
+        this.tournamentArena.group, this.equipmentGlow.group, this.exteriorEnvironmentSystem.group,
+        this.debugPanel.needsProfile);
+    }
+    this.equipmentGlow.update(deltaTime, this.placementSystem, period,
+      this.rearHidden ? inFront : branch ? this.branchBenchmark.filters[branch] : undefined);
     this.gridSystem.setFloorLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
     const arena = this.neighborhood.arena;
@@ -969,7 +1029,7 @@ export class Game {
     this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
-    this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView,
+    this.customerSystem.update(deltaTime, this.cameraController.viewCamera, reducedEffects, this.updateView,
       this.debugPanel.active === 'poses');
     this.updateVip(deltaTime);
     this.userAudio.update(deltaTime, this.customerSystem.player.group.position, this.customerSystem.player.moving,
@@ -979,16 +1039,17 @@ export class Game {
     this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
-    this.receptionUI.render(this.customerSystem, this.cameraController.camera);
-    this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts, this.cameraController.camera);
+    this.receptionUI.render(this.customerSystem, this.cameraController.viewCamera);
+    this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts,
+      this.cameraController.viewCamera, this.rearHidden ? REAR_CUT : undefined);
     this.stationInspector.updateStatus();
     this.staffSystem.update(deltaTime, this.customerSystem.isOpen);
     this.employeeRoom.setLocked(this.economySystem.level < EMPLOYEE_ROOM_LEVEL, this.staffSystem.employees.length > 0);
     this.statsModal.update(deltaTime);
     this.particleSystem.update(deltaTime);
-    this.floatingTextManager.update(deltaTime);
+    this.floatingTextManager.update(deltaTime, this.rearHidden ? REAR_CUT : undefined, this.cameraController.viewCamera);
     this.expansionSystem.update(reducedEffects ? 0 : elapsedTime);
-    this.exteriorEnvironmentSystem.update(deltaTime, this.cameraController.camera);
+    this.exteriorEnvironmentSystem.update(deltaTime, this.cameraController.viewCamera);
 
     // Update stations RGB animations
     const satisfactionBonus = this.neighborhood.getSatisfactionBonus();
@@ -1005,9 +1066,9 @@ export class Game {
 
     // Render 3D Scene
     if (this.debugPanel.running) {
-      this.debugPanel.measure(frameMs, now, this.customerSystem.getActiveCustomerCount(),
-        this.cameraController.zoomLevel, this.drawDiagnostic);
-    } else this.drawOverview();
+      this.debugPanel.measure(frameMs, now, branch ? this.branchBenchmark.guests : this.customerSystem.getActiveCustomerCount(),
+        this.cameraController.zoomLevel, this.drawDebugView);
+    } else this.drawView(this.drawOverview);
     if (this.monitor.enabled) this.monitor.sample(frameMs, this.sceneManager,
       this.customerSystem.getActiveCustomerCount(), this.cameraController.zoomLevel);
   };

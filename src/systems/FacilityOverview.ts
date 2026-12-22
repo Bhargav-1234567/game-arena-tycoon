@@ -182,6 +182,8 @@ export class FacilityOverview {
           }
         }
         const mesh = new THREE.InstancedMesh(geometry, part.material, lists.length);
+        const source = models[0].userData.facility as FacilityEntity | undefined;
+        mesh.userData.benchmarkCategory = source?.sport?.kind ?? source?.type;
         for (let j = 0; j < lists.length; j++) {
           mesh.setMatrixAt(j, lists[j][i].matrixWorld);
           if (!geometry.boundingSphere) geometry.computeBoundingSphere();

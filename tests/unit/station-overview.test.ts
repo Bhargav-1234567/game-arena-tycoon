@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { InstancedMesh, Mesh, OrthographicCamera, Scene } from 'three';
 import { GamingStation } from '../../src/entities/GamingStation.ts';
 import { StationOverview } from '../../src/systems/StationOverview.ts';
+import { buildStationModel } from '../../src/entities/StationModels.ts';
 
 function count(scene: Scene) {
   let meshes = 0, triangles = 0, versions = 0;
@@ -39,6 +40,15 @@ test('max zone PCs share wide-view draws and restore original models after rende
   assert.ok(wide.meshes < before.meshes / 10);
   assert.ok(wide.triangles < before.triangles / 2 && wide.triangles > 0);
   assert.deepEqual(count(scene), before);
+  camera.zoom = 1.21;
+  camera.updateProjectionMatrix();
+  let medium = before;
+  overview.render(camera, stations, () => { medium = count(scene); });
+  t.diagnostic(JSON.stringify({ medium }));
+  assert.ok(wide.triangles < medium.triangles / 2);
+  assert.ok(wide.meshes < medium.meshes);
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
   overview.render(camera, stations, () => {
     assert.deepEqual(count(scene), wide);
     scene.traverseVisible(node => {
@@ -54,4 +64,23 @@ test('max zone PCs share wide-view draws and restore original models after rende
   camera.zoom = 4;
   camera.updateProjectionMatrix();
   overview.render(camera, stations, () => assert.deepEqual(count(scene), before));
+});
+
+test('far battle station keeps every component at all upgrade tiers', () => {
+  for (let level = 1; level <= 4; level++) {
+    let medium = 0, far = 0;
+    for (const part of ['desk', 'chair', 'pc', 'monitor', 'keyboard', 'mouse', 'speaker', 'headphones']) {
+      const id = 'builtin:station-' + part + '-' + level;
+      const scene = new Scene();
+      scene.add(buildStationModel(id, 'medium'));
+      const current = count(scene).triangles;
+      scene.clear();
+      scene.add(buildStationModel(id, 'far'));
+      const reduced = count(scene).triangles;
+      assert.ok(reduced > 0 && reduced <= current, id);
+      medium += current;
+      far += reduced;
+    }
+    assert.ok(far < medium * .65, 'tier ' + level);
+  }
 });
