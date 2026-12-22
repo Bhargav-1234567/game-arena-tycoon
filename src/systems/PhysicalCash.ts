@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
@@ -67,20 +68,22 @@ function padSurface(pad: PurchasePad) {
     c.fillStyle = '#ffe548';
     c.font = '900 62px system-ui';
     c.fillText('$' + Math.ceil(pad.price - paid), 192, 225);
-    c.beginPath();
-    c.roundRect(45, 250, 294, 40, 20);
-    c.fillStyle = '#183338';
-    c.fill();
-    c.strokeStyle = '#def6f6';
-    c.lineWidth = 4;
-    c.stroke();
-    c.beginPath();
-    c.roundRect(51, 256, 282 * paid / pad.price, 28, 14);
-    c.fillStyle = '#64ff99';
-    c.fill();
+    if (SHOW_PROGRESS_BARS) {
+      c.beginPath();
+      c.roundRect(45, 250, 294, 40, 20);
+      c.fillStyle = '#183338';
+      c.fill();
+      c.strokeStyle = '#def6f6';
+      c.lineWidth = 4;
+      c.stroke();
+      c.beginPath();
+      c.roundRect(51, 256, 282 * paid / pad.price, 28, 14);
+      c.fillStyle = '#64ff99';
+      c.fill();
+    }
     c.fillStyle = '#fff';
     c.font = 'bold 31px system-ui';
-    c.fillText('$' + Math.floor(paid) + ' / $' + pad.price, 192, 335, 305);
+    c.fillText('$' + Math.floor(paid) + ' / $' + pad.price, 192, SHOW_PROGRESS_BARS ? 335 : 292, 305);
     texture.needsUpdate = true;
   }
   return { mesh, draw, dispose() {

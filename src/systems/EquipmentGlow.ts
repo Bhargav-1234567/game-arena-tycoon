@@ -2,13 +2,40 @@ import * as THREE from 'three';
 import type { PlacementSystem } from './PlacementSystem.ts';
 import { EQUIPMENT_LIGHTING as LIGHTING } from '../data/EquipmentLighting.ts';
 
+// Both glows are radial. Bake their original falloff against squared radius
+// into a single 4 KB linear lookup, with two bytes per curve. Tint, power,
+// footprint and the day/night strength continue to come from the live scene.
+export function bakeGlowProfiles(): THREE.DataTexture {
+  const data = new Uint8Array(1024 * 4);
+  for (let i = 0; i < 1024; i++) {
+    for (const k of [3.4, 4.5]) {
+      const value = 255 * (Math.exp(-k * i / 1023) - Math.exp(-k));
+      const offset = i * 4 + (k === 3.4 ? 0 : 2);
+      data[offset] = Math.floor(value);
+      data[offset + 1] = Math.round((value - data[offset]) * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(data, 1024, 1);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const profiles = bakeGlowProfiles();
+const lookup = `
+  uniform sampler2D glowProfiles;
+  vec4 glowAt(vec2 p) {
+    float u = (min(dot(p,p), 1.0) * 1023.0 + 0.5) / 1024.0;
+    return texture2D(glowProfiles, vec2(u, 0.5));
+  }`;
+
 interface LightingArea { kind: 'office' | 'tournament'; group: THREE.Group; }
 
 // One draw for all powered screens and LEDs, with no per-machine point lights.
 export class EquipmentGlow {
   private readonly floorMaterial = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { strength: { value: .4 } },
+    uniforms: { glowProfiles: { value: profiles }, strength: { value: .4 } },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 vGlowColor;
@@ -18,12 +45,13 @@ export class EquipmentGlow {
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
+      ${lookup}
       uniform float strength;
       varying vec2 vUv;
       varying vec3 vGlowColor;
       void main() {
         vec2 p = (vUv - .5) * 2.0;
-        float falloff = max(0.0, exp(-3.4 * dot(p,p)) - exp(-3.4));
+        float falloff = dot(glowAt(p).rg, vec2(1.0, 1.0 / 255.0));
         gl_FragColor = vec4(vGlowColor, falloff * strength);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -40,7 +68,7 @@ export class EquipmentGlow {
   private floor?: THREE.InstancedMesh;
   private readonly material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { viewportHeight: { value: 1 }, strength: { value: .2 } },
+    uniforms: { glowProfiles: { value: profiles }, viewportHeight: { value: 1 }, strength: { value: .2 } },
     vertexShader: `
       attribute vec3 glowColor;
       attribute float glowSize;
@@ -52,11 +80,12 @@ export class EquipmentGlow {
         gl_PointSize = clamp(glowSize * projectionMatrix[1][1] * viewportHeight * .5, 1.0, 128.0);
       }`,
     fragmentShader: `
+      ${lookup}
       uniform float strength;
       varying vec3 vGlowColor;
       void main() {
         vec2 p = (gl_PointCoord - .5) * 2.0;
-        float alpha = max(0.0, exp(-4.5 * dot(p, p)) - exp(-4.5));
+        float alpha = dot(glowAt(p).ba, vec2(1.0, 1.0 / 255.0));
         gl_FragColor = vec4(vGlowColor, alpha * strength);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -221,7 +250,7 @@ export class EquipmentGlow {
       item.group.traverseVisible(node => {
         if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshBasicMaterial) ||
             node.material.transparent || node.material.map || node.material.color.getHSL({ h: 0, s: 0, l: 0 }).l < .25) return;
-        node.geometry.computeBoundingSphere();
+        if (!node.geometry.boundingSphere) node.geometry.computeBoundingSphere();
         const sphere = node.geometry.boundingSphere;
         if (!sphere || sphere.radius < .025 || sphere.radius > .65) return;
         candidates.push({ mesh: node, radius: sphere.radius, color: node.material.color });

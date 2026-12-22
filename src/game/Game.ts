@@ -6,6 +6,9 @@ import { Customer } from '../entities/Customer.ts';
 import { FacilityOverview } from '../systems/FacilityOverview.ts';
 import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts';
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
+import { GuestBatch } from '../characters/GuestBatch.ts';
+import { PerformancePanel } from '../ui/PerformancePanel.ts';
+import { renderProbe } from './PerformanceProbe.ts';
 import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
 import { VipDialog } from '../ui/vip/VipDialog.ts';
@@ -168,6 +171,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, uiContainer: HTMLElement) {
     this.sceneManager = new SceneManager(canvas);
+    this.guestBatch = new GuestBatch(this.sceneManager.scene);
     this.facilityOverview = new FacilityOverview(this.sceneManager.scene);
     this.stationOverview = new StationOverview(this.sceneManager.scene);
     this.cameraController = new CameraController(canvas);
@@ -257,6 +261,8 @@ export class Game {
       this.monitor.reset();
     };
     this.topBar.bindFrameMonitor(this.monitor);
+    this.debugPanel = new PerformancePanel(this.sceneManager, this.cameraController);
+    this.topBar.onPerformanceDebug = () => this.debugPanel.open();
     this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
     this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
@@ -858,6 +864,8 @@ export class Game {
   private readonly facilityOverview: FacilityOverview;
   private readonly stationOverview: StationOverview;
   private readonly monitor = new FrameMonitor();
+  private readonly guestBatch: GuestBatch;
+  private readonly debugPanel: PerformancePanel;
   private lastFrame = 0;
   private nextHud = 0;
   private readonly busArrivalScale = new BusArrivalScale();
@@ -880,9 +888,28 @@ export class Game {
   };
 
   private drawFacilities = () => this.facilityOverview.render(this.cameraController.zoomLevel,
-    this.placementSystem.facilities, this.drawScene);
+    this.placementSystem.facilities, this.drawScene, this.cameraController.camera);
 
-  private drawScene = () => this.sceneManager.render(this.cameraController.camera);
+  private drawScene = () => this.guestBatch.render(this.customerSystem.guestModels, this.renderScene);
+  private renderScene = () => this.sceneManager.render(this.cameraController.camera);
+
+  private drawOverview = () => this.stationOverview.render(this.cameraController.camera,
+    this.placementSystem.stations, this.drawFacilities);
+
+  private drawDiagnostic = () => {
+    const test = this.debugPanel.active;
+    if (!test || test === 'pixels' || test === 'poses') return this.drawOverview();
+    const roots: THREE.Object3D[] = [];
+    if (test === 'equipment') {
+      for (const pc of this.placementSystem.stations.values()) roots.push(pc.group);
+      for (const item of this.placementSystem.facilities.values()) roots.push(item.group);
+      for (const desk of this.placementSystem.receptionDesks.values()) roots.push(desk.group);
+    }
+    if (test === 'exterior') roots.push(this.exteriorEnvironmentSystem.group, this.vipCar);
+    if (test === 'lights') roots.push(this.equipmentGlow.group);
+    // Skip both overview batches when the underlying machines are hidden.
+    renderProbe(test, this.sceneManager.scene, roots, test === 'equipment' ? this.drawScene : this.drawOverview);
+  };
 
   private animate = () => {
     requestAnimationFrame(this.animate);
@@ -898,6 +925,9 @@ export class Game {
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, (x, z) => this.community.near(x, z) || this.tournamentArena.isDoorwayBusy(x, z));
     if (this.ready && !this.workshopUI.isOpen) this.manager.update(deltaTime);
     this.office.updateDoor(deltaTime, this.customerSystem.player.group.position);
+    if (this.debugPanel.running && (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy)) {
+      this.debugPanel.cancel();
+    }
     this.utilityAnnex.updateDoor(deltaTime, this.customerSystem.player.group.position);
     if (this.workshopUI.isOpen) {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
@@ -934,12 +964,13 @@ export class Game {
     if (arena?.active || arena?.postMatchRemaining) this.prepareArenaRoute();
     else this.arenaRouteKey = '';
     this.tournamentArena.update(this.neighborhood.arena, deltaTime);
-    this.sceneManager.adapt(frameMs);
+    if (!this.debugPanel.running) this.sceneManager.adapt(frameMs);
     const reducedEffects = this.sceneManager.budget.reducedEffects;
     this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
-    this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView);
+    this.customerSystem.update(deltaTime, this.cameraController.camera, reducedEffects, this.updateView,
+      this.debugPanel.active === 'poses');
     this.updateVip(deltaTime);
     this.userAudio.update(deltaTime, this.customerSystem.player.group.position, this.customerSystem.player.moving,
       period === 'night', this.customerSystem.getActiveCustomerCount(), this.viewingArena, this.neighborhood.arena,
@@ -973,7 +1004,10 @@ export class Game {
     }
 
     // Render 3D Scene
-    this.stationOverview.render(this.cameraController.camera, this.placementSystem.stations, this.drawFacilities);
+    if (this.debugPanel.running) {
+      this.debugPanel.measure(frameMs, now, this.customerSystem.getActiveCustomerCount(),
+        this.cameraController.zoomLevel, this.drawDiagnostic);
+    } else this.drawOverview();
     if (this.monitor.enabled) this.monitor.sample(frameMs, this.sceneManager,
       this.customerSystem.getActiveCustomerCount(), this.cameraController.zoomLevel);
   };

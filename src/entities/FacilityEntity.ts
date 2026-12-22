@@ -452,7 +452,11 @@ export class FacilityEntity {
     this.mesh.rotation.y = tier.rotationOffset ?? 0;
     this.mesh.userData.facility = this;
     if (this.type === 'vr') this.mesh.userData.overviewKey = 'vr-' + tier.level + '-' + this.vrEquipment.join('-');
-    else if (!this.sport && (this.type === 'arcade' || this.type === 'vending')) {
+    else if (this.sport) {
+      this.mesh.userData.overviewKey = 'sport-' + model.name;
+      const kind = this.sport.kind;
+      this.mesh.userData.distantBody = () => buildRecreation(kind, tier.level, true).getObjectByName('Fixed cabinet');
+    } else if (this.type === 'arcade' || this.type === 'vending') {
       this.mesh.userData.overviewKey = this.modelPath(tier);
     }
     this.mesh.traverse((child) => {

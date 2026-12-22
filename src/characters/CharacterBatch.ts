@@ -21,6 +21,7 @@ export function shareCharacterSkeleton(root: THREE.Group): void {
 
 // Only for finalized outfits. Keep the original skeleton, clip targets and linear surface values.
 export function batchCharacter(root: THREE.Group, allowLod = true, template = false): void {
+  root.userData.characterModel = true;
   const unused: THREE.Object3D[] = [];
   root.traverse(node => {
     // Multi-material wardrobe options are groups. Their visible children would

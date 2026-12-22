@@ -1,5 +1,6 @@
 import type { FrameMonitor } from './FrameMonitor.ts';
 import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
@@ -129,6 +130,7 @@ export class TopBar {
   }
 
   private readonly fpsButton = document.createElement('button');
+  onPerformanceDebug?: () => void;
 
   bindFrameMonitor(monitor: FrameMonitor): void {
     const refresh = () => {
@@ -272,6 +274,16 @@ export class TopBar {
     this.fpsButton.type = 'button';
     this.fpsButton.setAttribute('role', 'menuitemcheckbox');
     styleButton.after(this.fpsButton);
+    const debug = document.createElement('button');
+    debug.type = 'button';
+    debug.setAttribute('role', 'menuitem');
+    debug.textContent = 'Performance debug';
+    debug.onclick = () => {
+      popover.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      this.onPerformanceDebug?.();
+    };
+    this.fpsButton.after(debug);
     styleButton.onclick = () => {
       const next = characterStyle === 'square' ? 'original' : 'square';
       this.onCharacterStyle?.(next);
@@ -332,8 +344,8 @@ export class TopBar {
   public updateLoungeHours(open: boolean, night: boolean, visible: boolean): void {
     const label = open ? 'Close lounge' : night ? 'Open the lounge' : 'Open the lounge to start the day';
     if (this.loungeButton.textContent !== label) this.loungeButton.textContent = label;
-    this.loungeButton.hidden = !visible;
-    this.loungeButton.disabled = false;
+    if (this.loungeButton.hidden === visible) this.loungeButton.hidden = !visible;
+    if (this.loungeButton.disabled) this.loungeButton.disabled = false;
     this.loungeButton.classList.toggle('lounge-hours-prompt', !open);
   }
 
@@ -448,9 +460,11 @@ export class TopBar {
       ? `Lv ${this.economy.level}`
       : fixedLevel ? `Lv ${this.economy.level} · Dev`
         : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;
-    this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel || compact;
-    const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
-    this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
+    if (SHOW_PROGRESS_BARS) {
+      this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel || compact;
+      const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
+      this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
+    }
     const cash = this.economy.cash;
     const absCash = Math.abs(Math.floor(cash));
     const compactCash = absCash >= 1_000_000 ? `${(absCash / 1_000_000).toFixed(1)}M`

@@ -9,6 +9,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { batchCharacter, shareCharacterSkeleton } from '../../src/characters/CharacterBatch.ts';
 import { attachCharacterStyle, releaseCharacterStyle, setCharacterStyle } from '../../src/characters/CharacterStyle.ts';
 import { OriginalCharacterMotion } from '../../src/characters/OriginalCharacterMotion.ts';
+import { GuestBatch } from '../../src/characters/GuestBatch.ts';
+import { Scene, Vector3 } from 'three';
 
 const loader = new GLTFLoader().register(() => ({ name: 'test-texture', loadTexture: async () => new Texture() }));
 function load(path: string) {
@@ -102,6 +104,87 @@ test('square spawns and studio wardrobe edits survive repeat switches', async ()
   } finally {
     setCharacterStyle(group, 'original');
   }
+});
+
+test('square crowd draws preserve animated world vertices, cull guests and release departed rigs', async () => {
+  const scene = new Scene();
+  const batch = new GuestBatch(scene);
+  setCharacterStyle(scene, 'square');
+  const { scene: template, animations } = await load(ORIGINAL_CHARACTERS[0].gamePath);
+  applyCharacterAppearance(template, template.userData.customHuman.defaultAppearance);
+  batchCharacter(template, true, true);
+  const guests = Array.from({ length: 160 }, (_, i) => {
+    const model = clone(template) as Group, group = new Group();
+    shareCharacterSkeleton(model);
+    attachCharacterStyle(model);
+    group.add(model);
+    scene.add(group);
+    group.position.set(i % 20, .02, Math.floor(i / 20));
+    group.rotation.y = .2 * i;
+    const mixer = new AnimationMixer(model);
+    mixer.clipAction(animations.find(clip => clip.name === (i % 2 ? 'Walk' : 'Gaming'))!).play();
+    mixer.update(.17 * i);
+    return { group, mixer, skin: visible(group)[0] };
+  });
+  function pages() {
+    const result: SkinnedMesh[] = [];
+    scene.traverseVisible(node => {
+      if (node instanceof SkinnedMesh && node.name === 'Guest batch') result.push(node);
+    });
+    return result;
+  }
+  // Exercise the same mapped skin and UV path as mobile without a browser.
+  const faces = Array.from({ length: 2 }, () => new Texture({ width: 256, height: 256 } as HTMLCanvasElement));
+  guests.forEach(({ skin }, i) => { skin.material.map = faces[i % 2]; });
+  const draws: number[][] = [];
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    createElement: () => ({ getContext: () => ({ drawImage: (_: unknown, x: number, y: number) => draws.push([x, y]) }) }),
+  } });
+  try {
+    batch.render(guests, () => {
+      assert.deepEqual(draws, [[0, 768], [256, 768]]);
+      const first = pages().find(p => p.skeleton.bones[0] === guests[0].skin.skeleton.bones[0])!;
+      const uv = first.geometry.attributes.uv;
+      const original = guests[1].skin.geometry.attributes.uv;
+      const base = guests[0].skin.geometry.attributes.position.count;
+      for (let i = 0; i < original.count; i++) {
+        assert.ok(Math.abs(uv.getX(base + i) * 4 - 1 - original.getX(i)) < 1e-6);
+        assert.ok(Math.abs(uv.getY(base + i) * 4 - original.getY(i)) < 1e-6);
+      }
+    });
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+  for (const dt of [.02, .23]) {
+    for (const guest of guests) guest.mixer.update(dt);
+    batch.render(guests, () => {
+      scene.updateMatrixWorld(true);
+      assert.equal(pages().length, 10);
+      const page = pages().find(p => p.skeleton.bones[0] === guests[0].skin.skeleton.bones[0])!;
+      let offset = 0;
+      for (const { skin } of guests.slice(0, 16)) {
+        assert.equal(skin.visible, false);
+        for (let i = 0; i < skin.geometry.attributes.position.count; i += 23) {
+          const a = skin.getVertexPosition(i, new Vector3()).applyMatrix4(skin.matrixWorld);
+          const b = page.getVertexPosition(offset + i, new Vector3()).applyMatrix4(page.matrixWorld);
+          assert.ok(a.distanceTo(b) < 1e-5);
+        }
+        offset += skin.geometry.attributes.position.count;
+      }
+    });
+  }
+  guests[2].group.visible = false;
+  batch.render(guests, () => assert.equal(pages().reduce((n,p) => n + p.geometry.drawRange.count, 0), guests[0].skin.geometry.index!.count * 159));
+  guests[2].group.visible = true;
+  assert.throws(() => batch.render(guests, () => { throw Error('render interrupted'); }), /interrupted/);
+  assert.ok(guests.every(g => g.skin.visible));
+  for (const guest of guests.splice(16)) guest.group.removeFromParent();
+  batch.render(guests, () => assert.equal(pages().length, 1));
+  setCharacterStyle(scene, 'original');
+  batch.render(guests, () => assert.equal(pages().length, 0));
+  assert.equal(scene.getObjectByName('Guest batch'), undefined);
 });
 
 test('arena clones have independent square skins and keep the shared template intact', async () => {

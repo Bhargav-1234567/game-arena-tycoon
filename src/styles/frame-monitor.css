@@ -13,3 +13,71 @@
   font: 11px/1.4 monospace;
 }
 .frame-monitor[hidden] { display: none; }
+
+.perf-panel, .perf-stop {
+  position: fixed;
+  z-index: 100000;
+  left: 50%;
+  box-sizing: border-box;
+  background: #102135;
+  color: #f2fbff;
+  border: 1px solid #549d9a;
+  border-radius: 15px;
+  box-shadow: 0 6px 24px #05141d66;
+  font: 14px/1.4 system-ui, sans-serif;
+  pointer-events: auto;
+}
+.perf-panel[hidden], .perf-stop[hidden] { display: none; }
+.perf-panel {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, 94vw);
+  max-height: 90vh;
+  max-height: 90dvh;
+  padding: 0 14px 14px;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.perf-panel header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 17px;
+  background: #102135;
+}
+.perf-panel p { margin: 6px 0 12px; color: #b6cedc; font-size: 13px; }
+.perf-options { display: grid; gap: 6px; grid-template-columns: repeat(2, 1fr); }
+.perf-panel button, .perf-stop {
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.perf-panel button {
+  color: #e4f7ff;
+  background: #203d5a;
+  border: 1px solid #406684;
+}
+.perf-panel button:active { background: #176d72; }
+.perf-panel summary { padding: 10px 0; color: #86f4d8; cursor: pointer; }
+.perf-panel pre {
+  background: #0b1928;
+  padding: 9px;
+  border-radius: 8px;
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  font: 12px/1.5 monospace;
+}
+.perf-stop {
+  transform: translateX(-50%);
+  top: max(8px, env(safe-area-inset-top));
+  width: max-content;
+  max-width: 94vw;
+  color: #ffe1a0;
+  border-color: #f3bd5b;
+}

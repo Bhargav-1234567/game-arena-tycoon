@@ -1,0 +1,8 @@
+html.hide-progress-bars :is(
+  progress, meter, [role="progressbar"],
+  .xp-track, .resource-meter-track, .utility-condition-track,
+  .arcade-progress-track, .cook-bar-track, .cook-prep-track,
+  .lifeline-charge > i
+) {
+  display: none !important;
+}

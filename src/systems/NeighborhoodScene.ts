@@ -1,4 +1,5 @@
 import { batchCharacter } from '../characters/CharacterBatch.ts';
+import { StaticPalette } from '../services/StaticBatch.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
 import { CUSTOMER_CHARACTERS } from '../data/characters.ts';
 import { applyCharacterAppearance, randomCharacterAppearance } from '../characters/CharacterAppearance.ts';
@@ -56,6 +57,8 @@ export class NeighborhoodScene {
 
   async init(): Promise<void> {
     this.buildWorkshop(); this.buildCafe(); this.buildPlaza(); this.buildRearBlock(); this.streetFurniture();
+    const palette = new StaticPalette();
+    for (const block of [this.workshop, this.cafe, this.plaza, this.rearBlock, this.group]) palette.batch(block);
     await this.buildNeighbors(); await this.initTraffic(); await this.initWalkers();
   }
 
@@ -335,6 +338,8 @@ export class NeighborhoodScene {
       }
     }
     this.text(ground, 'FUTURE WINGS', `${MAX_LOUNGE_EXPANSIONS} stages of growth`, 4, (room.minX + room.maxX) / 2, .65, room.minZ - 1.6, '#f1d699');
+    // Ground is disposed and rebuilt independently on each expansion.
+    new StaticPalette().batch(ground);
   }
 
   private buildWorkshop(): void {
@@ -549,7 +554,9 @@ export class NeighborhoodScene {
   }
 
   setLighting(period: 'day' | 'evening' | 'night'): void {
-    for (const lamp of this.lamps) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = period === 'day' ? .05 : 1.8;
+    const intensity = period === 'day' ? .05 : 1.8;
+    if (!this.lamps.length || (this.lamps[0].material as THREE.MeshStandardMaterial).emissiveIntensity === intensity) return;
+    for (const lamp of this.lamps) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = intensity;
   }
   get canReceiveBus(): boolean { return !!this.bus && this.busPhase === 'away'; }
 

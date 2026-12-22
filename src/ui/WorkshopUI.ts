@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { renderCookingCounter } from '../gamelab/cooking/CookingCounter.ts';
 import { createSnakeMotion, renderSnake } from '../gamelab/snake/SnakeVisual.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
@@ -560,7 +561,7 @@ export class WorkshopUI {
       coins: this.backdrop.querySelector<HTMLElement>('[data-city-coins]'),
       powers: this.backdrop.querySelector<HTMLElement>('[data-city-pu]'),
       alert: this.backdrop.querySelector<HTMLElement>('[data-city-alert]'),
-      milestone: this.backdrop.querySelector<HTMLProgressElement>('[data-city-progress]'),
+      milestone: SHOW_PROGRESS_BARS ? this.backdrop.querySelector<HTMLProgressElement>('[data-city-progress]') : null,
     };
     let lastHud = -Infinity;
     this.cityLastTime = performance.now();
@@ -796,14 +797,16 @@ export class WorkshopUI {
       counter.innerHTML = renderCookingCounter(eng);
       if (focus) counter.querySelector<HTMLElement>(`[${focus.name}="${CSS.escape(focus.value)}"]`)?.focus({ preventScroll: true });
     }
-    for (const order of eng.customers) {
-      const patience = counter?.querySelector<HTMLProgressElement>(`[data-cook-patience="${order.id}"]`);
-      if (patience) {
-        patience.value = order.patience;
-        patience.classList.toggle('cook-patience-low', order.patience < order.maxPatience * .35);
+    if (SHOW_PROGRESS_BARS) {
+      for (const order of eng.customers) {
+        const patience = counter?.querySelector<HTMLProgressElement>(`[data-cook-patience="${order.id}"]`);
+        if (patience) {
+          patience.value = order.patience;
+          patience.classList.toggle('cook-patience-low', order.patience < order.maxPatience * .35);
+        }
+        const prep = counter?.querySelector<HTMLProgressElement>(`[data-cook-prep="${order.id}"]`);
+        if (prep) prep.value = order.prepTotal - order.prepRemaining;
       }
-      const prep = counter?.querySelector<HTMLProgressElement>(`[data-cook-prep="${order.id}"]`);
-      if (prep) prep.value = order.prepTotal - order.prepRemaining;
     }
     if (ordEl) ordEl.textContent = `${eng.completed} / ${eng.level.targetOrders}`;
     if (scoreEl) scoreEl.textContent = String(eng.score);

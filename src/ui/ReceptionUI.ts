@@ -1,10 +1,11 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { ActivityBadges } from './ActivityBadges.ts';
 import type { Camera } from 'three';
 import type { CustomerSystem } from '../systems/CustomerSystem.ts';
 
 export class ReceptionUI {
   private root = document.createElement('div');
-  private readonly badges = new ActivityBadges(this.root);
+  private readonly badges = SHOW_PROGRESS_BARS ? new ActivityBadges(this.root) : undefined;
   private keys = new Set<string>();
   private joystick = { x: 0, y: 0 };
   private pointer?: number;
@@ -56,7 +57,7 @@ export class ReceptionUI {
       const active = enabled();
       system.player.onDuty = active;
       if (this.root.hidden === active) this.root.hidden = !active;
-      if (!active) { this.badges.close(); reset(); return; }
+      if (!active) { this.badges?.close(); reset(); return; }
       system.player.input.set(this.joystick.x + Number(this.keys.has('ArrowRight')) - Number(this.keys.has('ArrowLeft')),
         this.joystick.y + Number(this.keys.has('ArrowDown')) - Number(this.keys.has('ArrowUp')));
     };
@@ -65,6 +66,6 @@ export class ReceptionUI {
   readonly readInput: () => void;
 
   render(system: CustomerSystem, camera: Camera): void {
-    if (!this.root.hidden) this.badges.render(system.activities(), camera);
+    if (!this.root.hidden) this.badges?.render(system.activities(), camera);
   }
 }

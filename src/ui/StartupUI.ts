@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import '../styles/startup.css';
@@ -61,7 +62,8 @@ export class StartupUI {
       await Promise.all(['backgrounds/home-background.webp', 'backgrounds/loading-background.webp', 'branding/game-logo.svg'].map(async path => {
         const image = new Image(); image.src = `${ART}${path}`;
         await image.decode();
-        progress.value = ++completed;
+        completed++;
+        if (SHOW_PROGRESS_BARS) progress.value = completed;
         status.textContent = `Preparing the main menu · ${completed} / 3`;
       }));
       this.home();
@@ -135,6 +137,7 @@ export class StartupUI {
       if (reset) SaveManager.getInstance().clear();
       await this.launch((message, completed, total) => {
         status.textContent = completed !== undefined && total ? `${message} · ${completed} / ${total}` : message;
+        if (!SHOW_PROGRESS_BARS) return;
         if (completed !== undefined && total) { progress.max = total; progress.value = completed; }
         else progress.removeAttribute('value');
       });

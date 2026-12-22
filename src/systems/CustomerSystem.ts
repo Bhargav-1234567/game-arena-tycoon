@@ -265,10 +265,17 @@ export class CustomerSystem {
   private nextArrivalUsesAmenity = false;
   private nextFacility = 0;
   public getCrossingCount(): number {
-    return [...this.customers.values()].filter((customer) => customer.group.position.z > 12.8 && customer.group.position.z < 18.8).length;
+    let count = 0;
+    for (const guest of this.customers.values()) {
+      const z = guest.group.position.z;
+      if (z > 12.8 && z < 18.8) count++;
+    }
+    return count;
   }
   public getStreetCount(): number {
-    return [...this.customers.values()].filter((customer) => customer.group.position.z > NAVIGATION.doorZ).length;
+    let count = 0;
+    for (const guest of this.customers.values()) if (guest.group.position.z > NAVIGATION.doorZ) count++;
+    return count;
   }
   private scene: THREE.Scene;
   private placementSystem: PlacementSystem;
@@ -301,6 +308,7 @@ export class CustomerSystem {
 
   private readonly playerCheckIns = new WeakSet<Customer>();
   private customers: Map<string, Customer> = new Map();
+  get guestModels(): Iterable<{ group: THREE.Group }> { return this.customers.values(); }
   // Multi-desk queues (keyed by deskId)
   private deskQueues: Map<string, Customer[]> = new Map();
   public getInstalledGameName: (stationId: string) => string | undefined = () => undefined;
@@ -500,7 +508,7 @@ export class CustomerSystem {
   private readonly bounds = new THREE.Sphere(new THREE.Vector3(), 2.5);
 
   public update(deltaTime: number, camera?: THREE.Camera, reduced = false,
-    afterMovement?: (delta: number) => void): void {
+    afterMovement?: (delta: number) => void, freezeGuestPoses = false): void {
     this.player.update(deltaTime, this.collisionSystem);
     afterMovement?.(deltaTime);
     if (camera) {
@@ -578,7 +586,7 @@ export class CustomerSystem {
         customer.state === 'WAITING_PC' || customer.state === 'WAITING_FOR_RECEPTION' ||
         customer.state === 'WAITING_REFRESHMENT';
       const interval = overview && stationary ? 1 / 15 : reduced ? 1 / 30 : 0;
-      customer.update(deltaTime, blocked, visible ? interval : .2);
+      customer.update(deltaTime, blocked, visible ? interval : .2, freezeGuestPoses);
       if (customer.state === 'WAITING_CHECKIN' || customer.waitingForReception || customer.waitingForPc) {
         const waited = (this.waitTimers.get(customer.id) ?? 0) + deltaTime * (this.workforce?.patienceRate(customer.group.position) ?? 1);
         this.waitTimers.set(customer.id, waited);

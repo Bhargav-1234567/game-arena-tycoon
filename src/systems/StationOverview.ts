@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import { buildStationModel } from '../entities/StationModels.ts';
-import { batchFixtures } from '../services/StaticBatch.ts';
+import { StaticPalette } from '../services/StaticBatch.ts';
 
 export const OVERVIEW_HEIGHT = 20;
 
 // At arena scale a keyboard may be only a few pixels wide. Reuse the same
 // tier-specific geometry across all matching desks for the render pass only.
 export class StationOverview {
+  private readonly palette = new StaticPalette();
   private readonly group = new THREE.Group();
   private readonly batches = new Map<string, THREE.InstancedMesh[]>();
   private readonly hidden: THREE.Object3D[] = [];
@@ -25,7 +26,7 @@ export class StationOverview {
 
   private create(name: string): THREE.InstancedMesh[] {
     const model = buildStationModel(name, true);
-    batchFixtures(model);
+    this.palette.batch(model);
     const parts: THREE.InstancedMesh[] = [];
     for (const node of model.children) {
       if (!(node instanceof THREE.Mesh)) continue;

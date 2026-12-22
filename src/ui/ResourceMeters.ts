@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { utilityEnabled } from '../data/NetworkPolicy.ts';
 export const RESOURCE_METERS = {
   power: { name: 'Power', unit: 'kW', icon: 'electricity' },
@@ -72,7 +73,7 @@ export class ResourceMeters {
       if (card.detail.textContent !== label) card.detail.textContent = label;
       card.button.title = `${name} · ${value} · ${label}`;
       card.button.setAttribute('aria-label', card.button.title);
-      card.fill.style.width = `${reading.capacity > 0 ? Math.min(100, reading.value / reading.capacity * 100) : state === 'shortage' ? 100 : 0}%`;
+      if (SHOW_PROGRESS_BARS) card.fill.style.width = `${reading.capacity > 0 ? Math.min(100, reading.value / reading.capacity * 100) : state === 'shortage' ? 100 : 0}%`;
     }
   }
 }

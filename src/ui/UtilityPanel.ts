@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
@@ -306,15 +307,19 @@ export class UtilityPanel {
     title.textContent = options.title;
     titleWrap.append(title);
     if (options.tier !== undefined) {
-      const levels = document.createElement('div');
-      levels.className = 'utility-level-bars';
-      levels.setAttribute('aria-label', `Level ${options.tier} of 5`);
-      for (let i = 1; i <= 5; i++) {
-        const segment = document.createElement('i');
-        if (i <= options.tier) segment.className = 'filled';
-        levels.append(segment);
+      if (SHOW_PROGRESS_BARS) {
+        const levels = document.createElement('div');
+        levels.className = 'utility-level-bars';
+        levels.setAttribute('aria-label', `Level ${options.tier} of 5`);
+        for (let i = 1; i <= 5; i++) {
+          const segment = document.createElement('i');
+          if (i <= options.tier) segment.className = 'filled';
+          levels.append(segment);
+        }
+        titleWrap.append(levels);
+      } else {
+        title.append(' - Lv ' + options.tier);
       }
-      titleWrap.append(levels);
     }
     if (options.subtitle) {
       const sub = document.createElement('span');
@@ -345,7 +350,7 @@ export class UtilityPanel {
       cond.className = 'utility-condition';
       cond.dataset.state = pct <= 30 ? 'shortage' : pct < 75 ? 'warning' : 'good';
       cond.innerHTML = `<span>Condition</span><b>${pct}%</b><div class="utility-condition-track"><i></i></div>`;
-      cond.querySelector('i')!.style.width = `${pct}%`;
+      if (SHOW_PROGRESS_BARS) cond.querySelector('i')!.style.width = `${pct}%`;
       titleWrap.append(cond);
     }
 

@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { batchFixtures } from '../services/StaticBatch.ts';
 import { VR_REGION } from './world-layout.ts';
 import * as THREE from 'three';
@@ -55,8 +56,42 @@ export const VR_HEADSET_SECONDS = 1.15;
 const HARDWARE_FINISH = [0x303843, 0x48687c, 0x6b5995, 0x296f8c, 0xd2dce8];
 const HARDWARE_RGB = [0x70a5b9, 0x43b6dc, 0xab87ff, 0x54ead9, 0xf6b5ff];
 
+// Keep the close model untouched. Build lighter geometry only for the first
+// instance of a matching set at arena scale, preserving local coordinates.
+const farShapes = new WeakMap<THREE.Mesh, () => THREE.BufferGeometry>();
+
+export function distantVRShape(mesh: THREE.Mesh): THREE.BufferGeometry | undefined {
+  const factory = farShapes.get(mesh);
+  if (factory) return factory();
+  return distantCurve(mesh.geometry);
+}
+
+function distantCurve(geometry: THREE.BufferGeometry): THREE.BufferGeometry | undefined {
+  if (geometry instanceof THREE.TorusGeometry) {
+    const p = geometry.parameters;
+    return new THREE.TorusGeometry(p.radius, p.tube, 5, Math.min(28, p.tubularSegments), p.arc);
+  }
+  if (geometry instanceof THREE.LatheGeometry) {
+    const p = geometry.parameters;
+    return new THREE.LatheGeometry(p.points, 28, p.phiStart, p.phiLength);
+  }
+  return undefined;
+}
+
+function rememberBatch(merged: THREE.Mesh, parts: THREE.Mesh[]): void {
+  // Capture geometry recipes only, never the parent scene or facility.
+  const recipes = parts.map(part => {
+    const matrix = part.matrix.clone();
+    const shape = farShapes.get(part);
+    const geometry = shape ? undefined : part.geometry;
+    return () => (shape ? shape() : distantCurve(geometry!) ?? geometry!.clone()).applyMatrix4(matrix);
+  });
+  farShapes.set(merged, () => mergeGeometries(recipes.map(create => create()))!);
+}
+
 function rounded(parent: THREE.Group, material: THREE.Material, size: [number, number, number], x: number, y: number, z: number) {
   const mesh = new THREE.Mesh(new RoundedBoxGeometry(...size, 2, Math.min(...size) * .36), material);
+  farShapes.set(mesh, () => new THREE.BoxGeometry(...size).toNonIndexed());
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
@@ -283,7 +318,7 @@ export function buildVRRoom(tier: number, equipment: readonly number[]): THREE.G
   if (equipment[4] >= 3) rounded(room, equipmentLight(4), [.12, .13, .025], .91, .94, -.841);
   if (equipment[4] >= 4) rounded(room, equipmentFinish(4), [.27, .078, .22], .91, .72, -.89);
   // Keep display surfaces and individual emitters intact for EquipmentGlow.
-  batchFixtures(room, true);
-  batchFixtures(dock, true);
+  batchFixtures(room, true, rememberBatch);
+  batchFixtures(dock, true, rememberBatch);
   return room;
 }

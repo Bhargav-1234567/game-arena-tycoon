@@ -1,11 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial } from 'three';
-import { EquipmentGlow } from '../../src/systems/EquipmentGlow.ts';
+import { EquipmentGlow, bakeGlowProfiles } from '../../src/systems/EquipmentGlow.ts';
 import { EQUIPMENT_LIGHTING } from '../../src/data/EquipmentLighting.ts';
 import { GamingStation } from '../../src/entities/GamingStation.ts';
 import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
 import type { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
+
+test('baked illumination matches each original profile within 0.00002', () => {
+  const { data } = bakeGlowProfiles().image;
+  for (const k of [3.4, 4.5]) {
+    const sample = (i: number) => {
+      const offset = 4 * i + (k === 3.4 ? 0 : 2);
+      return (data[offset] + data[offset + 1] / 255) / 255;
+    };
+    for (let i = 0; i < 1023; i++) {
+      const expected = Math.exp(-k * (i + .5) / 1023) - Math.exp(-k);
+      assert.ok(Math.abs((sample(i) + sample(i + 1)) / 2 - expected) < .00002);
+    }
+    assert.equal(sample(1023), 0);
+  }
+});
 
 test('shared controls adjust all light footprints and tints without changing equipment or adding lights', () => {
   const pc = new GamingStation('pc', 0, 0);

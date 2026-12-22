@@ -1,4 +1,4 @@
-import { Vector3, type Camera } from 'three';
+import { Matrix4, Vector3, type Camera } from 'three';
 import { RESOURCE_METERS, type ResourceKey } from './ResourceMeters.ts';
 
 export interface ResourceFault {
@@ -20,6 +20,11 @@ export class EquipmentAlerts {
   private readonly panel = document.createElement('section');
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly projected = new Vector3();
+  private readonly lastView = new Matrix4();
+  private readonly lastProjection = new Matrix4();
+  private lastAlerts?: readonly EquipmentAlert[];
+  private lastWidth = -1;
+  private lastHeight = -1;
   private selected?: string;
   private signature = '';
   onOpenResource?: (key: ResourceKey) => void;
@@ -86,8 +91,17 @@ export class EquipmentAlerts {
   }
 
   update(alerts: readonly EquipmentAlert[], camera: Camera): void {
-    const visible = new Set<string>();
+    if (!alerts.length && !this.buttons.size) { this.lastAlerts = undefined; return; }
     const width = this.root.clientWidth, height = this.root.clientHeight;
+    // Game publishes a new alert snapshot when the utility state refreshes.
+    if (!this.selected && this.lastAlerts === alerts && width === this.lastWidth && height === this.lastHeight &&
+        this.lastView.equals(camera.matrixWorldInverse) && this.lastProjection.equals(camera.projectionMatrix)) return;
+    this.lastView.copy(camera.matrixWorldInverse);
+    this.lastProjection.copy(camera.projectionMatrix);
+    this.lastAlerts = alerts;
+    this.lastWidth = width;
+    this.lastHeight = height;
+    const visible = new Set<string>();
     for (const alert of alerts) {
       const fault = alert.faults[0];
       if (!fault) continue;

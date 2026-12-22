@@ -270,11 +270,11 @@ export class Customer {
   private posePhase = (this.group.id * .61803398875) % 1;
 
   public update(deltaTime: number, blocked?: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
-    animationInterval = 0): void {
+    animationInterval = 0, freezePose = false): void {
     if (this.state === 'DESPAWNED') return;
-    this.animationElapsed += deltaTime;
+    if (!freezePose) this.animationElapsed += deltaTime;
     if (animationInterval > 0) this.posePhase += deltaTime / animationInterval;
-    const pose = !!this.crown || animationInterval <= 0 || this.posePhase >= 1;
+    const pose = !freezePose && (!!this.crown || animationInterval <= 0 || this.posePhase >= 1);
     if (this.posePhase >= 1) this.posePhase %= 1;
     try {
       if (pose) {

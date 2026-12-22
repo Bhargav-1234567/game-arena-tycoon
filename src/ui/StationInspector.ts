@@ -1,3 +1,4 @@
+import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { BALANCE, stationStats, upgradePopularity } from '../data/EquipmentBalance.ts';
 import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import { premiumCost, premiumNames, premiumParts } from '../data/PremiumStation.ts';
@@ -272,6 +273,7 @@ export class StationInspector {
   }
 
   public updateStatus(): void {
+    if (!this.element.open) return;
     const server = this.element.querySelector<HTMLElement>('[data-current-server]');
     if (server?.dataset.currentServer) {
       const text = this.actualServerUnits(server.dataset.currentServer) + ' units requested now';
@@ -300,8 +302,10 @@ export class StationInspector {
       const condition = this.element.querySelector('[data-vending-condition]');
       const conditionValue = `${100 - facility.playsSinceService}%`;
       if (condition && condition.textContent !== conditionValue) condition.textContent = conditionValue;
-      const meter = this.element.querySelector<HTMLProgressElement>('.vending-stock-meter');
-      if (meter && meter.value !== facility.stock) meter.value = facility.stock;
+      if (SHOW_PROGRESS_BARS) {
+        const meter = this.element.querySelector<HTMLProgressElement>('.vending-stock-meter');
+        if (meter && meter.value !== facility.stock) meter.value = facility.stock;
+      }
       const busy = !!facility.serviceOwner || facility.isUpgrading || !!(facility.sport && facility.reservedBy);
       this.element.querySelectorAll<HTMLButtonElement>('[data-vr-coupon]').forEach(button => { button.disabled = busy; });
       const move = this.element.querySelector<HTMLButtonElement>('#move-item-btn');

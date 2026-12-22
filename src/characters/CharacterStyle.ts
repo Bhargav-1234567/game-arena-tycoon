@@ -17,6 +17,15 @@ interface Outfit {
 }
 const outfits = new WeakMap<THREE.Group, Outfit>();
 
+export function squareOutfit(group: THREE.Group) {
+  for (const child of group.children) {
+    if (!(child instanceof THREE.Group)) continue;
+    const skin = outfits.get(child)?.square;
+    if (skin?.parent === child) return skin;
+  }
+  return undefined;
+}
+
 function show(model: THREE.Group, outfit: Outfit, style: CharacterStyle): void {
   if (style === 'square' && !outfit.square) {
     const parts: THREE.SkinnedMesh[] = [];

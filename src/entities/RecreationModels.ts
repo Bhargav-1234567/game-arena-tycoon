@@ -11,6 +11,10 @@ const sphere = new T.SphereGeometry(1, 10, 7);
 const disc = new T.CylinderGeometry(1, 1, 1, 12);
 const arrow = new T.CylinderGeometry(1, 1, 1, 3);
 const ring = new T.TorusGeometry(1, .09, 6, 18);
+const distantShapes = new Map<T.BufferGeometry, T.BufferGeometry>([
+  [casing, cube], [sphere, new T.SphereGeometry(1, 7, 5)],
+  [disc, new T.CylinderGeometry(1, 1, 1, 8)], [ring, new T.TorusGeometry(1, .09, 4, 14)],
+]);
 const shell = new T.MeshStandardMaterial({ vertexColors: true, roughness: .65 });
 const glass = new T.MeshStandardMaterial({ color: 0x9eeaff, transparent: true, opacity: .17, depthWrite: false });
 const paint = new Map<number, T.MeshStandardMaterial>();
@@ -19,11 +23,12 @@ const ink = 0x1b2229, metal = 0x919b9f, gold = 0xffb34b, cyan = 0x60d6fa, red = 
 const cream = 0xfff1cc, violet = 0xae79ff, wood = 0x845336;
 const beat = (time: number) => (time % 2) / 2;
 
-export function buildRecreation(kind: Sport, level: number): T.Group {
+export function buildRecreation(kind: Sport, level: number, distant = false): T.Group {
   const root = new T.Group();
   root.name = kind + '-' + level;
   const parts: T.BufferGeometry[] = [];
-  const cached = bodies.get(root.name);
+  const key = root.name + (distant ? '-far' : '');
+  const cached = bodies.get(key);
   const accent = [0x434b52, 0x526576, 0x38475c, 0x777f89, 0xa1aaae][level - 1];
   const trim = level >= 4 ? 0xc1cbd0 : metal;
   const ticks: ((time: number) => void)[] = [];
@@ -384,7 +389,8 @@ export function buildRecreation(kind: Sport, level: number): T.Group {
   if (!cached) {
     for (const mesh of fixed) {
       mesh.updateMatrix();
-      const geo = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone())
+      const shape = distant ? distantShapes.get(mesh.geometry) ?? mesh.geometry : mesh.geometry;
+      const geo = (shape.index ? shape.toNonIndexed() : shape.clone())
         .applyMatrix4(mesh.matrix);
       const colors = new Float32Array(geo.attributes.position.count * 3);
       const c = (mesh.material as T.MeshStandardMaterial).color;
@@ -392,11 +398,13 @@ export function buildRecreation(kind: Sport, level: number): T.Group {
       geo.setAttribute('color', new T.BufferAttribute(colors, 3));
       parts.push(geo);
     }
-    bodies.set(root.name, mergeGeometries(parts)!);
+    bodies.set(key, mergeGeometries(parts)!);
     parts.forEach(part => part.dispose());
   }
   ownedGeometry.forEach(geometry => geometry.dispose());
-  root.add(new T.Mesh(bodies.get(root.name), shell));
+  const body = new T.Mesh(bodies.get(key), shell);
+  body.name = 'Fixed cabinet';
+  root.add(body);
   root.userData.animate = (time: number) => ticks.forEach(tick => tick(time));
   root.userData.animate(0);
   return root;

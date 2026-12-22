@@ -10,6 +10,15 @@ export class CameraController {
   private touches = new Map<number, THREE.Vector2>();
   private pinchDistance = 0;
   public enabled = true;
+  private measuring = false;
+
+  lockForMeasurement(locked: boolean): void {
+    this.measuring = locked;
+    this.touches.clear();
+    this.isDragging = this.trackedLastFrame = false;
+    this.pinchDistance = 0;
+    this.domElement.style.cursor = 'default';
+  }
   public placementActive = () => false;
   public camera: THREE.OrthographicCamera;
   private target: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
@@ -71,7 +80,7 @@ export class CameraController {
   private setupListeners() {
     // Mouse events
     this.domElement.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || (e.pointerType === 'touch' && this.placementActive())) return;
+      if (this.measuring || !this.enabled || (e.pointerType === 'touch' && this.placementActive())) return;
       if (e.pointerType === 'touch') {
         this.touches.set(e.pointerId, new THREE.Vector2(e.clientX, e.clientY));
         this.domElement.setPointerCapture(e.pointerId);
@@ -85,7 +94,7 @@ export class CameraController {
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.enabled || !this.isDragging || (e.pointerType === 'touch' && this.placementActive())) return;
+      if (this.measuring || !this.enabled || !this.isDragging || (e.pointerType === 'touch' && this.placementActive())) return;
       if (e.pointerType === 'touch') {
         if (!this.touches.has(e.pointerId)) return;
         this.touches.set(e.pointerId, new THREE.Vector2(e.clientX, e.clientY));
@@ -127,7 +136,7 @@ export class CameraController {
     // Zoom via Wheel
     this.domElement.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (!this.enabled) return;
+      if (this.measuring || !this.enabled) return;
       const zoomFactor = e.deltaY > 0 ? 1.15 : 0.85;
       this.targetZoom = THREE.MathUtils.clamp(
         this.targetZoom * zoomFactor,
@@ -179,7 +188,7 @@ export class CameraController {
   public setView(_view: WorldView, room: WorldBounds, immediate = false): void {
     this.followingPlayer = false;
     this.targetAngleY = Math.PI / 4;
-    if (immediate) this.isoAngleY = this.targetAngleY;
+    if (immediate && !this.measuring) this.isoAngleY = this.targetAngleY;
     this.focusedBounds = undefined;
     const view: WorldView = 'lounge';
     this.mode = view; this.roomBounds = { ...room }; this.isDragging = false;
@@ -198,11 +207,11 @@ export class CameraController {
     this.setPanBounds(CITY_BOUNDS.minX, CITY_BOUNDS.maxX, CITY_BOUNDS.minZ, CITY_BOUNDS.maxZ);
     this.targetZoom = Math.min(this.targetZoom, this.cityZoomLimit());
     this.clampTarget();
-    if (immediate) { this.currentTarget.copy(this.target); this.zoomLevel = this.targetZoom; this.updateProjection(); this.keepViewOverCity(); this.updateCameraPosition(); }
+    if (immediate && !this.measuring) { this.currentTarget.copy(this.target); this.zoomLevel = this.targetZoom; this.updateProjection(); this.keepViewOverCity(); this.updateCameraPosition(); }
   }
 
   public panPlacement(horizontal: number, vertical: number, deltaTime: number): void {
-    if (!this.enabled || (!horizontal && !vertical)) return;
+    if (this.measuring || !this.enabled || (!horizontal && !vertical)) return;
     this.followingPlayer = false;
     const speed = this.zoomLevel * .55 * deltaTime;
     const sin = Math.sin(this.isoAngleY), cos = Math.cos(this.isoAngleY);
@@ -211,7 +220,7 @@ export class CameraController {
     this.clampTarget();
   }
 
-  public zoomBy(factor: number): void { this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * factor, this.minZoom, this.cityZoomLimit()); }
+  public zoomBy(factor: number): void { if (!this.measuring) this.targetZoom = THREE.MathUtils.clamp(this.targetZoom * factor, this.minZoom, this.cityZoomLimit()); }
 
   public setPanBounds(minX: number, maxX: number, minZ: number, maxZ: number) {
     this.minTargetX = minX;
@@ -251,6 +260,7 @@ export class CameraController {
   }
 
   public update(deltaTime: number, movingPlayer?: THREE.Vector3) {
+    if (this.measuring) return;
     const playerMoving = !!movingPlayer && this.enabled && this.mode === 'lounge';
     if (!playerMoving || !this.wasPlayerMoving) this.followingPlayer = playerMoving;
     this.wasPlayerMoving = playerMoving;
