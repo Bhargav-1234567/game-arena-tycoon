@@ -8,6 +8,7 @@ import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts'
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { GuestBatch } from '../characters/GuestBatch.ts';
 import { PerformancePanel } from '../ui/PerformancePanel.ts';
+import { FirstPersonInterior } from '../systems/FirstPersonInterior.ts';
 import { RearSection, REAR_CUT, inFront } from './RearSection.ts';
 import { BranchBenchmark } from './BranchBenchmark.ts';
 import { renderProbe } from './PerformanceProbe.ts';
@@ -279,6 +280,7 @@ export class Game {
       this.debugPanel.cancel();
       const camera = this.cameraController;
       camera.previewPlayer(camera.firstPerson ? undefined : this.customerSystem.player.group);
+      if (!camera.firstPerson) this.firstPersonInterior.dispose();
       this.monitor.reset();
       this.pausedBackgroundDirty = true;
       return camera.firstPerson;
@@ -912,14 +914,18 @@ export class Game {
     this.placementSystem.facilities, this.drawScene, this.cameraController.camera);
 
   private drawScene = () => this.guestBatch.render(this.customerSystem.guestModels, this.renderScene);
+  private readonly firstPersonInterior = new FirstPersonInterior();
   private renderScene = () => {
     const camera = this.cameraController;
     if (!camera.firstPerson) return this.sceneManager.render(camera.camera);
     const player = this.customerSystem.player.group;
     const visible = player.visible;
     player.visible = false;
-    try { this.sceneManager.render(camera.viewCamera); }
-    finally { player.visible = visible; }
+    try {
+      this.firstPersonInterior.render(this.sceneManager.scene, this.expansionSystem.currentBounds,
+        this.employeeRoom.x, this.zonedLobby, this.utilityAnnex, this.placementSystem.collisionSystem.vrWalls,
+        () => this.sceneManager.render(camera.viewCamera));
+    } finally { player.visible = visible; }
   };
 
   private drawOverview = () => this.cameraController.firstPerson ? this.drawScene() : this.stationOverview.render(this.cameraController.camera,

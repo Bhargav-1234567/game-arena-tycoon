@@ -10,7 +10,7 @@ export class ZonedLobby {
   readonly group = new THREE.Group();
   readonly obstacles: SolidObstacle[] = [];
   private readonly doors: THREE.Group[][] = [];
-  private readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
+  readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
   constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true, employeeX?: number) {
     this.group.name = 'Reception and waiting lounge';
