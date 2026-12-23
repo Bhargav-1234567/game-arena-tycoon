@@ -151,6 +151,12 @@ export class InfrastructureSystem {
     return waterStock(this.state.providers).litres;
   }
 
+  drawLoungeWater(rate: number, gameHours: number, availableFlow: number): number {
+    if (rate <= 0 || gameHours <= 0 || availableFlow <= 0) return 0;
+    const amount = Math.min(rate * gameHours, availableFlow, this.waterLitres);
+    return amount > 0 && this.consumeWater(amount) ? amount : 0;
+  }
+
   consumeWater(amount: number): boolean {
     const { tanks, litres, capacity } = waterStock(this.state.providers);
     if (drawWater(capacity, litres, amount, amount).unmetLitres > 0) return false;

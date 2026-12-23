@@ -6,7 +6,7 @@ import { applyCharacterAppearance, randomCharacterAppearance } from '../characte
 import * as THREE from 'three';
 import { annexRooms } from './UtilitySuite.ts';
 import { AssetManager } from '../services/AssetManager.ts';
-import { BUS_PASSENGERS, CITY_BOUNDS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
+import { PLAZA_HALL, SOUTH_STREET_Z, PLAZA_PAVEMENT, PLAZA_ENTRY, BUS_PASSENGERS, CITY_BOUNDS, districtLayout, DISTRICT_PLACES, MAX_LOUNGE_EXPANSIONS, NAVIGATION } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { NeighborhoodState, WorldView } from './NeighborhoodSystem.ts';
 import { FRONTAGE_NAMES } from './NeighborhoodSystem.ts';
@@ -26,6 +26,9 @@ export class NeighborhoodScene {
   private rearBlock = new THREE.Group();
   private neighbors: THREE.Group[] = [];
   private room?: WorldBounds;
+  // Bus trips and street walkers belong to the lounge even when the city
+  // scenery is borrowed by the hall. Keep the entire group in the home scene.
+  readonly loungeTraffic = new THREE.Group();
   private vehicles: Vehicle[] = [];
   private walkers: Walker[] = [];
   private readonly walkerScreenPosition = new THREE.Vector3();
@@ -50,7 +53,7 @@ export class NeighborhoodScene {
   constructor(scene: THREE.Scene) {
     this.group.name = 'PixelDistrict';
     this.property.name = 'LoungeFrontage'; this.roof.name = 'LoungeRoof';
-    this.group.add(this.property, this.roof, this.construction, this.cityGround, this.workshop,
+    this.group.add(this.loungeTraffic, this.property, this.roof, this.construction, this.cityGround, this.workshop,
       this.cafe, this.parking, this.rearBlock);
     scene.add(this.group);
   }
@@ -101,7 +104,7 @@ export class NeighborhoodScene {
     const { minX, maxX, minZ, maxZ } = CITY_BOUNDS;
     const mainStreet = NAVIGATION.roadCenterZ;
     const rearStreet = mainStreet - 80;
-    const frontStreet = mainStreet + 32;
+    const frontStreet = SOUTH_STREET_Z;
     const westCollector = -48;
     const eastCollector = 49;
     type Instance = [width: number, height: number, depth: number, x: number, y: number, z: number, color: number];
@@ -241,6 +244,8 @@ export class NeighborhoodScene {
         const rows = depth > 25 ? [band.near + 8, band.far - 8] : [(band.near + band.far) / 2];
         for (const [rowIndex, cz] of rows.entries()) {
           const cx = (x + next) / 2;
+          if (x < PLAZA_HALL.maxX + 1 && next > PLAZA_HALL.minX - 1 &&
+              cz - 7 < PLAZA_HALL.maxZ + 1 && cz + 7 > PLAZA_HALL.minZ) continue;
           const z = cz - 8;
           if (x < district.maxX + 2 && next > district.minX - 2 &&
               cz - 6 < district.maxZ + 2 && cz + 6 > district.minZ - 2) continue;
@@ -311,7 +316,11 @@ export class NeighborhoodScene {
     this.box(ground, width, .14, depth, centerX, -.1, centerZ, 0x76887c);
     this.box(ground, width, .12, 5.6, centerX, -.01, NAVIGATION.roadCenterZ, 0x283d4b);
     this.box(ground, width, .15, 5, centerX, -.04, NAVIGATION.sidewalkZ, 0xb6b9a8);
-    this.box(ground, width, .15, 12, centerX, -.04, 25, 0xb0b5a3);
+    const { minX: left, maxX: right } = PLAZA_HALL;
+    const { top, depth: slab } = PLAZA_PAVEMENT;
+    this.box(ground, left-minX, slab, 12, (minX+left)/2, -.04, 25, 0xb0b5a3);
+    this.box(ground, right-left, slab, 12, (left+right)/2, top-slab/2, 25, 0xb0b5a3);
+    this.box(ground, maxX-right, slab, 12, (right+maxX)/2, -.04, 25, 0xb0b5a3);
     this.box(ground, 8.8, .12, 14, workshopX, -.06, 3, 0xa4aea0);
     this.box(ground, width - 4, .08, 2.1, centerX, -.06, rearZ + 2.9, 0xa4aea0);
     const stripeCount = Math.floor(width / 3.3);
@@ -355,28 +364,53 @@ export class NeighborhoodScene {
 
   private buildCafe(): void {
     const z = 2;
+    this.box(this.cafe, 11, .1, 10, 0, -.06, z, 0x749b78);
     this.box(this.cafe, 8, 4.1, 7, 0, 2.05, z, 0xb7795f);
     this.box(this.cafe, 8.7, .4, 7.5, 0, 4.2, z, 0x714c46);
     this.box(this.cafe, 6.2, 1.7, .08, 0, 1.8, z + 3.56, 0xe8be8a, true);
     this.text(this.cafe, 'PIXEL BITES', 'COFFEE • SNACKS • GOOD COMPANY', 7.3, 0, 3.3, z + 3.65, '#ffe4ae', '#5c3d38');
     for (let i = 0; i < 8; i++) this.box(this.cafe, 1, .15, 1.5, -3.5 + i, 2.6, z + 4, i % 2 ? 0xf0d6aa : 0xc8785f);
     for (const offset of [-2.5, 2.5]) {
-      this.box(this.cafe, 1.3, .12, 1.3, offset, .85, 8.6, 0xdec49a);
-      this.box(this.cafe, .15, .8, .15, offset, .4, 8.6, 0x535452);
-      for (const side of [-.9, .9]) this.box(this.cafe, .6, .5, .6, offset + side, .25, 8.6, 0x3e756a);
+      this.box(this.cafe, 1.3, .12, 1.3, offset, .85, 6.75, 0xdec49a);
+      this.box(this.cafe, .15, .8, .15, offset, .4, 6.75, 0x535452);
+      for (const side of [-.9, .9]) this.box(this.cafe, .6, .5, .6, offset + side, .25, 6.75, 0x3e756a);
     }
+  }
+
+  buildArenaFacade(group: THREE.Group): void {
+    const { x, z } = PLAZA_ENTRY;
+    group.name = 'Tournament Plaza';
+    // Set the high roof back from the pavement to keep the arrival point visible.
+    this.box(group,14,3.6,6.5,12,1.8,26.75,0x242941);
+    this.box(group,14,.2,6.5,12,3.72,26.75,0x393b5d);
+    this.box(group,9.6,3.6,2.5,9.8,1.8,22.25,0x242941);
+    this.box(group,9.6,.2,2.5,9.8,3.72,22.25,0x393b5d);
+    for (const side of [-1,1]) {
+      this.box(group,.11,2.5,.12,x+side*1.23,1.25,z,0x76f5ff,true);
+      this.box(group,1.17,2.45,.09,x+side*.6,1.23,z,0x274963);
+      this.box(group,.06,.7,.12,x+side*.12,1.12,z-.06,0xffcf79,true);
+      this.box(group,.07,.025,1.85,x+side*1.2,.008,z-.93,0xffc363,true);
+    }
+    this.box(group,4.4,2.6,2.48,16.8,1.3,22.26,0x1c2339);
+    this.box(group,4.4,.08,2.55,16.8,2.63,22.24,0x76f5ff,true);
+    this.box(group,14,.08,.08,12,3.58,30,0x76f5ff,true);
+    this.box(group,9.6,.08,.08,9.8,3.58,z,0x76f5ff,true);
+    this.box(group,.08,.08,6.5,19,3.58,26.75,0xffb854,true);
+    for (const [cx,cz,angle] of [[9.8,z-.06,Math.PI],[12,30.06,0],[19.06,26.75,Math.PI/2]]) {
+      this.text(group,'TOURNAMENT PLAZA','ESPORTS ARENA',angle===Math.PI/2?5.8:8,cx,2,cz,'#ffda84','#111b36').rotation.y = angle;
+    }
+    new StaticPalette().batch(group);
   }
 
   private plaza = new THREE.Group();
 
   private buildPlaza(): void {
     this.group.add(this.plaza);
-    this.box(this.plaza, 14, .18, 10, 12, .05, 25, 0x7b8fa1);
+    this.box(this.plaza, 14, .18, 9, 12, .05, 25.5, 0x7b8fa1);
     this.box(this.plaza, 9, .45, 3.5, 12, .35, 27, 0x344d6b);
     this.box(this.plaza, 9.8, .2, .3, 12, 4.2, 28, 0x8b92cb);
     for (const x of [7.3, 16.7]) this.box(this.plaza, .3, 4.2, .3, x, 2.1, 28, 0x3d526b);
     for (let x = 7; x <= 17; x += 2) this.box(this.plaza, 1.3, .35, .8, x, .3, 23.2, 0xa5b1bf);
-    this.box(this.group, 13, .1, 10, -20, .03, 25, 0x749b78);
   }
 
   private buildRearBlock(): void {
@@ -396,7 +430,7 @@ export class NeighborhoodScene {
   }
 
   private streetFurniture(): void {
-    const points = [[-5, 12], [5, 12], [-11, 12], [12, 12], [-27, 13], [27, 13], [-25, 23], [-17, 27], [-22, 29], [-9, 25], [23, 25], [26, 29]];
+    const points = [[-5, 12], [5, 12], [-11, 12], [12, 12], [-27, 13], [27, 13], [-25, 23], [-17, 27], [-22, 29], [-16, 25], [25, 25], [26, 29]];
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .23, 1.7, 6), new THREE.MeshStandardMaterial({ color: 0x725a46 }), points.length);
     const foliage = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.3, 0), new THREE.MeshStandardMaterial({ color: 0x4e8c69, roughness: .95 }), points.length);
     const transform = new THREE.Object3D();
@@ -406,7 +440,8 @@ export class NeighborhoodScene {
       foliage.setColorAt(index, new THREE.Color(index % 3 ? 0x659b77 : 0x88a578));
     });
     trunk.castShadow = true; foliage.castShadow = true; this.treeCrowns = foliage; this.group.add(trunk, foliage);
-    for (const x of [-28, -12, 12, 28]) for (const z of [12, 20]) {
+    for (const column of [-28, -12, 12, 28]) for (const z of [12, 20]) {
+      const x = column === 12 && z === 20 ? PLAZA_PAVEMENT.lampX : column;
       this.box(this.group, .12, 3.6, .12, x, 1.8, z, 0x354957);
       this.box(this.group, 1.1, .12, .2, x + .4, 3.6, z, 0x354957);
       this.lamps.push(this.box(this.group, .7, .1, .3, x + .7, 3.5, z, 0xffd99e, true));
@@ -416,10 +451,6 @@ export class NeighborhoodScene {
       this.box(this.group, 2, .6, .12, x, .9, 11.9, 0xa77c52);
       for (const side of [-.7, .7]) this.box(this.group, .13, .5, .55, x + side, .25, 11.6, 0x40545b);
     }
-    this.box(this.group, 5, .15, 1.8, -5, 2.8, 21.2, 0x527b91);
-    for (const x of [-7.3, -2.7]) this.box(this.group, .12, 2.8, .12, x, 1.4, 21.2, 0x3d5967);
-    this.box(this.group, 4.6, 1.8, .1, -5, 1.65, 21.6, 0x8bb6bc);
-    this.text(this.group, 'CIRCUIT LINE', 'SCHEDULED SERVICE • LOUNGE VISITORS', 4.6, -5, 2.65, 22, '#f2e3b7');
     for (const x of [-8, -7]) {
       const rack = new THREE.Mesh(new THREE.TorusGeometry(.45, .055, 5, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x546d74 }));
       rack.position.set(x, .08, 9.7); this.group.add(rack);
@@ -450,7 +481,7 @@ export class NeighborhoodScene {
   }
 
   private async initTraffic(): Promise<void> {
-    const front = NAVIGATION.roadCenterZ + 32;
+    const front = SOUTH_STREET_Z;
     const rear = NAVIGATION.roadCenterZ - 80;
     const routes = [
       ['Car', -20, 14.3, 1, 3.2, 110], ['Sports Car', 5, 14.3, 1, 3.2, 110],
@@ -467,11 +498,11 @@ export class NeighborhoodScene {
       this.group.add(model); this.vehicles.push({ mesh: model, speed, direction, limit });
     }
     this.bus = await this.fitModel('/assets/models/environment/city/Bus.glb', 2.1, 2.3, 6);
-    this.bus.rotation.y = -Math.PI / 2; this.bus.position.set(35, .06, NAVIGATION.busLaneZ); this.bus.visible = false; this.group.add(this.bus);
+    this.bus.rotation.y = -Math.PI / 2; this.bus.position.set(35, .06, NAVIGATION.busLaneZ); this.bus.visible = false; this.loungeTraffic.add(this.bus);
   }
 
   private async initWalkers(): Promise<void> {
-    const frontWalk = NAVIGATION.roadCenterZ + 32 + 2.68;
+    const frontWalk = SOUTH_STREET_Z + 2.68;
     const rearWalk = NAVIGATION.roadCenterZ - 80 - 2.68;
     const routes = [
       [0, -14, -3, 11.6], [3, 3, 14, 11.6], [4, -10, 4, 20],
@@ -484,7 +515,7 @@ export class NeighborhoodScene {
       const model = await AssetManager.getInstance().loadRequiredModel(CUSTOMER_CHARACTERS[index].gamePath);
       applyCharacterAppearance(model, randomCharacterAppearance(CUSTOMER_CHARACTERS[index].gender));
       batchCharacter(model);
-      const wrapper = new THREE.Group(); wrapper.add(model); wrapper.position.set(minX, .04, z); wrapper.rotation.y = Math.PI / 2; this.group.add(wrapper);
+      const wrapper = new THREE.Group(); wrapper.add(model); wrapper.position.set(minX, .04, z); wrapper.rotation.y = Math.PI / 2; this.loungeTraffic.add(wrapper);
       const clips = (model.userData.animations as THREE.AnimationClip[]) ?? [], mixer = clips.length ? new THREE.AnimationMixer(model) : undefined;
       if (mixer) { const walk = mixer.clipAction(clips.find((clip) => clip.name === 'Walk')!); walk.timeScale = .9 / model.userData.customHuman.walkSpeed; walk.play(); }
       this.walkers.push({ group: wrapper, mixer, minX, maxX, speed: .9, direction: 1 });
@@ -543,7 +574,7 @@ export class NeighborhoodScene {
   }
 
   updatePoster(state: NeighborhoodState): void {
-    this.plaza.visible = true;
+    this.plaza.visible = !state.arena;
     if (state.arena) { if (this.poster) this.poster.visible = false; return; }
     const event = state.event, key = `${event?.status}:${event?.served}:${state.eventsWon}`;
     if (key === this.posterKey) return;
@@ -565,6 +596,11 @@ export class NeighborhoodScene {
     this.bus.visible = true; this.bus.position.x = 34; this.busPhase = 'arriving';
   }
   update(delta: number, camera?: THREE.Camera): void {
+    this.updateScenery(delta,camera);
+    this.advanceBus(delta);
+  }
+
+  updateScenery(delta: number, camera?: THREE.Camera): void {
     this.elapsed += delta;
     if (this.treeCrowns) this.treeCrowns.rotation.z = Math.sin(this.elapsed * .7) * .0015;
     if (this.constructionTime > 0) { this.constructionTime -= delta; if (this.constructionTime <= 0) { this.disposeGroup(this.construction); this.setView(this.view); } }
@@ -578,12 +614,15 @@ export class NeighborhoodScene {
     for (const walker of this.walkers) {
       walker.group.position.x += walker.speed * walker.direction * delta;
       if (camera) {
-        const point = this.walkerScreenPosition.copy(walker.group.position).project(camera);
+        const point = this.walkerScreenPosition.copy(walker.group.position).applyMatrix4(this.group.matrixWorld).project(camera);
         walker.group.visible = Math.abs(point.x) <= 1.15 && Math.abs(point.y) <= 1.15;
       }
-      if (walker.group.visible) walker.mixer?.update(delta);
+      if (this.loungeTraffic.parent === this.group && walker.group.visible) walker.mixer?.update(delta);
       if (walker.group.position.x > walker.maxX || walker.group.position.x < walker.minX) { walker.direction *= -1; walker.group.rotation.y = walker.direction * Math.PI / 2; }
     }
+  }
+
+  advanceBus(delta: number): void {
     if (this.bus) {
       if (this.busPhase === 'arriving') {
         this.bus.position.x = Math.max(NAVIGATION.busX, this.bus.position.x - 7 * delta);

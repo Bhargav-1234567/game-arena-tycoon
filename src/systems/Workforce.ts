@@ -70,12 +70,28 @@ export class Workforce {
     return loungeRoute(start,end,this.placement.gridSystem,this.placement.collisionSystem);
   }
 
+  private background = false;
+
+  unloadVisuals() {
+    this.background = true;
+    for (const worker of this.workers.values()) worker.avatar.unloadVisual();
+    for (const mesh of this.dirtMeshes.values()) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+    this.dirtMeshes.clear();
+  }
+
+  async restoreVisuals() {
+    this.background = false;
+    await Promise.all(this.staff.employees.map(e => this.workers.get(e.id)?.avatar.restoreVisual(e)));
+    this.dirtUpdate(0);
+  }
+
   sync() {
     for (const [id,w] of this.workers) if (!this.staff.employees.some(e => e.id === id)) {
       w.avatar.dispose(); this.workers.delete(id);
     }
     for (const e of this.staff.employees) if (!this.workers.has(e.id)) {
       const avatar = new EmployeeAvatar();
+      if (this.background) avatar.unloadVisual();
       if (this.placement.collisionSystem.isPointBlocked(e.x,e.z,.32)) { e.x=0; e.z=8.85; }
       avatar.group.position.set(e.x,0,e.z);
       this.scene.add(avatar.group);
@@ -229,7 +245,7 @@ export class Workforce {
     const carried = new Set(this.staff.employees.filter(e=>e.job?.stage==='dispose').map(e=>e.job!.target));
     for (const l of this.litter) {
       l.delay=Math.max(0,l.delay-dt);
-      if (l.delay>0) continue;
+      if (this.background || l.delay>0) continue;
       let mesh=this.dirtMeshes.get(l.id);
       if (!mesh) {
         mesh=makeLitter(l.kind); mesh.name='Litter_'+l.kind;

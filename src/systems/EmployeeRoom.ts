@@ -10,7 +10,14 @@ export class EmployeeRoom {
   readonly x: number;
   private readonly doorLight = new THREE.MeshBasicMaterial({ color: 0x58f4d2 });
   private readonly doorPanels: THREE.Mesh[] = [];
-  private readonly lockSign: THREE.Mesh;
+  private lockSign?: THREE.Mesh;
+
+  unloadVisual(): void {
+    this.group.clear();
+    this.doorPanels.length = 0;
+    this.lockSign = undefined;
+    this.doorLight.dispose();
+  }
 
   constructor(x: number) {
     this.x = x;
@@ -193,7 +200,7 @@ export class EmployeeRoom {
   }
 
   setLocked(locked: boolean, hasExistingCrew = false): void {
-    this.lockSign.visible = locked;
+    if (this.lockSign) this.lockSign.visible = locked;
     this.doorLight.color.setHex(locked ? 0xffab62 : 0x58f4d2);
     for (const panel of this.doorPanels) panel.visible = locked && !hasExistingCrew;
   }

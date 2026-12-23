@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
-  EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, serviceWing, LOBBY_PARTITIONS, SERVICE_ROOM_ENTRY_WALL_HEIGHT as HIGH,
-  SERVICE_ROOM_LOW_WALL_HEIGHT as LOW, WAITING_ROOM_BOUNDS, type WorldBounds
+  EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, serviceWing, SERVICE_ROOM_ENTRY_WALL_HEIGHT as HIGH,
+  SERVICE_ROOM_LOW_WALL_HEIGHT as LOW, type WorldBounds
 } from '../data/world-layout.ts';
 import { batchFixtures } from '../services/StaticBatch.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
@@ -13,6 +13,38 @@ export const CEILING = 4.25;
 type Lobby = Pick<ZonedLobby, 'obstacles' | 'portals'>;
 type Annex = Pick<UtilityAnnex, 'entrance' | 'obstacles' | 'doorWidth' | 'doorX' | 'doorZ'>;
 
+// One opaque, mipmapped finish for all panes. The tint, polished edges and
+// etched safety stripes are static, with no reflection or transmission pass.
+function smokedGlass(): THREE.MeshBasicMaterial {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const v = y / (size - 1);
+    for (let x = 0; x < size; x++) {
+      const u = x / (size - 1);
+      const edge = Math.min(u, 1 - u);
+      const tint = .18 + .52 * v + .28 * v ** 6 + .13 * Math.exp(-v * 15);
+      const bevel = .2 * Math.exp(-edge * 72);
+      const etch = y === 110 || (y >= 114 && y <= 116);
+      const light = bevel + (etch ? .21 : 0) + (x === 2 || x === size - 3 ? .38 : 0);
+      const i = (y * size + x) * 4;
+      data[i] = 7 + tint * 45 + light * 110;
+      data[i + 1] = 26 + tint * 98 + light * 128;
+      data[i + 2] = 49 + tint * 96 + light * 134;
+      if (edge < .006) data.set([11, 31, 45], i);
+      data[i + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(data, size, size);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return new THREE.MeshBasicMaterial({ map });
+}
+
 export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lobby | undefined,
   annex: Annex, vrWalls: readonly SolidObstacle[]): THREE.Group {
   const group = new THREE.Group();
@@ -22,12 +54,14 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   const tile = new THREE.MeshStandardMaterial({ color: 0x34394c, emissive: 0x171b2c, roughness: .9 });
   const strip = new THREE.MeshBasicMaterial({ color: 0xbcaaff });
   const diffuser = new THREE.MeshBasicMaterial({ color: 0xfff3df });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
+  const glass = smokedGlass();
+  const edge = new THREE.MeshBasicMaterial({ color: 0x65cada });
   function box(mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
     if (w <= 0 || d <= 0 || h <= 0) return;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
     group.add(mesh);
+    return mesh;
   }
 
   // A continuous backing prevents sky showing through the suspended grid.
@@ -57,12 +91,19 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
     if (bottom < HIGH) band(frame, bottom + .045, .09, .025);
   }
 
-  function windowTop(x: number, z: number, length: number, alongX: boolean, top: number) {
+  function partition(x: number, z: number, length: number, alongX: boolean) {
     const cap = 2.55;
     const pane = (mat: THREE.Material, y: number, h: number, depth: number) =>
       box(mat, x, y, z, alongX ? length : depth, h, alongX ? depth : length);
-    pane(glass, (top + cap) / 2, cap - top, .035);
-    pane(frame, top, .045, .08);
+    // Enclose the original thin pane above its kickboard, leaving moving doors alone.
+    const panel = pane(glass, (.49 + cap) / 2, cap - .49, .09);
+    if (!panel) return;
+    // Keep the seam spacing consistent, finishing with a full pane at each jamb.
+    const uv = panel.geometry.attributes.uv;
+    const panes = Math.max(1, Math.round(length / 1.65));
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * panes);
+    pane(edge, cap - .11, .024, .098);
+    pane(frame, .51, .035, .105);
     pane(frame, cap - .045, .09, .13);
     extend(x, z, alongX ? length : .12, alongX ? .12 : length, cap);
   }
@@ -76,7 +117,7 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   extend(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16, HIGH);
   const door = NAVIGATION.doorX;
   for (const [a, b] of [[minX + .16, door - 1.08], [door + 1.08, employeeX]]) {
-    windowTop((a + b) / 2, maxZ, b - a, true, 1.365);
+    partition((a + b) / 2, maxZ, b - a, true);
   }
   // The entrance frame is taller than the internal glass doors.
   extend(door, maxZ, 2.16, .12, 2.925);
@@ -87,10 +128,7 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
       const x = (panel.maxX + panel.minX) / 2, z = (panel.maxZ + panel.minZ) / 2;
       if (d > w && x === employeeX) continue;
       if (panel.opaqueHeight === HIGH) extend(x, z, w, .16, HIGH);
-      else {
-        const short = x === LOBBY_PARTITIONS[0].fixed || (z === RECEPTION_WALL_Z && x < WAITING_ROOM_BOUNDS.minX);
-        windowTop(x, z, Math.max(w, d), w > d, short ? 1.365 : HIGH);
-      }
+      else partition(x, z, Math.max(w, d), w > d);
     }
     for (const gate of lobby.portals) {
       extend(gate.x, gate.z, gate.axis === 'z' ? gate.width : .12, gate.axis === 'x' ? gate.width : .12, 2.55);
@@ -98,7 +136,7 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   }
   for (const panel of vrWalls) {
     const w = panel.maxX - panel.minX, d = panel.maxZ - panel.minZ;
-    windowTop(panel.minX + w / 2, panel.minZ + d / 2, Math.max(w, d), w > d, 1.365);
+    partition(panel.minX + w / 2, panel.minZ + d / 2, Math.max(w, d), w > d);
   }
 
   const front = RECEPTION_WALL_Z, depth = maxZ - front;
@@ -121,6 +159,20 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
 // The shell is never part of an isometric draw or a scene hit test.
 export class FirstPersonInterior {
   private shell?: THREE.Group;
+  private readonly view = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private readonly storefront = new THREE.Box3();
+
+  // Only the entrance looks outside. Keep scenery at the threshold.
+  canSeeStreet(camera: THREE.Camera, bounds: WorldBounds): boolean {
+    const { minX, maxX, minZ, maxZ } = bounds;
+    const { x, y, z } = camera.position;
+    if (x <= minX || x >= maxX || z <= minZ || z >= maxZ - .25 || y >= CEILING || y <= 0) return true;
+    this.storefront.min.set(NAVIGATION.doorX - 1.2, 0, maxZ - .25);
+    this.storefront.max.set(NAVIGATION.doorX + 1.2, 3.1, maxZ + .25);
+    this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    return this.view.intersectsBox(this.storefront);
+  }
   private bounds?: WorldBounds;
   private wing?: WorldBounds;
   private lobby?: Lobby;
@@ -150,7 +202,10 @@ export class FirstPersonInterior {
         materials.add(node.material);
       }
     });
-    for (const material of materials) material.dispose();
+    for (const material of materials) {
+      if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+      material.dispose();
+    }
     this.shell = this.bounds = this.wing = this.lobby = this.vrWalls = undefined;
   }
 }

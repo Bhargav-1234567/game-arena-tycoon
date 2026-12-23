@@ -1,8 +1,10 @@
 import { Vector3, type Camera } from 'three';
+import type { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
 import type { Activity } from '../systems/LoungeOperations.ts';
 
 interface Badge {
-  nextRefresh?: number;
+  x?: number;
+  y?: number;
   latest?: Activity;
   hovering?: boolean;
   element: HTMLElement;
@@ -37,12 +39,41 @@ function activityIcon(label: string, fallback?: string): string {
   return fallback ?? 'clock';
 }
 
+interface Marker {
+  row: Activity;
+  label: string;
+  action: string;
+  blocked: boolean;
+  waiting: boolean;
+  height: number;
+  rank: number;
+}
+
+const MOBILE_BADGE_LIMIT = 16;
+
+// Only compare with the small set of markers already on screen.
+function overlapsBadge(x: number, y: number, occupied: number[]): boolean {
+  for (let i = 0; i < occupied.length; i += 2) {
+    if (Math.abs(x - occupied[i]) < 46 && Math.abs(y - occupied[i + 1]) < 52) return true;
+  }
+  return false;
+}
+
 export class ActivityBadges {
+  private readonly mobile = window.matchMedia('(any-pointer: coarse)');
+  private readonly occupied: number[] = [];
+  private readonly visible = new Set<string>();
+  private readonly pool: Badge[] = [];
+  private readonly markers: Marker[] = [];
+  private nextSample = 0;
   private readonly badges = new Map<string, Badge>();
   private readonly point = new Vector3();
   private pinned?: Badge;
 
-  constructor(private readonly root: HTMLElement) {
+  private readonly root: HTMLElement;
+
+  constructor(root: HTMLElement) {
+    this.root = root;
     root.ownerDocument.addEventListener('pointerdown', event => {
       if (!this.pinned?.element.contains(event.target as Node)) this.close();
     });
@@ -95,7 +126,7 @@ export class ActivityBadges {
     };
     const refresh = () => {
       if (badge.latest) this.updateCustomer(badge, badge.latest, badge.title.textContent ?? '');
-      badge.nextRefresh = 0;
+      badge.latest = undefined;
     };
     badge.button.onpointerenter = () => { badge.hovering = true; refresh(); };
     badge.button.onpointerleave = () => { badge.hovering = false; };
@@ -109,7 +140,6 @@ export class ActivityBadges {
         badge.button.setAttribute('aria-expanded', 'true');
       }
     };
-    this.root.append(element);
     return badge;
   }
 
@@ -136,37 +166,86 @@ export class ActivityBadges {
     if (badge.patience.getAttribute('aria-label') !== meterLabel) badge.patience.setAttribute('aria-label', meterLabel);
   }
 
-  render(rows: Activity[], camera: Camera): void {
-    camera.updateMatrixWorld();
-    const visible = new Set<string>();
-    const now = performance.now();
+  private recycle(id: string, badge: Badge): void {
+    if (this.pinned === badge) this.close();
+    badge.element.remove();
+    badge.latest = undefined;
+    badge.hovering = false;
+    this.badges.delete(id);
+    if (this.pool.length < MOBILE_BADGE_LIMIT) this.pool.push(badge);
+  }
+
+  clear(): void {
+    if (!this.nextSample) return;
+    for (const [id, badge] of this.badges) this.recycle(id, badge);
+    this.markers.length = 0;
+    this.nextSample = 0;
+  }
+
+  private sample(rows: Activity[], camera: Camera): void {
+    this.markers.length = 0;
     for (const row of rows) {
       const label = row.label.replace(/ \(-?\d+, -?\d+\)/g, '').replace(/ · \d+\/\d+$/, '');
       const action = (row.employee ? label.slice(label.indexOf(' · ') + 3) : label).toLowerCase();
-      const blocked = row.employee && action.startsWith('blocked');
-      const waiting = row.waiting || blocked;
+      const blocked = !!row.employee && action.startsWith('blocked');
+      const waiting = !!row.waiting || blocked;
       if (!waiting && (row.progress === undefined || action.includes('paused'))) continue;
+      const height = action.startsWith('vr session') ? 2.13 : /^(gaming|sofa|console gaming|streaming)/.test(action) ? 1.45 : 1.85;
+      const urgent = blocked || (waiting && (row.patience ?? 1) <= .2);
+      const rank = (urgent ? -100000 : 0) + camera.position.distanceToSquared(row.position);
+      this.markers.push({ row, label, action, blocked, waiting, height, rank });
+    }
+    if (this.mobile.matches) this.markers.sort((a, b) => a.rank - b.rank);
+  }
+
+  render(source: { activities(): Activity[] }, camera: Camera, rooms?: FirstPersonRooms, rearCut?: number): void {
+    camera.updateMatrixWorld();
+    const now = performance.now();
+    if (now >= this.nextSample) {
+      this.sample(source.activities(), camera);
+      this.nextSample = now + 200;
+    }
+    const mobile = this.mobile.matches;
+    const visible = this.visible;
+    visible.clear();
+    this.occupied.length = 0;
+    const width = window.innerWidth, viewportHeight = window.innerHeight;
+    // Reserve the first slot for an open detail card, even in a packed queue.
+    if (mobile && this.pinned) {
+      const index = this.markers.findIndex(marker => this.badges.get(marker.row.id) === this.pinned);
+      if (index > 0) this.markers.unshift(this.markers.splice(index, 1)[0]);
+    }
+    for (const { row, action, label, height, waiting, blocked } of this.markers) {
+      if (mobile && visible.size >= MOBILE_BADGE_LIMIT) break;
+      if (rearCut !== undefined && row.position.z < rearCut) continue;
       this.point.copy(row.position);
-      this.point.y += action.startsWith('vr session') ? 2.13 : /^(gaming|sofa|console gaming|streaming)/.test(action) ? 1.45 : 1.85;
+      this.point.y += height;
       this.point.project(camera);
       if (Math.abs(this.point.x) > 1 || Math.abs(this.point.y) > 1 || Math.abs(this.point.z) > 1) continue;
+      if (rooms && !rooms.visible(row.position.x, row.position.z, .1)) continue;
+      const x = Math.round((this.point.x + 1) * width / 2);
+      const y = Math.round((1 - this.point.y) * viewportHeight / 2);
+      if (mobile) {
+        if (overlapsBadge(x, y, this.occupied)) continue;
+        this.occupied.push(x, y);
+      }
       visible.add(row.id);
       let badge = this.badges.get(row.id);
       if (!badge) {
-        badge = this.create();
+        badge = this.pool.pop() ?? this.create();
+        this.root.append(badge.element);
         this.badges.set(row.id, badge);
       }
-      const x = (this.point.x + 1) * 50, y = (1 - this.point.y) * 50;
-      const left = Number(x.toFixed(3)) + '%';
-      if (badge.element.style.left !== left) badge.element.style.left = left;
-      const top = Number(y.toFixed(3)) + '%';
-      if (badge.element.style.top !== top) badge.element.style.top = top;
+      if (badge.x !== x || badge.y !== y) {
+        badge.element.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,calc(-100% - 8px))';
+        badge.x = x;
+        badge.y = y;
+      }
+      if (badge.latest === row) continue;
       badge.latest = row;
-      if (badge.nextRefresh && now < badge.nextRefresh && badge.title.textContent === label) continue;
-      badge.nextRefresh = now + 100;
-      badge.element.classList.toggle('details-left', x > 50);
-      badge.element.classList.toggle('details-below', y < 15);
-      badge.element.classList.toggle('details-above', y > 65);
+      badge.element.classList.toggle('details-left', x > width / 2);
+      badge.element.classList.toggle('details-below', y < viewportHeight * .15);
+      badge.element.classList.toggle('details-above', y > viewportHeight * .65);
       const measured = waiting ? row.patience : row.progress;
       const fraction = Math.max(0, Math.min(1, measured ?? 1));
       const tone = blocked || (waiting && fraction <= .2) ? 'critical'
@@ -177,7 +256,7 @@ export class ActivityBadges {
         badge.icon.src = '/assets/icons/game-icons/' + icon + '.svg';
       }
       if (badge.element.dataset.tone !== tone) badge.element.dataset.tone = tone;
-      const offset = String(1 - fraction);
+      const offset = (1 - fraction).toFixed(2);
       if (badge.fill.getAttribute('stroke-dashoffset') !== offset) {
         badge.fill.setAttribute('stroke-dashoffset', offset);
       }
@@ -200,9 +279,7 @@ export class ActivityBadges {
     }
     for (const [id, badge] of this.badges) {
       if (visible.has(id)) continue;
-      if (this.pinned === badge) this.close();
-      badge.element.remove();
-      this.badges.delete(id);
+      this.recycle(id, badge);
     }
   }
 }

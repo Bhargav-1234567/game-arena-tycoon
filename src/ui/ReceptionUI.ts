@@ -1,5 +1,7 @@
+import { sideChanges, stickResponse, touchControls } from '../services/TouchControls.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { ActivityBadges } from './ActivityBadges.ts';
+import type { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
 import type { Camera } from 'three';
 import type { CustomerSystem } from '../systems/CustomerSystem.ts';
 
@@ -18,7 +20,6 @@ export class ReceptionUI {
     const stick = this.root.querySelector<HTMLElement>('.reception-stick')!;
     const knob = stick.firstElementChild as HTMLElement;
     let rect: DOMRect | undefined;
-    window.addEventListener('resize', () => { rect = undefined; });
     const reset = () => {
       this.keys.clear();
       this.pointer = undefined;
@@ -26,7 +27,17 @@ export class ReceptionUI {
       knob.style.transform = '';
       system.player.input.set(0, 0);
     };
+    const positionStick = () => {
+      reset();
+      this.root.dataset.side = touchControls.side;
+    };
+    positionStick();
+    sideChanges.addEventListener('change', positionStick);
     window.addEventListener('blur', reset);
+    window.addEventListener('resize', () => {
+      rect = undefined;
+      if (this.pointer !== undefined) reset();
+    });
     document.addEventListener('visibilitychange', reset);
     const arrows = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
     window.addEventListener('keydown', event => {
@@ -39,8 +50,9 @@ export class ReceptionUI {
       rect ??= stick.getBoundingClientRect();
       const x = (event.clientX - rect.left - rect.width/2) / (rect.width * .32);
       const y = (event.clientY - rect.top - rect.height/2) / (rect.height * .32);
-      const length = Math.max(1, Math.hypot(x, y));
-      this.joystick = { x: x/length, y: y/length };
+      const distance = Math.hypot(x, y);
+      const scale = distance ? stickResponse(distance, touchControls.movement) / distance : 0;
+      this.joystick = { x: x * scale, y: y * scale };
       knob.style.transform = `translate(${this.joystick.x * rect.width * .26}px,${this.joystick.y * rect.width * .26}px)`;
     };
     stick.onpointerdown = event => {
@@ -65,7 +77,9 @@ export class ReceptionUI {
 
   readonly readInput: () => void;
 
-  render(system: CustomerSystem, camera: Camera): void {
-    if (!this.root.hidden) this.badges?.render(system.activities(), camera);
+  render(system: CustomerSystem, camera: Camera, enabled: boolean, rooms?: FirstPersonRooms, rearCut?: number): void {
+    if (!this.badges) return;
+    if (this.root.hidden || !enabled) this.badges.clear();
+    else this.badges.render(system, camera, rooms, rearCut);
   }
 }

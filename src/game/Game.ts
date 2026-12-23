@@ -9,6 +9,7 @@ import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { GuestBatch } from '../characters/GuestBatch.ts';
 import { PerformancePanel } from '../ui/PerformancePanel.ts';
 import { FirstPersonInterior } from '../systems/FirstPersonInterior.ts';
+import { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
 import { RearSection, REAR_CUT, inFront } from './RearSection.ts';
 import { BranchBenchmark } from './BranchBenchmark.ts';
 import { renderProbe } from './PerformanceProbe.ts';
@@ -33,7 +34,7 @@ import { vendingStockOnLoad } from '../data/vending.ts';
 import { ISP_UPGRADE_PRICES, NETWORK_PRICES, networkForecast, unrestrictedService, networkSlot } from '../systems/GameZoneNetwork.ts';
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads, initialGenerators } from '../systems/GameZonePower.ts';
 import { annexRooms, utilityPadPosition, UtilitySuite } from '../systems/UtilitySuite.ts';
-import { drinkWaterPerSale, tankCapacity, tankPumpRate, tankSlot, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import { drinkWaterPerSale, loungeWaterPerHour, tankCapacity, tankPumpRate, tankSlot, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import type { UtilityAction } from '../ui/UtilityPanel.ts';
 import { GENERATOR_PRICES, UtilityPanel } from '../ui/UtilityPanel.ts';
 import { generatorSlot } from '../entities/GeneratorModels.ts';
@@ -41,14 +42,16 @@ import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
-import { serviceWing, INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, WAITING_SOFA, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
+import { employeeRoomAnchor, serviceWing, PLAZA_ENTRY, PLAZA_RETURN, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, WAITING_SOFA, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import { recreationItems, availableRecreation } from '../data/Recreation.ts';
 import { VR_MAX_SYSTEMS, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
 
-import { ARENA_PRICES, ARENA_UNLOCK_LEVEL } from '../data/TournamentArena.ts';
-import { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
+import { hallBounds, hallPads } from '../data/HallLayout.ts';
+import { ARENA_BOUNDS, ARENA_EQUIPMENT, UNLOCK_HALL, upgradeCost, ARENA_PRICES, ARENA_UNLOCK_LEVEL } from '../data/TournamentArena.ts';
+import { HallSurroundings } from '../systems/HallSurroundings.ts';
+import type { TournamentArenaScene } from '../systems/TournamentArenaScene.ts';
 import type { ArenaSettlement } from '../systems/NeighborhoodSystem.ts';
 import { Workforce } from '../systems/Workforce.ts';
 import { ReceptionUI } from '../ui/ReceptionUI.ts';
@@ -57,7 +60,7 @@ import type { Activity, UtilityRepair } from '../systems/LoungeOperations.ts';
 import { ORIGINAL_CHARACTERS } from '../data/characters.ts';
 import * as THREE from 'three';
 import { SceneManager } from './SceneManager.ts';
-import { CameraController } from './CameraController.ts';
+import { CameraController, LOOK_SLOP } from './CameraController.ts';
 import { GridSystem } from '../systems/GridSystem.ts';
 import { PlacementSystem } from './../systems/PlacementSystem.ts';
 import { CustomerSystem } from '../systems/CustomerSystem.ts';
@@ -91,17 +94,24 @@ import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 import { WorkshopUI } from '../ui/WorkshopUI.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState, WorldView } from '../systems/NeighborhoodSystem.ts';
+import { venueLoading } from '../ui/VenueLoading.ts';
 import { NeighborhoodUI } from '../ui/NeighborhoodUI.ts';
 
-const arenaBounds = (bounds: WorldBounds) => ({ ...INDOOR_TOURNAMENT_RESERVATION, maxX: bounds.maxX });
 const AC_ORDER = [0, 5, 2, 3, 6, 8, 1, 4, 7, 9];
 
 export class Game {
   private readonly equipmentGlow = new EquipmentGlow();
   public neighborhood: NeighborhoodSystem;
-  private tournamentArena: TournamentArenaScene;
+  private readonly arenaFacade = new THREE.Group();
+  private hall?: TournamentArenaScene;
+  private hallScene?: THREE.Scene;
+  private surroundings?: HallSurroundings;
+  private hallCash?: PhysicalCash;
+  private loadingHall = false;
+  private hallKey = '';
+  private backgroundTime = 0;
   private viewingArena = false;
-  private arenaRouteKey = '';
+
   public neighborhoodUI: NeighborhoodUI;
   public workshop: WorkshopSystem;
   public workshopUI: WorkshopUI;
@@ -136,7 +146,7 @@ export class Game {
   private readonly office = new ManagerOffice(this.restored?.officeLevels);
   private readonly community: CommunityTournament;
   private readonly officePanel = new ManagerOfficeDialog();
-  private readonly employeeRoom: EmployeeRoom;
+  private employeeRoom: EmployeeRoom;
   private readonly entranceSign = new LoungeEntranceSign();
   private ready = false;
   private autoSaveTimer = 0;
@@ -179,12 +189,10 @@ export class Game {
     this.stationOverview = new StationOverview(this.sceneManager.scene);
     this.cameraController = new CameraController(canvas);
     this.cameraController.fitStarterLounge = this.lobbyLayout === 'zoned';
-    this.tournamentArena = new TournamentArenaScene(this.sceneManager.scene);
+    this.arenaFacade.visible = false;
+    this.sceneManager.scene.add(this.arenaFacade);
     const existing = this.restored ? [...this.restored.stations, ...this.restored.facilities, ...(this.restored.objects ?? [])] : [];
-    const eastFurniture = existing.filter((item) => item.gridZ >= 0 && item.gridX >= EMPLOYEE_ROOM_X - 2);
-    const roomX = this.restored?.employeeRoomX ?? eastFurniture.reduce(
-      (right, item) => Math.max(right, Math.min(17, item.gridX + 2)), EMPLOYEE_ROOM_X
-    );
+    const roomX = this.restored?.employeeRoomX ?? employeeRoomAnchor(existing);
     this.employeeRoom = new EmployeeRoom(roomX);
     const roomRight = roomX + EMPLOYEE_ROOM_WIDTH;
     this.gridSystem = new GridSystem(2 * Math.max(-RESERVED_PROPERTY.minX, RESERVED_PROPERTY.maxX, roomRight + 8),
@@ -230,6 +238,7 @@ export class Game {
     this.expansionSystem.extendUtilityFloor(this.infrastructure.snapshot().utilityFloorExtension ?? 0, false);
     this.expansionSystem.collisionSystem = this.customerSystem.collisionSystem;
     this.exteriorEnvironmentSystem = new ExteriorEnvironmentSystem(this.sceneManager.scene);
+    this.exteriorEnvironmentSystem.buildArenaFacade(this.arenaFacade);
 
     // Setup UI components
     this.topBar = new TopBar(uiContainer, this.economySystem);
@@ -280,6 +289,7 @@ export class Game {
       this.debugPanel.cancel();
       const camera = this.cameraController;
       camera.previewPlayer(camera.firstPerson ? undefined : this.customerSystem.player.group);
+      document.body.classList.toggle('first-person', camera.firstPerson);
       if (!camera.firstPerson) this.firstPersonInterior.dispose();
       this.monitor.reset();
       this.pausedBackgroundDirty = true;
@@ -359,17 +369,8 @@ export class Game {
     this.neighborhoodUI.hasTournamentPass = () => this.workshop.couponCount('tournament') > 0;
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.neighborhoodUI.canReachArena = () => this.prepareArenaRoute();
-    this.neighborhoodUI.onArenaView = () => {
-      // Spectating is temporary. Keep the saved district selection and hide the roof.
-      this.applyView('lounge');
-      this.viewingArena = true;
-      this.neighborhoodUI.setArenaViewing(true);
-      this.cameraController.focusBounds(arenaBounds(this.expansionSystem.currentBounds));
-    };
-    this.neighborhoodUI.onExitArena = () => {
-      this.applyView(this.neighborhood.state.view);
-      if (this.neighborhood.state.view === 'lounge') this.cameraController.setCenter(new THREE.Vector3(7, 0, -24));
-    };
+    this.neighborhoodUI.onArenaView = () => void this.transitionHall(true);
+    this.neighborhoodUI.onExitArena = () => void this.transitionHall(false);
     this.neighborhoodUI.onView = (view) => this.switchView(view);
     this.neighborhoodUI.onPuzzle = () => this.workshopUI.open('hub');
     this.neighborhoodUI.onZoom = (factor) => this.cameraController.zoomBy(factor);
@@ -411,20 +412,22 @@ export class Game {
       const peak = (hour >= 12 && hour < 14) || (hour >= 17 && hour < 21);
       this.customerSystem.refreshDemandCapacity();
       if (!this.customerSystem.busGroupSize) return;
-      const passengers = this.busArrivalScale.next(this.customerSystem.busGroupSize * (1 + this.neighborhood.trafficBoost / 100) * (!this.isNight && peak ? 1.2 : 1), this.isNight);
+      const passengers = this.busArrivalScale.next(this.customerSystem.busGroupSize * this.customerSystem.arrivalRate *
+        (1 + this.neighborhood.trafficBoost / 100) * (!this.isNight && peak ? 1.2 : 1), this.isNight);
       if (!passengers) return;
       this.exteriorEnvironmentSystem.busPassengerCount = this.customerSystem.reserveBusDemand(
         passengers);
+      if (!this.exteriorEnvironmentSystem.busPassengerCount) return;
       this.exteriorEnvironmentSystem.arriveBus();
-      if (this.exteriorEnvironmentSystem.busPassengerCount > 0) {
-        void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
-      }
+      if (!this.viewingArena && !this.loadingHall) void Customer.prepareBusModels().catch(error => console.warn('Guest preparation skipped', error));
     };
     this.exteriorEnvironmentSystem.onBusPassenger = async (index) => {
       if (this.neighborhood.allowsBusArrivals()) await this.customerSystem.spawnBusPassenger(index);
+      else this.customerSystem.cancelBusReservations();
     };
     this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0;
     this.customerSystem.demand = new GuestDemand();
+    this.customerSystem.campaignTier = () => this.neighborhood.campaignTier;
     this.neighborhood.baseInterval = () => this.customerSystem.getSpawnInterval() * (1 + this.neighborhood.trafficBoost / 100);
     this.customerSystem.getSpawnInterval = () => {
       const state = this.neighborhood.state;
@@ -437,9 +440,7 @@ export class Game {
         ((state.loungeDesign?.decor ?? 1) - 1) * .01 + state.frontageLevel * .08 + this.expansionSystem.currentStage * .025 +
         variety * .055 + Math.min(.2, titles * .025) + (state.cafePartner ? .06 : 0) +
         (state.event?.status === 'active' ? .12 : 0);
-      const congestion = 1 + Math.max(0, this.customerSystem.getActiveCustomerCount() /
-        Math.max(12, this.placementSystem.stations.size + this.placementSystem.facilities.size) - 1) * .3;
-      return Math.max(.5, this.customerSystem.capacityArrivalInterval * this.economySystem.business.priceMultiplier * congestion /
+      return Math.max(.5, this.customerSystem.capacityArrivalInterval * this.economySystem.business.priceMultiplier /
         (reputationDemand(this.economySystem.reputation) * appeal * (peak ? 1.3 : 1))) / customerFlowMultiplier(this.isNight) / (1 + this.neighborhood.trafficBoost / 100);
     };
     this.customerSystem.onCustomerServed = () => {
@@ -537,11 +538,11 @@ export class Game {
       try { this.neighborhood.recordGameSession(gameId, popularity); }
       catch (error) { console.warn('Game session progression could not be saved.', error); }
     };
-    this.customerSystem.getInstalledGameName = (stationId) => this.customerSystem.selectStationGame?.(stationId)?.name;
     this.customerSystem.hasPerformancePart = id => this.workshop.hasPerformancePart(id);
     this.statsModal.operations = this.customerSystem.operations;
 
     this.customerSystem.onFloatingText = (text, pos, color) => {
+      if (this.viewingArena || this.loadingHall) return;
       this.floatingTextManager.spawn(text, pos, color);
     };
 
@@ -633,7 +634,7 @@ export class Game {
     }
     this.equipmentGlow.setAreas([
       { kind: 'office', group: this.office.group },
-      { kind: 'tournament', group: this.tournamentArena.group },
+      { kind: 'tournament', group: this.arenaFacade },
     ]);
     this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
@@ -781,14 +782,24 @@ export class Game {
       if (!touches.size) multiTouch = false;
     });
 
-    window.addEventListener('blur', () => {
+    const resetPointers = () => {
       activePointer = undefined;
       touches.clear();
       multiTouch = false;
-    });
+    };
+    window.addEventListener('blur', resetPointers);
+    window.addEventListener('resize', resetPointers);
 
     canvas.addEventListener('pointermove', (e) => {
-      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood') return;
+      if (this.cameraController.firstPerson && e.pointerType === 'touch') {
+        // A look gesture stays a drag even if the finger returns to its starting point.
+        if (e.pointerId === activePointer &&
+            Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > LOOK_SLOP) {
+          activePointer = undefined;
+        }
+        return;
+      }
+      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.loadingHall || this.neighborhood.state.view === 'neighborhood') return;
       this.mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
@@ -805,9 +816,10 @@ export class Game {
       touches.delete(e.pointerId);
       if (!touches.size) multiTouch = false;
       if (!isTap) return;
-      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.viewingArena || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
+      if (this.workshopUI.isOpen || this.vipPanel.dialog.open || this.officePanel.dialog.open || this.utilityPanel.isOpen || this.neighborhoodUI.isOpen || this.loadingHall || this.neighborhood.state.view === 'neighborhood' || this.placementSystem.busy) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > (e.pointerType === 'touch' ? 18 : 10)) return;
+      const tapRadius = this.cameraController.firstPerson ? LOOK_SLOP : 18;
+      if (dist > (e.pointerType === 'touch' ? tapRadius : 10)) return;
 
       const viewport = canvas.getBoundingClientRect();
       this.mousePos.set((e.clientX - viewport.left) / viewport.width * 2 - 1,
@@ -816,7 +828,12 @@ export class Game {
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.viewCamera);
 
       if (e.pointerType !== 'touch' && e.button !== 0) return;
-      if (this.neighborhood.arena && this.tournamentArena.hitTest(this.raycaster)) {
+      if (this.viewingArena) {
+        const item = this.hall!.itemAt(this.raycaster,this.neighborhood.arena!);
+        if (item !== undefined) this.neighborhoodUI.openArenaUpgrades(item);
+        return;
+      }
+      if (this.neighborhood.arena && this.raycaster.intersectObject(this.arenaFacade,true).length) {
         this.neighborhoodUI.open('plaza');
         return;
       }
@@ -911,24 +928,35 @@ export class Game {
   };
 
   private drawFacilities = () => this.facilityOverview.render(this.cameraController.zoomLevel,
-    this.placementSystem.facilities, this.drawScene, this.cameraController.camera);
+    this.placementSystem.facilities, this.drawScene, this.cameraController.viewCamera, this.firstPersonRooms.hiddenFacilities);
 
   private drawScene = () => this.guestBatch.render(this.customerSystem.guestModels, this.renderScene);
   private readonly firstPersonInterior = new FirstPersonInterior();
+  private readonly firstPersonRooms = new FirstPersonRooms();
   private renderScene = () => {
     const camera = this.cameraController;
     if (!camera.firstPerson) return this.sceneManager.render(camera.camera);
     const player = this.customerSystem.player.group;
     const visible = player.visible;
+    const exterior = this.exteriorEnvironmentSystem.group;
+    const sceneryVisible = exterior.visible, carVisible = this.vipCar.visible;
+    if (this.zonedLobby && !this.rearHidden && this.debugPanel.active !== 'original' &&
+        !this.firstPersonInterior.canSeeStreet(camera.viewCamera, this.expansionSystem.currentBounds)) {
+      exterior.visible = this.vipCar.visible = false;
+    }
     player.visible = false;
     try {
       this.firstPersonInterior.render(this.sceneManager.scene, this.expansionSystem.currentBounds,
         this.employeeRoom.x, this.zonedLobby, this.utilityAnnex, this.placementSystem.collisionSystem.vrWalls,
         () => this.sceneManager.render(camera.viewCamera));
-    } finally { player.visible = visible; }
+    } finally {
+      player.visible = visible;
+      exterior.visible = sceneryVisible;
+      this.vipCar.visible = carVisible;
+    }
   };
 
-  private drawOverview = () => this.cameraController.firstPerson ? this.drawScene() : this.stationOverview.render(this.cameraController.camera,
+  private drawOverview = () => this.stationOverview.render(this.cameraController.viewCamera,
     this.placementSystem.stations, this.drawFacilities);
 
   private hideRear = false;
@@ -937,10 +965,27 @@ export class Game {
     return this.hideRear && this.expansionSystem.currentBounds.minZ < REAR_CUT;
   }
 
+  private get useRoomVisibility(): boolean {
+    return this.cameraController.firstPerson && !!this.zonedLobby && !this.rearHidden &&
+      !NETWORK_ENABLED && this.debugPanel.active !== 'original';
+  }
+
+  private updateVisibleRooms() {
+    if (this.useRoomVisibility && this.zonedLobby) {
+      this.firstPersonRooms.update(this.cameraController.viewCamera, this.zonedLobby.portals, this.employeeRoom.x, this.expansionSystem.currentBounds);
+      return this.firstPersonRooms;
+    }
+    return undefined;
+  }
+
   private drawView = (draw: () => void) => {
+    if (this.useRoomVisibility) {
+      return this.firstPersonRooms.render(this.placementSystem, this.customerSystem.guestModels,
+        this.arenaFacade, draw);
+    }
     if (!this.rearHidden) return draw();
     this.rearSection.render(this.sceneManager.renderer, this.sceneManager.scene, this.placementSystem,
-      this.customerSystem.guestModels, this.tournamentArena.group, this.expansionSystem.fixtureLights, draw);
+      this.customerSystem.guestModels, this.arenaFacade, this.expansionSystem.fixtureLights, draw);
   };
 
   private drawDebugView = () => this.drawView(this.drawDiagnostic);
@@ -956,7 +1001,8 @@ export class Game {
       return;
     }
     const test = this.debugPanel.active;
-    if (!test || test === 'pixels' || test === 'poses') return this.drawOverview();
+    if (test === 'original') return this.drawScene();
+    if (!test || test === 'pixels' || test === 'poses' || test === 'badges') return this.drawOverview();
     const roots: THREE.Object3D[] = [];
     if (test === 'equipment') {
       for (const pc of this.placementSystem.stations.values()) roots.push(pc.group);
@@ -979,9 +1025,21 @@ export class Game {
     const elapsedTime = this.clock.elapsedTime;
     this.receptionUI.readInput();
     this.cameraController.orientInput(this.customerSystem.player.input);
+    if (this.loadingHall) return;
+    if (this.viewingArena) {
+      this.updateHall(deltaTime,frameMs,now);
+      return;
+    }
+    const visitor = this.customerSystem.player;
+    const entry = visitor.group.position;
+    if (this.ready && this.neighborhood.arena && visitor.onDuty && visitor.moving &&
+        Math.abs(entry.x - PLAZA_ENTRY.x) < 1.15 && entry.z >= PLAZA_ENTRY.z - .55 && entry.z <= PLAZA_ENTRY.z) {
+      void this.transitionHall(true);
+      return;
+    }
     if (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy) this.updateView(deltaTime);
-    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.community.near(0, 8) || this.tournamentArena.isDoorwayBusy());
-    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, (x, z) => this.community.near(x, z) || this.tournamentArena.isDoorwayBusy(x, z));
+    this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.community.near(0, 8));
+    this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, (x, z) => this.community.near(x, z));
     if (this.ready && !this.workshopUI.isOpen) this.manager.update(deltaTime);
     this.office.updateDoor(deltaTime, this.customerSystem.player.group.position);
     if (this.debugPanel.running && (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy)) {
@@ -992,6 +1050,7 @@ export class Game {
       // The paused lounge is static. Keep its composited frame behind the puzzle.
       if (this.pausedBackgroundDirty) {
         this.monitor.reset();
+        this.updateVisibleRooms();
         this.drawView(this.renderScene);
         this.pausedBackgroundDirty = false;
       }
@@ -999,6 +1058,7 @@ export class Game {
     }
     this.pausedBackgroundDirty = true;
     if (!this.ready || this.placementSystem.busy) {
+      this.updateVisibleRooms();
       this.drawView(this.renderScene);
       return;
     }
@@ -1014,29 +1074,25 @@ export class Game {
     const branch = this.debugPanel.branch;
     if (branch || this.debugPanel.needsProfile) {
       this.branchBenchmark.prepare(branch, this.placementSystem, this.customerSystem.guestModels,
-        this.tournamentArena.group, this.equipmentGlow.group, this.exteriorEnvironmentSystem.group,
+        this.arenaFacade, this.equipmentGlow.group, this.exteriorEnvironmentSystem.group,
         this.debugPanel.needsProfile);
     }
     this.equipmentGlow.update(deltaTime, this.placementSystem, period,
       this.rearHidden ? inFront : branch ? this.branchBenchmark.filters[branch] : undefined);
     this.gridSystem.setFloorLighting(period);
     this.exteriorEnvironmentSystem.setLighting(period);
-    const arena = this.neighborhood.arena;
     this.refreshPower(deltaTime);
     this.economySystem.powerKw = this.gameZoneKw;
     this.economySystem.update(deltaTime, this.gameZoneKw);
     this.neighborhood.update(deltaTime);
     this.community.update(deltaTime, this.neighborhood, this.placementSystem, this.sceneManager.scene);
-    if (arena?.active || arena?.postMatchRemaining) this.prepareArenaRoute();
-    else this.arenaRouteKey = '';
-    this.tournamentArena.update(this.neighborhood.arena, deltaTime);
     if (!this.debugPanel.running) this.sceneManager.adapt(frameMs);
     const reducedEffects = this.sceneManager.budget.reducedEffects;
     this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
     this.customerSystem.update(deltaTime, this.cameraController.viewCamera, reducedEffects, this.updateView,
-      this.debugPanel.active === 'poses');
+      this.debugPanel.active === 'poses', this.debugPanel.active !== 'original');
     this.updateVip(deltaTime);
     this.userAudio.update(deltaTime, this.customerSystem.player.group.position, this.customerSystem.player.moving,
       period === 'night', this.customerSystem.getActiveCustomerCount(), this.viewingArena, this.neighborhood.arena,
@@ -1045,7 +1101,10 @@ export class Game {
     this.updatePurchases(deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
-    this.receptionUI.render(this.customerSystem, this.cameraController.viewCamera);
+    const showBadges = this.debugPanel.comparingBadges ? this.debugPanel.active !== 'badges' : this.topBar.showBadges;
+    const rooms = this.updateVisibleRooms();
+    this.receptionUI.render(this.customerSystem, this.cameraController.viewCamera, showBadges, rooms,
+      this.rearHidden ? REAR_CUT : undefined);
     this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts,
       this.cameraController.viewCamera, this.rearHidden ? REAR_CUT : undefined);
     this.stationInspector.updateStatus();
@@ -1147,7 +1206,7 @@ export class Game {
       : { z: 1.13, width: 1.8 };
     collision.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
-      ...(this.neighborhood.arena ? [{ ...arenaBounds(bounds), minZ: -35, maxZ: -25, id: 'arena-stage', type: 'wall' as const }] : []),
+      ...(this.neighborhood.arena ? [{ ...ARENA_BOUNDS, minZ: PLAZA_ENTRY.z, id: 'arena-stage', type: 'wall' as const }] : []),
       ...this.utilitySuite.obstacles, ...this.serverRoom.obstacles, ...this.utilityAnnex.obstacles,
     ];
     this.placementSystem.refreshLayout();
@@ -1172,7 +1231,8 @@ export class Game {
     const stock = waterStock(state.providers);
     const pumpKw = INFRASTRUCTURE_DEMAND.pump.activeKw;
     const drinks = [...this.placementSystem.facilities.values()].filter(machine => machine.type === 'vending' && machine.vendingProduct === 'drink');
-    const pumping = drinks.some(machine => machine.inUse && machine.group.visible);
+    const loungeRate = loungeWaterPerHour(this.customerSystem.isOpen, this.customerSystem.getActiveCustomerCount());
+    const pumping = (loungeRate > 0 && stock.litres > 0) || drinks.some(machine => machine.inUse && machine.group.visible);
     if (stock.capacity > 0) loads.push({ id: 'water-pump', currentKw: pumping ? pumpKw : 0, peakKw: pumpKw,
       priority: 0, commissionedOrder: 0 });
     const order = this.infrastructure.orderConsumers(loads.map(load => load.id));
@@ -1206,10 +1266,7 @@ export class Game {
     const pumpPowered = stock.capacity > 0 && !this.offlinePower.has('water-pump');
     const pumpRate = stock.tanks.reduce((total, tank) => total + tankPumpRate(tank.tier), 0);
     const gameHours = elapsed / SECONDS_PER_GAME_HOUR;
-    if (pumpPowered) {
-      this.drinkWaterFlow = Math.min(Math.max(drinkWaterPerSale(5), pumpRate),
-        this.drinkWaterFlow + elapsed * pumpRate);
-    } else this.drinkWaterFlow = 0;
+    this.drinkWaterFlow = pumpPowered ? this.drinkWaterFlow + elapsed * pumpRate : 0;
     const peakHeadroom = Math.max(0, power.availableKw - power.peakKw);
     const onlinePCs = NETWORK_ENABLED ? this.customerSystem.onlineStationIds() : new Set<string>();
     const onlineStations = onlinePCs.size;
@@ -1253,6 +1310,10 @@ export class Game {
         this.drinkWaterFlow -= coolingWater;
       } else network = forecast(false);
     }
+    // Share the pump budget with cooling and vending. A partial draw can empty the tank.
+    this.drinkWaterFlow -= this.infrastructure.drawLoungeWater(loungeRate, gameHours, this.drinkWaterFlow);
+    // Cap after ongoing draws so a full seven-litre vending order can still be served.
+    this.drinkWaterFlow = Math.min(Math.max(drinkWaterPerSale(5), pumpRate), this.drinkWaterFlow);
     for (const machine of drinks) {
       machine.waterAvailable = pumpPowered && this.infrastructure.waterLitres >= drinkWaterPerSale(machine.currentTier.level);
       machine.drawDrinkWater = this.drawDrinkWater;
@@ -1263,7 +1324,7 @@ export class Game {
     const vendingRate = drinks.reduce((total, machine) => machine.group.visible && machine.inUse
       ? total + drinkWaterPerSale(machine.currentTier.level) * SECONDS_PER_GAME_HOUR / machine.vendingSpec.serviceSeconds : total, 0);
     this.utilityPanel.updateWater(currentWater.providers, pumpPowered, this.workforce.hasAssignedJob('water-refill') ||
-      this.customerSystem.operations.manualTarget === 'water-refill', network.waterPerHour, vendingRate, pumpRate * SECONDS_PER_GAME_HOUR);
+      this.customerSystem.operations.manualTarget === 'water-refill', loungeRate, network.waterPerHour, vendingRate, pumpRate);
     this.powerHeadroomKw = peakHeadroom;
     if (network.waterPerHour > 0) this.actualPowerKw.set('water-pump', pumpKw);
     for (const unit of devices) {
@@ -1285,8 +1346,10 @@ export class Game {
       elapsed * (.006 +
         (network.serverStatus === 'Overloaded' ? .008 : 0)));
     this.utilityPanel.update(power, this.gameZoneKw, this.offlinePower.size);
-    this.utilitySuite.update(state.providers);
-    if (NETWORK_ENABLED) this.serverRoom.update(state.providers);
+    if (!this.loungeUnloaded) {
+      this.utilitySuite.update(state.providers);
+      if (NETWORK_ENABLED) this.serverRoom.update(state.providers);
+    }
     this.coolingElapsed += elapsed;
     if (deltaTime === 0 || this.coolingElapsed >= .25) {
       const bounds = this.expansionSystem.currentBounds;
@@ -1314,7 +1377,7 @@ export class Game {
         detail: `Peak required · ${this.gameZoneKw.toFixed(2)} kW in use`, shortage: this.offlinePower.size > 0 },
       water: { value: water.litres, capacity: water.capacity, mode: 'stock',
         detail: !pumpPowered && water.capacity > 0 ? 'Pump offline'
-          : `${(network.waterPerHour + vendingRate).toFixed(1)} L/hr demand · Manual refill`,
+          : `${(loungeRate + network.waterPerHour + vendingRate).toFixed(1)} L/game hr demand · Manual refill`,
         shortage: !pumpPowered && water.capacity > 0 },
       internet: { value: network.bandwidthDemand, capacity: network.bandwidth, mode: 'demand', detail: network.connectivity },
       server: { value: network.serverDemand, capacity: network.serverCapacity, mode: 'demand', detail: network.serverStatus },
@@ -1361,7 +1424,8 @@ export class Game {
         .map(([name, kw]) => name + ' ' + kw.toFixed(2) + ' kW').join(' · ');
       this.utilityPanel.updateResources(readings, {
         power: biggest ? 'Largest current loads · ' + biggest : 'No equipment is currently drawing power.',
-        water: !NETWORK_ENABLED ? 'Drink vending machines draw water from these tanks.' : `Drink vending and server cooling draw from these tanks. Servers use ${network.waterPerHour.toFixed(1)} L per game hour.`,
+        water: `Lounge demand · ${loungeRate.toFixed(1)} L/game hr based on guest count. Drink sales use additional water.` +
+          (NETWORK_ENABLED ? ` Server cooling · ${network.waterPerHour.toFixed(1)} L/game hr.` : ''),
         internet: `Demand from ${onlineStations} online PCs and ${counters} powered reception counters. Effective bandwidth is capped by your ISP and working routers.`,
         server: `Demand breakdown · PCs ${serverLoads.pc} · Reception ${serverLoads.reception} · VR ${serverLoads.vr} · Arcade ${serverLoads.arcade} units. Capacity depends on power, cooling water and condition.`,
         cooling: 'Working ACs supply the whole Game Zone. PCs, studios, consoles, VR, racing and dance share equipment cooling.',
@@ -1675,9 +1739,8 @@ export class Game {
   private applyView(_view: WorldView, immediate = false): void {
     const view: WorldView = 'lounge';
     if (this.viewingArena) {
-      this.viewingArena = false;
-
-      this.neighborhoodUI.setArenaViewing(false);
+      void this.transitionHall(false);
+      return;
     }
     document.body.dataset.worldView = view;
     this.cameraController.setView(view, this.expansionSystem.currentBounds, immediate);
@@ -1711,20 +1774,282 @@ export class Game {
   }
 
   private prepareArenaRoute(): boolean {
-    const key = this.placementSystem.layoutRevision + '/' + this.expansionSystem.currentStage;
-    if (key !== this.arenaRouteKey) {
-      const route = this.placementSystem.routeTo({ x: 7, z: INDOOR_TOURNAMENT_RESERVATION.maxZ + .85 });
-      this.tournamentArena.setEntranceRoute(route);
-      this.arenaRouteKey = key;
+    return !!this.neighborhood.arena;
+  }
+
+  private loungeUnloaded = false;
+
+  private unloadLounge(): void {
+    this.loungeUnloaded = true;
+    this.guestBatch.unloadVisual();
+    this.customerSystem.unloadVisuals();
+    this.community.unloadVisuals();
+    this.workforce.unloadVisuals();
+    this.manager.unloadVisual();
+    this.physicalCash.setPads([]);
+    this.firstPersonInterior.dispose();
+    this.zonedLobby?.unloadInterior();
+    this.sceneManager.scene.visible = false;
+    this.sceneManager.renderer.renderLists.dispose();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const textures = new Set<THREE.Texture>();
+    const materials = new Set<THREE.Material>();
+    this.sceneManager.scene.traverse(node => {
+      if (!(node instanceof THREE.Mesh) || node instanceof THREE.SkinnedMesh) return;
+      geometries.add(node.geometry);
+      if (node instanceof THREE.InstancedMesh) node.dispose();
+      for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+        materials.add(mat);
+        if (mat.map instanceof THREE.Texture && !mat.map.isRenderTargetTexture) textures.add(mat.map);
+      }
+    });
+    geometries.forEach(geometry=>geometry.dispose());
+    textures.forEach(texture=>texture.dispose());
+    materials.forEach(material=>material.dispose());
+    this.stationOverview.unloadVisual();
+    this.facilityOverview.unloadVisual();
+    this.equipmentGlow.unloadVisual();
+    this.placementSystem.unloadVisuals();
+    this.expansionSystem.unloadVisual();
+    this.employeeRoom.unloadVisual();
+    this.office.unloadVisual();
+    this.utilityAnnex.unloadVisual();
+    this.utilitySuite.unloadVisual();
+    this.serverRoom.unloadVisual();
+    this.cooling.setBackground(true);
+  }
+
+  private async restoreLounge(): Promise<void> {
+    if (!this.loungeUnloaded) return;
+    const scene = this.sceneManager.scene;
+    const bounds = this.expansionSystem.currentBounds;
+    const rooms = annexRooms(bounds, Math.max(this.generatorCount, this.tankCount,
+      NETWORK_ENABLED ? this.utilityCount('server') : 0, NETWORK_ENABLED ? this.utilityCount('network') : 0), this.employeeRoom.x);
+    this.zonedLobby?.restoreInterior(scene);
+    await this.expansionSystem.restoreVisual();
+    await this.placementSystem.restoreVisuals();
+    this.employeeRoom.group.removeFromParent();
+    this.employeeRoom = new EmployeeRoom(this.employeeRoom.x);
+    this.employeeRoom.setLocked(this.economySystem.level < EMPLOYEE_ROOM_LEVEL, this.staffSystem.employees.length > 0);
+    scene.add(this.employeeRoom.group);
+    this.office.restoreVisual();
+    this.utilitySuite.move(rooms.power, this.generatorCount, this.tankCount, true);
+    this.utilityAnnex.move(rooms.server, rooms.power, bounds,
+      Math.abs(this.employeeRoom.x + EMPLOYEE_ROOM_WIDTH - bounds.maxX) < .001, this.tankCount);
+    const providers = this.infrastructure.snapshot().providers;
+    this.utilitySuite.update(providers);
+    if (NETWORK_ENABLED) {
+      this.serverRoom.move(rooms.server, this.utilityCount('server'), this.utilityCount('network'), true);
+      this.serverRoom.update(providers);
+    } else await this.manager.load();
+    this.cooling.setBackground(false);
+    await this.workforce.restoreVisuals();
+    await this.customerSystem.restoreVisuals();
+    await this.community.restoreVisuals();
+    this.padRevision = '';
+    this.loungeUnloaded = false;
+    scene.visible = true;
+  }
+
+  private unloadHall() {
+    this.surroundings?.dispose();
+    this.surroundings = undefined;
+    this.hallCash?.dispose();
+    this.hall?.dispose();
+    this.hallCash = this.hallScene = this.hall = undefined;
+    this.sceneManager.renderer.renderLists.dispose();
+
+  }
+
+  private async transitionHall(enter: boolean) {
+    const arena = this.neighborhood.arena;
+    if (this.loadingHall || this.viewingArena === enter || !arena) return;
+    this.loadingHall = true;
+    const overlay = venueLoading(enter);
+    const frame = () => new Promise<void>(resolve => requestAnimationFrame(()=>resolve()));
+    const player = this.customerSystem.player;
+    const camera = this.cameraController;
+    try {
+      await frame();
+      await frame();
+      this.debugPanel.cancel();
+      this.stationInspector.closeAll();
+      this.neighborhoodUI.close();
+      overlay.update(25);
+      await frame();
+      if (enter) {
+        const { TournamentArenaScene } = await import('../systems/TournamentArenaScene.ts');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x141928);
+        const key = new THREE.DirectionalLight(0xfff4df,1.8);
+        key.position.set(5,10,6);
+        scene.add(key,new THREE.HemisphereLight(0xf6faff,0xb6a4dd,1.95));
+        this.hallScene = scene;
+        const bounds = this.expansionSystem.currentBounds;
+        this.surroundings = new HallSurroundings(this.sceneManager.scene,scene,
+          [this.exteriorEnvironmentSystem.group,this.entranceSign.group],bounds,annexRooms(bounds,5,this.employeeRoom.x).power,
+          this.exteriorEnvironmentSystem.loungeTraffic);
+        this.physicalCash.showBundle(false);
+        scene.add(player.group);
+        this.unloadLounge();
+        overlay.update(55);
+        await frame();
+        this.hall = new TournamentArenaScene(scene);
+        this.hallCash = new PhysicalCash(scene,this.economySystem,'arena');
+        this.hallKey = '';
+        this.hall.sync(arena);
+        this.receptionUI.render(this.customerSystem,camera.viewCamera,false);
+        this.equipmentAlerts.update([],camera.viewCamera);
+        this.topBar.updateLoungeHours(this.customerSystem.isOpen,this.isNight,false);
+        player.group.position.set(7,0,8.75);
+        player.group.rotation.y = Math.PI;
+        document.body.dataset.worldView = 'neighborhood';
+      } else {
+        this.physicalCash.showBundle(true);
+        this.sceneManager.scene.add(player.group);
+        player.group.position.set(PLAZA_RETURN.x,0,PLAZA_RETURN.z);
+        player.group.rotation.y = Math.PI;
+        this.unloadHall();
+        overlay.update(55);
+        await frame();
+        await this.restoreLounge();
+        camera.setView('lounge',this.expansionSystem.currentBounds,true);
+        camera.setCenter(player.group.position, true);
+        document.body.dataset.worldView = 'lounge';
+        this.padRevision = '';
+      }
+      if (camera.firstPerson) camera.previewPlayer(player.group);
+      this.viewingArena = enter;
+      player.moving = false;
+      this.neighborhoodUI.setArenaViewing(enter);
+      this.sceneManager.renderer.renderLists.dispose();
+      overlay.update(85);
+      await frame();
+      if (enter) this.updateHall(0,0,performance.now());
+      else this.drawView(this.drawOverview);
+      this.monitor.reset();
+      overlay.update(100);
+      await frame();
+      await frame();
+    } catch (error) {
+      console.error('Could not change venue',error);
+      this.viewingArena = false;
+      this.physicalCash.showBundle(true);
+      this.sceneManager.scene.add(player.group);
+      player.group.position.set(PLAZA_RETURN.x,0,PLAZA_RETURN.z);
+      this.unloadHall();
+      // Retry against the live simulation. Reloading a save could replay a payment.
+      while (this.loungeUnloaded) {
+        this.unloadLounge();
+        try {
+          await this.restoreLounge();
+        } catch (restoreError) {
+          console.error('Could not rebuild Game Zone visuals', restoreError);
+          await overlay.waitForRetry();
+        }
+      }
+      this.neighborhoodUI.setArenaViewing(false);
+      this.applyView('lounge',true);
+      this.floatingTextManager.spawn('Venue unavailable. Please retry.',player.group.position.clone(),'#ffbb55');
+    } finally {
+      this.loadingHall = false;
+      overlay.remove();
     }
-    return this.tournamentArena.hasRoute;
+  }
+
+  private updateHall(dt: number, frameMs: number, now: number) {
+    const player = this.customerSystem.player, pos = player.group.position;
+    const hall = this.hall!, camera = this.cameraController;
+    const economy = this.economySystem;
+    if (!this.workshopUI.isOpen) {
+      this.neighborhood.update(dt);
+      this.backgroundTime += dt;
+      this.autoSaveTimer += dt;
+      if (this.autoSaveTimer >= 10) { this.autoSaveTimer = 0; this.save(); }
+      if (this.backgroundTime >= .2) {
+        const step = this.backgroundTime;
+        this.backgroundTime = 0;
+        const { enabled,onDuty,moving } = player;
+        player.enabled = player.onDuty = false;
+        try {
+          this.refreshPower(step);
+          economy.powerKw = this.gameZoneKw;
+          economy.update(step,this.gameZoneKw);
+          this.customerSystem.operations.rollover(economy.day);
+          this.customerSystem.update(step,undefined,true,undefined,true);
+          this.staffSystem.update(step,this.customerSystem.isOpen);
+          this.exteriorEnvironmentSystem.advanceBus(step);
+          this.updateVip(step);
+        } finally {
+          Object.assign(player,{enabled,onDuty,moving});
+        }
+      }
+    }
+    const arena = this.neighborhood.arena!;
+    const busy = !!(arena.active || arena.postMatchRemaining);
+    const key = [arena.level,busy,...arena.equipment].join('/');
+    if (key!==this.hallKey) {
+      if (!this.hallKey || this.hallKey.split('/')[0]!==String(arena.level)) {
+        const bounds = hallBounds(arena.level);
+        camera.setView('lounge',{...bounds,maxX:bounds.maxX+6},true);
+      }
+      const pads: PurchasePad[] = [];
+      for (const [id,[x,z]] of Object.entries(hallPads(arena.level))) {
+        const i = Number(id);
+        if (busy || arena.equipment[i] || arena.level<UNLOCK_HALL[i]) continue;
+        const price = upgradeCost(arena,i), name = 'hall_'+i;
+        pads.push({id:name,x,z,size:1.46,label:ARENA_EQUIPMENT[i].name,icon:'★',price,fixedUtility:true,
+          complete: () => {
+            if (economy.deposits[name]!==price) throw new Error('Incomplete payment');
+            delete economy.deposits[name];
+            try { this.neighborhood.upgradeArena(i,true); }
+            catch(error) { economy.deposits[name] = price; throw error; }
+          }});
+      }
+      this.hallCash!.setPads(pads);
+      this.hallKey = key;
+    }
+    hall.shell.visible = camera.firstPerson;
+    const layout = hall.layoutVersion;
+    hall.update(arena,dt,pos);
+    if (hall.layoutVersion !== layout) hall.clearFootprint(pos);
+    player.update(dt,hall);
+    pos.y = hall.floor(pos.x,pos.z,arena);
+    player.animate(dt,false);
+    if (pos.z>9.5 && Math.abs(pos.x-7)<1.18 && player.moving) {
+      void this.transitionHall(false);
+      return;
+    }
+    camera.update(dt,player.moving?pos:undefined);
+    this.neighborhoodUI.update(camera.viewCamera);
+    this.hallCash!.update(dt,player.group,player.enabled && player.onDuty && !this.loadingHall &&
+      !document.querySelector('dialog[open]'),player.moving,()=>new THREE.Vector3(7,0,8),
+      ()=>this.save(),msg=>this.floatingTextManager.spawn(msg,pos.clone().add(new THREE.Vector3(0,2,0)),'#ffbb55'));
+    this.floatingTextManager.update(dt,undefined,camera.viewCamera);
+    this.userAudio.update(dt,pos,player.moving,this.isNight,hall.visibleCount,true,arena,
+      undefined,undefined,hallBounds(arena.level),false);
+    if (now>=this.nextHud) {
+      this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
+      this.nextHud=now+150;
+    }
+    player.group.visible = !camera.firstPerson;
+    const period = this.neighborhood.getLighting(economy.timeMinutes);
+    this.exteriorEnvironmentSystem.setLighting(period);
+    this.entranceSign.update(this.customerSystem.isOpen,!this.customerSystem.isOpen,
+      this.sceneManager.budget.reducedEffects ? 0 : this.clock.elapsedTime);
+    this.exteriorEnvironmentSystem.updateScenery(dt,camera.viewCamera);
+    try {
+      this.sceneManager.renderer.render(this.hallScene!,camera.viewCamera);
+    }
+    finally { player.group.visible = true; }
+    if(this.monitor.enabled) this.monitor.sample(frameMs,this.sceneManager,hall.visibleCount,camera.zoomLevel);
   }
 
   private updateNeighborhood(): void {
     const state = this.neighborhood.state;
     this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {});
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
-    this.tournamentArena.sync(state.arena, this.expansionSystem.currentBounds.maxX);
+    this.arenaFacade.visible = !!state.arena;
     this.exteriorEnvironmentSystem.updatePoster(state);
     document.body.dataset.worldView = this.viewingArena ? 'neighborhood' : state.view;
     document.body.dataset.frontageLevel = String(state.frontageLevel);
@@ -1780,12 +2105,13 @@ export class Game {
       purchaseUnlocks: [...this.purchaseUnlocks],
       loungeOpen: this.customerSystem.isOpen,
       employeeRoomX: this.employeeRoom.x,
+      studioLayout: 'east',
       officeLevels: this.office.levels.slice(),
       vip: structuredClone(this.vip.state),
       business,
       workforce: this.workforce.snapshot(),
       shift: this.customerSystem.operations.shift, previousShift: this.customerSystem.operations.previous,
-      receptionist: { x: this.customerSystem.player.group.position.x, z: this.customerSystem.player.group.position.z },
+      receptionist: this.viewingArena ? { ...PLAZA_RETURN } : { x: this.customerSystem.player.group.position.x, z: this.customerSystem.player.group.position.z },
       version: 2, timestamp: Date.now(), workshop, neighborhood,
       economy: { piles: this.economySystem.piles, deposits: this.economySystem.deposits,
         cash: this.economySystem.cash + cashChange, reputation: Math.min(100, Math.max(0, this.economySystem.reputation + reputationChange)),
@@ -1909,7 +2235,7 @@ export class Game {
     if (id.startsWith('vip-')) return this.cashPoint(id.slice(4)).clone().add(new THREE.Vector3(0, 0, .39));
     const layout = this.placementSystem;
     if (id === 'community') return this.office.deskPosition.clone().setZ(3.18);
-    if (id === 'arena') return new THREE.Vector3(7, 0, -24);
+    if (id === 'arena') return new THREE.Vector3(PLAZA_RETURN.x, 0, PLAZA_RETURN.z);
     return layout.receptionDesks.get(id)?.getStaffPosition() ??
       layout.stations.get(id)?.getApproachWorldPosition() ??
       layout.facilities.get(id)?.getApproachPosition() ??
@@ -2019,11 +2345,12 @@ export class Game {
       furniture('reception_counter', 'COUNTER', '🛎', slot.x, slot.z, desk.rotationIndex);
     }
     const pc = catalog('station_bundle');
-    for (const row of premiumRows) {
+    for (const row of premiumRows(this.expansionSystem.currentBounds.maxX)) {
       if (this.expansionSystem.currentStage < row.stage || layout.usesLegacyVR) continue;
-      const x = premiumColumns.find(column => ![...layout.stations.values()].some(station =>
+      const x = row.columns.find(column => ![...layout.stations.values()].some(station =>
         station.gridX === column && station.gridZ === row.z));
-      if (x !== undefined) furniture(pc.id, row.label, row.icon, x, row.z, 0, row.kind + '_' + x, row.kind);
+      // Deposits are keyed by the original column, including relocated studios.
+      if (x !== undefined) furniture(pc.id, row.label, row.icon, x, row.z, 0, row.kind + '_' + premiumColumns[row.columns.indexOf(x)], row.kind);
     }
     const pending = Object.keys(this.economySystem.deposits).find(id => {
       if (!id.startsWith('station_bundle_')) return false;
@@ -2103,10 +2430,10 @@ export class Game {
       const wall = acMount(bounds, mount, this.employeeRoom.x);
       add({ ...purchase, x: wall.x + Math.sin(wall.angle), z: wall.z + Math.cos(wall.angle) }, true);
     }
-    if (!this.neighborhood.arena && bounds.minZ <= -35 && this.economySystem.level >= ARENA_UNLOCK_LEVEL) {
-      add({ id: 'arena', label: 'TOURNAMENT', icon: '🏆', price: ARENA_PRICES[0], x: 7, z: -30,
-        size: 3, complete: () => {
-          player.position.set(7, 0, -24);
+    if (!this.neighborhood.arena && this.economySystem.level >= ARENA_UNLOCK_LEVEL) {
+      pads.push({ id: 'arena', label: 'TOURNAMENT', icon: '🏆', price: ARENA_PRICES[0], ...PLAZA_RETURN,
+        size: 1.9, fixedUtility: true, complete: () => {
+          player.position.set(PLAZA_RETURN.x, 0, PLAZA_RETURN.z);
           this.neighborhood.buildArena(true);
           this.placeUtilitySuite(bounds);
         } });

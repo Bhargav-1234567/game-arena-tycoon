@@ -1,6 +1,6 @@
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
-import { arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
+import { showPhase, showTime, SHOW_SECONDS, arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
 import { DISTRICT_PLACES } from '../data/world-layout.ts';
@@ -22,6 +22,7 @@ export class NeighborhoodUI {
   private dialog: HTMLDivElement;
   private facilityDialog = document.createElement('dialog');
   private propertyTab: PropertyTab = 'property';
+  private arenaItem?: number;
   private tournamentTab: TournamentTab = 'arena';
   private expanding = false;
   private get activeDialog(): HTMLElement {
@@ -130,7 +131,7 @@ export class NeighborhoodUI {
     this.error = '';
     this.dialog.hidden = this.usesFacilityDialog;
     if (place === 'expansion') this.propertyTab = 'property';
-    if (place === 'plaza') this.tournamentTab = 'arena';
+    if (place === 'plaza') { this.tournamentTab = 'arena'; this.arenaItem = undefined; }
     if (!this.usesFacilityDialog) this.facilityDialog.close();
     this.onModalChange?.(true);
     this.renderDialog();
@@ -138,6 +139,14 @@ export class NeighborhoodUI {
     this.activeDialog.querySelector<HTMLElement>('[data-world-action="close"]')?.focus();
   }
 
+  openArenaUpgrades(index?: number): void {
+    this.open('plaza');
+    if (this.selected !== 'plaza') return;
+    this.arenaItem = index;
+    this.tournamentTab = 'upgrades';
+    this.renderDialog();
+    this.activeDialog.querySelector<HTMLElement>('[data-world-action="close"]')?.focus({preventScroll:true});
+  }
   refresh(): void { this.updateSummary(); if (this.isOpen) this.renderDialog(); }
   private updateSummary(): void {
     const state = this.system.state;
@@ -182,10 +191,17 @@ export class NeighborhoodUI {
   }
 
   private arenaStatus(arena: ArenaState): string {
+    const live = arena.active ?? (arena.postMatchRemaining ? arena.last : null);
+    if (arena.active?.remaining === 0) return 'Saving match result…';
+    if (live?.show) {
+      const left = Math.ceil(SHOW_SECONDS - showTime(arena));
+      const [a,b] = arenaTeams(live);
+      return showPhase(arena) + ' · ' + a.name + ' ' + arenaScore(live).join(' – ') + ' ' + b.name +
+        ' · ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    }
     if (arena.active) {
       const match = arena.active;
       const playSeconds = match.rounds.length * ARENA_ROUND_SECONDS;
-      if (arenaPhase(arena) === 'settling') return 'Saving match result…';
       const checkIn = match.remaining > playSeconds;
       const phase = checkIn ? 'Check-in' : 'Round ' + arenaRound(match);
       const seconds = checkIn ? match.remaining - playSeconds : (match.remaining % ARENA_ROUND_SECONDS || ARENA_ROUND_SECONDS);
@@ -214,11 +230,28 @@ export class NeighborhoodUI {
       return;
     }
     if (this.selected === 'plaza') {
+      const previousBody = this.facilityDialog.querySelector<HTMLElement>('.utility-body');
+      const keepScroll = this.facilityDialog.open && this.tournamentTab === 'upgrades' &&
+        this.facilityDialog.querySelector('[data-tournament-tab="upgrades"][aria-pressed="true"],[data-arena-lock]');
+      const scrollTop = keepScroll ? previousBody?.scrollTop ?? 0 : 0;
+      const openDetails = keepScroll
+        ? Array.from(previousBody?.querySelectorAll('details') ?? [], detail => detail.open) : [];
+      const focusAction = keepScroll && previousBody?.contains(document.activeElement) &&
+        (document.activeElement as HTMLElement).dataset.worldAction;
       this.facilityDialog.innerHTML = renderTournamentDialog(
         this.tournamentTab, state.arena, this.system.getPlayerLevel(), this.system.getReputation(),
-        this.hasTournamentPass(), state.eventsWon, this.error, state.arena ? this.arenaStatus(state.arena) : '', this.system.publisherOffers(),
+        this.hasTournamentPass(), state.eventsWon, this.error, state.arena ? this.arenaStatus(state.arena) : '', this.system.publisherOffers(), this.arenaItem,
       );
       this.updateSummary();
+      if (keepScroll) {
+        const body = this.facilityDialog.querySelector<HTMLElement>('.utility-body')!;
+        body.querySelectorAll('details').forEach((detail, index) => { detail.open = !!openDetails[index]; });
+        if (focusAction) {
+          body.querySelector<HTMLElement>('[data-world-action="' + CSS.escape(focusAction) + '"]')
+            ?.focus({ preventScroll: true });
+        }
+        body.scrollTop = scrollTop;
+      }
       return;
     }
     if (this.selected === 'cafe') {

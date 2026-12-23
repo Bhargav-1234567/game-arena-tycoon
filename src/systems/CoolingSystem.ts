@@ -25,13 +25,21 @@ export class CoolingSystem {
   isPersonHot(id: string): boolean { return this.hotPeople.has(id); }
   isPcHot(id: string): boolean { return this.hotPcs.has(id); }
 
+  private background = false;
+
+  setBackground(background: boolean): void {
+    this.background = background;
+    this.group.clear();
+    this.modelKey = '';
+  }
+
   update(bounds: WorldBounds, providers: InfrastructureProvider[], people: readonly string[],
     pcs: readonly { id: string; tier: number }[], poweredIds: ReadonlySet<string>, employeeX?: number): CoolingReadout {
     const catalog = INFRASTRUCTURE_CATALOG.airConditioner;
     const installed = providers.filter(unit => unit.kind === 'airConditioner').sort((a, b) => a.commissionedOrder - b.commissionedOrder);
     const key = [employeeX, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ,
       ...installed.map(unit => [unit.id, unit.tier, unit.mount].join(':'))].join('|');
-    if (key !== this.modelKey) {
+    if (!this.background && key !== this.modelKey) {
       this.rebuild(bounds, installed, employeeX);
       this.modelKey = key;
     }

@@ -1,10 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawWater, drinkWaterPerSale, serverWaterPerHour, tankPumpRate } from '../../src/systems/GameZoneWater.ts';
+import { drawWater, drinkWaterPerSale, loungeWaterPerHour, serverWaterPerHour, tankPumpRate } from '../../src/systems/GameZoneWater.ts';
 import { networkForecast, networkSlot } from '../../src/systems/GameZoneNetwork.ts';
 import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
 import { EconomySystem, validateBusiness } from '../../src/systems/EconomySystem.ts';
 import { InfrastructureSystem, newInfrastructureState } from '../../src/systems/InfrastructureSystem.ts';
+
+test('routine water use scales slowly with guests and survives a reload without drink sales', () => {
+  const state = newInfrastructureState();
+  state.providers.push({ id: 'tank', kind: 'waterTank', tier: 2, condition: 100,
+    commissionedOrder: 0, position: { x: 4.82, z: 1.5 }, waterLitres: 376 });
+  const water = new InfrastructureSystem(state);
+  assert.equal(loungeWaterPerHour(true, 0), 2);
+  assert.equal(loungeWaterPerHour(true, 400), 8);
+  assert.ok(loungeWaterPerHour(true, 400) < serverWaterPerHour(1));
+  assert.equal(water.drawLoungeWater(loungeWaterPerHour(false, 10), 1, 10), 0);
+  const rate = loungeWaterPerHour(true, 20);
+  assert.equal(water.drawLoungeWater(rate, 1, 0), 0);
+  assert.equal(water.drawLoungeWater(rate, 0, 10), 0);
+  for (let i = 0; i < 60; i++) water.drawLoungeWater(rate, 1 / 60, 1);
+  const restored = new InfrastructureSystem(water.snapshot());
+  assert.ok(Math.abs(restored.waterLitres - 372) < 1e-8);
+  assert.equal(restored.drawLoungeWater(rate, 1, .25), .25);
+  assert.ok(restored.consumeWater(371.5));
+  restored.drawLoungeWater(rate, 1, 4);
+  assert.equal(restored.waterLitres, 0);
+});
 
 test('water delivery respects storage and flow independently', () => {
   assert.deepEqual(drawWater(500, 160, 20, 10), {

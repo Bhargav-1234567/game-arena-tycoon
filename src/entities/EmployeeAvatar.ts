@@ -13,9 +13,11 @@ const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1'
 
 export class EmployeeAvatar {
   readonly group = new THREE.Group();
-  readonly tools = makeTools();
+  private props?: ReturnType<typeof makeTools>;
+  private get tools() { return this.props ??= makeTools(); }
   ready = false;
   private disposed = false;
+  private background = false;
   private model?: THREE.Group;
   private rig?: OriginalCharacterMotion;
   private mixer?: THREE.AnimationMixer;
@@ -27,6 +29,7 @@ export class EmployeeAvatar {
   pose: WorkerPose = 'Idle';
 
   async build(e: Employee) {
+    if (this.background) { this.ready = true; return; }
     const person = CUSTOMER_CHARACTERS[e.seed % CUSTOMER_CHARACTERS.length];
     const model = await AssetManager.getInstance().loadRequiredModel(person.gamePath);
     if (this.disposed) {
@@ -34,6 +37,7 @@ export class EmployeeAvatar {
       this.dispose();
       return;
     }
+    if (this.background) { this.ready = true; return; }
     let seed = e.seed;
     const appearance = randomCharacterAppearance(person.gender, 'customer', () => {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0; return seed/4294967296;
@@ -60,6 +64,7 @@ export class EmployeeAvatar {
   }
 
   animate(pose: WorkerPose, delta: number, speed: number, role: Employee['role'], machine?: FacilityEntity, progress = 0) {
+    if (this.background) { this.pose = pose; return; }
     if (!this.ready) return;
     const walking = pose === 'Walk' || pose === 'CarryCrate' || pose === 'CarryBag';
     const action = this.clips.get(walking ? 'Walk' : pose === 'Assist' ? 'CheckIn' : 'Idle') ?? this.clips.get('Idle');
@@ -164,9 +169,16 @@ export class EmployeeAvatar {
     }
   }
 
-  dispose() {
-    this.disposed = true; this.ready = false;
-    this.mixer?.stopAllAction(); this.group.removeFromParent();
+  async restoreVisual(e: Employee) {
+    if (!this.background || this.disposed) return;
+    this.background = false;
+    await this.build(e);
+  }
+
+  unloadVisual() {
+    // Job eligibility uses ready, even when no rig exists.
+    this.background = true;
+    this.mixer?.stopAllAction();
     if (this.model) {
       this.mixer?.uncacheRoot(this.model);
       this.model.traverse(node => {
@@ -178,12 +190,23 @@ export class EmployeeAvatar {
       });
       this.model=undefined;
     }
-    const {vacuum,mop,crate,kit,bag,scanner,panel}=this.tools;
+    this.clips.clear();
+    this.current = this.mixer = this.rig = undefined;
+    this.group.clear();
+    if (!this.props) return;
+    const {vacuum,mop,crate,kit,bag,scanner,panel} = this.props;
+    this.props = undefined;
     panel.removeFromParent();
     for (const prop of [vacuum,mop,crate,kit,bag,scanner,panel]) prop.traverse(node=>{
       const mesh=node as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.group.clear();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.ready = false;
+    this.group.removeFromParent();
+    this.unloadVisual();
   }
 }

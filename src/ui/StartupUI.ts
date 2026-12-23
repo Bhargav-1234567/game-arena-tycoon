@@ -1,3 +1,4 @@
+import { mobileSettings } from './MobileSettings.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { SoundManager } from '../services/SoundManager.ts';
@@ -104,6 +105,7 @@ export class StartupUI {
       slider.oninput = () => sound.setVolume(category, Number(slider.value) / 100);
       label.append(slider); content.append(label);
     }
+    content.append(mobileSettings());
     const mute = this.button(content, sound.isMuted ? 'Unmute audio' : 'Mute audio', () => {
       mute.textContent = sound.toggleMute() ? 'Unmute audio' : 'Mute audio';
     });

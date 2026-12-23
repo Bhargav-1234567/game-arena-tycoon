@@ -30,9 +30,23 @@ export class OfficeManager {
   private elapsed = 0;
   private readonly target = new THREE.Vector3();
 
+  private look?: ReturnType<typeof randomCharacterAppearance>;
+  private generation = 0;
+
+  unloadVisual(): void {
+    this.generation++;
+    this.mixer?.stopAllAction();
+    this.actions.clear();
+    this.actor.traverse(node => { if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose(); });
+    this.actor.clear();
+    this.current = this.rig = this.mixer = undefined;
+  }
+
   async load(): Promise<void> {
+    const generation = ++this.generation;
     const model = await AssetManager.getInstance().loadRequiredModel(CUSTOMER_CHARACTERS[0].gamePath);
-    const look = randomCharacterAppearance('male');
+    if (generation !== this.generation) return;
+    const look = this.look ??= randomCharacterAppearance('male');
     Object.assign(look, { top: 'blazer', bottoms: 'chinos', shoes: 'loafers', glasses: 'square',
       headwear: 'none', shirtColor: '#27475c', pantsColor: '#243140', accentColor: '#e8ba73' });
     applyCharacterAppearance(model, look);

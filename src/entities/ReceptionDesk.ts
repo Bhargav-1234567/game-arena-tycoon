@@ -163,6 +163,11 @@ export class ReceptionDesk {
     return counter;
   }
 
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.mesh = this.queueMarkings = undefined;
+  }
+
   public build(): void {
     this.mesh = this.createCounter(this.currentTier.level);
     this.group.add(this.mesh);

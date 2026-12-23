@@ -1,5 +1,6 @@
 import type { EconomySystem } from '../systems/EconomySystem.ts';
 import { recreationSlots } from '../data/Recreation.ts';
+import { sessionPrice } from '../data/CustomerFlowBalance.ts';
 import { buildRecreation } from './RecreationModels.ts';
 import { buildChillSeat } from './ChillSeat.ts';
 import { facilityHeat, facilityPrice, sessionPopularity, upgradePopularity } from '../data/EquipmentBalance.ts';
@@ -170,7 +171,7 @@ export const ARCADE_TIERS: FacilityTier[] = [
 
 const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Pod', 'Haptic Studio', 'VR Arena']
   .map((name, index) => ({ level: index + 1, name, price: VR_ROOM_PRICES[index], model: 'builtin:vr-room',
-    perkDescription: `Premium VR sessions earn $${VR_SESSION_PRICES[index]} before equipment bonuses.`,
+    perkDescription: `Premium VR sessions earn $${sessionPrice(VR_SESSION_PRICES[index], 'vr')} before equipment bonuses.`,
     pricePerUse: VR_SESSION_PRICES[index], reputationBonus: 8 + index * 4 }));
 
 export class FacilityEntity {
@@ -195,13 +196,16 @@ export class FacilityEntity {
     const vr = this.type === 'vr' ? equipment : undefined;
     return {
       heat: facilityHeat(this.sport?.kind ?? this.type, tier.level, equipment),
-      payment: facilityPrice(tier.pricePerUse ?? 0, tier.level, this.type === 'vending' && this.vendingProduct === 'food', vr),
+      payment: this.sessionPayment(tier, vr),
       popularity: sessionPopularity([tier.level, ...(vr ?? [])]),
     };
   }
+  private sessionPayment(tier: FacilityTier, vr?: number[]): number {
+    const base = facilityPrice(tier.pricePerUse ?? 0, tier.level, this.type === 'vending' && this.vendingProduct === 'food', vr);
+    return sessionPrice(base, this.sport?.kind ?? this.type);
+  }
   get payment(): number {
-    return facilityPrice(this.currentTier.pricePerUse ?? 0, this.currentTier.level,
-      this.type === 'vending' && this.vendingProduct === 'food', this.type === 'vr' ? this.vrEquipment : undefined);
+    return this.sessionPayment(this.currentTier, this.type === 'vr' ? this.vrEquipment : undefined);
   }
   public upgradeVRComponent(index: number, spend: (amount: number) => boolean): boolean {
     const component = VR_EQUIPMENT[index];
@@ -405,6 +409,11 @@ export class FacilityEntity {
       case 'vr':
         return 0x43e5d1;
     }
+  }
+
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.mesh = undefined;
   }
 
   public async build() {

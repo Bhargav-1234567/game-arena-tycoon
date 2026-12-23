@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
 export const probes = {
+  original: 'First person · compare with original rendering',
   branches: 'Compare both branches',
   equipment: 'Hide PCs, facilities & counters',
   characters: 'Hide character models',
   poses: 'Freeze guest poses',
+  badges: 'Hide activity badges',
   lights: 'Disable local lights & equipment glow',
   exterior: 'Hide exterior scenery',
   transparency: 'Hide transparent materials',

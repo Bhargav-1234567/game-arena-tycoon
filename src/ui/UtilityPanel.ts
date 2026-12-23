@@ -203,14 +203,17 @@ export class UtilityPanel {
   }
 
   updateWater(providers: InfrastructureProvider[], powered: boolean, refilling: boolean,
-    serverDemand: number, drinkDemand: number, pumpRate: number): void {
+    loungeDemand: number, serverDemand: number, drinkDemand: number, pumpRate: number): void {
     if (!this.isOpen) return;
     const { litres, capacity, level } = waterStock(providers);
     const state = !powered ? 'Pump offline' : refilling ? 'Refill in progress' : level;
     const request = this.units.querySelector<HTMLButtonElement>('[data-request-water]');
     if (request) request.disabled = capacity - litres < 1;
-    if (this.selected === 'water') this.setSummary(`${litres.toFixed(0)} / ${capacity.toLocaleString()} L`, state, powered && litres > 0);
-    this.waterStatus.textContent = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${(serverDemand + drinkDemand).toFixed(1)} L/hr demand${NETWORK_ENABLED ? ` (${serverDemand.toFixed(1)} server + ${drinkDemand.toFixed(1)} drinks)` : ''} · ${powered ? pumpRate : 0} L/s pump`;
+    const stock = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L`;
+    if (this.selected === 'water') this.setSummary(stock, state, powered && litres > 0);
+    const demand = loungeDemand + serverDemand + drinkDemand;
+    this.waterStatus.textContent = `${stock} stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${demand.toFixed(1)} L/game hr demand` +
+      ` (${loungeDemand.toFixed(1)} lounge + ${drinkDemand.toFixed(1)} drinks${NETWORK_ENABLED ? ` + ${serverDemand.toFixed(1)} server` : ''}) · ${powered ? pumpRate : 0} L/s pump`;
   }
 
   private setSummary(value: string, status: string, good: boolean): void {

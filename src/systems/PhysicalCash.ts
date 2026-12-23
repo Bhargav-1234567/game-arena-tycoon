@@ -16,7 +16,7 @@ export interface PurchasePad {
   complete: () => Promise<void> | void;
 }
 
-function padSurface(pad: PurchasePad) {
+function padSurface(pad: PurchasePad, arena: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 384;
   const c = canvas.getContext('2d')!;
@@ -25,7 +25,8 @@ function padSurface(pad: PurchasePad) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pad.size, pad.size),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(pad.x, pad.fixedUtility ? .012 : .045, pad.z);
+  // Arena pads also use fixed payment handling, but the entrance runner rises to .030.
+  mesh.position.set(pad.x, arena ? .05 : pad.fixedUtility ? .012 : .045, pad.z);
   // A single additive mesh for all four luminous corner posts.
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.004, .022, .34, 5),
     new THREE.MeshBasicMaterial({ color: 0x61ffff, transparent: true, opacity: .68,
@@ -116,7 +117,9 @@ export class PhysicalCash {
   private cooldown = 0;
   private readonly collectionPlans = new Map<string, { amount: number; stacks: number }>();
 
-  constructor(scene: THREE.Scene, economy: EconomySystem) {
+  private readonly onlyPile?: string;
+  constructor(scene: THREE.Scene, economy: EconomySystem, onlyPile?: string) {
+    this.onlyPile = onlyPile;
     this.scene = scene;
     this.economy = economy;
     const parts = [[.39,.096,.21,0x74ce34],[.088,.103,.22,0xffdc50]].map(([w,h,d,color]) => {
@@ -145,6 +148,20 @@ export class PhysicalCash {
     }
   }
 
+  showBundle(show: boolean) { this.carried.visible = show; }
+
+  dispose(): void {
+    this.setPads([]);
+    this.carried.removeFromParent();
+    this.piles.removeFromParent();
+    this.carried.dispose();
+    this.piles.dispose();
+    this.piles.geometry.dispose();
+    const materials = this.piles.material;
+    for (const material of Array.isArray(materials) ? materials : [materials]) material.dispose();
+    for (const flight of this.flights) flight.mesh.removeFromParent();
+  }
+
   expansionPoint(): THREE.Vector3 | undefined {
     const pad = this.pads.find(p => p.id.startsWith('expand_'));
     return pad && new THREE.Vector3(pad.x, 0, pad.z);
@@ -162,7 +179,7 @@ export class PhysicalCash {
     }
     for (const pad of pads) {
       if (this.surfaces.has(pad.id)) continue;
-      const surface = padSurface(pad);
+      const surface = padSurface(pad, this.onlyPile === 'arena');
       surface.draw(this.economy.deposits[pad.id] ?? 0);
       this.scene.add(surface.mesh);
       this.surfaces.set(pad.id, surface);
@@ -212,6 +229,7 @@ export class PhysicalCash {
     for (const id of this.collectionPlans.keys()) if (!economy.piles[id]) this.collectionPlans.delete(id);
     let size = 0;
     for (const id in economy.piles) {
+      if (this.onlyPile && this.onlyPile !== id) continue;
       let pos = this.positions.get(id);
       if (!pos) {
         pos = point(id).clone();
@@ -244,6 +262,7 @@ export class PhysicalCash {
       this.counts.clear();
       let index = 0;
       for (const id in economy.piles) {
+        if (this.onlyPile && this.onlyPile !== id) continue;
         const pos = this.positions.get(id)!;
         const royal = id.startsWith('vip-');
         const count = this.pileCount(id);

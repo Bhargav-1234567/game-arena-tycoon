@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Raycaster, Scene, Vector3 } from 'three';
+import { FirstPersonRooms } from '../../src/systems/FirstPersonRooms.ts';
+import { PerspectiveCamera, Group, Raycaster, Scene, Vector3 } from 'three';
 import { FirstPersonInterior } from '../../src/systems/FirstPersonInterior.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { UtilityAnnex } from '../../src/systems/UtilityAnnex.ts';
@@ -35,6 +36,22 @@ test('first-person shell covers the lounge and wing without blocking doors at an
       assert.ok(hit(26.5, 1.58, 5, 1, 0, 0));
       assert.ok(hit(18.5, 1.58, 5, 1, 0, 0));
       for (const x of [-3, 5, 10, 16, 24]) assert.ok(hit(x, 3.5, 7.55, 0, 0, 1));
+      for (const panel of lobby.obstacles) {
+        if (panel.type !== 'wall' || panel.opaqueHeight !== .5) continue;
+        const x = (panel.minX + panel.maxX) / 2, z = (panel.minZ + panel.maxZ) / 2;
+        if (x === EMPLOYEE_ROOM_X) continue;
+        const dx = panel.maxX - panel.minX < .15 ? 1 : 0, dz = 1 - dx;
+        for (const y of [.85, 1.58, 2.32]) {
+          const ray = new Raycaster(new Vector3(x - dx * .35, y, z - dz * .35), new Vector3(dx, 0, dz), 0, .7);
+          const surface = ray.intersectObject(shell)[0]?.object;
+          assert.ok(surface?.isMesh && surface.material.isMeshBasicMaterial && !surface.material.transparent);
+          const texture = surface.material.map;
+          assert.ok(texture?.isDataTexture && texture.generateMipmaps);
+          const { data, width, height } = texture.image;
+          const center = Math.floor(width / 2);
+          assert.notEqual(data[4 * center + 1], data[4 * (center + width * (height - 1)) + 1]);
+        }
+      }
       const openings = [...lobby.portals, ...doors.map(x => ({ x, z: 2.1, axis: 'z' })),
         { x: 0, z: 8, axis: 'z' }];
       for (const { x, z, axis } of openings) {
@@ -55,4 +72,47 @@ test('a failed first-person frame cannot leave a ceiling in the isometric scene'
     new UtilityAnnex(), [], () => { throw Error('draw failed'); }), /draw failed/);
   assert.equal(scene.children.length, 0);
   preview.dispose();
+});
+
+test('doorways filter room contents in both directions and restore them after a failed frame', () => {
+  const rooms = new FirstPersonRooms();
+  const camera = new PerspectiveCamera(70, 1.8, .045, 300);
+  const lobby = new ZonedLobby(true, true, ZONED_ROOM_FOOTPRINTS.at(-1)!);
+  function look(x: number, z: number, tx: number, tz: number) {
+    camera.position.set(x, 1.58, z);
+    camera.lookAt(tx, 1.58, tz);
+    rooms.update(camera, lobby.portals, 8, ZONED_ROOM_FOOTPRINTS.at(-1)!);
+  }
+  for (const gate of lobby.portals.filter(p => ['CONSOLE', 'STREAMING', 'ROOM 1', 'ROOM 2'].includes(p.label))) {
+    const { x, z } = gate;
+    look(x, z + 1.5, x, z - 2);
+    assert.ok(rooms.visible(x, z - 2, .5), gate.label);
+    assert.ok(!rooms.visible(x + 5, z - 2, .5), 'outside ' + gate.label);
+    look(x, z - 2, x, z + 1.5);
+    assert.ok(rooms.visible(x, z + 1.5, .5));
+  }
+  look(2, -21, 2, -35);
+  assert.ok(rooms.visible(2, -35, .5), 'open central aisle');
+  look(.45, -3, .45, -9);
+  assert.ok(rooms.visible(.45, -8, .5));
+  assert.ok(!rooms.visible(-7, -8, .5));
+  look(.45, -6, .45, -8);
+  assert.ok(rooms.visible(.45, -7, .5));
+  look(.45, -8, .45, -12);
+  assert.ok(rooms.visible(-5, -14, .5));
+  assert.ok(!rooms.visible(.45, -2, .5));
+  const arena = new Group(), outside = new Group(), inside = new Group();
+  outside.position.set(2, 0, 0);
+  inside.position.set(.45, 0, -10);
+  const placement = { stations: new Map(), receptionDesks: new Map(), decorObjects: [],
+    facilities: new Map([['machine', { group: outside }]]) };
+  assert.throws(() => rooms.render(placement, [{ group: inside }], arena, () => {
+    assert.equal(inside.visible, true);
+    assert.equal(outside.visible, false);
+    assert.equal(arena.visible, false);
+    throw Error('draw interrupted');
+  }), /draw interrupted/);
+  assert.ok(outside.visible && arena.visible && inside.visible);
+  assert.equal(rooms.hiddenFacilities.size, 0);
+  lobby.dispose();
 });

@@ -55,6 +55,7 @@ export class PerformancePanel {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = probes[key];
+      if (key === 'original') button.dataset.original = '';
       if (key === 'branches') {
         button.style.gridColumn = '1 / -1';
         button.dataset.branches = '';
@@ -80,11 +81,13 @@ export class PerformancePanel {
     button.textContent = hidden ? 'Show rear half in Mode to compare branches' : probes.branches;
   }
 
+  get comparingBadges(): boolean { return this.selected === 'badges'; }
   get running(): boolean { return !!this.selected; }
   get active(): Probe | undefined { return this.baseline ? this.selected : undefined; }
 
   open(): void {
     if (this.running) return this.cancel();
+    this.panel.querySelector<HTMLButtonElement>('[data-original]')!.hidden = !this.camera.firstPerson;
     this.panel.hidden = false;
     this.panel.scrollTop = 0;
   }

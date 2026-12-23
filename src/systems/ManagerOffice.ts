@@ -59,6 +59,15 @@ export class ManagerOffice {
     this.build();
   }
 
+  unloadVisual(): void {
+    this.group.clear();
+    this.doors.length = 0;
+  }
+
+  restoreVisual(): void {
+    this.build();
+  }
+
   private build(): void {
     const materials = new Set<THREE.MeshStandardMaterial>();
     this.group.traverse(mesh => {

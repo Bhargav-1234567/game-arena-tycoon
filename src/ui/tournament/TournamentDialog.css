@@ -104,3 +104,17 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+
+body[data-world-view=neighborhood] .hud-rail { display:none; }
+@media (max-height: 540px) {
+  .arena-view-controls {
+    width: min(390px, 54vw);
+    font-size: 11px;
+    gap: 4px;
+    padding: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .arena-view-controls button { min-height: 32px; padding: 5px; }
+}
+
+.tournament-dialog .tournament-maxed-benefits { visibility: hidden; }

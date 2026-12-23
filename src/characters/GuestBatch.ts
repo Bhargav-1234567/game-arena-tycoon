@@ -113,7 +113,7 @@ class Page {
 
 export class GuestBatch {
   private readonly group = new THREE.Group();
-  private readonly atlas = new FaceAtlas();
+  private atlas = new FaceAtlas();
   private readonly material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86 });
   private readonly pages: Page[] = [];
   private readonly members = new Map<Skin, Entry>();
@@ -126,6 +126,13 @@ export class GuestBatch {
     this.scene = scene;
     this.group.visible = false;
     scene.add(this.group);
+  }
+
+  unloadVisual(): void {
+    this.render([], () => {});
+    this.material.map = null;
+    this.atlas.texture?.dispose();
+    this.atlas = new FaceAtlas();
   }
 
   render(guests: Iterable<{ group: THREE.Group }>, draw: () => void): void {

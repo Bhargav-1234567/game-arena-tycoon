@@ -1,4 +1,5 @@
 import { pcUpgrades } from './pc-upgrades.ts';
+import { sessionPrice } from './CustomerFlowBalance.ts';
 import { PART_SLOTS, type PartSlot } from './parts.ts';
 import type { PremiumKind } from './PremiumStation.ts';
 
@@ -55,7 +56,7 @@ export function stationStats(levels: readonly number[], parts: InstalledParts = 
     heat += tier * (slot === 'cooling' ? -.04 : slot === 'gpu' || slot === 'cpu' ? .02 : 0);
   });
   const popularity = sessionPopularity(levels, kind === 'stream' ? 1.5 : 1) + hardware * .0002;
-  return { hourly, kw, heat: Math.round(heat * 100) / 100, popularity: +popularity.toFixed(5),
+  return { hourly: sessionPrice(hourly, kind ?? 'pc'), kw, heat: Math.round(heat * 100) / 100, popularity: +popularity.toFixed(5),
     satisfaction: satisfaction + hardware + Math.max(0, rig - 4) };
 }
 
@@ -71,5 +72,5 @@ export function facilityHeat(kind: string, level: number, equipment: readonly nu
 }
 
 export function arenaSteps(level: number, equipment: readonly number[]) {
-  return equipment.reduce((sum, n) => sum + n - 1, level - 1);
+  return equipment.reduce((sum, n) => sum + Math.max(0, n - 1), level - 1);
 }

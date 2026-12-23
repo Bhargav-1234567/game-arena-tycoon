@@ -4,14 +4,18 @@ import test from 'node:test';
 import { InstancedMesh, Raycaster, Scene, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AssetManager } from '../../src/services/AssetManager.ts';
+import { hallEntrances, hallPads, audienceShift } from '../../src/data/HallLayout.ts';
 import { TournamentArenaScene } from '../../src/systems/TournamentArenaScene.ts';
 import { NeighborhoodSystem } from '../../src/systems/NeighborhoodSystem.ts';
-import { arenaCommentary, ARENA_TRAVEL_SECONDS, ARENA_EQUIPMENT, arenaPhase, arenaScore } from '../../src/data/TournamentArena.ts';
+import { PhysicalCash } from '../../src/systems/PhysicalCash.ts';
+import { EconomySystem } from '../../src/systems/EconomySystem.ts';
+import { arenaCommentary, showPhase, ARENA_EQUIPMENT, arenaPhase, arenaScore } from '../../src/data/TournamentArena.ts';
 import { renderTournamentDialog } from '../../src/ui/tournament/TournamentDialog.ts';
 
 test('full indoor tournament with game rigs, simulated clock and a recording score canvas', async t => {
   const labels: string[] = [];
-  const ctx = { fillRect() {}, measureText: () => ({ width: 300 }), save() {}, translate() {},
+  const ctx = { clearRect() {}, beginPath() {}, roundRect() {}, fill() {}, setLineDash() {}, stroke() {},
+    createRadialGradient: () => ({addColorStop() {}}), fillRect() {}, measureText: () => ({ width: 300 }), save() {}, translate() {},
     scale() {}, restore() {}, fillText: (text: string) => labels.push(text) };
   const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true,
@@ -42,81 +46,98 @@ test('full indoor tournament with game rigs, simulated clock and a recording sco
   system.buildArena();
   const scene = new Scene();
   const arena = new TournamentArenaScene(scene);
-  arena.setEntranceRoute([]);
-  assert.equal(arena.hasRoute, false);
-  arena.setEntranceRoute([new Vector3(0, 0, 1), new Vector3(7, 0, -22.15)]);
-  const tick = (dt: number) => {
-    system.update(dt);
-    arena.sync(system.arena, 21);
-    arena.update(system.arena, .016);
-    scene.updateMatrixWorld(true);
+  arena.sync(system.arena!);
+  const cash = new PhysicalCash(scene, new EconomySystem(), 'arena');
+  const [x, z] = hallPads(1)[9];
+  cash.setPads([{ id: 'hall_9', x, z, size: 1.46, fixedUtility: true, label: ARENA_EQUIPMENT[9].name,
+    icon: '★', price: 425, complete() {} }]);
+  scene.updateMatrixWorld(true);
+  const ray = new Raycaster(new Vector3(x, .1, z), new Vector3(0, -1, 0));
+  const runner = ray.intersectObject(arena.fixtures, true)[0];
+  const pad = ray.intersectObjects(scene.children, false).find(hit => hit.object.position.x === x && hit.object.position.z === z);
+  assert.ok(pad && runner && pad.point.y > runner.point.y, 'entrance price must sit above the runner');
+  cash.dispose();
+  const player = new Vector3(7,0,8);
+  const tick = async (seconds: number) => {
+    system.update(seconds);
+    for (let i=0;i<14;i++) {
+      arena.update(system.arena!, .016, player);
+      await Promise.all(loads);
+      await Promise.resolve();
+    }
   };
-  for (let level = 1; level < 5; level++) {
-    system.upgradeArena();
-    ARENA_EQUIPMENT.forEach((_, i) => system.upgradeArena(i));
-    tick(0);
+  for (let i=0;i<4;i++) system.upgradeArena();
+  ARENA_EQUIPMENT.forEach((_,i) => {
+    if (i>=8) system.upgradeArena(i,true);
+  });
+  const upgrades = (index?:number) => renderTournamentDialog('upgrades', system.arena, 100, 100, false, 0, '', '', [], index);
+  const pads=hallPads(system.arena!.level);
+  const [vx,vz]=hallEntrances(system.arena!.level).vip;
+  for (let level=1;level<=5;level++) {
+    arena.sync(system.arena!);
+    scene.updateMatrixWorld(true);
+    for (const [index,z] of [[11,pads[11][1]],[12,pads[12][1]]]) {
+      const kiosk = new Raycaster(new Vector3(.54,10,z),new Vector3(0,-1,0));
+      assert.equal(arena.itemAt(kiosk,system.arena!),index);
+    }
+    const carpet=arena.fixtures.getObjectByName('VIP carpet '+level);
+    assert.ok(carpet);
+    const vipHit=new Raycaster(new Vector3(vx,10,vz-2),new Vector3(0,-1,0));
+    assert.equal(arena.itemAt(vipHit,system.arena!),13);
+    const sliders=arena.fixtures.children.filter(child=>child.name==='hallSlider');
+    assert.equal(sliders.length,10);
+    const closed=sliders[4].position.x;
+    arena.update(system.arena!, .1, new Vector3(vx,0,vz));
+    assert.ok(sliders[4].position.x<closed);
+    arena.update(system.arena!, .1, player);
+    assert.equal(sliders[4].position.x,closed);
+    assert.ok(upgrades(11).includes(level===5 ? 'Max level' : 'arena-component-11'));
+    assert.doesNotMatch(upgrades(11),/Drink kiosk|Arena expansion|VIP lounge/);
+    assert.doesNotMatch(upgrades(),/arena-component-/);
+    assert.match(upgrades(0),/Player desks/);
+    assert.match(upgrades(2),/Competition PCs/);
+    assert.match(upgrades(0),new RegExp((2+level*2)+' installed PCs'));
+    assert.doesNotMatch(upgrades(1),/VIP lounge/);
+    assert.match(upgrades(13),/VIP lounge/);
+    assert.equal(arena.itemAt(new Raycaster(new Vector3(18,10,pads[10][1]),new Vector3(0,-1,0)),system.arena!),10);
+    if (level<5) ARENA_EQUIPMENT.forEach((_,i) => system.upgradeArena(i));
   }
-  assert.ok(arena.hitTest(new Raycaster(new Vector3(7, 10, -30), new Vector3(0, -1, 0))));
-  assert.ok(arena.hitTest(new Raycaster(new Vector3(20, 10, -30), new Vector3(0, -1, 0))));
-  const dialog = () => renderTournamentDialog('upgrades', system.arena, 100, 100, false, 0, '', '');
-  assert.doesNotMatch(dialog(), /data-world-action="arena-component-/);
+  await tick(0);
+  assert.equal(arena.visibleCount,2);
+  const trapped = new Vector3(.54,0,pads[11][1]);
+  const query = arena.createNavigationQuery();
+  assert.ok(query(trapped,trapped));
+  arena.clearFootprint(trapped);
+  assert.equal(query(trapped,trapped),false);
+  scene.updateMatrixWorld(true);
+  assert.equal(arena.itemAt(new Raycaster(new Vector3(10, 10, -4.6-audienceShift(system.arena!.level)),new Vector3(0,-1,0)),system.arena!),8);
+  assert.doesNotMatch(renderTournamentDialog('upgrades', system.arena, 100, 100, false, 0, '', ''), /data-world-action="arena-component-/);
   system.startArenaMatch();
-  assert.throws(() => system.upgradeArena());
-  const live = system.arena!.active!;
-  tick(0);
-  await Promise.all(loads);
-  tick(.1);
-  const [, crowd, confetti] = arena.group.children;
-  const visible = () => crowd.children.filter(child => child.visible);
-  assert.ok(arena.doorBusy);
-  assert.equal(visible().length, 2);
-  assert.ok(visible().every(child => child.position.z < -40));
-  tick(1.3);
-  assert.ok(arena.isDoorwayBusy());
-  const anchors = () => visible().filter(child => child.name === 'Anchor' || child.name === 'Analyst');
-  assert.equal(anchors().length, 2);
-  assert.ok(anchors().every(child => child.position.z < -38));
-  tick(ARENA_TRAVEL_SECONDS + 10.7);
-  assert.equal(visible().length, live.attendance + 10);
-  assert.equal(new Set(visible().map(child => child.position.toArray().join())).size, live.attendance + 10);
-  assert.equal(arenaPhase(system.arena!), 'playing');
-  assert.ok(anchors().every(child => child.position.x < -9 && child.position.y === .48));
-  assert.equal(arenaCommentary(system.arena!)?.host, 0);
-  tick(6);
-  assert.equal(arenaCommentary(system.arena!)?.host, 1);
-  assert.ok(labels.includes('ROUND 1 · BEST OF THREE'));
-  tick(6);
-  assert.equal(arenaScore(live).reduce((a, b) => a + b), 1);
-  assert.ok(labels.includes('ROUND 2 · BEST OF THREE'));
-  tick(live.remaining + .1);
-  assert.equal(arenaPhase(system.arena!), 'celebration');
-  assert.ok(labels.at(-1)?.includes(' WINS'));
+  assert.throws(()=>system.upgradeArena());
+  await tick(38);
+  assert.equal(arena.visibleCount,system.arena!.active!.attendance+2);
+  await tick(32);
+  assert.ok(arenaCommentary(system.arena!));
+  await tick(115);
+  assert.equal(arenaPhase(system.arena!),'playing');
+  assert.ok(scene.getObjectByName('Floor official')?.getObjectByName('Official headset'));
+  assert.ok(arena.visibleCount>=system.arena!.active!.attendance+8);
+  await tick(191);
+  assert.equal(Math.max(...arenaScore(system.arena!.last!)),2);
+  assert.ok(labels.some(label=>label.includes('WINS')));
+  const confetti = arena.group.children.find(c=>c instanceof InstancedMesh) as InstancedMesh;
   assert.ok(confetti.visible);
-  const winner = arenaScore(live)[0] > arenaScore(live)[1] ? 0 : 1;
-  assert.ok(arenaCommentary(system.arena!)?.line.startsWith(live.teams![winner].name));
-  assert.ok(confetti instanceof InstancedMesh);
-  assert.equal(confetti.geometry.type, 'PlaneGeometry');
-  tick(1.5);
-  const heights = Array.from({ length: confetti.count }, (_, i) => confetti.instanceMatrix.array[i * 16 + 13]);
-  assert.ok(Math.max(...heights) > 4 && Math.min(...heights) < 2);
-  tick(2.6);
-  assert.ok(arena.doorBusy);
-  assert.equal(confetti.visible, false);
-  tick(14.8);
-  assert.ok(visible().length);
-  let passedGate = false;
-  const returning = new Set<string>();
-  for (let i = 0; i < ARENA_TRAVEL_SECONDS; i++) {
-    tick(1);
-    passedGate ||= arena.isDoorwayBusy();
-    for (const host of anchors()) if (host.position.z < -38) returning.add(host.name);
-  }
-  assert.ok(passedGate);
-  assert.equal(returning.size, 2);
-  assert.equal(visible().length, 0);
-  tick(.2);
-  assert.equal(arenaPhase(system.arena!), 'ready');
-  system.startArenaMatch();
-  tick(.1);
-  assert.equal(visible().length, 2);
+  await tick(20);
+  assert.ok(confetti.visible);
+  assert.ok(arenaCommentary(system.arena!));
+  await tick(40);
+  assert.equal(arenaPhase(system.arena!),'exit');
+  await tick(25);
+  assert.match(showPhase(system.arena!),/clean/i);
+  assert.equal(arena.visibleCount,4);
+  await tick(19);
+  assert.equal(arenaPhase(system.arena!),'ready');
+  assert.equal(arena.visibleCount,2);
+  arena.dispose();
+  assert.equal(scene.children.length,0);
 });

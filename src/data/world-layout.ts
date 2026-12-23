@@ -43,7 +43,7 @@ export const ZONED_ROOM_FOOTPRINTS = ROOM_FOOTPRINTS.map((bounds) => ({
 }));
 export const DISTRICT_BOUNDS: WorldBounds = { minX: -40, maxX: 40, minZ: -48, maxZ: 36 };
 export const CITY_BOUNDS: WorldBounds = { minX: -112, maxX: 112, minZ: -112, maxZ: 112 };
-export const PIXEL_BITES_LOT = { x: -20, z: 25 } as const;
+export const PIXEL_BITES_LOT = { x: -34, z: 25 } as const;
 
 export function districtLayout(room: WorldBounds) {
   const workshopX = room.minX - 7.5;
@@ -53,7 +53,7 @@ export function districtLayout(room: WorldBounds) {
     workshopX, cafeX, parkingX,
     rearZ: room.minZ - 8,
     bounds: {
-      minX: Math.min(-29, parkingX - 6),
+      minX: Math.min(cafeX - 7, parkingX - 6),
       maxX: Math.max(29, room.maxX + 14),
       minZ: room.minZ - 12,
       maxZ: 34
@@ -84,7 +84,29 @@ export const LOBBY_PORTALS = [
 
 export const CHILL_PORTAL = { x: -1.1, z: -1.5, width: 1.7, axis: 'x', label: 'CHILL AREA' } as const;
 export const VR_REGION = { minX: -10, maxX: 2, minZ: -16, maxZ: -6 } as const;
-export const INDOOR_TOURNAMENT_RESERVATION = { minX: 0, maxX: 16, minZ: -36, maxZ: -23 } as const;
+export const PREMIUM_WING = { front: -23, back: -28, rearFront: -31, rearBack: -36 } as const;
+
+// Both pairs share the same door axes, even on wider legacy footprints.
+export function premiumWingLayout({ minX, maxX }: WorldBounds) {
+  const center = (minX + maxX) / 2;
+  const left = center - 1.5, right = center + 1.5;
+  return { center, left, right, leftDoor: (minX + left) / 2, rightDoor: (right + maxX) / 2 };
+}
+
+export function employeeRoomAnchor(items: readonly { gridX: number; gridZ: number }[]) {
+  return items.reduce((right, item) => item.gridZ >= 0 && item.gridX >= EMPLOYEE_ROOM_X - 2
+    ? Math.max(right, Math.min(17, item.gridX + 2)) : right, EMPLOYEE_ROOM_X);
+}
+export const PLAZA_ENTRY = { x: ARENA_BOUNDS.maxX - 2.5, z: ARENA_BOUNDS.minZ + 1 } as const;
+// The public facade leads through a short vestibule beyond the bus shelter.
+// Reserve the full hall and queue footprint at one world unit per metre.
+export const PLAZA_HALL = {
+  minX: PLAZA_ENTRY.x + 7 - 38, maxX: PLAZA_ENTRY.x + 7,
+  minZ: PLAZA_ENTRY.z + 2, maxZ: PLAZA_ENTRY.z + 32
+} as const;
+export const SOUTH_STREET_Z = PLAZA_HALL.maxZ + 11;
+export const PLAZA_PAVEMENT = { top: -.012, depth: .15, lampX: PLAZA_HALL.maxX + .75 } as const;
+export const PLAZA_RETURN = { x: PLAZA_ENTRY.x, z: PLAZA_ENTRY.z - 1.4 };
 
 export function loungeRooms(bounds: WorldBounds, separateVR = true) {
   type Panel = { axis: 'x' | 'z'; fixed: number; start: number; end: number };
@@ -107,14 +129,20 @@ export function loungeRooms(bounds: WorldBounds, separateVR = true) {
     panels.push({ axis: 'x', fixed: vr.maxX, start: vr.minZ, end: vr.maxZ });
     if (bounds.minZ < vr.minZ) panels.push({ axis: 'z', fixed: vr.minZ, start: bounds.minX, end: vr.maxX });
   }
-  const arena = INDOOR_TOURNAMENT_RESERVATION;
-  if (bounds.minZ <= arena.maxZ - 4) {
-    doorway({ x: -3.5, z: arena.maxZ, axis: 'z', width: 2.2, label: 'CONSOLE' }, bounds.minX, arena.minX);
-    if (bounds.minZ <= -36) {
-      doorway({ x: -3.5, z: -29, axis: 'z', width: 2.2, label: 'STREAMING' }, bounds.minX, arena.minX);
-    }
-    panels.push({ axis: 'x', fixed: arena.minX, start: bounds.minZ, end: arena.maxZ });
-    doorway({ x: 7, z: arena.maxZ, axis: 'z', width: 2.6, label: 'TOURNAMENT' }, arena.minX, bounds.maxX);
+  const { front, back, rearFront, rearBack } = PREMIUM_WING;
+  const { left, right, leftDoor, rightDoor } = premiumWingLayout(bounds);
+  function room(side: 'left' | 'right', z: number, rear: number, label: string) {
+    const [start, end, fixed, x] = side === 'left'
+      ? [bounds.minX, left, left, leftDoor] : [right, bounds.maxX, right, rightDoor];
+    doorway({ x, z, axis: 'z', width: 2.2, label }, start, end);
+    panels.push({ axis: 'x', fixed, start: rear, end: z });
+    if (rear > bounds.minZ) panels.push({ axis: 'z', fixed: rear, start, end });
+  }
+  if (bounds.minZ <= back) room('left', front, back, 'CONSOLE');
+  if (bounds.minZ <= rearBack) {
+    room('right', front, back, 'STREAMING');
+    room('left', rearFront, bounds.minZ, 'ROOM 1');
+    room('right', rearFront, bounds.minZ, 'ROOM 2');
   }
   return { panels, portals };
 }
@@ -155,7 +183,7 @@ export const DISTRICT_PLACES: DistrictPlace[] = [
   { id: 'workshop', label: 'Build & Boot Workshop', x: -18, z: 2, y: 5.3,
     footprint: { minX: -22, maxX: -14, minZ: -2, maxZ: 6 } },
   { id: 'cafe', label: 'Pixel Bites Café', ...PIXEL_BITES_LOT, y: 5.6,
-    footprint: { minX: 17, maxX: 25, minZ: -2, maxZ: 6 } },
+    footprint: { minX: PIXEL_BITES_LOT.x - 4.35, maxX: PIXEL_BITES_LOT.x + 4.35, minZ: 19.5, maxZ: 30 } },
   { id: 'plaza', label: 'Tournament Plaza', x: 12, z: 25, y: 3,
     footprint: ARENA_BOUNDS },
   { id: 'bus', label: 'Circuit Line Bus Stop', x: -5, z: 20.5, y: 3 },

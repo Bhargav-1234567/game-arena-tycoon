@@ -2,8 +2,9 @@ import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import type { GameSaveState, SavedStationData } from '../services/SaveManager.ts';
 import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
 import { recreationSlots } from '../data/Recreation.ts';
-import { premiumRows, premiumColumns, premiumParts } from '../data/PremiumStation.ts';
+import { premiumRows, premiumParts } from '../data/PremiumStation.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
+import { newOffice } from '../data/OfficeBusiness.ts';
 import { ARENA_EQUIPMENT } from '../data/TournamentArena.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { HARDWARE_PARTS, getPart } from '../data/parts.ts';
@@ -27,10 +28,13 @@ export function maximizeZone(save: GameSaveState): void {
   save.expansionCount = stage;
   save.lobbyLayout = 'zoned';
   save.employeeRoomX = EMPLOYEE_ROOM_X;
+  save.studioLayout = 'east';
   save.officeLevels = Array(7).fill(5);
   save.economy.deposits = {};
   const neighborhood = save.neighborhood ??= newNeighborhoodState();
   neighborhood.view = 'lounge';
+  const office = neighborhood.office ??= newOffice();
+  for (let rank=0;rank<4;rank++) office.completed[rank]=Math.max(30,office.completed[rank]);
   neighborhood.frontageLevel = 3;
   neighborhood.cafePartner = true;
   neighborhood.loungeDesign = Object.fromEntries(LOUNGE_FINISH_KEYS.map(key => [key, 5]));
@@ -47,7 +51,7 @@ export function maximizeZone(save: GameSaveState): void {
   for (let z: number = STARTER_PC_ROW.z; z >= -11; z -= 3) {
     for (let x: number = z <= -8 ? 4 : STARTER_PC_ROW.firstX; x + 2 <= bounds.maxX - 2; x += 2) station(x, z);
   }
-  for (const { kind, z } of premiumRows) for (const x of premiumColumns) {
+  for (const { kind, z, columns } of premiumRows(bounds.maxX)) for (const x of columns) {
     station(x, z, { kind, levels: premiumParts[kind].map(() => 5) });
   }
   // Keep workshop links intact even for previously positioned PCs.

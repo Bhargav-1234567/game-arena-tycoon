@@ -10,11 +10,12 @@ export const premiumParts = {
 };
 export type PremiumKind = keyof typeof premiumParts;
 export const premiumNames = { console: 'Console Bay', stream: 'Streaming Studio' };
-export const premiumRows = [
-  { kind: 'console', z: -26, stage: 11, icon: '🎮', label: 'CONSOLE' },
-  { kind: 'stream', z: -35, stage: 12, icon: '🎥', label: 'STUDIO' }
-] as const;
 export const premiumColumns = [-12, -9, -6, -3];
+export const studioColumns = (maxX: number) => premiumColumns.map(x => maxX + x);
+export const premiumRows = (maxX: number) => [
+  { kind: 'console', columns: premiumColumns, z: -26, stage: 11, icon: '🎮', label: 'CONSOLE' },
+  { kind: 'stream', columns: studioColumns(maxX), z: -26, stage: 12, icon: '🎥', label: 'STUDIO' }
+] as const;
 const catalogs = [pcUpgrades, monitorUpgrades, chairUpgrades, deskUpgrades, keyboardUpgrades,
   mouseUpgrades, speakerUpgrades, headphoneUpgrades, speakerUpgrades, headphoneUpgrades];
 

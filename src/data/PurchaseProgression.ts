@@ -1,3 +1,5 @@
+import { ARENA_UNLOCK_LEVEL } from './TournamentArena.ts';
+
 export const COUNTER_UNLOCK_LEVELS = [1, 5, 15, 30] as const;
 export function purchasePhase(level: number): number {
   return level < 5 ? 0 : level < 15 ? 1 : level < 30 ? 2 : 3;
@@ -12,6 +14,7 @@ export function canExpandPurchases(state: PurchaseProgress): boolean {
     state.food > 0 && state.drinks > 0 && state.utilitiesHealthy;
 }
 export function purchaseVisible(id: string, label: string, state: PurchaseProgress): boolean {
+  if (id === 'arena') return state.level >= ARENA_UNLOCK_LEVEL;
   if (id.startsWith('expand_')) return canExpandPurchases(state);
   if (['generator', 'waterTank', 'network', 'server', 'airConditioner'].some(kind => id.startsWith(kind + '_'))) {
     return state.utilityNeeds.has(id.split('_')[0]);

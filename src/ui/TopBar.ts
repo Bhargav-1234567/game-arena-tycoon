@@ -4,6 +4,7 @@ import { characterStyle, type CharacterStyle } from '../characters/CharacterStyl
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
+import { sideChanges, touchControls } from '../services/TouchControls.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { meterState, VISIBLE_RESOURCES, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
@@ -150,6 +151,7 @@ export class TopBar {
     apply();
   }
 
+  showBadges = SHOW_PROGRESS_BARS;
   onToggleFirstPerson?: () => boolean;
   onTimePreset?: (minutes: number) => void;
   onPerformanceDebug?: () => void;
@@ -164,7 +166,7 @@ export class TopBar {
   }
 
   private mountFloatingModeMenu(parent: HTMLElement): void {
-    const STORAGE_KEY = 'gaming_zone_tycoon_mode_pos_v1';
+    const positionKey = () => 'gaming_zone_tycoon_mode_pos_v1' + (touchControls.side === 'left' ? '_left' : '');
     const root = document.createElement('div');
     root.className = 'floating-mode-menu';
     root.innerHTML = `
@@ -219,24 +221,17 @@ export class TopBar {
       popover.dataset.horizontal = rect.left > window.innerWidth / 2 ? 'left' : 'right';
     };
 
-    let saved: { x: number; y: number } | undefined;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
-        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-          saved = { x: parsed.x, y: parsed.y };
-        }
-      }
-    } catch { /* ignore storage errors */ }
-
-    const defaultPos = () => ({
-      x: window.innerWidth <= 750 ? 10 : 16,
-      y: window.innerWidth <= 750 ? Math.max(120, window.innerHeight - 122) : Math.max(150, window.innerHeight - 64),
-    });
-
-    const initial = saved ?? defaultPos();
-    applyPosition(initial.x, initial.y);
+    const positionMode = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(positionKey()) ?? 'null');
+        if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) return applyPosition(saved.x, saved.y);
+      } catch { /* Fall back to the side opposite the stick. */ }
+      const compact = window.innerWidth <= 750;
+      return applyPosition(touchControls.side === 'left' ? window.innerWidth - root.offsetWidth - 12 : compact ? 10 : 16,
+        Math.max(120, window.innerHeight - (compact ? 122 : 64)));
+    };
+    positionMode();
+    sideChanges.addEventListener('change', positionMode);
 
     let dragState: { pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | undefined;
     let suppressNextClick = false;
@@ -280,7 +275,7 @@ export class TopBar {
       if (wasMoved) {
         suppressNextClick = true;
         const rect = root.getBoundingClientRect();
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ x: rect.left, y: rect.top })); } catch { /* ignore */ }
+        try { localStorage.setItem(positionKey(), JSON.stringify({ x: rect.left, y: rect.top })); } catch { /* ignore */ }
       }
     };
 
@@ -326,6 +321,23 @@ export class TopBar {
       trigger.setAttribute('aria-expanded', 'false');
     };
     this.fpsButton.after(preview, this.rearButton, debug);
+    if (SHOW_PROGRESS_BARS) {
+      const badges = document.createElement('button');
+      badges.type = 'button';
+      badges.setAttribute('role', 'menuitemcheckbox');
+      try { this.showBadges = localStorage.getItem('lounge.badges') !== 'off'; } catch { /* Device storage unavailable. */ }
+      const display = () => {
+        badges.textContent = 'Activity badges · ' + (this.showBadges ? 'On' : 'Off');
+        badges.setAttribute('aria-checked', String(this.showBadges));
+      };
+      badges.onclick = () => {
+        this.showBadges = !this.showBadges;
+        try { localStorage.setItem('lounge.badges', this.showBadges ? 'on' : 'off'); } catch { /* Session only. */ }
+        display();
+      };
+      display();
+      debug.before(badges);
+    }
     styleButton.onclick = () => {
       const next = characterStyle === 'square' ? 'original' : 'square';
       this.onCharacterStyle?.(next);
@@ -384,8 +396,7 @@ export class TopBar {
     });
 
     window.addEventListener('resize', () => {
-      const rect = root.getBoundingClientRect();
-      applyPosition(rect.left, rect.top);
+      if (!dragState) positionMode();
       if (!popover.hidden) updatePopoverPlacement();
     });
   }

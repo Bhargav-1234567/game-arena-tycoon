@@ -3,6 +3,8 @@ import { chillSlots, isChillMachine, vrRefreshments } from '../data/ChillLayout.
 import { buildWallModel } from '../entities/BuildWallModel.ts';
 import { recreationSlots } from '../data/Recreation.ts';
 import { VR_ADDITIONAL_SYSTEM_PRICE, VR_MAX_SYSTEMS, VR_BAY_SIZE, VR_BAY_WIDTH, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
+import { releasePremiumModels } from '../entities/PremiumModels.ts';
+import { releaseRecreationModels } from '../entities/RecreationModels.ts';
 import { VRWing, vrWingWalls } from './VRWing.ts';
 import * as THREE from 'three';
 import { entranceReachability } from './Navigation.ts';
@@ -20,7 +22,7 @@ import { CollisionSystem } from './CollisionSystem.ts';
 import { circleOverlaps, geometryFor, overlaps, rotatedPoint, wallOffset } from './LayoutGeometry.ts';
 import type { PlacementGeometry } from './LayoutGeometry.ts';
 import { CUSTOMER_RADIUS, NAVIGATION_RADIUS } from '../data/simulation.ts';
-import { INDOOR_TOURNAMENT_RESERVATION, MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, WAITING_ROOM_BOUNDS, WAITING_SOFA, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
+import { MAX_RECEPTION_COUNTERS, NAVIGATION, RECEPTION_COUNTER_SPACING, STARTER_PC_ROW, WAITING_ROOM_BOUNDS, WAITING_SOFA, ZONED_STARTER_RECEPTION } from '../data/world-layout.ts';
 
 export interface MovingItemContext {
   type: 'station' | 'facility' | 'object';
@@ -67,6 +69,42 @@ export class PlacementSystem {
   public stations: Map<string, GamingStation> = new Map();
   public facilities: Map<string, FacilityEntity> = new Map();
   public decorObjects: THREE.Group[] = [];
+
+  // Preserve every logical entity, world transform and collision record. The
+  // build methods below only create visuals, never buy, register or place items.
+  unloadVisuals(): void {
+    for (const machine of this.stations.values()) machine.unloadVisual();
+    for (const machine of this.facilities.values()) machine.unloadVisual();
+    for (const desk of this.receptionDesks.values()) desk.unloadVisual();
+    for (const group of [...this.decorObjects, ...this.buildingObjects]) {
+      if (group.userData.item) group.clear();
+    }
+    this.vrWing.update(0, []);
+    releasePremiumModels();
+    releaseRecreationModels();
+    AssetManager.getInstance().releaseLoungeTemplates();
+  }
+
+  async restoreVisuals(): Promise<void> {
+    this.vrWing.update(this.vrSystemCount, this.collisionSystem.vrWalls, this.legacyVRWing);
+    for (const desk of this.receptionDesks.values()) desk.build();
+    for (const machine of [...this.stations.values(), ...this.facilities.values()]) {
+      await machine.build();
+      if (machine.isSelected) machine.setSelected(true);
+    }
+    for (const group of [...this.decorObjects, ...this.buildingObjects]) {
+      const item: BuildableItem | undefined = group.userData.item;
+      if (!item) continue;
+      const model = buildWallModel(item) ?? await AssetManager.getInstance().loadRequiredModel(item.modelPath);
+      if (item.category === 'building') model.traverse(child => {
+        if (!(child instanceof THREE.Mesh)) return;
+        for (const material of Array.isArray(child.material) ? child.material : [child.material]) {
+          if (material.name === 'glass') { material.transparent = true; material.opacity = .35; material.depthWrite = false; }
+        }
+      });
+      if (model.children.length) group.add(...model.children);
+    }
+  }
   public buildingObjects: THREE.Group[] = [];
   public receptionDesks: Map<string, ReceptionDesk> = new Map();
   public get receptionDesk(): ReceptionDesk | undefined {
@@ -769,8 +807,6 @@ export class PlacementSystem {
     const { minZ, maxX } = this.gridSystem.unlockedBounds;
     // Fill along the marked row from the game-zone entrance toward the utility end.
     const rowEnd = maxX - 2;
-    const arena = INDOOR_TOURNAMENT_RESERVATION;
-    const tournamentSpace = { ...arena, maxX, minZ: Math.min(minZ, arena.minZ), maxZ: arena.maxZ + 1 };
     const vrSpace = Array.from({ length: VR_MAX_SYSTEMS }, (_, index) => {
       const { gridX, gridZ } = vrBaySlot(index, this.legacyVRWing);
       return { minX: gridX - 1, maxX: gridX + (this.legacyVRWing ? VR_BAY_SIZE : VR_BAY_WIDTH) + 1, minZ: gridZ - 1, maxZ: gridZ + VR_BAY_SIZE + 1 };
@@ -780,8 +816,7 @@ export class PlacementSystem {
         // Leave the rear cross-aisle and the passage along the VR wall clear.
         if (z === minZ || (z <= -8 && x < 4)) continue;
         const candidate = geometryFor(item, x, z, STARTER_PC_ROW.rotation);
-        if (overlaps(candidate.reserved, tournamentSpace) ||
-          vrSpace.some(area => overlaps(candidate.reserved, area))) continue;
+        if (vrSpace.some(area => overlaps(candidate.reserved, area))) continue;
         if (!this.validateGeometry(candidate, false, false, planning)) return { x, z };
       }
     }

@@ -261,6 +261,22 @@ export class ExpansionSystem {
    * Rebuilds perimeter walls, window walls, front doorway with door, and neon sign using Building Kit.
    * All 4 walls seamlessly enclose the room with clean 90-degree corners.
    */
+  unloadVisual(): void {
+    this.wallsReady = false;
+    this.wallsGroup.clear();
+    this.fixtures.unloadVisual();
+    this.lighting.group.clear();
+    this.gridSystem.floorGroup.clear();
+    this.gridSystem.gridGroup.clear();
+  }
+
+  async restoreVisual(): Promise<void> {
+    const { minX, maxX, minZ, maxZ } = this.currentBounds;
+    await this.gridSystem.rebuildFloor(minX, maxX, minZ, maxZ);
+    this.wallsReady = true;
+    this.rebuildWalls();
+  }
+
   public rebuildWalls() {
     if (!this.wallsReady) return;
 

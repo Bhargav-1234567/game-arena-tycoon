@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { serviceWing, CHILL_PORTAL, LOBBY_PORTALS, RECEPTION_WALL_Z, VR_REGION, type WorldBounds } from '../data/world-layout.ts';
+import { PREMIUM_WING, premiumWingLayout, serviceWing, CHILL_PORTAL, LOBBY_PORTALS, RECEPTION_WALL_Z, VR_REGION, type WorldBounds } from '../data/world-layout.ts';
 
 export const WALKWAY_WIDTH = 1.2;
 export const WALKWAY_COLOR = 0x593b49;
@@ -32,8 +32,13 @@ export function carpetLayout(bounds: WorldBounds, gates: readonly Gate[]) {
     if (pcRear > minZ) sections.push({ minX: VR_REGION.maxX, maxX, minZ: consoleDoor?.z ?? minZ, maxZ: pcRear, color: CARPETS.recreation });
   }
   if (consoleDoor) {
-    sections.push({ minX, maxX: 0, minZ: studio?.z ?? minZ, maxZ: consoleDoor.z, color: CARPETS.console });
-    if (studio) sections.push({ minX, maxX: 0, minZ, maxZ: studio.z, color: CARPETS.studio });
+    const { left, right } = premiumWingLayout(bounds);
+    sections.push({ minX, maxX: left, minZ: PREMIUM_WING.back, maxZ: consoleDoor.z, color: CARPETS.console });
+    if (studio) sections.push({ minX: right, maxX, minZ: PREMIUM_WING.back, maxZ: studio.z, color: CARPETS.studio });
+    if (studio) {
+      sections.push({ minX, maxX: left, minZ, maxZ: PREMIUM_WING.rearFront, color: CARPETS.console },
+        { minX: right, maxX, minZ, maxZ: PREMIUM_WING.rearFront, color: CARPETS.studio });
+    }
   }
   return sections;
 }
@@ -49,7 +54,6 @@ export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[], emplo
   const narrowRear = bounds.minZ === -6;
   const rear = Math.max(-21, bounds.minZ + (narrowRear ? .6 : 1));
   const vr = gates.find(gate => gate.label === 'VR WING');
-  const arena = gates.find(gate => gate.label === 'TOURNAMENT');
   const consoleGate = gates.find(gate => gate.label === 'CONSOLE');
   const studio = gates.find(gate => gate.label === 'STREAMING');
   // The first two PC rows reach farther left than the rows beside the VR wall.
@@ -68,12 +72,22 @@ export function walkwayLayout(bounds: WorldBounds, gates: readonly Gate[], emplo
   // A half-tile navigation grid cannot fit behind the last desks on shallow wings.
   const crossing = narrowRear ? bounds.minZ + 3.5 : rear;
   across(left - radius, right + radius, crossing);
-  if (arena && consoleGate) {
+  if (consoleGate) {
+    const wing = premiumWingLayout(bounds);
+    const { front, back, rearFront } = PREMIUM_WING;
     across(consoleGate.x - radius, left, rear);
-    along(arena.x, arena.z, rear);
-    along(consoleGate.x, studio ? -31.6 : -24, rear);
-    across(bounds.minX + .4, -.4, -23.8);
-    if (studio) across(bounds.minX + .4, -.4, -31.6);
+    along(consoleGate.x, front - .8, rear);
+    across(bounds.minX + .4, wing.left - .4, front - .8);
+    if (studio) {
+      along(studio.x, front - .8, rear);
+      across(wing.right + .4, bounds.maxX - .4, front - .8);
+      const cross = (back + rearFront) / 2;
+      along(wing.center, bounds.minZ + .4, rear);
+      across(bounds.minX + .4, bounds.maxX - .4, cross);
+      for (const gate of [consoleGate, studio]) along(gate.x, rearFront - .8, cross);
+      across(bounds.minX + .4, wing.left - .4, rearFront - .8);
+      across(wing.right + .4, bounds.maxX - .4, rearFront - .8);
+    }
   }
   return strips;
 }

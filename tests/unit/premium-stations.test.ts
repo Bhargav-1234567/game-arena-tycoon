@@ -1,17 +1,36 @@
 import { GamingStation } from '../../src/entities/GamingStation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, InstancedMesh, Scene } from 'three';
-import { premiumColumns, premiumCost, premiumParts, premiumRows } from '../../src/data/PremiumStation.ts';
+import { Box3, InstancedMesh, Scene, Vector3 } from 'three';
+import { premiumCost, premiumParts, premiumRows } from '../../src/data/PremiumStation.ts';
 import { premiumModel } from '../../src/entities/PremiumModels.ts';
 import { carpetLayout, WALKWAY_WIDTH, walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
-import { LOBBY_PORTALS, loungeRooms, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { PLAZA_ENTRY, PLAZA_RETURN, LOBBY_PORTALS, loungeRooms, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { SoundManager } from '../../src/services/SoundManager.ts';
+
+test('only the two empty rear rooms have floor lettering, including after returning from the arena', () => {
+  for (const stage of [11, 12]) {
+    const bounds = { ...ZONED_ROOM_FOOTPRINTS[stage], maxX: 21 };
+    const lobby = new ZonedLobby(true, true, bounds);
+    const labels = () => lobby.group.children.filter(child => child.name === 'COMING SOON');
+    assert.equal(labels().length, stage === 12 ? 2 : 0);
+    lobby.unloadInterior();
+    assert.equal(labels().length, 0);
+    lobby.restoreInterior(new Scene());
+    const rear = lobby.portals.filter(p => p.label.startsWith('ROOM '));
+    assert.deepEqual(labels().map(l => l.position.x), rear.map(p => p.x));
+    for (const label of labels()) {
+      assert.ok(Math.abs(label.rotation.x + Math.PI / 2) < 1e-10);
+      assert.ok(label.position.z > bounds.minZ && label.position.z < -32.4);
+    }
+    lobby.dispose();
+  }
+});
 
 test('section carpets follow expansion walls without overlapping', () => {
   for (const [stage, bounds] of ZONED_ROOM_FOOTPRINTS.entries()) {
@@ -26,7 +45,7 @@ test('section carpets follow expansion walls without overlapping', () => {
 });
 
 test('each independent premium equipment tier changes its geometry inside the pad footprint', () => {
-  for (const { kind } of premiumRows) {
+  for (const { kind } of premiumRows(21)) {
     const levels = premiumParts[kind].map(() => 1);
     for (const [index, name] of premiumParts[kind].entries()) {
       const shapes = new Set<string>();
@@ -51,18 +70,18 @@ test('each independent premium equipment tier changes its geometry inside the pa
 test('fixed rows allow customer and service access with both expansions', async t => {
   t.mock.method(SoundManager.getInstance(), 'playPlacement', () => {});
   const item = BUILDABLE_ITEMS.find(entry => entry.id === 'station_bundle')!;
-  for (const stage of [11, 12]) {
-    const grid = new GridSystem(48, 80);
+  for (const [stage, maxX] of [[11, 16], [12, 16], [12, 21], [12, 30]]) {
+    const grid = new GridSystem(64, 80);
     const economy = new EconomySystem();
     const placement = new PlacementSystem(new Scene(), grid, economy);
-    const b = ZONED_ROOM_FOOTPRINTS[stage];
+    const b = { ...ZONED_ROOM_FOOTPRINTS[stage], maxX };
     grid.setZoneUnlocked(b.minX, b.maxX - 1, b.minZ, 7);
     placement.collisionSystem.setRoomBounds(b.minX + .2, b.maxX - .2, b.minZ + .2, 7.8);
     placement.collisionSystem.fixedObstacles = new ZonedLobby(true, true, b).obstacles;
     const cash = economy.cash;
-    for (const row of premiumRows) {
+    for (const row of premiumRows(b.maxX)) {
       if (row.stage > stage) continue;
-      for (const x of premiumColumns) {
+      for (const x of row.columns) {
         const slot = { kind: row.kind, z: row.z, x };
         await assert.rejects(placement.buyStation(item, () => false, slot), /save/);
         await placement.buyStation(item, () => true, slot);
@@ -75,9 +94,25 @@ test('fixed rows allow customer and service access with both expansions', async 
       station.premium!.levels.fill(5);
       station.refreshPremium();
       assert.ok(placement.routeTo(station.getApproachWorldPosition()).length);
-      assert.ok(placement.routeTo(station.getTechnicianPosition()).length);
+      assert.ok(placement.routeTo(station.getTechnicianPosition()).length, JSON.stringify([stage, station.gridX, station.getTechnicianPosition()]));
     }
-    if (stage === 12) assert.ok(placement.routeTo({ x: 7, z: -22.15 }).length);
+    if (stage === 12) {
+      assert.ok(placement.routeTo({ x: 7, z: -22.15 }).length);
+      const { portals } = loungeRooms(b);
+      const doors = portals.filter(p => p.z <= -23);
+      assert.deepEqual(doors.map(d => d.label), ['CONSOLE', 'STREAMING', 'ROOM 1', 'ROOM 2']);
+      assert.equal(doors[0].x, doors[2].x);
+      assert.equal(doors[1].x, doors[3].x);
+      assert.equal(doors[0].x - b.minX, b.maxX - doors[1].x);
+      for (const door of doors.slice(2)) assert.ok(placement.routeTo({ x: door.x, z: -34 }).length);
+      const middle = (b.minX + b.maxX) / 2;
+      const aisle = placement.collisionSystem.createNavigationQuery(.32);
+      assert.equal(aisle(new Vector3(middle, 0, -22), new Vector3(middle, 0, -35)), false);
+      const blocked = placement.collisionSystem.createNavigationQuery(.23, undefined, undefined, true);
+      const route = [new Vector3(0,0,7), new Vector3(0,0,PLAZA_RETURN.z),
+        new Vector3(PLAZA_RETURN.x,0,PLAZA_RETURN.z), new Vector3(PLAZA_ENTRY.x,0,PLAZA_ENTRY.z-.45)];
+      for (let i=1; i<route.length; i++) assert.equal(blocked(route[i-1],route[i]),false);
+    }
     assert.ok(placement.routeTo({ x: .45, z: -7 }).length);
   }
 });

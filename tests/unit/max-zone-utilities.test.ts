@@ -5,8 +5,9 @@ import { maximizeZone } from '../../src/game/MaxZone.ts';
 import { AssetManager } from '../../src/services/AssetManager.ts';
 import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { arenaElectricalDemand, INFRASTRUCTURE_DEMAND } from '../../src/data/infrastructure.ts';
-import { ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
+import { EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { CoolingSystem } from '../../src/systems/CoolingSystem.ts';
+import { CustomerSystem } from '../../src/systems/CustomerSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { forecastGameZonePower, gameZoneLoads, infrastructureLoads } from '../../src/systems/GameZonePower.ts';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
@@ -24,14 +25,23 @@ test('fully purchased Max Zone has power and cooling reserve with every device r
   maximizeZone(save);
   t.mock.method(AssetManager.getInstance(), 'loadModel', async () => new Group());
   t.mock.method(AssetManager.getInstance(), 'loadRequiredModel', async () => new Group());
-  const bounds = ZONED_ROOM_FOOTPRINTS[save.expansionCount];
+  // Match the expanded east wall used by maximizeZone so the last PC column is accessible.
+  const bounds = { ...ZONED_ROOM_FOOTPRINTS[save.expansionCount], maxX: EMPLOYEE_ROOM_X + EMPLOYEE_ROOM_WIDTH + 8 };
   const grid = new GridSystem();
   grid.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1, true);
-  const placement = new PlacementSystem(new Scene(), grid, new EconomySystem());
+  const scene = new Scene(), economy = new EconomySystem();
+  const placement = new PlacementSystem(scene, grid, economy);
   placement.collisionSystem.setRoomBounds(bounds.minX + .2, bounds.maxX - .2, bounds.minZ + .2, bounds.maxZ - .2);
   const workshop = new WorkshopSystem(save.workshop);
   placement.configureHardware = pc => { pc.installedParts = workshop.installedTiers(pc.id); };
   await placement.restore(save);
+  const guests = new CustomerSystem(scene, placement, economy);
+  const limits = [0, 1, 2, 3, 4].map(tier => {
+    guests.campaignTier = () => tier;
+    guests.refreshDemandCapacity();
+    return guests.customerLimit;
+  });
+  assert.deepEqual(limits, [58, 68, 78, 91, 105]);
   const infrastructure = save.infrastructure!;
   const loads = [...gameZoneLoads(placement, 5), ...infrastructureLoads(infrastructure)];
   const arena = arenaElectricalDemand(save.neighborhood!.arena!.level, save.neighborhood!.arena!.equipment);

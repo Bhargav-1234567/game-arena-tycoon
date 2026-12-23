@@ -409,3 +409,7 @@ export function buildRecreation(kind: Sport, level: number, distant = false): T.
   root.userData.animate(0);
   return root;
 }
+
+export function releaseRecreationModels(): void {
+  bodies.clear();
+}

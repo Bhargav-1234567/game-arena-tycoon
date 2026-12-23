@@ -65,6 +65,14 @@ export class LoungeFixtures {
   private lightPeriod?: 'day' | 'evening' | 'night';
   private lightingLevel = 1;
 
+  unloadVisual(): void {
+    this.interior.clear();
+    this.frontage.clear();
+    this.panels.clear();
+    this.doors = [];
+    this.mountedLights = [];
+  }
+
   constructor() {
     this.frontage.name = 'Lounge storefront';
     this.interior.name = 'Lounge finishes';

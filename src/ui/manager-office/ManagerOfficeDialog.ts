@@ -1,7 +1,7 @@
 import { upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { OFFICE_ITEMS, type ManagerOffice } from '../../systems/ManagerOffice.ts';
 import { ADS, BENEFITS, DAY_SECONDS, LEAGUES, OUTCOMES, campaign, perks, quote, scoreboard, trend } from '../../data/OfficeBusiness.ts';
-import { arenaOffer } from '../../data/TournamentArena.ts';
+import { arenaOffer, showIncome, showPhase } from '../../data/TournamentArena.ts';
 import { STORE_GAMES } from '../../data/GameStore.ts';
 import type { NeighborhoodSystem } from '../../systems/NeighborhoodSystem.ts';
 import { dismissOnBackdrop, isOutsideDialog } from '../BackdropDismissal.ts';
@@ -42,13 +42,15 @@ export class ManagerOfficeDialog {
       const offer = plan().publisher ? system.publisherOffers().find(p => p.game.id === game) : undefined;
       const title = STORE_GAMES.find(g => g.id === game);
       const pcs = access.stations(title?.tier ?? 0);
-      const arena = system.arena && arenaOffer(system.arena, system.getReputation());
+      const arena = system.arena && arenaOffer(system.arena, system.getReputation(),rank);
+      const min = arena && system.arena && showIncome(system.arena,arena.attendance,rank,1);
+      const max = arena && system.arena && showIncome(system.arena,arena.attendance,rank,0);
       const extra = (offer?.reward ?? 0) + (arena ? arena.sponsorRevenue + arena.ticket * arena.attendance : 0);
       const cost = q.cost + (offer?.investment ?? 0);
       const copies = game ? access.copies(game).length : 0;
       const warning = !system.arena && access.stations(0).length === 4
         ? '<p class="office-warning">All four PCs will be reserved. Waiting customers may leave.</p>' : '';
-      const blocked = system.getPlayerLevel() < 3 ? 'Reach XP level 3' : !system.arena && rank >= 3 ? 'Build the arena'
+      const blocked = system.arena?.active || system.arena?.postMatchRemaining ? 'Finish the current show and cleanup' : system.getPlayerLevel() < 3 ? 'Reach XP level 3' : !system.arena && rank >= 3 ? 'Build the arena'
         : game && copies < 4 ? 'Keep four uninstalled permanent copies in inventory'
         : !system.arena && pcs.length < 4 ? 'Need four compatible working PCs'
         : system.getCash() < cost ? 'Not enough collected cash' : '';
@@ -56,7 +58,11 @@ export class ManagerOfficeDialog {
         (title ? escapeHtml(title.name) + ' · ' + copies + '/4 copies · Tier ' + title.tier + '<br>' : '') +
         (offer ? 'Publisher investment ' + money(offer.investment) + ' · Bonus ' + money(offer.reward) + '<br>' : '') +
         (!system.arena ? pcs.filter(p => !p.busy).length + ' free of ' + pcs.length + ' compatible PCs · Need 4<br>' : '') +
-        'Estimated gross ' + money(q.basis * .6 + extra) + '–' + money(q.basis * 5 + extra) +
+        (arena && min ? '8 minutes · ' + arena.attendance + ' spectators · ' +
+          ['10% chance of 1 VIP','30% chance of 1 VIP','1 VIP','2 VIPs','3 VIPs'][rank] +
+          ' · Vending ' + money(min.sales) + '<br>' : '') +
+        'Estimated gross ' + money(q.basis * .6 + extra + (min ? min.tips+min.sales : 0)) + '–' +
+          money(q.basis * 5 + extra + (max ? max.tips+max.sales : 0)) +
         ' · Popularity +' + (q.popularity + (offer ? 8 : 0) + (arena?.popularity ?? 0)).toFixed(2) + '%' +
         (game && game === system.office.lastGame ? ' · Repeat penalty' : '') +
         '<br>' + OUTCOMES.map(([label], i) => label + ' ' + q.odds[i] + '%').join(' · ') + warning +
@@ -74,7 +80,7 @@ export class ManagerOfficeDialog {
       const running = b ? card(LEAGUES[b.rank][0] + ' · ' + (b.stations.length ? 'Community' : 'Arena'),
         b.preparation ? access.stations(0).filter(p => b.stations.includes(p.id) && !p.busy).length +
           '/4 PCs ready · Waiting for sessions or players · ' + Math.ceil(b.preparation) + 's to automatic refund'
-          : scoreboard(system.arena?.active ?? b.match),
+          : (system.arena?.active?.show ? showPhase(system.arena) + ' · ' : '') + scoreboard(system.arena?.active ?? b.match),
         b.preparation ? button('cancel', 'Cancel · Refund ' + money(b.cost)) : button('watch', 'Watch match')) : '';
       const campaigns = o.campaigns.map(c => card(ADS[c.index][0] + ' · +' + c.boost.toFixed(1) + '%',
         (c.left / DAY_SECONDS).toFixed(2) + ' days left · ' + c.arrivals + ' arrivals · ' + money(c.cost) +

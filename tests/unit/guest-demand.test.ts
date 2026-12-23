@@ -66,7 +66,8 @@ test('equipment throughput scales arrivals, buses and crowd capacity beyond star
     { activity: 'console', capacity: 10, seconds: 20, price: 30 },
   ], 2);
   assert.ok(large.interval < small.interval);
-  assert.ok(large.bus > 12 && large.limit > 100);
+  assert.ok(large.bus > 12);
+  assert.equal(large.limit, 57);
   const slowReception = equipmentDemand([{ activity: 'pc', capacity: 40, seconds: 20, price: 20 }], .1);
   const fastReception = equipmentDemand([{ activity: 'pc', capacity: 40, seconds: 20, price: 20 }], 1);
   assert.ok(fastReception.interval < slowReception.interval);
@@ -77,7 +78,7 @@ test('equipment throughput scales arrivals, buses and crowd capacity beyond star
   assert.ok(equipmentDemand([], 0).capacity === 0);
 });
 
-test('equipment-aware visits balance first activities and choose one to three distinct owned activities', () => {
+test('equipment-aware visits choose one owned activity at spawn and balance PC demand', () => {
   const offerings: GuestOffering[] = [
     { activity: 'pc', capacity: 20, seconds: 20, price: 20 },
     { activity: 'pool', capacity: 4, seconds: 20, price: 40 },
@@ -90,15 +91,14 @@ test('equipment-aware visits balance first activities and choose one to three di
   for (let i = 0; i < 100; i++) {
     const profile = demand.arrive(100, () => .95);
     if (profile.activity === 'pc') pc++;
-    assert.equal(profile.activities!.length, 3);
-    assert.equal(new Set(profile.activities).size, 3);
-    assert.equal(profile.activities![0], profile.activity);
-    assert.ok(profile.activities!.every(a => offerings.some(o => o.activity === a)));
+    assert.deepEqual(profile.activities, [profile.activity]);
+    assert.ok(offerings.some(o => o.activity === profile.activity));
+    assert.equal(profile.budget, profile.activity === 'pc' ? 25 : 100);
   }
   assert.equal(pc, 50);
-  for (const [random, expected] of [[.2, 1], [.8, 2], [.95, 3]]) {
-    assert.equal(demand.arrive(100, () => random).activities!.length, expected);
-  }
+  demand.remember(demand.arrive(100), 100, () => 0);
   demand.configure([offerings[1]], 2);
-  assert.deepEqual(demand.arrive(100, () => .99).activities, ['pool']);
+  const repeat = demand.arriveVisit(100, () => 0);
+  assert.equal(repeat.returning, true);
+  assert.deepEqual(repeat.profile.activities, ['pool']);
 });

@@ -15,22 +15,22 @@ test('VR upgrades change the booth and completed sessions post one VR payment', 
   await room.build();
   const starter = room.group.children[0];
   assert.equal(room.upgradeVRComponent(0, () => false), false);
-  assert.equal(room.payment, 80);
+  assert.equal(room.payment, 112);
   assert.equal(room.upgradeVRComponent(0, price => price === 320), true);
   assert.notEqual(room.group.children.find(child => child.type === 'Group'), starter);
   assert.equal(room.reserve('guest'), true);
   room.inUse = true;
   for (const tier of room.getTiers().slice(1)) await room.upgrade(tier);
   assert.equal(room.currentTier.level, 5);
-  assert.equal(room.payment, 280);
+  assert.equal(room.payment, 392);
   assert.equal(room.reservedBy, 'guest');
   assert.equal(room.inUse, true);
   assert.equal(room.upgradeVRComponent(0, () => true), true);
   const economy = new EconomySystem();
   economy.revenue(room.completeUse('guest'), 'vr', 90);
   assert.equal(room.completeUse('guest'), 0);
-  assert.equal(economy.business.today.vr, 290);
-  assert.equal(EconomySystem.revenueTotal(economy.business.today), 290);
+  assert.equal(economy.business.today.vr, 406);
+  assert.equal(EconomySystem.revenueTotal(economy.business.today), 406);
   assert.equal(economy.business.today.supplies, 0);
   room.release('guest');
   assert.equal(room.reserve('next'), false);
@@ -51,7 +51,7 @@ test('a VR visitor moves the belt, finishes the session and releases the booth',
   assert.notEqual(tread.rotation.y, start);
   assert.equal(room.inUse, true);
   for (let frame = 0; frame < 145; frame++) guest.update(.1);
-  assert.equal(revenue, 80);
+  assert.equal(revenue, 112);
   assert.equal(room.reservedBy, undefined);
 });
 
@@ -104,7 +104,7 @@ test('expanded glass rooms connect to the perimeter and remain accessible before
     const { panels, portals } = loungeRooms(bounds);
     assert.equal(panels[0].start, stage < 7 ? bounds.minZ : -6);
     assert.equal(portals.some(door => door.label === 'VR WING'), stage >= 7);
-    assert.equal(portals.some(door => door.label === 'TOURNAMENT'), stage >= 11);
+    assert.equal(portals.some(door => door.label === 'TOURNAMENT'), false);
     const placement = new PlacementSystem(new Scene(), new GridSystem(32, 72), new EconomySystem());
     placement.gridSystem.setZoneUnlocked(bounds.minX, bounds.maxX - 1, bounds.minZ, bounds.maxZ - 1);
     const collision = placement.collisionSystem;

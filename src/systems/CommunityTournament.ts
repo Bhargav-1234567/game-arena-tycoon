@@ -32,6 +32,14 @@ export class CommunityTournament {
     this.badge.map.colorSpace = THREE.SRGBColorSpace;
   }
 
+  unloadVisuals(): void {
+    for (const guest of this.players) guest.unloadVisual();
+  }
+
+  async restoreVisuals(): Promise<void> {
+    await Promise.all(this.players.map(guest => guest.restoreVisual()));
+  }
+
   get clearing(): boolean { return this.markers.size > 0 || this.players.length > 0; }
 
   activeIds(ids: ReadonlySet<string>): ReadonlySet<string> {

@@ -1,5 +1,5 @@
 import { validVip, type VipState } from '../data/Vip.ts';
-import { premiumParts } from '../data/PremiumStation.ts';
+import { premiumParts, premiumColumns, studioColumns } from '../data/PremiumStation.ts';
 import type { PremiumStation } from '../data/PremiumStation.ts';
 import { vendingTier, type VendingProduct } from '../data/vending.ts';
 import { newInfrastructureState, validateInfrastructure } from '../systems/InfrastructureSystem.ts';
@@ -8,7 +8,7 @@ import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
 import { recreationSlots } from '../data/Recreation.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
-import { MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
+import { employeeRoomAnchor, EMPLOYEE_ROOM_WIDTH, MAX_LOUNGE_EXPANSIONS, MAX_RECEPTION_COUNTERS } from '../data/world-layout.ts';
 import { validateBusiness } from '../systems/EconomySystem.ts';
 import type { BusinessState } from '../systems/EconomySystem.ts';
 import { STAFF_ROLES, validateWorkforce } from '../data/employees.ts';
@@ -78,6 +78,7 @@ export interface GameSaveState {
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
   employeeRoomX?: number;
+  studioLayout?: 'east';
   vip?: VipState;
   officeLevels?: number[];
   receptionWingSize?: number;
@@ -162,6 +163,21 @@ export class SaveManager {
       if (slot?.stage === 7 && facility.gridZ === -18 && facility.gridX === slot.x) facility.gridZ = slot.z;
     }
     validateSave(parsed);
+    // Earlier studios occupied either the rear wall or the middle of the wing.
+    // Mark the layout since a new anchor can coincide with an old one on wider saves.
+    if (!parsed.studioLayout && parsed.stations.some(s => s.premium?.kind === 'stream')) {
+      const roomX = parsed.employeeRoomX ?? employeeRoomAnchor([...parsed.stations, ...parsed.facilities, ...(parsed.objects ?? [])]);
+      const columns = studioColumns(roomX + EMPLOYEE_ROOM_WIDTH + 8);
+      for (const station of parsed.stations) {
+        if (station.premium?.kind !== 'stream') continue;
+        const slot = station.gridZ === -35 ? premiumColumns.indexOf(station.gridX)
+          : station.gridZ === -26 ? [1, 4, 7, 10].indexOf(station.gridX) : -1;
+        if (slot < 0) continue;
+        station.gridX = columns[slot];
+        station.gridZ = -26;
+      }
+      parsed.studioLayout = 'east';
+    }
     parsed.infrastructure ??= newInfrastructureState();
     return parsed;
   }
@@ -189,6 +205,7 @@ function validateSave(state: GameSaveState): void {
     (state.vip !== undefined && !validVip(state.vip)) ||
     (state.officeLevels !== undefined && (!Array.isArray(state.officeLevels) || state.officeLevels.length !== 7 ||
       state.officeLevels.some(level => !Number.isInteger(level) || level < 1 || level > 5))) ||
+    (state.studioLayout !== undefined && state.studioLayout !== 'east') ||
     (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||

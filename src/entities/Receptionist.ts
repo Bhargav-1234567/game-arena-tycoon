@@ -22,7 +22,7 @@ export class Receptionist {
     this.enabled = true;
   }
 
-  update(delta: number, collision: CollisionSystem) {
+  update(delta: number, collision: Pick<CollisionSystem, 'createNavigationQuery'>) {
     this.moving = false;
     if (!this.enabled) return;
     const p = this.group.position;

@@ -77,6 +77,12 @@ export class UtilitySuite {
     this.group.add(this.structure, this.machines);
   }
 
+  unloadVisual(): void {
+    this.structure.clear();
+    this.machines.clear();
+    this.modelKey = '';
+  }
+
   move(area: WorldBounds | undefined, count = 1, tanks = 0, annex = false): void {
     this.group.visible = !!area;
     this.obstacles.length = 0;

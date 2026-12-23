@@ -334,3 +334,7 @@ export function premiumModel({ kind, levels }: PremiumStation): THREE.Group {
   }
   return group;
 }
+
+export function releasePremiumModels(): void {
+  componentCache.clear();
+}

@@ -39,6 +39,14 @@ export class UtilityAnnex {
     }
   }
 
+  unloadVisual(): void {
+    this.group.clear();
+    this.terminal.clear();
+    this.leaves = [];
+    this.waterGauge = undefined;
+    this.waterFlow = [];
+  }
+
   move(server: WorldBounds, power: WorldBounds, lounge: WorldBounds, sharesEmployeeWall: boolean, tanks = 1): void {
     const row = !NETWORK_ENABLED;
     const minX = row ? power.minX : server.minX - UTILITY_AISLE_WIDTH;

@@ -9,10 +9,12 @@ import type { CustomerSystem } from './CustomerSystem.ts';
 export class ZonedLobby {
   readonly group = new THREE.Group();
   readonly obstacles: SolidObstacle[] = [];
+  private readonly recreate: () => ZonedLobby;
   private readonly doors: THREE.Group[][] = [];
   readonly portals: ReadonlyArray<{ x: number; z: number; width: number; axis: 'x' | 'z'; label: string }>;
 
   constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true, employeeX?: number) {
+    this.recreate = () => new ZonedLobby(sharesEmployeeWall, chillPartition, bounds, separateVR, employeeX);
     this.group.name = 'Reception and waiting lounge';
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
@@ -44,7 +46,7 @@ export class ZonedLobby {
         horizontal(waitingRear, SERVICE_ROOM_ENTRY_WALL_HEIGHT, joinsEmployeeEntry ? .16 : .12, SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2);
         horizontal(cladding, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .29, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .49);
         horizontal(neon, .024, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT - .1);
-      } else if (!(sharesEmployeeWall && panel.axis === 'x' && panel.fixed === 8)) {
+      } else if (!(sharesEmployeeWall && index < LOBBY_PARTITIONS.length && panel.axis === 'x' && panel.fixed === 8)) {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);
         const top = index >= LOBBY_PARTITIONS.length || (panel.axis === 'x' && panel.fixed >= 2.55) ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : 1.365;
@@ -145,6 +147,26 @@ export class ZonedLobby {
       }
     }
     batchFixtures(this.group);
+    const rearDoors = rooms.portals.filter(p => p.label === 'ROOM 1' || p.label === 'ROOM 2');
+    if (rearDoors.length) {
+      const width = (rearDoors[0].x - bounds.minX) * 1.6;
+      const lettering = loungeArtwork(width, width / 5, (ctx, aspect) => {
+        ctx.font = '900 390px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#241e49';
+        drawFittedText(ctx, aspect, 'COMING SOON', 256, 268, 490);
+        ctx.fillStyle = '#fff4d9';
+        drawFittedText(ctx, aspect, 'COMING SOON', 256, 256, 490);
+      });
+      lettering.name = 'COMING SOON';
+      lettering.rotation.x = -Math.PI / 2;
+      for (const door of rearDoors) {
+        const label = lettering.clone();
+        label.position.set(door.x, .027, (bounds.minZ + door.z - 1.4) / 2);
+        this.group.add(label);
+      }
+    }
     for (const [index, bounds] of [table, lamp, ...planters].entries()) {
       this.obstacles.push({ ...bounds, id: `lobby-fixture-${index}`, type: 'decor' });
     }
@@ -160,6 +182,21 @@ export class ZonedLobby {
         leaf.position[coordinate] = THREE.MathUtils.lerp(leaf.position[coordinate], target, Math.min(1, dt * 12));
       });
     }
+  }
+
+  // Navigation keeps the original obstacles and portal IDs while the hall is active.
+  unloadInterior(): void {
+    this.dispose();
+    this.group.clear();
+    this.doors.length = 0;
+  }
+
+  restoreInterior(scene: THREE.Scene): void {
+    if (this.group.children.length) return;
+    const fresh = this.recreate();
+    this.group.add(...fresh.group.children);
+    this.doors.push(...fresh.doors);
+    scene.add(this.group);
   }
 
   dispose(): void {

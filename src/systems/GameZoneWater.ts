@@ -27,6 +27,11 @@ const WATER_PUMP_RATES = [3, 4, 5, 7, 10] as const;
 const DRINK_WATER_BY_TIER = [2, 2.75, 3.75, 5, 7] as const;
 const SERVER_WATER_BY_TIER = [26, 39, 58, 87, 130] as const;
 
+// Routine lounge use, separate from individual drink sales and server cooling.
+export function loungeWaterPerHour(open: boolean, guests: number): number {
+  return open ? Math.min(8, 2 + Math.max(0, guests) * .1) : 0;
+}
+
 export const drinkWaterPerSale = (tier: number): number => DRINK_WATER_BY_TIER[tier - 1];
 export const serverWaterPerHour = (tier: number): number => SERVER_WATER_BY_TIER[tier - 1];
 export const tankPumpRate = (tier: number): number => WATER_PUMP_RATES[tier - 1];

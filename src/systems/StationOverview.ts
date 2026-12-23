@@ -25,6 +25,11 @@ export class StationOverview {
     scene.add(this.group);
   }
 
+  unloadVisual(): void {
+    this.batches.clear();
+    this.group.clear();
+  }
+
   private create(name: string, key: string, far: boolean): THREE.InstancedMesh[] {
     const model = buildStationModel(name, far ? 'far' : 'medium');
     this.palette.batch(model);
@@ -43,10 +48,10 @@ export class StationOverview {
     return parts;
   }
 
-  render(camera: THREE.OrthographicCamera, stations: ReadonlyMap<string, GamingStation>, draw: () => void): void {
-    const height = (camera.top - camera.bottom) / camera.zoom;
-    const far = height >= FAR_STATION_HEIGHT;
-    if (height < OVERVIEW_HEIGHT || (!far && stations.size < 4)) {
+  render(camera: THREE.OrthographicCamera | THREE.PerspectiveCamera, stations: ReadonlyMap<string, GamingStation>, draw: () => void): void {
+    const fps = camera instanceof THREE.PerspectiveCamera;
+    const height = fps ? 0 : (camera.top - camera.bottom) / camera.zoom;
+    if (!fps && (height < OVERVIEW_HEIGHT || (height < FAR_STATION_HEIGHT && stations.size < 4))) {
       draw();
       return;
     }
@@ -60,6 +65,9 @@ export class StationOverview {
         this.bounds.center.copy(root.position);
         this.bounds.center.y += .75;
         const visible = this.view.intersectsSphere(this.bounds);
+        const distanceSq = fps ? camera.position.distanceToSquared(this.bounds.center) : 0;
+        if (fps && visible && distanceSq < 25) continue;
+        const far = fps ? distanceSq >= 196 : height >= FAR_STATION_HEIGHT;
         if (visible) root.updateMatrix();
         for (const node of root.children) {
           if (!node.visible || !node.name.startsWith('builtin:station-')) continue;

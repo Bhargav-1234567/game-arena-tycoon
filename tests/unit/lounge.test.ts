@@ -435,7 +435,7 @@ test('all 14 sofa, vending and arcade tiers have reachable rotated anchors and p
       assert.equal(customer.state, 'LEAVING');
       assert.equal(facility.reservedBy, undefined);
       assert.equal(facility.completeUse(customer.id), 0);
-      assert.deepEqual(payments, type === 'sofa' ? [] : [facility.currentTier.pricePerUse]);
+      assert.deepEqual(payments, type === 'sofa' ? [] : [facility.payment]);
       assert.ok(customer.group.position.distanceTo(approach) < .002);
     }
   }
@@ -626,27 +626,24 @@ test('overflow guests share one FIFO across bus passengers and walk-ins', () => 
   assert.equal(fifth.waitingForReception, true);
 });
 
-test('planned visits reserve only the current activity and queue for each subsequent service', t => {
+test('regular guests choose one activity before reaching reception and exit after payment', t => {
   t.mock.method(SoundManager.getInstance(), 'playCash', () => {});
   const { scene, placement, economy } = setup();
   const system = new CustomerSystem(scene, placement, economy);
   const internal = system as any;
   system.demand = new GuestDemand();
-  t.mock.method(system.demand, 'arriveVisit', () => ({ returning: false, profile: {
-    name: 'Seeded three-activity visitor', activity: 'vr' as const,
-    activities: ['vr', 'arcade', 'pc'] as ('vr' | 'arcade' | 'pc')[],
-    patience: 60, sessionSeconds: 20, budget: 10000, quality: 50,
-  } }));
   const vr = new FacilityEntity('vr-plan', 'vr', 0, 2);
   const arcade = new FacilityEntity('arcade-plan', 'arcade', 3, 2);
   placement.facilities.set(vr.id, vr);
+  const guest = new Customer('plan');
+  guest.pathTo = destination => [destination.clone()];
+  internal.walkToEntrance(guest);
+  assert.equal(internal.visits.get(guest).profile.activity, 'vr');
   placement.facilities.set(arcade.id, arcade);
   stationAt(placement);
   const desk = new ReceptionDesk('plan-desk', -2, 2);
   placement.receptionDesks.set(desk.id, desk);
-  const guest = new Customer('plan');
-  guest.pathTo = destination => [destination.clone()];
-  internal.walkToEntrance(guest);
+  system.refreshDemandCapacity();
   guest.waitForActivity();
   guest.onEntranceReached?.();
   assert.equal(guest.facility, vr);
@@ -656,24 +653,15 @@ test('planned visits reserve only the current activity and queue for each subseq
   guest.onFacilityPayment?.(20, vr);
   vr.release(guest.id);
   guest.facility = undefined;
-  assert.equal(guest.onVipNext?.(), true);
+  assert.equal(guest.onVipNext?.(), false);
+  internal.admitArrivals(false);
   assert.equal(arcade.reservedBy, undefined);
-  internal.admitArrivals(false);
-  assert.equal(guest.facility, arcade);
-  guest.onFacilityPayment?.(30, arcade);
-  arcade.release(guest.id);
-  guest.facility = undefined;
-  assert.equal(guest.onVipNext?.(), true);
-  internal.admitArrivals(false);
-  assert.equal(guest.targetDesk, desk);
-  assert.equal(internal.visits.get(guest).profile.activity, 'pc');
-  guest.onPayment?.(40, new Vector3());
-  assert.equal(guest.onPcDeparture?.(), false);
-  assert.equal(internal.visits.get(guest).paid, 90);
+  assert.equal(guest.targetDesk, undefined);
+  assert.equal(internal.visits.get(guest).paid, 20);
   assert.equal(system.operations.shift.visits.admitted, 1);
 });
 
-test('planned non-PC waits do not block PC admission and patience advances to a distinct next activity', () => {
+test('waiting VR guests do not block PC admission or switch to PC', () => {
   const { scene, placement, economy } = setup();
   const system = new CustomerSystem(scene, placement, economy), internal = system as any;
   stationAt(placement);
@@ -681,7 +669,7 @@ test('planned non-PC waits do not block PC admission and patience advances to a 
   placement.receptionDesks.set(desk.id, desk);
   const waiting = new Customer('waiting-vr');
   const pc = new Customer('pc-after-vr');
-  for (const [guest, activities] of [[waiting, ['vr', 'pc']], [pc, ['pc']]] as const) {
+  for (const [guest, activities] of [[waiting, ['vr']], [pc, ['pc']]] as const) {
     guest.pathTo = destination => [destination.clone()];
     guest.waitingForReception = true;
     guest.waitForActivity();
@@ -692,10 +680,9 @@ test('planned non-PC waits do not block PC admission and patience advances to a 
   internal.admitArrivals(false);
   assert.equal(waiting.targetDesk, undefined);
   assert.equal(pc.targetDesk, desk);
-  assert.equal(internal.advanceVisit(waiting, true), true);
   internal.admitArrivals(false);
-  assert.equal(waiting.targetDesk, desk);
-  assert.equal(internal.advanceVisit(waiting, true), false);
+  assert.equal(waiting.targetDesk, undefined);
+  assert.equal(internal.visits.get(waiting).profile.activity, 'vr');
 });
 
 test('capacity and preferred equipment include premium stations and specific recreation types', () => {
@@ -706,7 +693,7 @@ test('capacity and preferred equipment include premium stations and specific rec
   consoleBay.premium = { kind: 'console', levels: Array(10).fill(1) };
   system.demand = new GuestDemand();
   system.refreshDemandCapacity();
-  assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['pc', 'console']);
+  assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['pc']);
   pc.powerAvailable = false;
   system.refreshDemandCapacity();
   assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['console']);
@@ -1306,4 +1293,79 @@ test('a completed upgraded PC session pays and awards equipment popularity once,
   assert.equal(economy.reputation, before + station.balance.popularity);
   assert.equal(economy.business.today.pc, Math.round(station.getHourlyRevenue() * 5 / SECONDS_PER_GAME_HOUR) +
     Math.round(station.getHourlyRevenue() * 20 / SECONDS_PER_GAME_HOUR));
+});
+
+test('background PC sessions preserve progress, pile, rates, XP and completed payment across visual rebuilds', async t => {
+  t.mock.method(Math, 'random', () => .5);
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  system.setOpen(false);
+  const pc = stationAt(placement);
+  await pc.build();
+  const vending = new FacilityEntity('vending', 'vending', 3, 1, 0, 3);
+  await vending.build();
+  placement.facilities.set(vending.id, vending);
+  const guest = new Customer('mid-session');
+  (system as any).addCustomer(guest);
+  guest.assignedStation = pc;
+  guest.state = 'GAMING';
+  pc.currentGamerId = guest.id;
+  pc.isOccupied = true;
+  guest.gamingDuration = 10;
+  const before = [economy.cash, economy.business.xp, economy.reputation];
+  const rate = pc.getHourlyRevenue(), seat = pc.getSeatingWorldPosition();
+  const cost = Math.round(rate * 10 / SECONDS_PER_GAME_HOUR);
+  const update = () => system.update(.2, undefined, true, undefined, true);
+  for (let i=0; i<10; i++) update();
+  for (let trip=0; trip<2; trip++) {
+    system.unloadVisuals();
+    placement.unloadVisuals();
+    assert.equal(pc.group.children.length + vending.group.children.length, 0);
+    assert.deepEqual(pc.getSeatingWorldPosition(), seat);
+    assert.equal(pc.currentGamerId, guest.id);
+    for (let i=0; i<10; i++) update();
+    await placement.restoreVisuals();
+    await system.restoreVisuals();
+    assert.ok(pc.group.children.length && vending.group.children.length);
+    assert.equal(vending.currentTier.level, 3);
+    assert.equal(pc.getHourlyRevenue(), rate);
+    assert.equal(guest.assignedStation, pc);
+    assert.equal(guest.state, 'GAMING');
+    assert.ok(Math.abs(guest.operationProgress! - (.4 + trip*.2)) < .00001);
+  }
+  assert.equal(economy.business.today.pc, 0);
+  system.unloadVisuals();
+  placement.unloadVisuals();
+  for (let i=0; i<21; i++) update();
+  assert.equal(economy.business.today.pc, cost);
+  assert.equal(economy.piles.front, cost);
+  assert.equal(economy.cash, before[0]);
+  assert.equal(economy.business.xp, before[1]+20);
+  assert.equal(economy.reputation, before[2]+pc.balance.popularity);
+  assert.equal(pc.sessionsSinceService, 1);
+  await placement.restoreVisuals();
+  await system.restoreVisuals();
+  assert.equal(economy.piles.front, cost);
+});
+
+test('background bus admissions and VIP greeting require no character models', async t => {
+  const { scene, placement, economy } = setup();
+  const system = new CustomerSystem(scene, placement, economy);
+  const load = t.mock.method(AssetManager.getInstance(), 'loadRequiredModel', async () => { throw Error('unexpected model request'); });
+  system.unloadVisuals();
+  await system.spawnBusPassenger(0);
+  const [guest] = [...system.guestModels];
+  assert.equal(guest.group.children.length, 0);
+  const start = guest.group.position.clone();
+  system.update(.2, undefined, true, undefined, true);
+  assert.ok(guest.group.position.distanceTo(start) > 0);
+  const vip = new Customer('royal_headless');
+  await vip.build(new Vector3(), undefined, true);
+  vip.setWaypoints([new Vector3(3,0,0)], 'WALKING_TO_ENTRANCE');
+  for (let i=0;i<8;i++) vip.update(.2, undefined, .2, true);
+  assert.equal(vip.group.position.x, 0);
+  vip.update(.2, undefined, .2, true);
+  vip.update(.2, undefined, .2, true);
+  assert.ok(vip.group.position.x > 0);
+  assert.equal(load.mock.callCount(), 0);
 });

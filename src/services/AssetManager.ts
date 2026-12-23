@@ -105,6 +105,15 @@ export class AssetManager {
     return model;
   }
 
+  releaseLoungeTemplates(): void {
+    for (const url of this.cache.keys()) {
+      if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-') || url.includes('/furniture/')) {
+        this.cache.delete(url);
+        this.animationsCache.delete(url);
+      }
+    }
+  }
+
   public async loadModel(url: string): Promise<THREE.Group> {
     if (url.includes('/characters/original/')) await prepareCharacterFaces();
     if (url === 'builtin:lounge-bin') return makeBin();

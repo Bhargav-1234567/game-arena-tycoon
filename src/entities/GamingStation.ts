@@ -236,6 +236,14 @@ export class GamingStation {
     this.group.add(this.selectionRing);
   }
 
+  // Keep the transform and computed chair offsets used by navigation.
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.premiumGroup = undefined;
+    this.chairMesh = this.deskMesh = this.pcMesh = this.monitorMesh = undefined;
+    this.keyboardMesh = this.mouseMesh = this.speakerMesh = this.headphonesMesh = undefined;
+  }
+
   public async build() {
     if (this.premium) return this.refreshPremium();
     const assetMgr = AssetManager.getInstance();
@@ -371,6 +379,8 @@ export class GamingStation {
   }
 
   public getTechnicianPosition(): THREE.Vector3 {
+    // Leave a reachable approach beside the chair when the desk is against the east wall.
+    if (this.premium?.kind === 'stream') return this.group.localToWorld(new THREE.Vector3(1.2, 0, .6));
     const surface = DESK_SURFACES[this.currentDesk.level];
     return this.group.localToWorld(new THREE.Vector3(Math.max(.8, surface.maxRightX) + .36, 0, -.05));
   }

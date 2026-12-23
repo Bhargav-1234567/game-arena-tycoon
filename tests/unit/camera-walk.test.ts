@@ -69,13 +69,32 @@ test('first person follows player, supports drag and restores the isometric view
     controller.previewPlayer(player);
     const camera = controller.viewCamera;
     assert.ok(camera instanceof PerspectiveCamera);
+    const horizontal = () => 360 / Math.PI * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+    assert.ok(Math.abs(horizontal() - 52) < .01);
+    win.innerHeight = 960;
+    win.dispatchEvent(new Event('resize'));
+    assert.equal(camera.fov, 94);
+    win.innerHeight = 300;
+    win.dispatchEvent(new Event('resize'));
+    assert.equal(camera.fov, 70);
+    win.innerHeight = 844;
+    win.dispatchEvent(new Event('resize'));
+    assert.ok(Math.abs(horizontal() - 52) < .01);
     assert.ok(camera.getWorldDirection(new Vector3()).z > .9);
     player.position.set(3, 0, 7);
     controller.update(.016);
     assert.deepEqual(camera.position.toArray(), [3, 1.58, 7]);
     const pointer = { pointerId: 2, pointerType: 'touch', clientX: 0, clientY: 0 };
     surface.dispatchEvent(Object.assign(new Event('pointerdown'), pointer));
+    const yaw = camera.rotation.y;
+    win.dispatchEvent(Object.assign(new Event('pointermove'), pointer, { clientX: 5 }));
+    win.dispatchEvent(Object.assign(new Event('pointermove'), pointer, { pointerId: 3, clientX: 100 }));
+    assert.equal(camera.rotation.y, yaw);
+    win.dispatchEvent(new Event('blur'));
+    pointer.pointerId = 4;
+    surface.dispatchEvent(Object.assign(new Event('pointerdown'), pointer));
     win.dispatchEvent(Object.assign(new Event('pointermove'), pointer, { clientX: 220 }));
+    assert.ok(Math.abs(yaw - camera.rotation.y - Math.PI * .75 * 220 / 390) < .0001);
     const forward = camera.getWorldDirection(new Vector3()).setY(0).normalize();
     assert.ok(Math.abs(forward.x) > .8);
     const input = new Vector2(0, -1);
@@ -85,6 +104,46 @@ test('first person follows player, supports drag and restores the isometric view
     controller.previewPlayer();
     assert.equal(controller.viewCamera, controller.camera);
     assert.ok(controller.camera.position.equals(before));
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'window', original);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+test('touch landscape keeps the player heading on rotation and drops the old drag', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const surface = Object.assign(new EventTarget(), { style: {}, setPointerCapture() {} });
+  const win = Object.assign(new EventTarget(), {
+    innerWidth: 390, innerHeight: 844, matchMedia: () => ({ matches: true })
+  });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: win });
+  try {
+    const controller = new CameraController(surface as unknown as HTMLElement);
+    controller.previewPlayer(new Group());
+    const eyes = controller.viewCamera;
+    assert.ok(eyes instanceof PerspectiveCamera);
+    const yaw = eyes.rotation.y;
+    const touch = { pointerId: 3, pointerType: 'touch', clientX: 0, clientY: 0 };
+    surface.dispatchEvent(Object.assign(new Event('pointerdown'), touch));
+    win.innerWidth = 844;
+    win.innerHeight = 390;
+    win.dispatchEvent(new Event('resize'));
+    assert.equal(eyes.aspect, 844 / 390);
+    const horizontal = 360 / Math.PI * Math.atan(Math.tan(eyes.fov * Math.PI / 360) * eyes.aspect);
+    assert.ok(Math.abs(horizontal - 100) < .01);
+    win.dispatchEvent(Object.assign(new Event('pointermove'), touch, { clientX: 195 }));
+    assert.equal(eyes.rotation.y, yaw);
+    touch.pointerId++;
+    surface.dispatchEvent(Object.assign(new Event('pointerdown'), touch));
+    win.dispatchEvent(Object.assign(new Event('pointermove'), touch, { clientX: 195 }));
+    assert.ok(Math.abs(eyes.rotation.y - yaw + Math.PI / 4) < .0001);
+    win.innerWidth = 390;
+    win.innerHeight = 844;
+    win.dispatchEvent(new Event('resize'));
+    assert.equal(eyes.aspect, 390 / 844);
+    assert.ok(Math.abs(eyes.rotation.y - yaw + Math.PI / 4) < .0001);
+    controller.previewPlayer();
+    assert.equal(controller.viewCamera, controller.camera);
   } finally {
     if (original) Object.defineProperty(globalThis, 'window', original);
     else Reflect.deleteProperty(globalThis, 'window');

@@ -51,7 +51,7 @@ test('publisher investment, per-title interest and event rewards settle once and
   const match = system.arena!.active!;
   assert.equal(match.publisherGameId, 'minecrafters');
   assert.equal(cash, 20000 - match.prize);
-  system.update(200);
+  system.update(match.remaining);
   // The publisher adds 8 points and 36 arena upgrade steps contribute another 1.8.
   assert.equal(popularity, 9.8);
   assert.equal(system.state.publisherEvents?.minecrafters, 1);

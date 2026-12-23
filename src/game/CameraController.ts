@@ -1,7 +1,14 @@
+import { touchControls } from '../services/TouchControls.ts';
 import * as THREE from 'three';
 import { CITY_BOUNDS } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
 import type { WorldView } from '../systems/NeighborhoodSystem.ts';
+
+const EYE_FOV = 70;
+const MIN_HORIZONTAL_FOV = 52;
+const LANDSCAPE_HORIZONTAL_FOV = 100;
+const MAX_VERTICAL_FOV = 94;
+export const LOOK_SLOP = 8;
 
 export class CameraController {
   public mode: WorldView = 'lounge';
@@ -12,21 +19,34 @@ export class CameraController {
   public enabled = true;
   private measuring = false;
   private lookPointer?: number;
-  private readonly eyes = new THREE.PerspectiveCamera(70, 1, .045, 300);
+  private looking = false;
+  private readonly eyes = new THREE.PerspectiveCamera(EYE_FOV, 1, .045, 300);
   private subject?: THREE.Object3D;
 
   get firstPerson(): boolean { return !!this.subject; }
-  get viewCamera(): THREE.Camera { return this.subject ? this.eyes : this.camera; }
+  get viewCamera(): THREE.OrthographicCamera | THREE.PerspectiveCamera { return this.subject ? this.eyes : this.camera; }
 
   previewPlayer(player?: THREE.Object3D): void {
     this.subject = player;
     this.lookPointer = undefined;
     this.lockForMeasurement(this.measuring);
     if (!player) return;
-    this.eyes.aspect = this.aspect;
-    this.eyes.updateProjectionMatrix();
+    this.updateEyeProjection();
     this.eyes.rotation.set(-.14, player.rotation.y + Math.PI, 0, 'YXZ');
     this.followEyes();
+  }
+
+  private updateEyeProjection(): void {
+    // A fixed vertical angle leaves a very narrow horizontal view on tall phones.
+    // Limit the vertical expansion to avoid stretching the ceiling and floor.
+    const wideTouch = this.aspect > 1 && window.matchMedia?.('(pointer: coarse)').matches;
+    const horizontal = wideTouch ? LANDSCAPE_HORIZONTAL_FOV : MIN_HORIZONTAL_FOV;
+    const halfWidth = Math.tan(THREE.MathUtils.degToRad(horizontal / 2));
+    const vertical = THREE.MathUtils.radToDeg(2 * Math.atan(halfWidth / this.aspect));
+    this.eyes.fov = wideTouch ? THREE.MathUtils.clamp(vertical, 54, EYE_FOV)
+      : THREE.MathUtils.clamp(vertical, EYE_FOV, MAX_VERTICAL_FOV);
+    this.eyes.aspect = this.aspect;
+    this.eyes.updateProjectionMatrix();
   }
 
   private followEyes(): void {
@@ -46,6 +66,7 @@ export class CameraController {
 
   lockForMeasurement(locked: boolean): void {
     this.measuring = locked;
+    this.lookPointer = undefined;
     this.touches.clear();
     this.isDragging = this.trackedLastFrame = false;
     this.pinchDistance = 0;
@@ -116,6 +137,7 @@ export class CameraController {
       if (this.subject) {
         if (this.lookPointer !== undefined) return;
         this.lookPointer = e.pointerId;
+        this.looking = e.pointerType !== 'touch';
         this.dragStart.set(e.clientX, e.clientY);
         this.domElement.setPointerCapture(e.pointerId);
         return;
@@ -135,9 +157,16 @@ export class CameraController {
     window.addEventListener('pointermove', (e) => {
       if (this.subject) {
         if (this.measuring || !this.enabled || e.pointerId !== this.lookPointer) return;
+        const dx = e.clientX - this.dragStart.x, dy = e.clientY - this.dragStart.y;
+        if (!this.looking && dx * dx + dy * dy <= LOOK_SLOP * LOOK_SLOP) return;
+        this.looking = true;
+        const touch = e.pointerType === 'touch';
+        const shortSide = Math.max(1, Math.min(window.innerWidth, window.innerHeight));
+        const sensitivity = touchControls.look / 100;
+        const yawScale = this.aspect > 1 ? Math.PI / 2 : Math.PI * .75;
         const rotation = this.eyes.rotation;
-        rotation.y -= (e.clientX - this.dragStart.x) * .005;
-        rotation.x = THREE.MathUtils.clamp(rotation.x - (e.clientY - this.dragStart.y) * .005, -1.35, 1.35);
+        rotation.y -= dx * (touch ? sensitivity * yawScale / shortSide : .005);
+        rotation.x = THREE.MathUtils.clamp(rotation.x - dy * (touch ? sensitivity * Math.PI / 2 / shortSide : .005), -1.35, 1.35);
         this.dragStart.set(e.clientX, e.clientY);
         this.eyes.updateMatrixWorld();
         return;
@@ -181,6 +210,10 @@ export class CameraController {
     };
     window.addEventListener('pointerup', releaseDrag);
     window.addEventListener('pointercancel', releaseDrag);
+    this.domElement.addEventListener('lostpointercapture', e => {
+      if (this.lookPointer === e.pointerId) this.lookPointer = undefined;
+    });
+    window.addEventListener('blur', () => { this.lookPointer = undefined; });
 
     // Zoom via Wheel
     this.domElement.addEventListener('wheel', (e) => {
@@ -199,9 +232,10 @@ export class CameraController {
 
     // Window resize
     window.addEventListener('resize', () => {
+      if (window.innerWidth < 1 || window.innerHeight < 1) return;
+      this.lookPointer = undefined;
       this.aspect = window.innerWidth / window.innerHeight;
-      this.eyes.aspect = this.aspect;
-      this.eyes.updateProjectionMatrix();
+      this.updateEyeProjection();
       this.updateProjection();
       if (this.focusedBounds) this.focusBounds(this.focusedBounds);
       else if (this.roomBounds) this.setView(this.mode, this.roomBounds);
@@ -226,10 +260,15 @@ export class CameraController {
     this.targetZoom = Math.max(size / Math.sqrt(6) + 3, size * Math.SQRT1_2 / this.aspect) * 1.06;
   }
 
-  public setCenter(pos: THREE.Vector3) {
+  public setCenter(pos: THREE.Vector3, immediate = false) {
     this.followingPlayer = false;
     this.target.copy(pos);
     this.clampTarget();
+    if (immediate && !this.measuring) {
+      this.currentTarget.copy(this.target);
+      this.keepViewOverCity();
+      this.updateCameraPosition();
+    }
   }
 
   public get isTransitioning(): boolean { return this.currentTarget.distanceTo(this.target) > .02 || Math.abs(this.zoomLevel - this.targetZoom) > .02; }

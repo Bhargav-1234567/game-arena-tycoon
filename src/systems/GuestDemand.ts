@@ -1,6 +1,6 @@
 import type { Sport } from '../data/Recreation.ts';
-export const CUSTOMER_FLOW_MULTIPLIER = .8;
-export const NIGHT_DEMAND_MULTIPLIER = .1;
+import { BUS_SHARE, CUSTOMER_FLOW_MULTIPLIER, customerLimit, MAX_BUS_GROUP, NIGHT_DEMAND_MULTIPLIER } from '../data/CustomerFlowBalance.ts';
+export { CUSTOMER_FLOW_MULTIPLIER, NIGHT_DEMAND_MULTIPLIER };
 export function customerFlowMultiplier(night: boolean): number {
   return CUSTOMER_FLOW_MULTIPLIER * (night ? NIGHT_DEMAND_MULTIPLIER : 1);
 }
@@ -26,15 +26,15 @@ export interface GuestOffering {
 }
 export interface GuestProfile {
   name: string;
-  activity: GuestActivity;
+  readonly activity: GuestActivity;
   patience: number;
   sessionSeconds: number;
   budget: number;
   quality: number;
-  activities?: GuestActivity[];
+  activities?: readonly [GuestActivity];
 }
 
-export function equipmentDemand(offerings: GuestOffering[], receptionRate: number) {
+export function equipmentDemand(offerings: GuestOffering[], receptionRate: number, adTier = 0) {
   const capacity = offerings.reduce((sum, o) => sum + o.capacity, 0);
   const pcRate = offerings.filter(o => o.activity === 'pc').reduce((s, o) => s + o.capacity / o.seconds, 0);
   const otherRate = offerings.filter(o => o.activity !== 'pc').reduce((s, o) => s + o.capacity / o.seconds, 0);
@@ -42,8 +42,8 @@ export function equipmentDemand(offerings: GuestOffering[], receptionRate: numbe
   return {
     capacity,
     interval: throughput ? Math.max(.2, 1.5 / (throughput * 1.15)) : 60,
-    limit: Math.max(12, Math.ceil(capacity * 1.6 + receptionRate * 8)),
-    bus: Math.max(2, Math.min(40, Math.ceil(capacity * .18))),
+    limit: customerLimit(capacity, adTier),
+    bus: capacity ? Math.max(2, Math.min(MAX_BUS_GROUP, Math.ceil(capacity * BUS_SHARE))) : 0,
   };
 }
 
@@ -111,18 +111,15 @@ export class GuestDemand {
         return rows.find(o => (target -= o.capacity / o.seconds) < 0) ?? rows[rows.length - 1];
       };
       const first = choices.find(o => o.activity === remembered?.activity) ?? pick(choices);
-      const activities: GuestActivity[] = [first.activity];
-      const roll = random(), count = roll < .6 ? 1 : roll < .9 ? 2 : 3;
-      while (activities.length < count) {
-        const remaining = this.offerings.filter(o => !activities.includes(o.activity));
-        if (!remaining.length) break;
-        activities.push(pick(remaining).activity);
+      let budget = remembered?.budget ?? 0;
+      for (const offer of choices) {
+        if (offer.activity === first.activity) budget = Math.max(budget, offer.price * 1.25);
       }
       return { returning, profile: {
         name: remembered?.name ?? (first.activity === 'pc' ? 'Gamer' : first.activity + ' visitor'),
-        activity: first.activity, activities, patience: remembered?.patience ?? 65,
+        activity: first.activity, activities: [first.activity], patience: remembered?.patience ?? 65,
         sessionSeconds: remembered?.sessionSeconds ?? 20, quality: remembered?.quality ?? 55,
-        budget: Math.max(remembered?.budget ?? 0, ...this.offerings.filter(o => activities.includes(o.activity)).map(o => o.price * 1.25)),
+        budget,
       } };
     }
     if (this.returning.length && random() < .3) return { profile: this.returning.shift()!, returning: true };

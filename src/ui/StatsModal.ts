@@ -1,3 +1,4 @@
+import { mobileSettings } from './MobileSettings.ts';
 import { dismissOnBackdrop } from './BackdropDismissal.ts';
 import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
 import type { Workforce } from '../systems/Workforce.ts';
@@ -332,6 +333,7 @@ export class StatsModal {
       </div></div>
     `;
 
+    this.element.querySelector('[data-section="settings"]')!.prepend(mobileSettings());
     this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
       if (locked && section.dataset.section === 'staff' && !section.classList.contains('finance-report')) section.remove();
       else section.hidden = section.dataset.section !== this.activeTab;
