@@ -257,6 +257,8 @@ export class WorkshopUI {
 
   get isOpen(): boolean { return this.view !== null; }
 
+  get isGameLab() { return this.view === 'hub' || this.view === 'puzzle'; }
+
   open(view: 'hub' | 'puzzle' | 'inventory' | 'store' = 'hub'): void {
     if (!this.canOpen()) return;
     this.lastFocus = document.activeElement as HTMLElement;

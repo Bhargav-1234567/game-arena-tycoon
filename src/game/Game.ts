@@ -23,7 +23,10 @@ import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
 import { geometryFor, rotatedPoint, overlaps } from '../systems/LayoutGeometry.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
-import type { ResourceKey, ResourceReadings } from '../ui/ResourceMeters.ts';
+import { TrainingGuide, type TrainingTip } from '../ui/TrainingGuide.ts';
+import type { LessonId } from '../data/Training.ts';
+import { campaign } from '../data/OfficeBusiness.ts';
+import { meterState, RESOURCE_METERS, VISIBLE_RESOURCES, type ResourceKey, type ResourceReadings } from '../ui/ResourceMeters.ts';
 import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
 import { BusArrivalScale, GuestDemand, customerFlowMultiplier, reputationDemand } from '../systems/GuestDemand.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
@@ -148,6 +151,15 @@ export class Game {
   private readonly officePanel = new ManagerOfficeDialog();
   private employeeRoom: EmployeeRoom;
   private readonly entranceSign = new LoungeEntranceSign();
+  private guide?: TrainingGuide;
+  // Route every event through the same gate, including check-ins while the player is away.
+  private get training() { return this.cameraController.firstPerson ? this.guide : undefined; }
+  private trainingReadings?: ResourceReadings;
+  private trainingAt = 0;
+  private trainingStars = 0;
+  private trainingDay = 0;
+  private trainingLevel = 0;
+  private inspectedId?: string;
   private ready = false;
   private autoSaveTimer = 0;
   private pausedBackgroundDirty = true;
@@ -290,7 +302,12 @@ export class Game {
       const camera = this.cameraController;
       camera.previewPlayer(camera.firstPerson ? undefined : this.customerSystem.player.group);
       document.body.classList.toggle('first-person', camera.firstPerson);
-      if (!camera.firstPerson) this.firstPersonInterior.dispose();
+      if (!camera.firstPerson) {
+        this.firstPersonInterior.dispose();
+        this.guide?.suspend();
+      }
+      this.trainingLevel = this.economySystem.level;
+      this.trainingAt = 0;
       this.monitor.reset();
       this.pausedBackgroundDirty = true;
       return camera.firstPerson;
@@ -451,6 +468,7 @@ export class Game {
     }));
     this.workshopUI.canOpen = () => this.ready && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.workshopUI.onModalChange = (open) => {
+      if (open && this.workshopUI.isGameLab) this.training?.progress.offer('lab');
       this.pausedBackgroundDirty = true;
       this.cameraController.enabled = !open;
       if (open) {
@@ -516,7 +534,7 @@ export class Game {
 
     this.receptionUI = new ReceptionUI(uiContainer, this.customerSystem, () => this.ready &&
       this.cameraController.mode === 'lounge' && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
-      !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
+      !this.training?.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.activeItem && !this.placementSystem.busy);
     this.equipmentAlerts = new EquipmentAlerts(uiContainer);
     this.equipmentAlerts.onOpenResource = key => this.openUtilities(key);
     this.stationInspector.workforce = this.workforce;
@@ -547,6 +565,7 @@ export class Game {
     };
 
     this.placementSystem.onStationSelected = (station) => {
+      if (station) this.trainingEquipment(station.id);
       this.stationInspector.inspectStation(station);
     };
 
@@ -555,6 +574,7 @@ export class Game {
     };
 
     this.placementSystem.onFacilitySelected = (facility) => {
+      if (facility) this.trainingEquipment(facility.id);
       this.stationInspector.inspectFacility(facility);
     };
 
@@ -719,9 +739,31 @@ export class Game {
     const savedOpen = this.restored?.loungeOpen ?? !!this.restored;
     this.customerSystem.setOpen(savedOpen);
     await this.customerSystem.spawnInitialCustomer();
+    this.trainingStars = this.economySystem.reputation;
+    this.trainingDay = this.economySystem.day;
+    this.trainingLevel = this.economySystem.level;
+    this.guide = new TrainingGuide(SaveManager.getInstance().key, !this.restored, (id, page) => this.trainingTip(id, page));
+    this.topBar.onTraining = () => this.training?.open();
+    this.topBar.onRestartTraining = () => {
+      this.topBar.enterFirstPerson();
+      this.trainingLevel = this.economySystem.level;
+      this.trainingStars = this.economySystem.reputation;
+      this.trainingDay = this.economySystem.day;
+      this.inspectedId = undefined;
+      this.training?.restart();
+    };
+    this.topBar.onQuickTip = id => this.training?.quickTip(id);
+    this.statsModal.onView = crew => this.training?.progress.visit(crew ? 'staff' : 'reports');
+    this.stationInspector.onEquipmentUpgraded = () => this.training?.progress.action('upgraded');
+    this.customerSystem.onCheckedIn = () => this.training?.progress.action('checked');
+    this.physicalCash.onCollected = () => this.training?.progress.action('collected');
+    this.physicalCash.onBuilt = pad => {
+      if (!pad.fixedUtility && pad.id !== 'arena' && !pad.id.startsWith('expand_')) this.training?.progress.action('built');
+    };
     this.ready = true;
     this.updateNeighborhood();
     this.applyView(this.neighborhood.state.view, true);
+    if (matchMedia('(pointer: coarse) and (orientation: landscape)').matches) this.topBar.enterFirstPerson();
     if (!this.save()) {
       const warning = document.createElement('p');
       warning.className = 'save-warning';
@@ -914,7 +956,7 @@ export class Game {
   private updateView = (deltaTime: number): void => {
     const player = this.customerSystem.player;
     const follow = this.ready && !this.viewingArena && !this.workshopUI.isOpen &&
-      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
+      !this.neighborhoodUI.isOpen && !this.training?.isOpen && !this.statsModal.isModalOpen() && !this.vipPanel.dialog.open && !this.officePanel.dialog.open && !this.utilityPanel.isOpen && !this.placementSystem.busy && !this.placementSystem.activeItem &&
       player.enabled && player.onDuty && player.moving;
     this.cameraController.update(deltaTime, follow ? player.group.position : undefined);
     this.neighborhoodUI.update(this.cameraController.viewCamera);
@@ -1015,6 +1057,150 @@ export class Game {
     renderProbe(test, this.sceneManager.scene, roots, test === 'equipment' ? this.drawScene : this.drawOverview);
   };
 
+  private trainingEquipment(id: string) {
+    this.inspectedId = id;
+    this.training?.progress.action('inspected');
+    this.training?.progress.offer('upgrades');
+  }
+
+  private trainingFault() {
+    const readings = this.trainingReadings;
+    if (!readings) return;
+    for (const severity of ['shortage', 'warning']) {
+      const key = VISIBLE_RESOURCES.find(k => meterState(readings[k]) === severity);
+      if (key) return { key, severity, reading: readings[key] };
+    }
+  }
+
+  private updateTraining(now: number) {
+    const guide = this.training;
+    if (!guide) return;
+    if (!guide.progress.state.enabled) this.trainingLevel = this.economySystem.level;
+    if (!this.ready || (!guide.progress.state.enabled && !guide.showingTip)) {
+      guide.update(now, this.cameraController.viewCamera, true, this.viewingArena);
+      return;
+    }
+    const p = guide.progress;
+    if (p.state.enabled && !this.loadingHall && !this.viewingArena && now >= this.trainingAt) {
+      this.trainingAt = now + 500;
+      const economy = this.economySystem;
+      if (economy.level > this.trainingLevel) {
+        const unlocks: [number, string][] = [[3, 'Community tournaments'], [EMPLOYEE_ROOM_LEVEL, 'Employee Room'],
+          [ARENA_UNLOCK_LEVEL, 'Tournament Plaza'], [15, 'Third reception counter'], [20, 'TV advertising']];
+        const names = unlocks.filter(([level]) => this.trainingLevel < level && economy.level >= level);
+        if (names.length) guide.celebrate(names.map(([, name]) => name).join(' + '));
+        this.trainingLevel = economy.level;
+      }
+      if (!p.state.actions.includes('arrived') && this.customerSystem.activeDesk) p.action('arrived');
+      if (this.customerSystem.isOpen) p.action('opened');
+      if (p.current !== 'move' && this.vip.state.active && p.current !== 'alerts') p.offer('vip', true);
+      const fault = this.trainingFault();
+      if (p.current !== 'move' && fault && (this.customerSystem.isOpen || p.state.status.move)) {
+        const urgent = fault.severity === 'shortage';
+        if (urgent || !p.current) p.offer('alerts', urgent, urgent ? 'shortage' : 'alerts');
+      }
+      if (p.current !== 'move' && economy.level >= ARENA_UNLOCK_LEVEL && !this.neighborhood.arena && p.current !== 'alerts' && p.current !== 'vip') p.offer('tournament', true, 'arena-unlock', 1);
+      if (!p.current) {
+        if (this.workforce.litter.some(l => !l.delay)) p.offer('maintenance');
+        if (this.resourceAlerts.some(a => a.faults.some(f => f.icon === 'wrench'))) p.offer('maintenance', false, 'repair', 1);
+        if (economy.level >= EMPLOYEE_ROOM_LEVEL) p.offer('staff');
+        if (economy.level >= 3) {
+          p.offer('expansion');
+          if (economy.level < ARENA_UNLOCK_LEVEL) p.offer('tournament', false, 'community');
+        }
+        if (economy.reputation !== this.trainingStars) p.offer('popularity');
+        if (economy.day !== this.trainingDay) p.offer('reports');
+        if ([5, 10, 20].includes(economy.level) && p.state.status.office === 'done') {
+          p.offer('office', false, 'ad-' + economy.level, 1);
+        }
+      }
+    }
+    guide.update(now, this.cameraController.viewCamera, this.loadingHall || this.workshopUI.isOpen ||
+      this.statsModal.isModalOpen() || this.neighborhoodUI.isOpen || this.utilityPanel.isOpen ||
+      !!this.placementSystem.activeItem || this.placementSystem.busy, this.viewingArena);
+  }
+
+  private trainingTip(id: LessonId, page: number): TrainingTip {
+    const economy = this.economySystem;
+    const pads = this.physicalCash.trainingPads;
+    const desk = this.placementSystem.receptionDesk?.getStaffPosition();
+    switch (id) {
+      case 'move': {
+        const touch = matchMedia('(pointer: coarse)').matches;
+        return {
+          point: page === 1 ? desk : undefined,
+          button: page === 0 && touch ? '.reception-stick' : undefined,
+          values: {
+            move: touch ? 'Drag the glowing stick to walk. Swipe elsewhere to turn.' : 'Use the arrow keys to walk.',
+            camera: touch ? 'Swipe left or right to turn. Swipe down to see floor pads.' : 'Drag to look around and find floor pads.'
+          }
+        };
+      }
+      case 'reception': {
+        const open = this.customerSystem.isOpen;
+        const atDesk = page === 1 && open && !!this.customerSystem.activeDesk;
+        return { button: page === 0 || (page === 1 && !open) ? '.lounge-hours-button' : undefined,
+          point: page === 1 && open && !atDesk ? desk : undefined, compact: atDesk,
+          instruction: atDesk ? 'Stay here. The next guest will check in automatically.' : undefined,
+          values: { checkin: open ? 'Stand behind the counter until a guest checks in.' : 'Open the lounge and stand behind the counter to check in a guest.' } };
+      }
+      case 'collect':
+      case 'vip': {
+        const key = Object.keys(economy.piles).find(k => economy.piles[k] > 0 && (id === 'collect' || k.startsWith('vip-')));
+        return { compact: !key && id === 'collect' && page === 0, point: key && (id === 'vip' || page === 0) ? this.cashPoint(key) : undefined, values: { pile: key ? '$' + economy.piles[key] + ' is ready.' : 'Wait for a payment.' } };
+      }
+      case 'build': {
+        const available = pads.filter(p => !p.fixedUtility && p.id !== 'arena' && !p.id.startsWith('expand_') &&
+          p.price - (economy.deposits[p.id] ?? 0) <= economy.cash);
+        const pad = available.find(p => economy.deposits[p.id] > 0) ?? available.find(p => p.label === 'PC') ?? available[0];
+        const due = pad ? pad.price - (economy.deposits[pad.id] ?? 0) : 0;
+        return { size: pad?.size, height: .04, compact: !pad && page < 2, point: page < 2 ? pad : undefined,
+          instruction: !pad && page < 2 ? 'Wait for an affordable pad. Keep serving guests and collecting cash, or choose Later.' : undefined,
+          values: { pad: pad ? pad.label + ' needs $' + due + ' more. Wallet $' + economy.cash + '.' : 'Wait for an affordable pad.' } };
+      }
+      case 'upgrades': {
+        const layout = this.placementSystem;
+        const item = (this.inspectedId && (layout.stations.get(this.inspectedId) ?? layout.facilities.get(this.inspectedId))) ||
+          layout.stations.values().next().value;
+        return { point: page < 2 ? item?.group.position : undefined, size: 1.65, height: .83, equipment: true };
+      }
+      case 'popularity': return { button: '#rep-value', values: { stars: 'You have ' + economy.reputation.toFixed(1) + '% popularity. Guest demand is ' + reputationDemand(economy.reputation).toFixed(2) + 'x before other bonuses.' } };
+      case 'utilities': return { button: '[data-hud="utilities"]', locate: () => this.openUtilities() };
+      case 'maintenance': return { point: page === 0 ? this.workforce.litter.find(l => !l.delay) :
+        page === 1 ? this.resourceAlerts.find(a => a.faults.some(f => f.icon === 'wrench'))?.position : undefined };
+      case 'alerts': {
+        const issue = this.trainingFault();
+        if (!issue) return { portrait: 'relieved', values: { fault: 'All visible meters are clear.' } };
+        const { key, severity, reading } = issue;
+        const portrait = key === 'cooling' || key === 'peopleCooling' ? 'sweating' : key === 'water' ? 'thirsty' :
+          key === 'food' || key === 'drinks' ? 'restock' : severity === 'warning' ? 'worried' : 'alert';
+        return { portrait, button: '.systems-pill', locate: () => this.openUtilities(key),
+          values: { fault: RESOURCE_METERS[key].name + ' ' + severity + '. ' + reading.detail } };
+      }
+      case 'expansion': {
+        const pad = pads.find(p => p.id.startsWith('expand_'));
+        return { point: pad, size: pad?.size, height: .04, values: { expand: pad ? 'Expansion pad available for $' + pad.price + '.' :
+          'From level 3, build PCs, snacks and drinks and keep utilities healthy to reveal available expansions.' } };
+      }
+      case 'staff': return { point: economy.level >= EMPLOYEE_ROOM_LEVEL ? { x: this.employeeRoom.x + 2.5, z: 4 } : undefined };
+      case 'office': {
+        const index = economy.level >= 20 ? 3 : economy.level >= 10 ? 2 : economy.level >= 5 ? 1 : 0;
+        const ad = campaign(index, this.office.levels);
+        return { point: this.office.deskPosition, values: { ad: ['Flyers', 'Newspaper ads', 'Web ads', 'TV ads'][index] + ' cost $' + ad.cost + ' for +' + ad.boost.toFixed(1) + '% traffic.' } };
+      }
+      case 'lab': return { button: page === 0 ? '[data-hud="gamelab"]' : page === 2 ? '[data-hud="store"]' : undefined,
+        values: { drops: this.workshop.introductoryDropsRemaining + ' guaranteed drops remaining.' } };
+      case 'tournament': return { point: page === 1 && !this.viewingArena && economy.level >= ARENA_UNLOCK_LEVEL ? PLAZA_RETURN : undefined,
+        size: pads.find(p => p.id === 'arena')?.size, height: .05, values: {
+        arena: this.neighborhood.arena ? 'Your arena is open.' : 'At XP level ' + ARENA_UNLOCK_LEVEL + ', build the arena for $' + ARENA_PRICES[0] + '.'
+      } };
+      case 'reports': return { button: '[data-hud="management"]', values: {
+        report: 'Today you served ' + economy.business.today.served + ' and lost ' + economy.business.today.lost + ' guests.'
+      } };
+      default: return {};
+    }
+  }
+
   private animate = () => {
     requestAnimationFrame(this.animate);
 
@@ -1025,9 +1211,10 @@ export class Game {
     const elapsedTime = this.clock.elapsedTime;
     this.receptionUI.readInput();
     this.cameraController.orientInput(this.customerSystem.player.input);
-    if (this.loadingHall) return;
+    if (this.loadingHall) { this.updateTraining(now); return; }
     if (this.viewingArena) {
       this.updateHall(deltaTime,frameMs,now);
+      this.updateTraining(now);
       return;
     }
     const visitor = this.customerSystem.player;
@@ -1037,7 +1224,10 @@ export class Game {
       void this.transitionHall(true);
       return;
     }
-    if (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy) this.updateView(deltaTime);
+    if (this.workshopUI.isOpen || !this.ready || this.placementSystem.busy) {
+      this.updateView(deltaTime);
+      this.updateTraining(now);
+    }
     this.expansionSystem.updateEntrance(deltaTime, this.customerSystem.isDoorwayBusy() || this.community.near(0, 8));
     this.zonedLobby?.updateDoors(deltaTime, this.customerSystem, (x, z) => this.community.near(x, z));
     if (this.ready && !this.workshopUI.isOpen) this.manager.update(deltaTime);
@@ -1103,6 +1293,7 @@ export class Game {
       this.workforce.serviceProgress('water-refill'));
     const showBadges = this.debugPanel.comparingBadges ? this.debugPanel.active !== 'badges' : this.topBar.showBadges;
     const rooms = this.updateVisibleRooms();
+    this.updateTraining(now);
     this.receptionUI.render(this.customerSystem, this.cameraController.viewCamera, showBadges, rooms,
       this.rearHidden ? REAR_CUT : undefined);
     this.equipmentAlerts.update(this.viewingArena || this.placementSystem.activeItem ? [] : this.resourceAlerts,
@@ -1405,6 +1596,7 @@ export class Game {
     });
     if ([...needs].join('/') !== [...this.utilityPadNeeds].join('/') || healthy !== this.purchaseUtilitiesHealthy) this.padRevision = '';
     this.utilityPadNeeds = needs; this.purchaseUtilitiesHealthy = healthy;
+    this.trainingReadings = readings;
     this.topBar.updateResources(readings);
     if (this.utilityPanel.isOpen) {
       this.utilityPanel.updateCooling(this.coolingHud);
@@ -1635,6 +1827,7 @@ export class Game {
     if (resource === 'peopleCooling') resource = 'cooling';
     const state = this.infrastructure.snapshot();
     this.utilityPanel.open(state.providers, state.ispTier, resource === 'internet' || resource === 'server', resource);
+    if (this.utilityPanel.isOpen) this.training?.progress.visit('utilities');
     this.refreshPower(0);
   }
 
@@ -1771,6 +1964,7 @@ export class Game {
         if (count) this.cameraController.setCenter(center.divideScalar(count));
       }
     });
+    if (this.officePanel.dialog.open) this.training?.progress.visit('office');
   }
 
   private prepareArenaRoute(): boolean {
@@ -1920,6 +2114,11 @@ export class Game {
       }
       if (camera.firstPerson) camera.previewPlayer(player.group);
       this.viewingArena = enter;
+      if (enter && this.training) {
+        const p = this.training.progress;
+        p.action('arena');
+        if (!p.state.queue.includes('tournament')) p.offer('tournament', true, 'hall', 2);
+      }
       player.moving = false;
       this.neighborhoodUI.setArenaViewing(enter);
       this.sceneManager.renderer.renderLists.dispose();
@@ -2252,7 +2451,7 @@ export class Game {
     }
     this.physicalCash.update(dt, player.group, player.enabled && player.onDuty && !this.viewingArena &&
       !document.querySelector('dialog[open]') && !this.neighborhoodUI.isOpen && !this.utilityPanel.isOpen &&
-      !this.statsModal.isModalOpen(), player.moving, id => this.cashPoint(id), () => this.save(),
+      !this.training?.isOpen && !this.statsModal.isModalOpen(), player.moving, id => this.cashPoint(id), () => this.save(),
       message => this.floatingTextManager.spawn(message, player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffbb55'));
   }
 

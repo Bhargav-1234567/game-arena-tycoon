@@ -109,6 +109,9 @@ export class PhysicalCash {
   private readonly back = new THREE.Vector3();
   private dirty = true;
   private readonly flights: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  onCollected?: () => void;
+  onBuilt?: (pad: PurchasePad) => void;
+  get trainingPads(): readonly PurchasePad[] { return this.pads; }
   private pads: PurchasePad[] = [];
   private active = '';
   private spentPad?: PurchasePad;
@@ -243,6 +246,7 @@ export class PhysicalCash {
         const amount = economy.piles[id];
         const collected = economy.collect(id, save, Math.ceil(amount / stacks));
         if (collected) {
+          this.onCollected?.();
           const remaining = economy.piles[id] ?? 0;
           if (remaining > 0 && remaining === amount - collected && stacks > 1) this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
           else this.collectionPlans.delete(id);
@@ -310,6 +314,7 @@ export class PhysicalCash {
     if (economy.deposits[pad.id] !== pad.price) return;
     this.busy = true;
     void Promise.resolve().then(pad.complete).then(() => {
+      this.onBuilt?.(pad);
       SoundManager.getInstance().playPlacement();
       if (pad.fixedUtility) this.spentPad = pad;
     }).catch((error: Error) => {

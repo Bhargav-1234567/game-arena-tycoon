@@ -20,6 +20,9 @@ export class TopBar {
   private soundBtn!: HTMLButtonElement;
 
   public onTogglePurchases?: () => boolean;
+  public onQuickTip?: (id: 'cash' | 'popularity' | 'level') => void;
+  public onRestartTraining?: () => void;
+  public onTraining?: () => void;
   public onVip?: () => void;
   public onExpand?: () => void;
   public onOpenStats?: () => void;
@@ -78,6 +81,7 @@ export class TopBar {
         <button type="button" role="menuitem" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span><span>Status</span></button>
         <button type="button" role="menuitem" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span><span>Inventory</span></button>
         <button type="button" role="menuitem" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span><span>VIP</span></button>
+        <button type="button" role="menuitem" data-hud="training"><span>Training Center</span></button>
         <button type="button" role="menuitem" data-hud="purchases" aria-pressed="false"><span>Show optional purchases</span></button>
         <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span><span>Sound</span></button>
       </div>`;
@@ -114,6 +118,7 @@ export class TopBar {
         button.setAttribute('aria-pressed', String(shown));
         button.textContent = shown ? 'Hide optional purchases' : 'Show optional purchases';
       }
+      if (action === 'training') this.onTraining?.();
       if (action === 'vip') this.onVip?.();
       if (action === 'expand') this.onExpand?.();
       if (action === 'utilities') this.onOpenUtilities?.();
@@ -153,6 +158,27 @@ export class TopBar {
 
   showBadges = SHOW_PROGRESS_BARS;
   onToggleFirstPerson?: () => boolean;
+  private readonly preview = document.createElement('button');
+
+  enterFirstPerson() {
+    if (this.preview.getAttribute('aria-checked') !== 'true') this.toggleFirstPerson();
+  }
+
+  private toggleFirstPerson() {
+    const preview = this.preview;
+    const enabled = !!this.onToggleFirstPerson?.();
+    preview.setAttribute('aria-checked', String(enabled));
+    this.element.querySelectorAll<HTMLElement>('[data-quick]').forEach(pill => {
+      if (enabled) {
+        pill.setAttribute('role', 'button');
+        pill.tabIndex = 0;
+      } else {
+        pill.removeAttribute('role');
+        pill.removeAttribute('tabindex');
+      }
+    });
+    preview.textContent = enabled ? 'First person: On' : 'First person: Off';
+  }
   onTimePreset?: (minutes: number) => void;
   onPerformanceDebug?: () => void;
 
@@ -177,6 +203,7 @@ export class TopBar {
         <button type="button" role="menuitem" data-dev-preset="max">Max Stats</button>
         <button type="button" role="menuitem" data-dev-preset="zone" title="Fully expand, equip, upgrade, save and reload this lounge">Max Zone</button>
         <button type="button" role="menuitem" data-dev-preset="starting">Starting Stats</button>
+        <button type="button" role="menuitem" data-restart-training title="Replay the training lessons and keep your lounge">Restart Training</button>
         <button type="button" role="menuitemcheckbox" data-character-style aria-checked="${characterStyle === 'square'}">Characters: ${characterStyle === 'square' ? 'Square' : 'Original'}</button>
         <div class="mode-time" role="group" aria-label="Time of day">
           <button type="button" role="menuitem" data-hour="9">Day</button>
@@ -293,6 +320,12 @@ export class TopBar {
       trigger.setAttribute('aria-expanded', String(nextOpen));
     });
 
+    popover.querySelector<HTMLButtonElement>('[data-restart-training]')!.onclick = () => {
+      popover.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      this.onRestartTraining?.();
+    };
+
     const styleButton = popover.querySelector<HTMLButtonElement>('[data-character-style]')!;
     this.fpsButton.type = 'button';
     this.fpsButton.setAttribute('role', 'menuitemcheckbox');
@@ -308,15 +341,13 @@ export class TopBar {
     };
     this.rearButton.type = 'button';
     this.rearButton.setAttribute('role', 'menuitemcheckbox');
-    const preview = document.createElement('button');
+    const preview = this.preview;
     preview.type = 'button';
     preview.setAttribute('role', 'menuitemcheckbox');
     preview.setAttribute('aria-checked', 'false');
     preview.textContent = 'First person: Off';
     preview.onclick = () => {
-      const enabled = !!this.onToggleFirstPerson?.();
-      preview.setAttribute('aria-checked', String(enabled));
-      preview.textContent = enabled ? 'First person: On' : 'First person: Off';
+      this.toggleFirstPerson();
       popover.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
     };
@@ -466,6 +497,16 @@ export class TopBar {
 
     this.cashDisplay = this.element.querySelector('#cash-value')!;
     this.repDisplay = this.element.querySelector('#rep-value')!;
+    for (const [id, selector] of [['cash', '#cash-value'], ['popularity', '#rep-value'], ['level', '#level-value']] as const) {
+      const pill = this.element.querySelector(selector)!.closest<HTMLElement>('.stat-pill')!;
+      pill.dataset.quick = id;
+      pill.onclick = () => this.onQuickTip?.(id);
+      pill.onkeydown = event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!event.repeat) pill.click();
+      };
+    }
     this.gamersDisplay = this.element.querySelector('#gamers-value')!;
     this.timeDisplay = this.element.querySelector('#time-value')!;
     this.soundBtn = this.element.querySelector('#btn-sound-toggle')!;

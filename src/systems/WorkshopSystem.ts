@@ -399,6 +399,8 @@ export class WorkshopSystem {
     pass.points += firstClear ? PASS_FIRST_CLEAR : PASS_REPLAY;
   }
 
+  get introductoryDropsRemaining() { return Math.max(0, 5 - (this.value.hardwareDropClears?.length ?? 0)); }
+
   get state(): WorkshopState {
     const snapshot = structuredClone(this.value);
     snapshot.gameLicenses = this.gameLicenses();

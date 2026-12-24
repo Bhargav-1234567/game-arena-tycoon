@@ -97,3 +97,8 @@ public/assets/characters/faces: neutral, happy, excited, angry, sad, sleeping, s
 Face images updated from user-supplied clean_cartoon_faces/PNG: 13 expressions/styles including thinking, worried, love_vip, minimal_clean, bold_cartoon and square_pixel. All available in Character Studio's Expression selector; enlarged UV layout retained.
 
 Cordless vacuum cleaner: original procedural low-poly geometry in src/entities/StaffProps.ts, used by manual and staff dry-litter cleaning animations. Spills retain the mop animation.
+
+
+## Alex training portraits
+
+`public/assets/training/alex-*.png` contains 22 transparent 256 x 256 portraits. The guide selects individual images from the lesson catalog in `src/data/Training.ts`. See [the art checklist](training/alex-artwork.md).

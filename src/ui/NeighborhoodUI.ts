@@ -1,3 +1,4 @@
+import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { showPhase, showTime, SHOW_SECONDS, arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
@@ -230,9 +231,12 @@ export class NeighborhoodUI {
       return;
     }
     if (this.selected === 'plaza') {
+      const previousSlot = this.facilityDialog.querySelector<HTMLElement>('[data-slot][aria-pressed="true"]')?.dataset.slot;
+      const telemetryOpen = this.facilityDialog.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details')?.open;
       const previousBody = this.facilityDialog.querySelector<HTMLElement>('.utility-body');
       const keepScroll = this.facilityDialog.open && this.tournamentTab === 'upgrades' &&
         this.facilityDialog.querySelector('[data-tournament-tab="upgrades"][aria-pressed="true"],[data-arena-lock]');
+      const drawerScroll = keepScroll ? this.facilityDialog.scrollTop : 0;
       const scrollTop = keepScroll ? previousBody?.scrollTop ?? 0 : 0;
       const openDetails = keepScroll
         ? Array.from(previousBody?.querySelectorAll('details') ?? [], detail => detail.open) : [];
@@ -242,6 +246,27 @@ export class NeighborhoodUI {
         this.tournamentTab, state.arena, this.system.getPlayerLevel(), this.system.getReputation(),
         this.hasTournamentPass(), state.eventsWon, this.error, state.arena ? this.arenaStatus(state.arena) : '', this.system.publisherOffers(), this.arenaItem,
       );
+      const handle = this.facilityDialog.querySelector<HTMLElement>('.utility-drawer-handle')!;
+      bindDrawerHandle(handle, () => this.close());
+      const slots = this.facilityDialog.querySelectorAll<HTMLButtonElement>('[data-slot]');
+      const cards = this.facilityDialog.querySelectorAll<HTMLElement>('[data-equipment]');
+      const select = (key: string) => {
+        slots.forEach(slot => slot.setAttribute('aria-pressed', String(slot.dataset.slot === key)));
+        cards.forEach(card => { card.dataset.selected = String(card.dataset.equipment === key); });
+      };
+      slots.forEach(slot => {
+        slot.onclick = event => {
+          event.stopPropagation();
+          select(slot.dataset.slot!);
+        };
+      });
+      if (keepScroll && previousSlot && Array.from(slots).some(slot => slot.dataset.slot === previousSlot)) {
+        select(previousSlot);
+      } else if (this.arenaItem !== undefined && cards.length > 1) {
+        select(String(this.arenaItem));
+      }
+      const telemetry = this.facilityDialog.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details');
+      if (telemetry && keepScroll) telemetry.open = !!telemetryOpen;
       this.updateSummary();
       if (keepScroll) {
         const body = this.facilityDialog.querySelector<HTMLElement>('.utility-body')!;
@@ -250,8 +275,12 @@ export class NeighborhoodUI {
           body.querySelector<HTMLElement>('[data-world-action="' + CSS.escape(focusAction) + '"]')
             ?.focus({ preventScroll: true });
         }
-        body.scrollTop = scrollTop;
       }
+      cards.forEach(bindMobileDetails);
+      if (keepScroll && previousBody) {
+        this.facilityDialog.querySelector<HTMLElement>('.utility-body')!.scrollTop = scrollTop;
+      }
+      this.facilityDialog.scrollTop = drawerScroll;
       return;
     }
     if (this.selected === 'cafe') {

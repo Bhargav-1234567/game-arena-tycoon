@@ -174,7 +174,10 @@ export class StatsModal {
     this.setupListeners();
   }
 
+  onView?: (crew: boolean) => void;
+
   public open(crewRoom = false) {
+    this.onView?.(crewRoom);
     if (crewRoom) this.activeTab = 'staff';
     else {
       this.activeTab = 'overview';

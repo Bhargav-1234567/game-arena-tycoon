@@ -378,6 +378,7 @@ export class CustomerSystem {
   private playerCheckingIn = false;
   private readonly counterProgress = new Map<string, number>();
 
+  public onCheckedIn?: () => void;
   public onFloatingText?: (text: string, worldPos: THREE.Vector3, color?: string) => void;
 
   constructor(scene: THREE.Scene, placementSystem: PlacementSystem, economySystem: EconomySystem) {
@@ -678,6 +679,7 @@ export class CustomerSystem {
       }
       head.waitingForPc = true;
       head.state = 'WAITING_PC';
+      this.onCheckedIn?.();
       if (counter === desk && !receptionist) this.playerCheckIns.add(head);
       this.pending.push(head);
       this.serviceTimers.delete(desk.id);

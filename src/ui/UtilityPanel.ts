@@ -1,3 +1,4 @@
+import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
@@ -119,9 +120,7 @@ export class UtilityPanel {
     const handle = document.createElement('div');
     handle.className = 'utility-drawer-handle';
     handle.setAttribute('aria-hidden', 'true');
-    let startY = 0;
-    handle.addEventListener('pointerdown', event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); });
-    handle.addEventListener('pointerup', event => { if (event.clientY - startY > 45) this.close(); });
+    bindDrawerHandle(handle, () => this.close());
     this.dialog.prepend(handle);
     this.meters.element.hidden = true;
     this.tabs.className = 'utility-tabs';
@@ -386,21 +385,7 @@ export class UtilityPanel {
       card.insertBefore(footer, card.querySelector('.utility-details'));
     }
 
-    // Mobile uses a separate toggle, but shares the original details and actions.
-    const mobileDetails = card.querySelector<HTMLDetailsElement>('.utility-details');
-    if (mobileDetails) {
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'utility-mobile-details-toggle';
-      const sync = () => {
-        toggle.textContent = mobileDetails.open ? 'Details ⌃' : 'Details ⌄';
-        toggle.setAttribute('aria-expanded', String(mobileDetails.open));
-      };
-      toggle.onclick = () => { mobileDetails.open = !mobileDetails.open; sync(); };
-      mobileDetails.addEventListener('toggle', sync);
-      sync();
-      card.append(toggle);
-    }
+    bindMobileDetails(card);
     return card;
   }
 

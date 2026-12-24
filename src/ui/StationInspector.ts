@@ -80,6 +80,7 @@ export class StationInspector {
   private isUpgrading: boolean = false;
 
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
+  public onEquipmentUpgraded?: () => void;
   public onUpgradeComplete?: () => boolean | void;
   public getReceptionCount = () => 1;
   public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
@@ -212,6 +213,7 @@ export class StationInspector {
   }
 
   private celebrateUpgrade(pos: THREE.Vector3, colorHex: number = 0x0d9488) {
+    if (this.currentStation || this.currentFacility) this.onEquipmentUpgraded?.();
     SoundManager.getInstance().playUpgrade();
     if (this.particleSystem) {
       this.particleSystem.spawnBurst(pos, colorHex, 45);

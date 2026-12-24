@@ -114,3 +114,8 @@ public/assets/characters/faces/*.png: seven transparent expression images suppli
 Facial PNG replacements supplied from clean_cartoon_faces/PNG by the user. No separate license/author metadata accompanied the images.
 
 The cordless vacuum cleaner is original project-authored procedural geometry; no external assets.
+
+
+## Alex training portraits
+
+The user supplied the Alex_Expressions pack for Gaming Zone Tycoon. The 22 runtime PNGs under `public/assets/training/` were resized from the supplied 1024 x 1024 portraits with bicubic resampling. The pack README identifies six individual generations and sixteen enlarged contact-sheet crops. No separate third-party redistribution license was supplied. The source contact sheet is excluded from the build.
