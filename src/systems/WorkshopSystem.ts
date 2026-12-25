@@ -1,5 +1,8 @@
+import { AD_OFFERS, grantChest, newLedger, TEST_PRODUCTS, type Product } from '../data/PremiumStore.ts';
+import { COUPONS, DAY_MS, LOGIN, grantItem, newStore, openChest, rentalPart, replayReward, spendDiamonds, validateStore,
+  type ChestKind, type StoreCoupon, type StoreState } from '../data/PremiumStore.ts';
 import type { PassCoupon, PassTrack } from '../data/GameLabPass.ts';
-import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS, PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
+import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS } from '../data/GameLabPass.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { getPart, HARDWARE_PARTS, PART_SLOTS } from '../data/parts.ts';
 import type { PartSlot } from '../data/parts.ts';
@@ -18,6 +21,7 @@ export interface GameLicense {
 }
 
 export interface PuzzleSession {
+  diamondReward?: number;
   id: string;
   level: number;
   rewardPartId: string;
@@ -47,6 +51,7 @@ export interface LivesSnapshot extends LivesState {
   msUntilNext: number;
 }
 export interface WorkshopState {
+  store?: StoreState;
   hardwareDropClears?: string[];
   diamonds: number;
   highestUnlocked: number;
@@ -153,7 +158,9 @@ export class WorkshopSystem {
   public getStationIds: () => string[] = () => [];
   public stationExists: (id: string) => boolean = () => false;
 
-  constructor(state = newWorkshopState()) {
+  readonly sandbox?: 'android' | 'browser';
+  constructor(state = newWorkshopState(), sandbox?: 'android' | 'browser') {
+    this.sandbox = sandbox;
     WorkshopSystem.validate(state);
     this.value = structuredClone(state);
     this.value.gameLicenses ??= (state.ownedGames ?? []).map((gameId) => ({
@@ -170,6 +177,8 @@ export class WorkshopSystem {
   }
 
   hasPerformancePart(stationId: string): boolean {
+    const rental = rentalPart(this.value.store, stationId);
+    if (rental && ['cpu','gpu'].includes(rental.slot)) return true;
     return this.value.parts.some(part => part.stationId === stationId && ['cpu', 'gpu'].includes(getPart(part.partId).slot));
   }
 
@@ -180,6 +189,8 @@ export class WorkshopSystem {
       const part = getPart(instance.partId);
       result[part.slot] = part.tier;
     }
+    const rental = rentalPart(this.value.store, stationId);
+    if (rental) result[rental.slot] = Math.max(result[rental.slot] ?? 1, rental.tier);
     return result;
   }
 
@@ -241,14 +252,208 @@ export class WorkshopSystem {
     });
   }
 
-  activatePremium(): void {
-    this.transact((draft) => {
-      const access = this.passAccess(draft);
-      if (access.premium) throw new Error('Premium is already active.');
-      if (draft.diamonds < PREMIUM_PASS_PRICE) throw new Error('You need more diamonds for Premium.');
-      draft.diamonds -= PREMIUM_PASS_PRICE;
-      access.premium = true;
+  get doubleSessions(): boolean {
+    return !!this.sandbox && (this.value.store?.sandbox?.boostUntil ?? 0) > Date.now();
+  }
+
+  private testDraft(receipt: string) {
+    if (!this.sandbox) throw new Error('Test rewards disabled.');
+    const draft = this.state;
+    const ledger = (draft.store ??= newStore()).sandbox ??= newLedger();
+    if (!receipt || ledger.receipts.includes(receipt)) throw new Error('Already processed.');
+    ledger.receipts.push(receipt);
+    return { draft, ledger };
+  }
+
+  simulatePurchase(id: Product, receipt: string, result: 'approved' | 'cancelled' | 'declined' | 'pending') {
+    if (!Object.hasOwn(TEST_PRODUCTS, id)) throw new Error('Unknown product.');
+    if (result !== 'approved') return 'Test payment ' + result + '. Nothing granted.';
+    const { draft, ledger } = this.testDraft(receipt);
+    const access = this.passAccess(draft);
+    const day = Math.floor(Date.now() / DAY_MS);
+    if ((id === 'starter_bundle' && ledger.starter) || (id === 'premium_pass' && access.premium) ||
+        (id === 'no_ads' && ledger.noAds) || (id === 'monthly_membership' && ledger.membershipEnd > day)) {
+      throw new Error('Already owned.');
+    }
+    let cash = 0;
+    const amount = TEST_PRODUCTS[id][1];
+    draft.diamonds += amount;
+    let details = amount ? '+' + amount + ' diamonds' : 'Unlocked';
+    if (id === 'premium_pass') access.premium = true;
+    if (id === 'no_ads') ledger.noAds = true;
+    if (id === 'monthly_membership') {
+      ledger.membershipEnd = day + 30;
+      ledger.lastClaim = day;
+    }
+    if (id === 'starter_bundle') {
+      ledger.starter = true;
+      access.coupons.vip = (access.coupons.vip ?? 0) + 1;
+      const r = grantChest(draft,'game',1);
+      cash = r.cash;
+      details += ' · VIP coupon · ' + r.name + ' · $' + cash + ' · +' + r.gems + ' diamonds';
+    }
+    this.commitWorkshop(draft, cash);
+    return 'Test payment approved · ' + details;
+  }
+
+  claimMembership() {
+    const day = Math.floor(Date.now() / DAY_MS);
+    const { draft, ledger } = this.testDraft('membership-' + day);
+    if (day >= ledger.membershipEnd || day <= ledger.lastClaim) throw new Error('Daily membership reward unavailable.');
+    draft.diamonds += TEST_PRODUCTS.monthly_membership[1];
+    ledger.lastClaim = day;
+    this.commitWorkshop(draft);
+  }
+
+  adRemaining(index: number) {
+    if (!this.sandbox || !AD_OFFERS[index]) return 0;
+    const ledger = this.value.store?.sandbox;
+    const day = Math.floor(Date.now() / DAY_MS);
+    if (ledger && day < ledger.day) return 0;
+    return AD_OFFERS[index][1] - (ledger?.day === day ? ledger.counts[index] : 0);
+  }
+
+  adBlock(index: number) {
+    if (this.adRemaining(index) <= 0) return 'Daily limit reached';
+    if (index === 2 && this.getLives().current >= this.getLives().max) return 'Lives full';
+    if (index === 4 && this.vipPending) return 'VIP pending';
+    if (index === 6 && this.doubleSessions) return 'Boost active';
+    return '';
+  }
+
+  rewardTestAd(index: number, receipt: string, earned: boolean, spare = false) {
+    if (!earned) return 'Ad closed early. No reward granted.';
+    const { draft, ledger } = this.testDraft(receipt);
+    const reason = this.adBlock(index);
+    if (reason) throw new Error(reason);
+    const day = Math.floor(Date.now() / DAY_MS);
+    if (day > ledger.day) { ledger.counts.fill(0); ledger.day = day; }
+    ledger.counts[index]++;
+    let cash = 0;
+    let message: string = AD_OFFERS[index][0];
+    switch (index) {
+      case 0: draft.diamonds += 5; break;
+      case 1: {
+        const r = grantChest(draft, spare ? 'spare' : 'game', 0);
+        cash = r.cash;
+        message = r.name + ' · $' + r.cash + ' · +' + r.gems + ' diamonds';
+        break;
+      }
+      case 2: {
+        const { state } = syncLivesState(draft.lives);
+        state.current++;
+        if (state.current === state.max) state.nextRecoveryAt = null;
+        draft.lives = state;
+        break;
+      }
+      case 3:
+        // Fixture until the game has offline income.
+        cash = 2 * 100;
+        message = 'Sample offline earnings · $100 × 2';
+        break;
+      case 4: {
+        const pass = this.passAccess(draft);
+        pass.coupons.vip = (pass.coupons.vip ?? 0) + 1;
+        pass.vipArmed = true;
+        message = 'VIP invited · Arrives when the lounge is open';
+        break;
+      }
+      case 5: ledger.repairs++; message = 'Repair credit ready'; break;
+      case 6: ledger.boostUntil = Date.now() + 300000; break;
+    }
+    this.commitWorkshop(draft, cash);
+    return 'Reward · ' + message;
+  }
+
+  redeemRepair(save: (state: WorkshopState) => boolean) {
+    if (!this.sandbox || !this.value.store?.sandbox?.repairs) throw new Error('No repair credits.');
+    this.transact(draft => { draft.store!.sandbox!.repairs--; }, 0, save);
+  }
+
+  get vipPending() { return !!this.value.passAccess?.vipArmed; }
+  private expiredRental = 0;
+  checkSpareExpiry(): void {
+    const until = this.value.store?.spare?.until;
+    if (until && until !== this.expiredRental && until <= Date.now()) {
+      this.expiredRental = until;
+      for (const listener of this.listeners) listener();
+    }
+  }
+
+  get store(): StoreState { return structuredClone(this.value.store ?? newStore()); }
+
+  purchaseChest(kind: ChestKind, index: number) {
+    const draft = this.state;
+    const reward = openChest(draft, kind, index);
+    this.commitWorkshop(draft, reward.cash);
+    return reward;
+  }
+
+  claimDaily(): number {
+    const day = Math.floor(Date.now() / DAY_MS);
+    let reward = 0;
+    this.transact(draft => {
+      const store = draft.store ??= newStore();
+      if (store.loginDay >= day) throw new Error('Already claimed today.');
+      reward = LOGIN[store.loginCount % LOGIN.length];
+      store.loginDay = day;
+      store.loginCount++;
+      draft.diamonds += reward;
     });
+    return reward;
+  }
+
+  storeCount(key: StoreCoupon): number {
+    return PASS_COUPONS.includes(key as PassCoupon) ? this.couponCount(key as PassCoupon) : this.value.store?.coupons[key] ?? 0;
+  }
+
+  buyCoupon(key: StoreCoupon): void {
+    if (!Object.hasOwn(COUPONS, key)) throw new Error('Unknown coupon.');
+    this.transact(draft => {
+      spendDiamonds(draft, COUPONS[key][1]);
+      if (PASS_COUPONS.includes(key as PassCoupon)) {
+        const bag = this.passAccess(draft).coupons, id = key as PassCoupon;
+        bag[id] = (bag[id] ?? 0) + 1;
+      } else {
+        const bag = (draft.store ??= newStore()).coupons;
+        bag[key] = (bag[key] ?? 0) + 1;
+      }
+    });
+  }
+
+  redeemStore(keys: StoreCoupon[], persist: (draft: WorkshopState) => boolean, change?: (draft: WorkshopState) => void): void {
+    this.transact(draft => {
+      const store = draft.store ??= newStore();
+      for (const key of keys) {
+        const count = store.coupons[key] ?? 0;
+        if (!count) throw new Error('Coupon unavailable.');
+        store.coupons[key] = count - 1;
+      }
+      change?.(draft);
+    }, 0, persist);
+  }
+
+  chooseItem(key: StoreCoupon, id: string): string {
+    if (!/^(game|spare)[345]$/.test(key)) throw new Error('Invalid selection coupon.');
+    let name = '';
+    this.redeemStore([key], this.persist, draft => {
+      name = grantItem(draft, key.startsWith('game') ? 'game' : 'spare', id, Number(key.slice(-1)));
+    });
+    return name;
+  }
+
+  rentPart(id: string, station: string): void {
+    if (!this.stationExists(station) || this.reservedPC(station)) throw new Error('Choose an available PC.');
+    const part = getPart(id);
+    if ((this.installedTiers(station)[part.slot] ?? 1) >= part.tier) throw new Error('Choose a stronger part.');
+    if ((this.value.store?.spare?.until ?? 0) > Date.now()) throw new Error('A spare rental is active.');
+    this.redeemStore(['spareRent'], this.persist, draft => {
+      draft.store!.spare = { id, station, until: Date.now() + PASS_DURATION_MS };
+    });
+  }
+
+  purchaseUpgrade(price: number, persist: (draft: WorkshopState) => boolean): void {
+    this.transact(draft => spendDiamonds(draft, price), 0, persist);
   }
 
   private passAccess(draft: WorkshopState): NonNullable<WorkshopState['passAccess']> {
@@ -298,9 +503,9 @@ export class WorkshopSystem {
     });
   }
 
-  useArmedVIPInvitation(): boolean {
+  useArmedVIPInvitation(persist?: (draft: WorkshopState) => boolean): boolean {
     if (!this.value.passAccess?.vipArmed) return false;
-    this.useCoupon('vip', (draft) => { this.passAccess(draft).vipArmed = false; });
+    this.useCoupon('vip', (draft) => { this.passAccess(draft).vipArmed = false; }, persist);
     return true;
   }
 
@@ -409,6 +614,7 @@ export class WorkshopSystem {
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
   static validate(state: WorkshopState): void {
+    if (state?.store !== undefined) validateStore(state.store);
     if (!state || !integer(state.diamonds) || !integer(state.highestUnlocked, 1, 100) ||
       !integer(state.wins) || !integer(state.charge, 0, 5) ||
       (state.lifelinesEarned !== undefined && !integer(state.lifelinesEarned)) || !Array.isArray(state.completed) ||
@@ -488,6 +694,9 @@ export class WorkshopSystem {
         getPart(session.passRewardPartId);
         if (session.status !== 'won') throw new Error('Invalid Game Lab Pass reward.');
       }
+      if (session.diamondReward !== undefined && (session.status !== 'won' || ![0, 1, WIN_DIAMONDS].includes(session.diamondReward))) {
+        throw new Error('Invalid saved puzzle reward.');
+      }
       MatchBoard.validate(session.board);
       const complete = session.collected >= getLevel(session.level).targetCount && session.board.cells.every((cell) => cell.obstacle === 'none');
       if ((session.status === 'won') !== complete || (session.status === 'lost' && session.movesLeft !== 0) ||
@@ -523,6 +732,10 @@ export class WorkshopSystem {
   private transact(change: (draft: WorkshopState) => void, cashChange?: number, persist = this.persist): void {
     const draft = this.state;
     change(draft);
+    this.commitWorkshop(draft, cashChange, persist);
+  }
+
+  private commitWorkshop(draft: WorkshopState, cashChange?: number, persist = this.persist) {
     WorkshopSystem.validate(draft);
     if (!persist(draft, cashChange)) throw new Error('Could not save. Check browser storage and try again.');
     this.value = draft;
@@ -595,7 +808,8 @@ export class WorkshopSystem {
       if (session.collected >= level.targetCount && board.remainingObstacles() === 0) {
         session.status = 'won';
         const firstClear = !draft.completed.includes(session.level);
-        draft.diamonds += WIN_DIAMONDS;
+        session.diamondReward = firstClear ? WIN_DIAMONDS : replayReward(draft, Math.floor(Date.now() / DAY_MS));
+        draft.diamonds += session.diamondReward;
         draft.wins++;
         this.awardHardwareDrop(draft, `game_01:${draft.wins}`);
         if (firstClear) {

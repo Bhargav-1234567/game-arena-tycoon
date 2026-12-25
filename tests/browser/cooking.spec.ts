@@ -6,6 +6,7 @@ test('Cooking Rush tickets drive a real shift and the kitchen survives pause', a
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Game Lab', exact: true }).click();
   await page.locator('[data-launch-game="game_04"]').click();
   await expect(page.locator('.cook-ticket')).toBeVisible();

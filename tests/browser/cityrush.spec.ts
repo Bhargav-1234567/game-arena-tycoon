@@ -5,6 +5,7 @@ test('City Rush keeps a live street through ready, movement, and pause', async (
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Game Lab', exact: true }).click();
   await page.locator('[data-launch-game="game_03"]').click();
   const stage = page.locator('.city-stage');

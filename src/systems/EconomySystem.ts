@@ -127,9 +127,12 @@ export class EconomySystem {
     this.notify();
     return true;
   }
+  public sessionBoost = () => false;
+
   public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number,
     prepaidStock = false, settleReputation = true, point?: string, tipPoint?: string): number {
-    const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier));
+    const boost = (source === 'pc' || source === 'arcade' || source === 'vr') && this.sessionBoost();
+    const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier)) * (boost ? 2 : 1);
     if (point) {
       this.piles[point] = (this.piles[point] ?? 0) + paid;
       if (tipPoint && paid > 0 && Math.random() < .1) {

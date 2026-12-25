@@ -68,7 +68,7 @@ export class ManagerOffice {
     this.build();
   }
 
-  private build(): void {
+  public build(): void {
     const materials = new Set<THREE.MeshStandardMaterial>();
     this.group.traverse(mesh => {
       if (mesh instanceof THREE.Mesh) {

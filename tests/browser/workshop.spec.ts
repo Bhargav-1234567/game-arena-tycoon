@@ -19,6 +19,7 @@ async function ready(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-camera-moving', 'false');
 }
 async function openPuzzle(page: Page) {
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Game Lab/ }).click();
   await page.locator('[data-launch-game="game_01"]').click();
 }
@@ -115,6 +116,7 @@ test('real puzzle win, inventory attachment, PC popover, detachment and reload',
   const restored = await saved(page);
   expect(restored.stations.map((station) => station.id)).toEqual(initial.stations.map((station) => station.id));
   expect(restored.workshop.parts).toHaveLength(1); expect(restored.workshop.parts[0].stationId).toBe(initial.stations[0].id);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Inventory/ }).click();
   await page.getByRole('button', { name: 'Detach', exact: true }).click();
   expect((await saved(page)).workshop.parts[0].stationId).toBeNull();
@@ -171,6 +173,7 @@ test('lost puzzle can retry without awarding pass progress', async ({ page }) =>
 
 test('Store purchases create individual game copies and failed saves preserve cash', async ({ page }, info) => {
   await ready(page);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Store', exact: true }).click();
   await expect(page.locator('.store-game-card')).toHaveCount(37);
   await expect(page.locator('[data-buy-game="need-for-steed"]')).toBeDisabled();
@@ -187,6 +190,7 @@ test('Store purchases create individual game copies and failed saves preserve ca
   expect((await saved(page)).economy.cash).toBe(before.economy.cash);
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Store', exact: true }).click();
   const beforePurchase = await saved(page);
   await page.locator('[data-buy-game="minecrafters"]').click();
@@ -203,6 +207,7 @@ test('Store purchases create individual game copies and failed saves preserve ca
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
   expect((await saved(page)).workshop.gameLicenses?.map((copy) => copy.stationId)).toEqual([null, purchased.stations[1].id]);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Inventory', exact: true }).click();
   await page.getByRole('button', { name: 'Games', exact: true }).click();
   await expect(page.locator('.license-card')).toContainText('1 available · 1 installed · 2 owned');
@@ -227,7 +232,7 @@ test('responsive layout and keyboard focus stay inside the dialog', async ({ pag
   expect(await page.locator('.workshop-dialog').evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await page.screenshot({ path: info.outputPath('responsive-puzzle.png') });
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Game Lab/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Game menu', exact: true })).toBeFocused();
 });
 
 test('swipe plays a real move and lifelines do not consume moves', async ({ page, context }, info) => {
@@ -285,6 +290,7 @@ test('replace parts across two PCs, upgrade and move a PC, then restore the same
     }
   }, { key: KEY, raw: JSON.stringify(fixture) });
   await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Inventory/ }).click();
   await page.locator('[data-part="gpu_t1"]').click();
   await expect(page.locator('[data-part="gpu_t2"]')).toHaveText('Replace installed part');
@@ -312,6 +318,7 @@ test('replace parts across two PCs, upgrade and move a PC, then restore the same
     const x = (target.x + 1) / 2 * viewport.width, y = (1 - target.y) / 2 * viewport.height;
     await page.mouse.move(x, y); await page.mouse.click(x, y);
   }
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Management/ }).click();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: /Save Game Progress/ }).click();
@@ -348,6 +355,7 @@ test('vertical pass shows both tracks, claims rewards and saves Premium', async 
   await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: KEY, value: JSON.stringify(fixture) });
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Game Lab' }).click();
   await page.getByRole('button', { name: 'View Pass' }).click();
   await expect(page.locator('[data-pass-level]')).toHaveCount(50);

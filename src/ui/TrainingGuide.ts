@@ -301,7 +301,7 @@ export class TrainingGuide {
     if (!id) return;
     if (now >= this.refreshAt) {
       this.refreshAt = now + 400;
-      if (document.body.classList.contains('startup-active') || document.querySelector('dialog[open], .hud-more-popover:not([hidden]), .floating-mode-popover:not([hidden]), .systems-pill[aria-expanded=true]')) {
+      if (document.body.classList.contains('startup-active') || document.querySelector('dialog[open], .floating-mode-popover:not([hidden]), .systems-pill[aria-expanded=true]')) {
         if (!this.card.hidden) this.hide();
         return;
       }
@@ -316,6 +316,12 @@ export class TrainingGuide {
         sampled.instruction = 'Choose Back to return to the Game Zone and start training at reception.';
       }
       const tip = this.tip = quick ? { button: '[data-quick="' + quick + '"]', values: sampled.values, compact: true } as TrainingTip : sampled;
+      const menuTarget = tip.button?.startsWith('[data-hud=');
+      const menuOpen = !!document.querySelector('.gzt-menu[aria-expanded=true]');
+      if (menuOpen && !menuTarget) {
+        if (!this.card.hidden) this.hide();
+        return;
+      }
       const step = [quick, id, page, returnFirst].join('/');
       if (step !== this.currentStep) {
         this.card.classList.remove('alex-options');
@@ -347,10 +353,10 @@ export class TrainingGuide {
         this.card.querySelector('p')!.scrollTop = 0;
         this.measure = true;
       }
-      this.control = this.rect(tip.button);
+      this.control = this.rect(menuTarget && !menuOpen ? '.gzt-menu' : tip.button);
       this.stick = this.rect('.reception-stick');
       if (this.landscape.matches) {
-        const selectors = ['.reception-stick', '.hud-rail', '.floating-mode-trigger', '.stats-group',
+        const selectors = ['.reception-stick', '.gzt-actions', '.floating-mode-trigger', '.gzt-hud',
           '.diamond-pill', '.resource-hud-bar', '.arena-view-controls', '.frame-monitor', '.shift-notice'];
         const obstacles = selectors.map(selector => this.rect(selector)).filter((r): r is Box => !!r);
         if (obstacles.length !== this.obstacles.length || obstacles.some((r, i) => {

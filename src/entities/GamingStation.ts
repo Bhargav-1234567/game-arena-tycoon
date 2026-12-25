@@ -244,6 +244,36 @@ export class GamingStation {
     this.keyboardMesh = this.mouseMesh = this.speakerMesh = this.headphonesMesh = undefined;
   }
 
+  async maxComponents(changes: Partial<GamingStation>, save: () => void) {
+    if (this.isUpgrading || this.serviceOwner || this.tournamentReserved || this.isOccupied) throw new Error('Wait until the station is free.');
+    this.isUpgrading = true;
+    try {
+      const models = [
+        ['PC', 'pcMesh'], ['Monitor', 'monitorMesh'], ['Chair', 'chairMesh'], ['Desk', 'deskMesh'],
+        ['Keyboard', 'keyboardMesh'], ['Mouse', 'mouseMesh'], ['Speaker', 'speakerMesh'], ['Headphones', 'headphonesMesh']
+      ] as const;
+      const loaded = await Promise.all(models.map(async ([key, field]) => {
+        const tier = changes[`current${key}`];
+        if (!tier) return;
+        const mesh = await AssetManager.getInstance().loadRequiredModel(tier.model);
+        return { field, mesh };
+      }));
+      if (this.serviceOwner || this.tournamentReserved || this.isOccupied) throw new Error('Station is busy.');
+      if ((changes.currentChair || changes.currentDesk) && this.prepareUpgradePlacement?.(
+        changes.currentChair?.level ?? this.currentChair.level, changes.currentDesk?.level ?? this.currentDesk.level)) {
+        throw new Error('Make room for this larger station first.');
+      }
+      save();
+      for (const entry of loaded) if (entry) {
+        this[entry.field]?.removeFromParent();
+        this[entry.field] = entry.mesh;
+        this.group.add(entry.mesh);
+      }
+      this.updateLayout();
+      this.onLayoutChanged?.();
+    } finally { this.isUpgrading = false; }
+  }
+
   public async build() {
     if (this.premium) return this.refreshPremium();
     const assetMgr = AssetManager.getInstance();

@@ -227,11 +227,13 @@ test('premium access and both claim tracks persist atomically and can catch up',
   const state = newWorkshopState();
   state.diamonds = 250;
   state.pass = { points: PASS_LEVELS.at(-1)!.xp, nextReward: 0, spares: 0 };
-  const system = setup(state);
+  let system = setup(state);
   assert.throws(() => system.claimPass('premium', 1), /no rewards/);
   system.claimPass('free', 1);
   assert.throws(() => system.claimPass('free', 1), /no rewards/);
-  system.activatePremium();
+  const owned = system.state;
+  owned.passAccess!.premium = true;
+  system = setup(owned);
   const before = system.state;
   system.persist = () => false;
   assert.throws(() => system.claimPass(), /Could not save/);

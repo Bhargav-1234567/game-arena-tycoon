@@ -1,3 +1,4 @@
+import { upgradeIcon, type UpgradeIcon } from '../UpgradeIcons.ts';
 import { upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../../data/LoungeDesign.ts';
 import { VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION, VR_UNLOCK_WING } from '../../data/VRRoom.ts';
@@ -6,25 +7,19 @@ import { FRONTAGE_NAMES, FRONTAGE_PRICES } from '../../systems/NeighborhoodSyste
 import type { NeighborhoodSystem } from '../../systems/NeighborhoodSystem.ts';
 import { escapeHtml } from '../html.ts';
 
-const ICONS = {
-  property: 'M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6',
-  design: 'M4 5h13v5H4zM17 7h3v6h-8v3m-1 0h2v5h-2z',
-  vr: 'M3 8h18v9h-6l-3-3-3 3H3zM7 12h2m6 0h2',
-  expansion: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5m5-4h8m-4-4v8',
-};
+const ICONS = { property: 'tab_property', design: 'tab_design', vr: 'tab_vr_wing' } as const;
+const FINISH_ART = {
+  entrance: 'property_entrance', walls: 'property_walls', decor: 'property_display_wall', lighting: 'property_lighting'
+} as const;
 const TABS = { property: 'Property', design: 'Design', vr: 'VR Wing' } as const;
 export type PropertyTab = keyof typeof TABS;
 
-function icon(key: keyof typeof ICONS): string {
-  return `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[key]}"/></svg>`;
-}
-
 function action(id: string, label: string, upgrade = false, disabled = false): string {
-  return `<button type="button" data-world-action="${id}" class="staff-action-btn ${upgrade ? 'utility-btn-upgrade' : 'utility-btn-secondary'}" ${disabled ? 'disabled' : ''}>${escapeHtml(label)}</button>`;
+  return `<button type="button" data-world-action="${id}" class="staff-action-btn ${upgrade ? 'utility-btn-upgrade' : 'utility-btn-secondary'}" ${disabled ? 'disabled' : ''}>${upgrade ? upgradeIcon('action_upgrade') : ''}${escapeHtml(label)}</button>`;
 }
 
 interface PropertyCard {
-  icon: keyof typeof ICONS;
+  icon: UpgradeIcon;
   title: string;
   subtitle?: string;
   meter?: { current: number; maximum: number; label: string };
@@ -34,7 +29,7 @@ interface PropertyCard {
 
 function card({ icon: art, title, subtitle, meter, actions, details }: PropertyCard): string {
   return `<section class="utility-unit-card inspector-upgrade-card">
-    <div class="inspector-card-art property-card-art">${icon(art)}</div>
+    <div class="inspector-card-art property-card-art">${upgradeIcon(art)}</div>
     <div class="inspector-card-info">
       <strong>${escapeHtml(title)}</strong>
       ${subtitle ? `<small>${escapeHtml(subtitle)}</small>` : ''}
@@ -57,11 +52,11 @@ export function renderPropertyDialog(
   let content: string;
   if (tab === 'design') {
     content = LOUNGE_FINISH_KEYS.map(key => {
-      if (key === 'cooling') return card({ icon: 'design', title: 'Air conditioning', actions: action('cooling', 'Manage air conditioning') });
+      if (key === 'cooling') return card({ icon: 'utility_air_conditioner', title: 'Air conditioning', actions: action('cooling', 'Manage air conditioning') });
       const item = LOUNGE_FINISHES[key];
       const tier = state.loungeDesign?.[key] ?? 1;
       return card({
-        icon: 'design', title: item.label, subtitle: item.tiers[tier - 1],
+        icon: FINISH_ART[key], title: item.label, subtitle: item.tiers[tier - 1],
         meter: { current: tier, maximum: 5, label: `Lv. ${tier}` },
         actions: tier < 5 ? action(`finish-${key}`, `Upgrade $${(item.price * tier).toLocaleString()}`, true) : undefined,
         details: tier < 5 ? `Next upgrade adds ${item.tiers[tier]} and +${upgradePopularity(tier + 1)}% popularity.` : 'Fully upgraded.',
@@ -69,7 +64,7 @@ export function renderPropertyDialog(
     }).join('');
   } else if (tab === 'vr') {
     content = card({
-      icon: 'vr', title: 'Virtual Reality', subtitle: `${vr.count} / ${VR_MAX_SYSTEMS} systems`,
+      icon: 'vr_system', title: 'Virtual Reality', subtitle: `${vr.count} / ${VR_MAX_SYSTEMS} systems`,
       actions: action('vr-reception', 'Open Reception') + (vr.count ? action('vr-view', 'View VR Wing') : ''),
       details: vr.unlocked ? 'Stand on the floor pad in the VR Wing to add a system.'
         : `Requires expansion ${VR_UNLOCK_WING}, experience level ${VR_UNLOCK_LEVEL}, and ${VR_UNLOCK_REPUTATION}% reputation.`,
@@ -78,12 +73,12 @@ export function renderPropertyDialog(
     const level = state.frontageLevel;
     const { stage, price, name } = expansion;
     content = card({
-      icon: 'property', title: 'Storefront', subtitle: FRONTAGE_NAMES[level],
+      icon: 'property_storefront', title: 'Storefront', subtitle: FRONTAGE_NAMES[level],
       meter: { current: level, maximum: 3, label: `Lv. ${level}` },
       actions: level < 3 ? action('frontage', `Upgrade $${FRONTAGE_PRICES[level].toLocaleString()}`, true) : undefined,
       details: 'Neon signs, awnings, planters and entrance lights make your lounge a district landmark. Each upgrade adds +2 reputation and attracts visitors faster.',
     }) + card({
-      icon: 'expansion', title: 'Building expansion', subtitle: stage < MAX_LOUNGE_EXPANSIONS ? name : 'All wings complete',
+      icon: 'property_expansion', title: 'Building expansion', subtitle: stage < MAX_LOUNGE_EXPANSIONS ? name : 'All wings complete',
       meter: { current: stage, maximum: MAX_LOUNGE_EXPANSIONS, label: `${stage}/${MAX_LOUNGE_EXPANSIONS} wings` },
       actions: stage < MAX_LOUNGE_EXPANSIONS ? action('expand', expanding ? 'Building…' : `Locate pad · $${price.toLocaleString()}`, true, expanding) : undefined,
       details: `Unlock up to ${MAX_LOUNGE_EXPANSIONS} wings on your reserved lot. New wings add floor space and a larger roof. Existing PCs and attached parts stay in place.`,
@@ -96,11 +91,11 @@ export function renderPropertyDialog(
 
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
-      <div class="modal-title-wrap"><div class="hq-emblem">${icon('property')}</div><h3 id="property-dialog-title">Property and Expansion</h3></div>
+      <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon('tab_property')}</div><h3 id="property-dialog-title">Property and Expansion</h3></div>
       <button type="button" class="close-btn" aria-label="Close Property and Expansion" data-world-action="close">×</button>
     </header>
     <nav class="utility-tabs" aria-label="Property sections">${(Object.keys(TABS) as PropertyTab[]).map(key =>
-      `<button type="button" data-property-tab="${key}" aria-pressed="${key === tab}">${icon(key)}<span>${TABS[key]}</span></button>`).join('')}</nav>
+      `<button type="button" data-property-tab="${key}" aria-pressed="${key === tab}">${upgradeIcon(ICONS[key])}<span>${TABS[key]}</span></button>`).join('')}</nav>
     <div class="utility-body">
       <p class="utility-error" role="alert" ${error ? '' : 'hidden'}>${escapeHtml(error)}</p>
       <div class="utility-units">${content}</div>

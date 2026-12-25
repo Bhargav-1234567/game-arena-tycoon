@@ -10,6 +10,8 @@ import './styles/sidebar.css';
 import './styles/management.css';
 import './styles/gamelab-launcher.css';
 import './styles/management-overrides.css';
+import './styles/arcade-store.css';
+import './styles/upgrade-icons.css';
 import { installGameIcons } from './ui/GameIcons.ts';
 import { StartupUI } from './ui/StartupUI.ts';
 

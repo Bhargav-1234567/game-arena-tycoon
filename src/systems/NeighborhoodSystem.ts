@@ -1,3 +1,4 @@
+import { CAMPAIGN_KEYS, type StoreCoupon } from '../data/PremiumStore.ts';
 import { ADS, campaign, newOffice, validateOffice, type EventPlan, type OfficeState } from '../data/OfficeBusiness.ts';
 import { buyAd, book, finishBooking, report, type OfficeAccess } from './OfficeActions.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
@@ -50,7 +51,9 @@ export class NeighborhoodSystem {
   private value: NeighborhoodState;
   private listeners = new Set<() => void>();
   private uiTimer = 0;
-  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean) => boolean = () => false;
+  public hasCoupon = (_key: StoreCoupon) => false;
+  public insideArena = () => false;
+  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean, coupon?: StoreCoupon) => boolean = () => false;
   public getPlayerLevel: () => number = () => 1;
   public getReputation: () => number = () => 0;
   public getCash: () => number = () => 0;
@@ -99,10 +102,10 @@ export class NeighborhoodSystem {
       (event.status === 'won' && event.served !== EVENT_GOAL))) throw new Error('The saved tournament is invalid.');
   }
 
-  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false): void {
+  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false, coupon?: StoreCoupon): void {
     if (cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
     const draft = this.state; change(draft); NeighborhoodSystem.validate(draft);
-    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
+    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass, coupon)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
     this.value = draft; this.notify();
   }
 
@@ -142,17 +145,30 @@ export class NeighborhoodSystem {
       if (winning) { state.event!.status = 'won'; state.eventsWon++; }
     }, winning ? 500 : 0, winning ? 5 : 0);
   }
-  buildArena(prepaid = false): void {
+  buildArena(prepaid = false, rented = false): void {
     if (this.value.arena) throw new Error('The arena is already built.');
-    if (this.getPlayerLevel() < ARENA_UNLOCK_LEVEL) throw new Error(`Reach player level ${ARENA_UNLOCK_LEVEL} to build the arena.`);
+    if (rented && !this.hasCoupon('hall')) throw new Error('Hall rental coupon required.');
+    if (this.value.office?.booking) throw new Error('Finish the current event first.');
+    if (!rented && this.getPlayerLevel() < ARENA_UNLOCK_LEVEL) throw new Error(`Reach player level ${ARENA_UNLOCK_LEVEL} to build the arena.`);
     this.transact(state => {
-      state.arena = { level: 1, equipment: ARENA_EQUIPMENT.map((_, i) => i < 8 ? 1 : 0), active: null, last: null };
-    }, prepaid ? 0 : -ARENA_PRICES[0]);
+      state.arena = { rented, level: 1, equipment: ARENA_EQUIPMENT.map((_, i) => i < 8 ? 1 : 0), active: null, last: null };
+    }, prepaid || rented ? 0 : -ARENA_PRICES[0], 0, undefined, false, rented ? 'hall' : undefined);
+  }
+
+  maxArenaItem(index: number, save: (state: NeighborhoodState) => boolean): void {
+    const draft = this.state, arena = draft.arena;
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining || !arena.equipment[index] ||
+      arena.equipment[index] >= 5 || arena.level < UNLOCK_HALL[index]) throw new Error('Arena upgrade unavailable.');
+    arena.equipment[index] = 5;
+    NeighborhoodSystem.validate(draft);
+    if (!save(draft)) throw new Error('Could not save arena upgrade.');
+    this.value = draft;
+    this.notify();
   }
 
   upgradeArena(component?: number, prepaid = false): void {
     const arena = this.value.arena;
-    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
     const equipment = component === undefined ? undefined : ARENA_EQUIPMENT[component];
     const level = component === undefined ? arena.level : arena.equipment[component];
     if (component !== undefined && arena.level < UNLOCK_HALL[component]) throw new Error('Expand the hall first.');
@@ -195,16 +211,21 @@ export class NeighborhoodSystem {
   recordArrival(): void {
     this.value.office?.campaigns.forEach(c => c.arrivals++);
   }
-  advertise(index: number): void {
+  advertise(index: number, free = false): void {
+    if (free && (!CAMPAIGN_KEYS[index] || !this.hasCoupon(CAMPAIGN_KEYS[index]))) throw new Error('Campaign coupon required.');
     const levels = this.officeAccess!.levels;
-    this.transact(state => buyAd(state, index, levels, this.getPlayerLevel()), -campaign(index, levels).cost);
+    this.transact(state => {
+      buyAd(state, index, levels, this.getPlayerLevel());
+      if (free) state.office!.campaigns.at(-1)!.cost = 0;
+    }, free ? 0 : -campaign(index, levels).cost, 0, undefined, false, free ? CAMPAIGN_KEYS[index] : undefined);
   }
   host(plan: EventPlan): void {
     const booking = book(this, plan);
     this.transact(state => {
       (state.office ??= newOffice()).booking = booking;
       if (state.arena) state.arena.active = { ...booking.match };
-    }, -booking.cost, 0, { tickets: 0, sponsors: 0, prize: booking.cost });
+    }, -booking.cost, 0, { tickets: 0, sponsors: 0, prize: booking.cost }, false,
+      plan.rank === 4 && this.office.completed[3] < 10 ? 'international' : undefined);
   }
   cancelBooking(): void {
     const booking = this.value.office?.booking;
@@ -254,7 +275,7 @@ export class NeighborhoodSystem {
       return;
     }
     const arena = this.value.arena;
-    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
     const offer = arenaOffer(arena, this.getReputation());
     const publisher = gameId ? this.publisherOffers().find(entry => entry.game.id === gameId && entry.ready) : undefined;
     if (gameId && !publisher) throw new Error('Complete more sessions of this game to attract its publisher.');
@@ -298,6 +319,11 @@ export class NeighborhoodSystem {
     }
     const arena = this.value.arena;
     if (arena?.postMatchRemaining) arena.postMatchRemaining = Math.max(0, arena.postMatchRemaining - deltaTime);
+    if (arena?.rented && arena.last && !arena.active && !arena.postMatchRemaining && !this.insideArena()) {
+      try { this.transact(state => { delete state.arena; }); }
+      catch { arena.postMatchRemaining = 2; }
+      return;
+    }
     const match = arena?.active;
     if (match) {
       const wasPlaying = match.remaining > 0;

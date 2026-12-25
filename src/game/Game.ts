@@ -1,4 +1,9 @@
 /// <reference types="vite/client" />
+import { MONETIZATION_CONFIG, watchTestAd } from '../services/Monetization.ts';
+import { commitFields } from '../data/PremiumStore.ts';
+import { loungeOffers, scaledCosts } from './PremiumUpgrades.ts';
+import { maxPrice } from '../data/PremiumStore.ts';
+import type { UpgradeOffer } from '../ui/ArcadeStore.ts';
 import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { revealPurchase } from '../data/PurchaseProgression.ts';
 import { UserAudioScene } from '../services/UserAudioScene.ts';
@@ -322,7 +327,19 @@ export class Game {
     this.stationInspector.powerHeadroom = () => this.powerHeadroomKw;
     this.statsModal = new StatsModal(uiContainer, this.economySystem, this.staffSystem, this.placementSystem);
     this.floatingTextManager = new FloatingTextManager(uiContainer, this.cameraController.camera);
-    this.workshop = new WorkshopSystem(this.restored?.workshop);
+    this.workshop = new WorkshopSystem(this.restored?.workshop, MONETIZATION_CONFIG.sandbox);
+    this.economySystem.sessionBoost = () => this.workshop.doubleSessions;
+    if (this.workshop.sandbox) {
+      window.vipRewardProvider = {
+        available: () => !this.workshop.adBlock(4),
+        show: async (id, grant) => { if (await watchTestAd()) grant(id); }
+      };
+      this.vipPanel.testRemaining = () => this.workshop.adRemaining(4);
+      this.vipPanel.invite = id => {
+        this.workshop.rewardTestAd(4, id, true);
+        return true;
+      };
+    }
     this.placementSystem.configureHardware = pc => { pc.installedParts = this.workshop.installedTiers(pc.id); };
     this.workshop.subscribe(() => {
       for (const pc of this.placementSystem.stations.values()) this.placementSystem.configureHardware?.(pc);
@@ -340,14 +357,31 @@ export class Game {
     };
     this.workshop.getCash = () => this.economySystem.cash;
     this.workshop.getStationIds = () => [...this.placementSystem.stations.keys()];
-    this.workshopUI = new WorkshopUI(uiContainer, this.workshop);
+    this.workshopUI = new WorkshopUI(uiContainer, this.workshop, this.economySystem);
+    this.workshopUI.watchAd = watchTestAd;
+    this.workshopUI.repairOne = () => {
+      const pc = [...this.placementSystem.stations.values()].find(p => p.needsService && !p.serviceOwner && !p.tournamentReserved);
+      const machine = [...this.placementSystem.facilities.values()].find(f => f.needsService && !f.serviceOwner);
+      const save = () => this.workshop.redeemRepair(draft => this.save(draft));
+      if (pc) commitFields(pc, { sessionsSinceService: 0 }, save);
+      else if (machine) commitFields(machine, { playsSinceService: 0 }, save);
+      else throw new Error('No equipment needs repair. Your credit is saved.');
+      return pc ? pc.currentPC.name : machine!.currentTier.name;
+    };
     this.neighborhood = new NeighborhoodSystem(this.restored?.neighborhood);
     this.neighborhood.getCash = () => this.economySystem.cash;
     this.neighborhood.getPlayerLevel = () => this.economySystem.level;
     this.neighborhood.getReputation = () => this.economySystem.reputation;
-    this.neighborhood.persist = (draft, cash, reputation, settlement, usePass) => {
+    this.neighborhood.hasCoupon = key => this.workshop.storeCount(key) > 0;
+    this.neighborhood.insideArena = () => this.viewingArena || this.loadingHall;
+    this.workshopUI.onCampaign = index => this.neighborhood.advertise(index, true);
+    this.workshopUI.onRentHall = () => this.neighborhood.buildArena(false, true);
+    this.workshopUI.getOffers = () => this.premiumOffers();
+    this.neighborhood.persist = (draft, cash, reputation, settlement, usePass, coupon) => {
       const business = this.businessSnapshot(cash, settlement);
-      if (usePass) {
+      if (coupon) {
+        this.workshop.redeemStore([coupon], w => this.save(w, draft, cash, reputation, business));
+      } else if (usePass) {
         this.workshop.useCoupon('tournament', undefined, (workshop) => this.save(workshop, draft, cash, reputation, business));
       } else if (settlement && !settlement.refund && cash > 0) {
         const piles = this.economySystem.piles;
@@ -491,13 +525,6 @@ export class Game {
         this.save(workshop, this.neighborhood.state, 0, bonus, this.businessSnapshot(0), { facilityId, componentIndex }));
       this.economySystem.addReputation(bonus);
       return true;
-    };
-    this.customerSystem.useVIPInvitation = () => {
-      try {
-        return this.workshop.useArmedVIPInvitation();
-      } catch {
-        return false;
-      }
     };
     this.statsModal.onSave = () => this.save();
     this.expansionSystem.onSave = () => { this.save(); };
@@ -2185,7 +2212,7 @@ export class Game {
       }
     }
     const arena = this.neighborhood.arena!;
-    const busy = !!(arena.active || arena.postMatchRemaining);
+    const busy = !!(arena.rented || arena.active || arena.postMatchRemaining);
     const key = [arena.level,busy,...arena.equipment].join('/');
     if (key!==this.hallKey) {
       if (!this.hallKey || this.hallKey.split('/')[0]!==String(arena.level)) {
@@ -2294,6 +2321,53 @@ export class Game {
     return business;
   }
 
+  private premiumOffers(): UpgradeOffer[] {
+    const offers = this.viewingArena ? [] : loungeOffers(this.placementSystem, this.office, (price, level) => {
+      const bonus = upgradePopularity(level);
+      this.workshop.purchaseUpgrade(price, draft => this.save(draft, undefined, 0, bonus));
+      this.economySystem.addReputation(bonus);
+    });
+    const utilities = {
+      generator: ['Generator', 150, GENERATOR_PRICES],
+      waterTank: ['Water tank', 100, WATER_TANK_PRICES],
+      airConditioner: ['AC', 75, AC_PRICES]
+    } as const;
+    if (!this.viewingArena) this.infrastructure.snapshot().providers.forEach(({id, kind, tier}, i) => {
+      if (kind !== 'generator' && kind !== 'waterTank' && kind !== 'airConditioner') return;
+      const [name, full, costs] = utilities[kind];
+      const price = maxPrice(full, [{ level: tier, costs }]);
+      if (!price) return;
+      offers.push({ id, name: name + ' #' + (i+1), price, buy: () => {
+        const state = this.infrastructure.snapshot();
+        state.providers.find(p => p.id === id)!.tier = costs.length;
+        const bonus = upgradePopularity(costs.length);
+        this.workshop.purchaseUpgrade(price, w => this.infrastructure.commit(state, draft =>
+          this.save(w, undefined, 0, bonus, undefined, undefined, undefined, undefined, draft)));
+        this.economySystem.addReputation(bonus);
+        this.placeUtilitySuite(this.expansionSystem.currentBounds);
+        this.refreshPower(0);
+      } });
+    });
+    const arena = this.neighborhood.arena;
+    if (arena && !arena.rented && !arena.active && !arena.postMatchRemaining) {
+      arena.equipment.forEach((level, i) => {
+        if (!level || level >= 5 || arena.level < UNLOCK_HALL[i]) return;
+        const item = ARENA_EQUIPMENT[i];
+        const full = Math.max(100, Math.min(250, Math.round(item.price / 60) * 20));
+        const price = maxPrice(full, [{ level, costs: scaledCosts(item.price) }]);
+        offers.push({ id: 'arena/' + i, name: 'Arena · ' + item.name, price, buy: () => {
+          const bonus = upgradePopularity(5);
+          this.neighborhood.maxArenaItem(i, state => {
+            this.workshop.purchaseUpgrade(price, w => this.save(w, state, 0, bonus));
+            return true;
+          });
+          this.economySystem.addReputation(bonus);
+        } });
+      });
+    }
+    return offers;
+  }
+
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
     vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot(), newStation?: GamingStation, decoration?: THREE.Group, maxZone = false): boolean {
@@ -2384,12 +2458,19 @@ export class Game {
     this.vipRetry -= dt;
     if (this.vipRefresh <= 0) {
       this.vipRefresh = .5;
+      this.workshop.checkSpareExpiry();
       if (this.vipPanel.dialog.open) this.refreshVipPanel();
       if (guests.isOpen && !this.vipPanel.busy && this.vipRetry <= 0) {
         const stations = this.placementSystem.stations.values();
         const canEarn = !!this.vip.state.active || [...stations].some(s => s.group.visible && s.powerAvailable && !s.needsService && !s.accessIssue) ||
           [...this.placementSystem.facilities.values()].some(f => f.group.visible && f.powerAvailable &&
             !f.needsService && f.type !== 'sofa' && (f.type !== 'vending' || f.servingsAvailable > 0 && f.waterAvailable));
+        if (canEarn && !this.vip.state.active && this.workshop.vipPending) {
+          this.vip.start('coupon', crypto.randomUUID(), this.vipEstimate(false), () => {
+            try { return this.workshop.useArmedVIPInvitation(w => this.save(w)); }
+            catch { return false; }
+          });
+        }
         const source = this.vip.due(this.vipOpenSeconds, e, canEarn);
         this.vipOpenSeconds = 0;
         if (source) this.vip.start(source, crypto.randomUUID(), this.vipEstimate(source === 'recovery'), () => this.save());

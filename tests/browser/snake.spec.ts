@@ -8,6 +8,7 @@ test('Snake Escape boards clear through open edges and save real wins', async ({
   await page.emulateMedia({ reducedMotion: info.project.name === 'mobile' ? 'reduce' : 'no-preference' });
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-game-ready', 'true', { timeout: 60000 });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: 'Game Lab', exact: true }).click();
   await page.locator('[data-launch-game="game_02"]').click();
   const board = page.getByRole('grid', { name: 'Snake Escape board' });

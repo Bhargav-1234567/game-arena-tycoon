@@ -228,8 +228,8 @@ export class ReceptionDesk {
     }
   }
 
-  public async upgrade(nextTier: ReceptionTier, beforeCommit: () => boolean = () => true): Promise<void> {
-    if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
+  public async upgrade(nextTier: ReceptionTier, beforeCommit: () => boolean = () => true, max = false): Promise<void> {
+    if (this.isUpgrading || !this.group.visible || nextTier.level !== (max ? RECEPTION_TIERS.length : this.currentTier.level + 1)) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
       const model = this.createCounter(nextTier.level);

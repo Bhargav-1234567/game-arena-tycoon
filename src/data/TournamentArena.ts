@@ -114,6 +114,7 @@ export interface ArenaMatch {
 }
 
 export interface ArenaState {
+  rented?: boolean;
   level: number;
   equipment: number[];
   active: ArenaMatch | null;
@@ -167,6 +168,7 @@ export function arenaScore(match: ArenaMatch): [number, number] {
 }
 
 export function validateArena(arena: ArenaState): void {
+  if (arena.rented !== undefined && typeof arena.rented !== 'boolean') throw new Error('Invalid arena rental.');
   const whole = (value: number, min: number, max: number) => Number.isSafeInteger(value) && value >= min && value <= max;
   if (!arena || !whole(arena.level, 1, 5) || !Array.isArray(arena.equipment) ||
     ![8, ARENA_EQUIPMENT.length].includes(arena.equipment.length) || Array.from(arena.equipment).some((level, i) => !whole(level, i < 8 ? 1 : 0, 5))) {

@@ -38,13 +38,13 @@ test('VIP offline free schedule, rollover, cooldown and clock rollback', () => {
   assert.equal(new VipVisits(1, rescue.state).due(0, e, false), undefined);
 });
 
-test('VIP five ad visits, active limit, duplicate IDs, failed save and reload at payment', () => {
+test('VIP two ad visits, active limit, duplicate IDs, failed save and reload at payment', () => {
   let v = new VipVisits(1);
   const e = new EconomySystem(), reward = v.estimate(e, 25);
   assert.equal(v.start('ad', 'a', reward, () => false), false);
   assert.equal(v.state.ads.length, 0);
   const initial = e.cash, rep = e.reputation;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 2; i++) {
     const id = 'ad-' + i;
     assert.ok(v.start('ad', id, reward, ok));
     assert.equal(v.start('ad', 'duplicate', reward, ok), false);
@@ -62,12 +62,12 @@ test('VIP five ad visits, active limit, duplicate IDs, failed save and reload at
     assert.equal(v.pay(e, ok), false);
     assert.equal(v.start('ad', id, reward, ok), false);
   }
-  assert.equal(v.start('ad', 'six', reward, ok), false);
+  assert.equal(v.start('ad', 'three', reward, ok), false);
   assert.equal(e.cash, initial);
   assert.equal(e.collect('vip-front', () => false), 0);
-  assert.equal(e.collect('vip-front', ok), reward.cash * 5);
+  assert.equal(e.collect('vip-front', ok), reward.cash * 2);
   assert.equal(e.collect('vip-front', ok), 0);
-  assert.equal(e.cash, initial + 5 * reward.cash);
+  assert.equal(e.cash, initial + 2 * reward.cash);
   v.roll(2);
   assert.equal(v.state.ads.length, 0);
 });

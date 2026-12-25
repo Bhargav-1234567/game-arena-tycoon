@@ -105,6 +105,7 @@ test('UI moves and cancels an idle PC while preserving ownership and valid acces
     return { x: station.gridX, z: station.gridZ, rotation: station.rotationIndex, issue: station.accessIssue, visible: station.group.visible };
   }, id)).toEqual({ x: -4, z: -2, rotation: 1, issue: '', visible: true });
   await page.screenshot({ path: info.outputPath('rotated-idle-pc.png') });
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Management/ }).click();
   page.once('dialog', (dialog) => dialog.accept()); await page.locator('#save-game-btn').click();
   const moved = await saved(page); expect(moved.stations[0].id).toBe(before.stations[0].id);
@@ -281,6 +282,7 @@ test('all six expansions support edge building, reception relocation retargets q
     return (game.customerSystem.deskQueues.get(desk.id) ?? []).every((customer: any, index: number) => customer.targetPosition.distanceTo(desk.getCustomerQueuePosition(index)) < .001);
   })).toBe(true);
   expect(await page.evaluate(() => (window as any).__loungeGame.customerSystem.player.group.uuid)).toBe(staffBefore);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button', { name: /Management/ }).click();
   const base = await page.evaluate(() => [...(window as any).__loungeGame.placementSystem.stations.values()][0].getSatisfactionScore());
   await page.locator('.hire-btn[data-role="technician"]').click();

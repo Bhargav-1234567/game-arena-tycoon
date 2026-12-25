@@ -1,3 +1,4 @@
+import { upgradeIcon } from '../UpgradeIcons.ts';
 import type { NeighborhoodSystem } from '../../systems/NeighborhoodSystem.ts';
 import { upgradeCards } from './TournamentUpgrades.ts';
 import { arenaElectricalDemand } from '../../data/infrastructure.ts';
@@ -9,20 +10,12 @@ import { escapeHtml } from '../html.ts';
 const TABS = { arena: 'Match', upgrades: 'Upgrades', cup: 'Cup' } as const;
 export type TournamentTab = keyof typeof TABS;
 
-const ICON_PATHS = {
-  arena: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5M9 11h6',
-  upgrades: 'M12 21V4m-6 6 6-6 6 6M5 21h14',
-  cup: 'M8 3h8v8a4 4 0 0 1-8 0zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 3v5m-4 1h8',
-};
-
-function icon(tab: TournamentTab): string {
-  return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[tab]}"/></svg>`;
-}
+const ICONS = { arena: 'tab_match', upgrades: 'tab_upgrades', cup: 'tab_cup' } as const;
 
 function money(amount: number): string { return '$' + amount.toLocaleString(); }
 
 function button(id: string, label: string, primary = false, disabled = false, idleOnly = false): string {
-  return `<button type="button" class="staff-action-btn ${primary ? 'utility-btn-upgrade' : 'utility-btn-repair'}" data-world-action="${id}" ${idleOnly ? 'data-idle-arena-action' : ''} ${disabled ? 'disabled' : ''}>${label}</button>`;
+  return `<button type="button" class="staff-action-btn ${primary ? 'utility-btn-upgrade' : 'utility-btn-repair'}" data-world-action="${id}" ${idleOnly ? 'data-idle-arena-action' : ''} ${disabled ? 'disabled' : ''}>${idleOnly && primary ? upgradeIcon('action_upgrade') : ''}${label}</button>`;
 }
 
 export function arenaPowerStatus(arena: ArenaState): string {
@@ -105,11 +98,11 @@ export function renderTournamentDialog(
   }
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
-      <div class="modal-title-wrap"><div class="hq-emblem">${icon('cup')}</div><h3 id="tournament-dialog-title">${escapeHtml(title)}</h3></div>
+      <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon('tab_cup')}</div><h3 id="tournament-dialog-title">${escapeHtml(title)}</h3></div>
       <button type="button" class="close-btn" data-world-action="close" aria-label="Close tournament controls">×</button>
     </header>
     <nav class="utility-tabs" aria-label="Tournament sections">${(Object.keys(TABS) as TournamentTab[]).filter(key => key !== 'upgrades' || arena).map(key =>
-      `<button type="button" data-tournament-tab="${key}" aria-pressed="${key === tab}">${icon(key)}<span>${TABS[key]}</span></button>`).join('')}</nav>
+      `<button type="button" data-tournament-tab="${key}" aria-pressed="${key === tab}">${upgradeIcon(ICONS[key])}<span>${TABS[key]}</span></button>`).join('')}</nav>
     ${telemetry}
     <div class="utility-body">
       <p class="utility-error" role="alert" ${error ? '' : 'hidden'}>${escapeHtml(error)}</p>

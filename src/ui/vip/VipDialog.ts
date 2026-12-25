@@ -15,6 +15,7 @@ export class VipDialog {
   busy = false;
   private canInvite = false;
   invite: (id: string) => boolean = () => false;
+  testRemaining?: () => number;
 
   constructor() {
     const d = this.dialog;
@@ -64,24 +65,19 @@ export class VipDialog {
     text('free', state.free + ' free remaining today' + (state.free ? ' · Next in ' + Math.ceil(state.next) + 's of open play' : ''));
     text('status', status || (open ? 'Ready for guests' : 'Open the lounge to welcome VIPs'));
     text('reward', '$' + reward.cash.toLocaleString('en-US') + ' cash · ★ +' + reward.stars + ' popularity');
-    const remaining = VIP_RULES.adLimit - state.ads.length;
-    const available = navigator.onLine && (window.vipRewardProvider?.available() ?? import.meta.env.DEV);
+    const remaining = this.testRemaining?.() ?? Math.max(0, VIP_RULES.adLimit - state.ads.length);
+    const available = navigator.onLine && (window.vipRewardProvider?.available() ?? false);
     this.canInvite = open && !a && remaining > 0 && available;
     this.action.disabled = !this.canInvite || this.busy;
     const label = this.busy ? 'Loading…' : !available ? 'Rewarded ads unavailable' :
-      (import.meta.env.DEV && !window.vipRewardProvider ? 'Test ad' : 'Watch Ad') + ' & Invite VIP (' + remaining + '/5)';
+      (this.testRemaining ? 'Test ad' : 'Watch Ad') + ' & Invite VIP (' + remaining + '/' + VIP_RULES.adLimit + ')';
     if (this.action.textContent !== label) this.action.textContent = label;
   }
 
   private async watch(): Promise<void> {
     if (this.busy || !this.canInvite) return;
     this.busy = this.action.disabled = true;
-    const provider = window.vipRewardProvider ?? (import.meta.env.DEV ? {
-      available: () => navigator.onLine,
-      show: async (id: string, reward: (token: string) => void) => {
-        if (window.confirm('Development test ad. Simulate a completed rewarded video?')) reward(id);
-      }
-    } : undefined);
+    const provider = window.vipRewardProvider;
     try {
       const result = navigator.onLine && provider
         ? await requestVipReward(provider, crypto.randomUUID(), this.invite) : 'failed';

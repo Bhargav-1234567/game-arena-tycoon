@@ -1,3 +1,9 @@
+import { TEST_PRODUCTS, type Product } from '../data/PremiumStore.ts';
+import { CAMPAIGN_KEYS, CHESTS, COUPONS, type StoreCoupon } from '../data/PremiumStore.ts';
+import type { UpgradeOffer } from './ArcadeStore.ts';
+import { renderArcadeStore, type StoreTab } from './ArcadeStore.ts';
+import { arcadeIcon } from './ArcadeArt.ts';
+import type { EconomySystem } from '../systems/EconomySystem.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { renderCookingCounter } from '../gamelab/cooking/CookingCounter.ts';
 import { createSnakeMotion, renderSnake } from '../gamelab/snake/SnakeVisual.ts';
@@ -32,7 +38,16 @@ export class WorkshopUI {
   private view: 'hub' | 'puzzle' | 'snake' | 'city' | 'cooking' | 'inventory' | 'pass' | 'store' | 'exchange' | null = null;
   private selected: number | null = null;
   private booster: BoosterKind | null = null;
+  private storeTab: StoreTab = 'games';
+  private spareChests = false;
+  private readonly storeStatus: () => { level: number; xp: number; target: number; popularity: number };
   private storeTier = 0;
+  private storeGroup = '';
+  public onCampaign!: (index: number) => void;
+  public watchAd!: () => Promise<boolean>;
+  public repairOne!: () => string;
+  public onRentHall!: () => void;
+  public getOffers: () => UpgradeOffer[] = () => [];
   private storeStation = '';
   private inventoryTab: 'parts' | 'games' = 'parts';
   private message = '';
@@ -83,7 +98,8 @@ export class WorkshopUI {
   public canOpen: () => boolean = () => true;
   public getStations: () => { id: string; name: string }[] = () => [];
 
-  constructor(parent: HTMLElement, system: WorkshopSystem) {
+  constructor(parent: HTMLElement, system: WorkshopSystem, economy: EconomySystem) {
+    this.storeStatus = () => ({ level: economy.level, xp: economy.business.xp, target: economy.nextLevelXp, popularity: economy.reputation });
     this.system = system;
     this.launcher = document.createElement('div');
     this.launcher.className = 'workshop-launcher';
@@ -94,7 +110,8 @@ export class WorkshopUI {
     parent.append(this.backdrop);
     this.launcher.addEventListener('click', (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>('[data-open]')?.dataset.open;
-      if (action === 'gamelab' || action === 'hub') this.open('hub');
+      if (action === 'diamonds') this.open('store', 'gem');
+      else if (action === 'gamelab' || action === 'hub') this.open('hub');
       else if (action === 'puzzle' || action === 'inventory' || action === 'store') this.open(action);
     });
     this.backdrop.addEventListener('click', (event) => this.click(event));
@@ -132,8 +149,9 @@ export class WorkshopUI {
         this.render();
         return;
       }
-      if (target instanceof HTMLSelectElement && (target.id === 'store-tier' || target.id === 'store-station')) {
+      if (target instanceof HTMLSelectElement && ['store-tier', 'store-group', 'store-station'].includes(target.id)) {
         if (target.id === 'store-tier') this.storeTier = Number(target.value);
+        else if (target.id === 'store-group') this.storeGroup = target.value;
         else this.storeStation = target.value;
         this.render();
         return;
@@ -203,6 +221,7 @@ export class WorkshopUI {
       if (!this.isOpen) return;
       event.stopImmediatePropagation();
       if (event.key === 'Escape') {
+        if (document.querySelector('.gzt-test-payment[open]')) return;
         event.preventDefault();
         const infoClose = this.backdrop.querySelector<HTMLButtonElement>('.catalog-info-close');
         if (infoClose) { infoClose.click(); return; }
@@ -259,8 +278,9 @@ export class WorkshopUI {
 
   get isGameLab() { return this.view === 'hub' || this.view === 'puzzle'; }
 
-  open(view: 'hub' | 'puzzle' | 'inventory' | 'store' = 'hub'): void {
+  open(view: 'hub' | 'puzzle' | 'inventory' | 'store' = 'hub', tab: StoreTab = 'games'): void {
     if (!this.canOpen()) return;
+    this.storeTab = tab;
     this.lastFocus = document.activeElement as HTMLElement;
     this.view = view; this.error = ''; this.message = ''; this.selected = null; this.booster = null;
     this.resetAnimation(); this.showGuide = false; this.showMap = false; this.infoGameId = null; this.showOutOfLives = false;
@@ -291,7 +311,7 @@ export class WorkshopUI {
 
   private renderLauncher(): void {
     const state = this.system.state;
-    this.launcher.innerHTML = `<span class="diamond-pill" aria-label="${state.diamonds} diamonds">💎 <b data-diamonds>${state.diamonds}</b></span>
+    this.launcher.innerHTML = `<button class="diamond-pill" data-open="diamonds" aria-label="${state.diamonds} diamonds · Open diamond packs">${arcadeIcon('gem')}<b data-diamonds>${state.diamonds}</b><span>+</span></button>
       <button class="topbar-btn puzzle-launch" data-open="gamelab">🎮 <span>Game Lab</span></button>
       <button class="topbar-btn" data-open="store" hidden>Store</button>
       <button class="topbar-btn" data-open="inventory">▣ <span>Inventory</span><b class="inventory-badge">${state.parts.filter((part) => !part.stationId).length + this.system.gameLicenses().filter((copy) => !copy.stationId).length}</b></button>`;
@@ -308,6 +328,32 @@ export class WorkshopUI {
     const focusAction = active?.dataset.action;
     const focusBooster = active?.dataset.booster;
     const focusId = active?.id;
+    if (this.view === 'store') {
+      const previous = this.backdrop.querySelector<HTMLElement>('.gzt-store');
+      const sameTab = previous?.dataset.tab === this.storeTab;
+      const contentY = sameTab ? previous?.querySelector('.gzt-content')?.scrollTop : 0;
+      const rail = previous?.querySelector('.gzt-rail');
+      const left = rail?.scrollLeft ?? 0, top = rail?.scrollTop ?? 0;
+      const focus = active?.closest<HTMLButtonElement>('button');
+      this.backdrop.innerHTML = renderArcadeStore(this.system, this.storeTab, this.spareChests,
+        () => renderGameStore(this.system, this.getStations(), this.storeStation, this.storeTier, this.storeGroup),
+        this.storeStatus(), this.error, {
+          stations: this.getStations(), offers: this.storeTab === 'upgrades' ? this.getOffers() : [], notice: this.message
+        });
+      if (this.storeTab === 'games') this.compactCatalog();
+      const nav = this.backdrop.querySelector<HTMLElement>('.gzt-rail')!;
+      nav.scrollTo(left, top);
+      this.backdrop.querySelector('.gzt-content')!.scrollTop = this.error ? 0 : contentY ?? 0;
+      const selected = nav.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!;
+      if (!sameTab) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const selector = focusId ? '#' + CSS.escape(focusId)
+        : focus?.dataset.buyGame ? '[data-buy-game="' + CSS.escape(focus.dataset.buyGame) + '"]'
+        : focus?.dataset.chest ? '[data-chest="' + focus.dataset.chest + '"]'
+        : focusAction ? '[data-action="' + focusAction + '"]' : '';
+      const target = selector && this.backdrop.querySelector<HTMLElement>(selector);
+      (target && !target.matches(':disabled') ? target : selected).focus({ preventScroll: true });
+      return;
+    }
     const headerEyebrow = this.view === 'hub'
       ? 'GAMING ZONE TYCOON · ARCADE LAUNCHER'
       : this.view === 'puzzle'
@@ -318,7 +364,7 @@ export class WorkshopUI {
             ? 'GAME #03 · 3D ENDLESS RUNNER'
             : this.view === 'cooking'
               ? 'GAME #04 · COUNTER TIME-MANAGEMENT'
-              : this.view === 'store' ? 'LOUNGE SOFTWARE' : 'GAME LAB · HARDWARE';
+              : 'GAME LAB · HARDWARE';
     const headerTitle = this.view === 'hub'
       ? 'Game Lab'
       : this.view === 'puzzle'
@@ -329,7 +375,7 @@ export class WorkshopUI {
             ? 'City Rush'
             : this.view === 'cooking'
               ? 'Cooking Rush'
-              : this.view === 'pass' ? 'Game Lab Pass' : this.view === 'store' ? 'Store' : this.view === 'exchange' ? 'Hardware Exchange' : 'Inventory';
+              : this.view === 'pass' ? 'Game Lab Pass' : this.view === 'exchange' ? 'Hardware Exchange' : 'Inventory';
     const shellClass = this.view === 'puzzle'
       ? 'puzzle-dialog arcade-puzzle-shell'
       : this.view === 'snake'
@@ -344,10 +390,10 @@ export class WorkshopUI {
     this.backdrop.innerHTML = `<section class="workshop-dialog ${shellClass}" role="dialog" aria-modal="true" aria-labelledby="workshop-title">
       <header class="workshop-header arcade-header"><div><span class="workshop-eyebrow">${headerEyebrow}</span>
       <h2 id="workshop-title">${headerTitle}</h2></div>
-      <div class="workshop-header-actions">${this.view === 'puzzle' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="map" aria-pressed="${this.showMap}">Build paths</button><button class="workshop-secondary arcade-nav-btn" data-action="help" aria-expanded="${this.showGuide}">How to play</button>` : ''}${this.view === 'snake' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-pause">${this.snakePaused ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-restart">Restart</button>` : ''}${this.view === 'city' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="city-pause" ${!this.cityStarted || this.cityEngine?.status === 'gameover' ? 'hidden' : ''}>${this.cityEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}${this.view === 'cooking' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-pause">${this.cookingEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-restart">Restart</button>` : ''}${this.view === 'hub' ? `<button class="workshop-secondary arcade-nav-btn" data-action="inventory">▣ Inventory <b class="arcade-inv-count">${this.system.state.parts.filter((p) => !p.stationId).length + this.system.gameLicenses().filter((copy) => !copy.stationId).length}</b></button>` : ''}${['inventory', 'pass', 'store', 'exchange'].includes(this.view ?? '') ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button>` : ''}${this.renderLivesPill()}<span class="diamond-pill arcade-diamond-pill">💎 ${this.system.state.diamonds}</span><button data-action="close" class="workshop-icon-btn arcade-close-btn" aria-label="Close workshop">✕</button></div></header>
+      <div class="workshop-header-actions">${this.view === 'puzzle' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="map" aria-pressed="${this.showMap}">Build paths</button><button class="workshop-secondary arcade-nav-btn" data-action="help" aria-expanded="${this.showGuide}">How to play</button>` : ''}${this.view === 'snake' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-pause">${this.snakePaused ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="snake-restart">Restart</button>` : ''}${this.view === 'city' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="city-pause" ${!this.cityStarted || this.cityEngine?.status === 'gameover' ? 'hidden' : ''}>${this.cityEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}${this.view === 'cooking' ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-pause">${this.cookingEngine?.status === 'paused' ? 'Resume' : 'Pause'}</button><button class="workshop-secondary arcade-nav-btn" data-action="cooking-restart">Restart</button>` : ''}${this.view === 'hub' ? `<button class="workshop-secondary arcade-nav-btn" data-action="inventory">▣ Inventory <b class="arcade-inv-count">${this.system.state.parts.filter((p) => !p.stationId).length + this.system.gameLicenses().filter((copy) => !copy.stationId).length}</b></button>` : ''}${['inventory', 'pass', 'exchange'].includes(this.view ?? '') ? `<button class="workshop-secondary arcade-nav-btn" data-action="hub">← Game Lab</button>` : ''}${this.renderLivesPill()}<span class="diamond-pill arcade-diamond-pill">💎 ${this.system.state.diamonds}</span><button data-action="close" class="workshop-icon-btn arcade-close-btn" aria-label="Close workshop">✕</button></div></header>
       <p class="workshop-error" role="alert" ${this.error ? '' : 'hidden'}>${escapeHtml(this.error)}</p>
       ${this.showGuide && this.view === 'puzzle' ? this.guideContent() : ''}
-      ${this.view === 'hub' ? this.hubContent() : this.view === 'puzzle' ? this.puzzleContent() : this.view === 'snake' ? this.snakeContent() : this.view === 'city' ? this.cityContent() : this.view === 'cooking' ? this.cookingContent() : this.view === 'pass' ? renderPass(this.system) : this.view === 'store' ? renderGameStore(this.system, this.getStations(), this.storeStation, this.storeTier) : this.view === 'exchange' ? renderHardwareExchange(this.system) : this.inventoryContent()}
+      ${this.view === 'hub' ? this.hubContent() : this.view === 'puzzle' ? this.puzzleContent() : this.view === 'snake' ? this.snakeContent() : this.view === 'city' ? this.cityContent() : this.view === 'cooking' ? this.cookingContent() : this.view === 'pass' ? renderPass(this.system) : this.view === 'exchange' ? renderHardwareExchange(this.system) : this.inventoryContent()}
       ${this.showOutOfLives ? this.outOfLivesOverlay() : ''}
       <footer class="workshop-footer"><span class="pause-dot"></span> Lounge paused · Progress saves automatically in this browser</footer>
     </section>`;
@@ -1093,7 +1139,7 @@ export class WorkshopUI {
     const state = this.system.state, session = state.session;
     if (this.showMap) return this.campaignContent();
     if (!session) return `<div class="puzzle-welcome"><div class="workshop-hero-chip">CPU</div><span class="workshop-eyebrow">MATCH. COLLECT. CONNECT.</span>
-      <h3>Your next upgrade starts here.</h3><p>Your first five Game Lab wins each award a random PC part. Higher tiers unlock with progression. Parts are saved in Inventory.</p><p>Match three hardware tiles. Finish the objective before moves run out to earn Pass XP and ${WIN_DIAMONDS} diamonds.</p>
+      <h3>Your next upgrade starts here.</h3><p>Your first five Game Lab wins each award a random PC part. Higher tiers unlock with progression. Parts are saved in Inventory.</p><p>Match three hardware tiles. Finish the objective before moves run out to earn Pass XP and ${WIN_DIAMONDS} diamonds on first clear. Replays pay 1 diamond up to five times daily.</p>
       <div class="puzzle-feature-row"><span>7 × 7 circuits</span><span>100 levels</span><span>30 hardware parts</span></div>
       <button class="workshop-primary" data-action="start">Start Puzzle 1 →</button>
       <p class="workshop-muted">First clears earn 10 Pass XP. Replays earn 1 Pass XP.</p></div>`;
@@ -1119,7 +1165,7 @@ export class WorkshopUI {
       ${this.lifelinesContent(playing)}</div>
       ${session.status !== 'playing' && !this.busy ? `<div class="puzzle-result ${session.status === 'won' ? 'result-win' : 'result-loss'}" role="status">
       ${unlocked ? partArtwork(unlocked) : ''}<div><span class="workshop-eyebrow">${session.status === 'won' ? 'CIRCUIT COMPLETE' : 'OUT OF MOVES'}</span><h3>${session.status === 'won' ? unlocked ? `${unlocked.name} unlocked!` : 'Pass progress saved!' : 'One more route. You can do this.'}</h3>
-      <p>${session.status === 'won' ? `Game Lab Pass advanced · +${WIN_DIAMONDS} diamonds. This reward is already saved.` : 'No Pass XP awarded. Retry this level to keep progressing.'}</p><p class="puzzle-completion-tip">${session.status === 'won' ? level.tip : ''}</p></div>
+      <p>${session.status === 'won' ? `Game Lab Pass advanced · +${session.diamondReward ?? WIN_DIAMONDS} diamonds. This reward is already saved.` : 'No Pass XP awarded. Retry this level to keep progressing.'}</p><p class="puzzle-completion-tip">${session.status === 'won' ? level.tip : ''}</p></div>
       ${session.status === 'won' ? `<div class="result-actions"><button class="workshop-primary" data-action="next">${session.level === 100 ? 'Play Again' : 'Next Puzzle →'}</button>
       <button class="workshop-secondary" data-action="inventory">Open Inventory</button>
       <label class="replay-label">Replay level <select id="replay-level" aria-label="Replay level">${PUZZLE_LEVELS.filter((entry) => entry.number <= state.highestUnlocked).map((entry) => `<option value="${entry.number}">${entry.number}</option>`).join('')}</select></label><button class="workshop-secondary" data-action="replay">Play</button></div>`
@@ -1188,9 +1234,9 @@ export class WorkshopUI {
     const key = 'tycoon.catalog.view.' + (this.view === 'store' ? 'store' : this.inventoryTab);
     let mode = 'grid';
     try { mode = localStorage.getItem(key) === 'list' ? 'list' : 'grid'; } catch { }
-    shell.classList.add('compact-catalog-shell');
+    if (this.view !== 'store') shell.classList.add('compact-catalog-shell');
     shell.dataset.catalogMode = mode;
-    const tabs = shell.querySelector('.store-inventory-tabs, .workshop-store-tabs');
+    const tabs = shell.querySelector('.store-inventory-tabs, .gzt-library');
     const toolbar = document.createElement('div');
     toolbar.className = 'catalog-view-toolbar';
     if (tabs) { tabs.before(toolbar); toolbar.append(tabs); }
@@ -1211,22 +1257,7 @@ export class WorkshopUI {
       toggle.append(button);
     }
     toolbar.append(toggle);
-    if (this.view === 'store') {
-      shell.classList.add('compact-store-shell');
-      const category = shell.querySelector<HTMLElement>('.store-category');
-      if (category && !category.querySelector('button')) {
-        category.classList.add('catalog-current-category');
-        category.setAttribute('aria-current', 'page');
-        toolbar.prepend(category);
-      }
-      const cash = Array.from(shell.querySelectorAll<HTMLElement>('.workshop-catalog *')).find(el => el.children.length === 0 && /\$[\d,.]+\s+available/i.test(el.textContent ?? ''));
-      if (cash) {
-        const strip = document.createElement('div');
-        strip.className = 'catalog-cash-strip';
-        const label = document.createElement('span'); label.textContent = 'Available cash';
-        strip.append(label, cash); toolbar.after(strip);
-      }
-    }
+    if (this.view === 'store') shell.querySelector('.gzt-bar')!.insertAdjacentHTML('beforeend', this.renderLivesPill());
     for (const card of shell.querySelectorAll<HTMLElement>('.inventory-card, .store-game-card')) {
       const source = card.querySelector<HTMLElement>('.license-copy, .store-game-info') ?? card;
       const art = card.querySelector<HTMLElement>('.inv-card-top, .store-poster');
@@ -1337,12 +1368,121 @@ export class WorkshopUI {
     this.render();
   }
 
+  private async sandboxAction(button: HTMLButtonElement) {
+    const data = button.dataset;
+    this.message = this.error = '';
+    this.busy = true;
+    const receipt = crypto.randomUUID();
+    try {
+      if (data.testBuy) {
+        const id = data.testBuy as Product;
+        const dialog = document.createElement('dialog');
+        dialog.className = 'gzt-test-payment';
+        dialog.setAttribute('aria-label', 'Simulated checkout');
+        dialog.innerHTML = `<form method="dialog"><strong>TEST PAYMENT · No charge</strong>
+          <h3></h3><p>₹${TEST_PRODUCTS[id][0]} · Choose a simulated result</p>
+          <div><button value="cancelled" autofocus>Cancel</button><button value="pending">Pending</button>
+          <button value="declined">Decline</button><button value="approved">Approve</button></div></form>`;
+        dialog.querySelector('h3')!.textContent = button.closest('article')!.querySelector('h3')!.textContent;
+        document.body.append(dialog);
+        try {
+          const closed = new Promise<void>(resolve => dialog.addEventListener('close', () => resolve(), { once: true }));
+          dialog.showModal();
+          await closed;
+          const result = dialog.returnValue;
+          this.message = this.system.simulatePurchase(id, receipt,
+            result === 'approved' || result === 'pending' || result === 'declined' ? result : 'cancelled');
+        } finally { dialog.remove(); }
+      } else if (data.watch !== undefined) {
+        const i = Number(data.watch);
+        const reason = this.system.adBlock(i);
+        if (reason) throw new Error(reason);
+        const spare = button.closest('article')?.querySelector('select')?.value === 'spare';
+        button.disabled = true;
+        button.textContent = 'Loading test ad…';
+        this.message = this.system.rewardTestAd(i, receipt, await this.watchAd(), spare);
+      } else if (data.memberClaim !== undefined) {
+        this.system.claimMembership();
+        this.message = 'Membership · +15 diamonds';
+      } else if (data.testRepair !== undefined) {
+        this.message = 'Repaired · ' + this.repairOne();
+      }
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'Test unavailable. Please retry.';
+    } finally {
+      this.busy = false;
+      if (this.isOpen) this.render();
+    }
+  }
+
   private click(event: MouseEvent): void {
     if (this.suppressClick) { this.suppressClick = false; return; }
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || this.busy) return;
     const action = button.dataset.action;
     if (action === 'close') { this.close(); return; }
+    if (this.system.sandbox && this.view === 'store' && button.matches('[data-test-buy],[data-watch],[data-member-claim],[data-test-repair]')) {
+      void this.sandboxAction(button);
+      return;
+    }
+    if (this.view === 'store' && button.matches('[data-open-box],[data-buy-ticket],[data-use-ticket],[data-claim-login],[data-max-item]')) {
+      this.message = '';
+      this.run(() => {
+        const d = button.dataset;
+        if (d.openBox !== undefined) {
+          const i = Number(d.openBox), kind = this.spareChests ? 'spare' : 'game';
+          const box = CHESTS[i];
+          if (!window.confirm('Open ' + box.name + ' ' + kind + ' chest for ' + box[kind] + ' diamonds?')) return;
+          const r = this.system.purchaseChest(kind, i);
+          this.message = r.name + ' · Tier ' + r.tier + ' · +$' + r.cash + ' · +' + r.gems + ' diamonds';
+        } else if (d.claimLogin !== undefined) {
+          this.message = '+' + this.system.claimDaily() + ' diamonds';
+        } else if (d.maxItem !== undefined) {
+          const select = this.backdrop.querySelector<HTMLSelectElement>('[data-max-target]')!;
+          const offer = this.getOffers().find(o => o.id === select.value);
+          if (!offer || !select.selectedOptions[0].text.endsWith(' · ' + offer.price + ' 💎')) throw new Error('Equipment changed. Select again.');
+          if (!window.confirm('Max out ' + offer.name + ' for ' + offer.price + ' diamonds?')) return;
+          this.busy = true;
+          void Promise.resolve().then(() => offer.buy()).then(() => {
+            this.message = offer.name + ' upgraded';
+          }).catch(error => {
+            this.error = error instanceof Error ? error.message : 'Upgrade failed.';
+          }).finally(() => {
+            this.busy = false;
+            if (this.isOpen) this.render();
+          });
+        } else if (d.buyTicket) {
+          const key = d.buyTicket as StoreCoupon;
+          const [title, price] = COUPONS[key];
+          if (!window.confirm('Buy ' + title + ' for ' + price + ' diamonds?')) return;
+          this.system.buyCoupon(key);
+          this.message = title + ' added to inventory';
+        } else {
+          const key = d.useTicket as StoreCoupon;
+          const card = button.closest('article')!;
+          const id = card.querySelector('select')?.value ?? '';
+          if (key === 'vip') this.system.armVIPInvitation();
+          else if (key === 'rent') this.system.rentGame(id);
+          else if (key === 'spareRent') this.system.rentPart(id, card.querySelector<HTMLSelectElement>('[data-pc]')!.value);
+          else if (key === 'refill' || key === 'unlimited') this.system.activateHealthCoupon(key);
+          else if (key === 'hall') this.onRentHall();
+          else if (/[345]$/.test(key)) {
+            this.message = this.system.chooseItem(key, id) + ' added to inventory';
+            return;
+          } else this.onCampaign(CAMPAIGN_KEYS.findIndex(k => k === key));
+          this.message = COUPONS[key][0] + ' activated' + (key === 'rent' ? ' · Install from Game Inventory' : '');
+        }
+      });
+      return;
+    }
+    if (this.view === 'store' && (button.dataset.section || button.dataset.chest)) {
+      if (button.dataset.section) this.storeTab = button.dataset.section as StoreTab;
+      else this.spareChests = button.dataset.chest === '1';
+      this.error = '';
+      this.render();
+      return;
+    }
+    if (action === 'store') this.storeTab = 'games';
     if (button.dataset.cell !== undefined) { this.selectCell(Number(button.dataset.cell)); return; }
     if (this.view === 'snake' && this.snakeAnimating) return;
     if (button.dataset.snakeId) {
@@ -1379,7 +1519,7 @@ export class WorkshopUI {
     }
     this.run(() => {
       if (action === 'pass-invite') this.system.armVIPInvitation();
-      else if (action === 'pass-premium') this.system.activatePremium();
+
       else if (action === 'pass-claim-all') this.system.claimPass();
       else if (button.dataset.claimTrack === 'free' || button.dataset.claimTrack === 'premium') {
         this.system.claimPass(button.dataset.claimTrack, Number(button.dataset.claimLevel));

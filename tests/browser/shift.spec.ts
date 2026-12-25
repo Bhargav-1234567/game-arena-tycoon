@@ -97,6 +97,7 @@ test('manual counter pauses, resumes, dispatches once and reports a completed se
   await page.locator('#save-game-btn').click();
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-game-ready','true',{timeout:60000});
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await expect(report).toContainText('PC $'+payout);
   expect(errors).toEqual([]);
@@ -195,6 +196,7 @@ test('two counters, sofa priority, hardware bonus, maintenance, stock and patien
   await step(page,1);
   await expect(page.getByRole('progressbar',{name:'Refilling'})).toBeVisible();
   await step(page,2.1);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await page.locator('.hire-btn[data-role="technician"]').click(); await page.locator('#close-stats-btn').click();
   await page.waitForFunction(() => [...(window as any).shiftGame.workforce.workers.values()].every((w:any)=>w.avatar.ready));

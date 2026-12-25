@@ -1,3 +1,4 @@
+import { STAFF_ART, upgradeIcon } from './UpgradeIcons.ts';
 import { mobileSettings } from './MobileSettings.ts';
 import { dismissOnBackdrop } from './BackdropDismissal.ts';
 import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
@@ -35,13 +36,13 @@ export class StatsModal {
   }
 
   private managementIcon(kind: string) {
+    if (kind === 'group') return upgradeIcon('tab_staff');
+    if (kind === 'gamepad') return upgradeIcon('tab_overview');
     const paths: Record<string, string> = {
-      gamepad: '<rect x="3" y="7" width="26" height="18" rx="7" fill="#8096af"/><path d="M8 16h8m-4-4v8" stroke="#26394c" stroke-width="2.5"/><circle cx="23" cy="13" r="2" fill="#83e59a"/><circle cx="25" cy="19" r="2" fill="#ffd166"/>',
       cash: '<rect x="3" y="7" width="26" height="18" rx="3" fill="#83e59a"/><rect x="7" y="10" width="18" height="12" rx="2" fill="#278947"/><circle cx="16" cy="16" r="4" fill="#b9f3c5"/>',
       wrench: '<path d="M21 3a8 8 0 0 0-9 11L3 23a4 4 0 0 0 6 6l9-9a8 8 0 0 0 11-9l-6 5-5-5z" fill="#9db4c9"/>',
-      group: '<circle cx="16" cy="9" r="5" fill="#e4b64e"/><circle cx="6" cy="13" r="4" fill="#8096af"/><circle cx="26" cy="13" r="4" fill="#8096af"/><path d="M1 27v-5q5-8 10 0v5M21 27v-5q5-8 10 0v5" fill="#8096af"/><path d="M8 29v-8q8-10 16 0v8" fill="#538cb8"/>'
     };
-    return `<svg viewBox="0 0 32 32" aria-hidden="true">${paths[kind] ?? paths.gamepad}</svg>`;
+    return `<svg viewBox="0 0 32 32" aria-hidden="true">${paths[kind] ?? ''}</svg>`;
   }
 
   private refreshContent(node: Element, html: string) {
@@ -67,7 +68,7 @@ export class StatsModal {
     const progression = this.economy.fixedLevel === undefined ? `${state.xp} / ${this.economy.nextLevelXp} XP` : 'Fixed development level';
     return '<div class="business-hero"><div><span>YOUR LOUNGE</span><strong>Level ' + this.economy.level + '</strong><small>' + progression + '</small></div>' +
       '<div><span>LIFETIME SALES</span><strong>' + money(state.lifetimeRevenue) + '</strong><small>' + this.economy.nextUnlock + '</small></div></div>' +
-      '<div class="utility-card"><img src="/assets/icons/game-icons/sun.svg" alt=""><div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; billed at midnight</small></div><b>' + money(state.electricityDue) + '<small>unpaid</small></b></div>' +
+      '<div class="utility-card">' + upgradeIcon('stat_power_consumption') + '<div><strong>Power &amp; bills</strong><span>' + this.economy.powerKw.toFixed(2) + ' kW now &middot; ' + state.today.kwh.toFixed(2) + ' kWh today</span><small>$0.25/kWh &middot; billed at midnight</small></div><b>' + money(state.electricityDue) + '<small>unpaid</small></b></div>' +
       '<section class="finance-report"><header><h4>Payroll</h4></header>' +
       row('Crew rate while open', money(this.staff.getTotalHourlyWages()) + '/hr') +
       row('Wages accrued', money(this.staff.accruedWages)) + row('Wages unpaid', money(this.staff.owed)) +
@@ -91,7 +92,7 @@ export class StatsModal {
     const stars = Array.from({ length: MAX_RAISES + 1 }, (_, i) => `<i class="${i <= e.raises ? 'filled' : ''}"></i>`).join('');
     return `<article class="employee-card">
       <div class="employee-main"><div class="employee-card-top">
-        <div class="employee-avatar">${role.icon}</div>
+        <div class="employee-avatar">${upgradeIcon(STAFF_ART[role.id])}</div>
         <div class="employee-meta">
           <div class="employee-name-row">
             <button class="employee-locate" data-locate="${e.id}" title="Find employee in lounge">${escapeHtml(e.name)} ↗</button>
@@ -140,11 +141,11 @@ export class StatsModal {
         <span class="shift-day-pill">DAY ${shift.day}</span>
       </div>
       <div class="shift-score-grid">
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/group.svg" alt=""><span>Guests</span><b>${visits ? visits.completed + ' completed' : shift.served + ' served'} · ${shift.lost} lost</b></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/cash.svg" alt=""><span>Revenue</span><b class="text-teal">$${gross}</b></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/chart.svg" alt=""><span>${business ? 'Game Zone operating profit' : 'Sales less payroll'}</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)}</b></div>
-        <div class="shift-score-tile"><img src="/assets/icons/game-icons/wrench.svg" alt=""><span>Operations</span><b>${shift.jobs ?? 0} jobs</b></div>
-        ${visits ? `<div class="shift-score-tile"><span class="mood-icon" aria-hidden="true">☺</span><span>Guest mood</span><b>${rated ? Math.round(visits.satisfaction / rated) + '%' : '—'} satisfaction</b></div>` : ''}
+        <div class="shift-score-tile">${upgradeIcon('stat_audience')}<span>Guests</span><b>${visits ? visits.completed + ' completed' : shift.served + ' served'} · ${shift.lost} lost</b></div>
+        <div class="shift-score-tile">${upgradeIcon('stat_revenue')}<span>Revenue</span><b class="text-teal">$${gross}</b></div>
+        <div class="shift-score-tile">${upgradeIcon('stat_revenue')}<span>${business ? 'Game Zone operating profit' : 'Sales less payroll'}</span><b class="${net >= 0 ? 'text-amber' : 'text-red'}">${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)}</b></div>
+        <div class="shift-score-tile">${upgradeIcon('stat_maintenance')}<span>Operations</span><b>${shift.jobs ?? 0} jobs</b></div>
+        ${visits ? `<div class="shift-score-tile">${upgradeIcon('stat_satisfaction')}<span>Guest mood</span><b>${rated ? Math.round(visits.satisfaction / rated) + '%' : '—'} satisfaction</b></div>` : ''}
       </div>
       <details class="management-details shift-breakdown"><summary>Shift details</summary><div><strong>Guests</strong><small>Avg wait ${average}${visits ? ' · ' + visits.arrivals + ' arrivals · ' + visits.admitted + ' admitted · ' + visits.turnedAway + ' turned away · ' + visits.returning + ' returning' : ''}</small></div><div><strong>Revenue</strong><small>PC $${shift.pc} · Arcade & recreation $${shift.arcade} · VR $${shift.vr ?? 0} · ${business?.foodVending === undefined ? 'Vending $' + shift.vending : 'Food $' + business.foodVending + ' · Drinks $' + business.vending}</small></div><div><strong>${business ? 'Game Zone operating profit' : 'Sales less payroll'}</strong><small>Wages $${(business?.wages ?? shift.wages ?? 0).toFixed(2)}${business ? ' · Supplies $' + business.supplies.toFixed(2) + ' · Utilities $' + utility.toFixed(2) : ''}</small></div><div><strong>Operations</strong><small>${Math.round(shift.downtime ?? 0)}s downtime · ${Math.round(shift.stockoutSeconds ?? 0)}s with empty vending${shift.peakPowerPercent === undefined ? '' : ' · ' + Math.round(shift.peakPowerPercent) + '% peak power demand'}</small></div>${visits ? `<div><strong>Guest mood</strong><small>${visits.happy} happy · ${visits.neutral} neutral · ${visits.angry} angry</small></div>` : ''}${causes.length ? `<div class="shift-score-tile"><span>Why visits were lost</span>${causes.map(([reason, count]) => `<small>${escapeHtml(reason)} · ${count}</small>`).join('')}</div>` : ''}${advice ? `<p>${advice}</p>` : ''}</details>
     </section>`;
@@ -301,7 +302,7 @@ export class StatsModal {
           return `
               <div class="staff-card">
                 <div class="staff-header-row">
-                  <span class="staff-icon-badge">${role.icon}</span>
+                  <span class="staff-icon-badge">${upgradeIcon(STAFF_ART[role.id])}</span>
                   <div class="staff-info-col">
                     <div class="staff-name-row">
                       <span class="staff-name">${role.name}</span>

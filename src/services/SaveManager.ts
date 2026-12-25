@@ -125,7 +125,8 @@ export class SaveManager {
   public static getInstance(): SaveManager {
     if (!SaveManager.instance) {
       const preview = import.meta.env?.DEV && new URLSearchParams(location.search).get('layout-preview') === '1';
-      SaveManager.instance = new SaveManager(localStorage, preview ? `${SAVE_KEY}_recreation_preview` : `${SAVE_KEY}_recreation`);
+      const key = preview ? `${SAVE_KEY}_recreation_preview` : `${SAVE_KEY}_recreation`;
+      SaveManager.instance = new SaveManager(localStorage, import.meta.env?.DEV ? key + '_sandbox' : key);
     }
     return SaveManager.instance;
   }

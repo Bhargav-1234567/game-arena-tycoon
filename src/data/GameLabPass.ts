@@ -1,6 +1,6 @@
 export const PASS_FIRST_CLEAR = 10;
 export const PASS_REPLAY = 1;
-export const PREMIUM_PASS_PRICE = 250;
+export const PREMIUM_PASS_PRICE = 249;
 export const PASS_DURATION_MS = 30 * 60 * 1000;
 
 export const PASS_COUPONS = ['refill', 'unlimited', 'tournament', 'maxUpgrade', 'vip', 'rent', 'vr'] as const;
@@ -23,7 +23,7 @@ export const COUPON_LABELS: Record<PassCoupon, [string, string, string]> = {
   unlimited: ['Unlimited health', 'Play Game Lab for 30 minutes without losing lives.', 'clock'],
   tournament: ['Tournament pass', 'Cover the winner’s prize for one arena match.', 'trophy'],
   maxUpgrade: ['Max Upgrade coupon', 'Upgrade one owned internal PC component to Tier 5.', 'wrench'],
-  vip: ['VIP invitation', 'Double the next paying guest’s bill.', 'star'],
+  vip: ['VIP invitation', 'Invite a VIP to the lounge.', 'star'],
   rent: ['Game Rent coupon', 'Rent one compatible Game Store title for 30 minutes.', 'ticket'],
   vr: ['VR Room coupon', 'Cover one equipment upgrade in a VR Room.', 'gamepad'],
 };

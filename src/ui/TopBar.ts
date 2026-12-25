@@ -1,3 +1,4 @@
+import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
 import { lightPeriod } from '../data/world-layout.ts';
 import type { FrameMonitor } from './FrameMonitor.ts';
 import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
@@ -38,7 +39,7 @@ export class TopBar {
   constructor(parent: HTMLElement, economy: EconomySystem) {
     this.economy = economy;
     this.element = document.createElement('header');
-    this.element.className = 'topbar';
+    this.element.className = 'topbar gzt-hud';
     this.render();
     this.loungeButton.type = 'button';
     this.loungeButton.className = 'lounge-hours-button';
@@ -49,7 +50,7 @@ export class TopBar {
     this.systemsPill.className = 'systems-pill';
     this.systemsPill.dataset.state = 'good';
     this.systemsPill.setAttribute('aria-expanded', 'false');
-    this.systemsPill.innerHTML = '<span class="systems-dot" aria-hidden="true"></span><span class="systems-text">All Systems OK</span><span class="systems-caret" aria-hidden="true">▾</span>';
+    this.systemsPill.innerHTML = arcadeIcon('bell') + '<span class="systems-text">All Systems OK</span><b hidden></b>';
     this.systemsPill.onclick = () => {
       const next = this.resources.element.hidden;
       this.resources.element.hidden = !next;
@@ -59,46 +60,60 @@ export class TopBar {
     resourceHud.className = 'resource-hud';
     const resourceControls = document.createElement('div');
     resourceControls.className = 'resource-hud-bar';
-    resourceControls.append(this.systemsPill, this.loungeButton);
+    resourceControls.append(this.loungeButton);
+    const menu = document.createElement('button');
+    menu.type = 'button';
+    menu.className = 'gzt-menu';
+    menu.setAttribute('aria-label', 'Game menu');
+    menu.setAttribute('aria-expanded', 'false');
+    menu.setAttribute('aria-controls', 'gzt-actions');
+    menu.innerHTML = arcadeIcon('menu');
+    this.element.append(this.systemsPill, menu);
     resourceHud.append(resourceControls, this.resources.element);
     this.element.append(resourceHud);
     parent.appendChild(this.element);
     document.addEventListener('pointerdown', (event) => {
-      if (!this.resources.element.hidden && !resourceHud.contains(event.target as Node)) {
+      if (!this.resources.element.hidden && !resourceHud.contains(event.target as Node) && !this.systemsPill.contains(event.target as Node)) {
         this.resources.element.hidden = true;
         this.systemsPill.setAttribute('aria-expanded', 'false');
       }
     });
-    const rail = document.createElement('nav');
-    rail.className = 'hud-rail';
-    rail.setAttribute('aria-label', 'Game controls');
-    rail.innerHTML = `<button type="button" data-hud="management" aria-label="Management" title="Management"><span class="hud-icon" aria-hidden="true">📊</span><span class="hud-label">Manage</span></button>
-      <button type="button" data-hud="utilities" aria-label="Infrastructure" title="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" width="24" height="24" alt=""><span class="hud-label">Utilities</span></button>
-      <button type="button" data-hud="gamelab" aria-label="Game Lab" title="Game Lab"><span class="hud-icon" aria-hidden="true">🎮</span><span class="hud-label">Game Lab</span></button>
-      <button type="button" data-hud="store" aria-label="Store" title="Store"><img class="hud-icon" src="/assets/icons/game-icons/store.svg" alt="" width="24" height="24"><span class="hud-label">Store</span></button>
-      <button type="button" data-hud-more aria-label="More menus" title="More menus" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☰</span><span class="hud-label">More</span></button>
-      <div class="hud-more-popover" role="menu" aria-label="More game menus" hidden>
-        <button type="button" role="menuitem" data-hud="status" aria-label="Lounge status" title="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span><span>Status</span></button>
-        <button type="button" role="menuitem" data-hud="inventory" aria-label="Inventory" title="Inventory"><span class="hud-icon" aria-hidden="true">📦</span><span>Inventory</span></button>
-        <button type="button" role="menuitem" data-hud="vip" aria-label="VIP invitations" title="VIP invitations"><span class="hud-icon" aria-hidden="true">👑</span><span>VIP</span></button>
-        <button type="button" role="menuitem" data-hud="training"><span>Training Center</span></button>
-        <button type="button" role="menuitem" data-hud="purchases" aria-pressed="false"><span>Show optional purchases</span></button>
-        <button type="button" role="menuitem" data-hud="sound" aria-label="Toggle sound" title="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span><span>Sound</span></button>
-      </div>`;
-    parent.appendChild(rail);
-    const moreBtn = rail.querySelector<HTMLButtonElement>('[data-hud-more]')!;
-    const morePopover = rail.querySelector<HTMLElement>('.hud-more-popover')!;
-    moreBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const next = morePopover.hidden;
-      morePopover.hidden = !next;
-      moreBtn.setAttribute('aria-expanded', String(next));
+    const actions = document.createElement('nav');
+    actions.id = 'gzt-actions';
+    actions.className = 'gzt-actions';
+    actions.hidden = true;
+    actions.setAttribute('aria-label', 'Game controls');
+    actions.innerHTML = `
+      <button type="button" data-hud="management" aria-label="Management"><span class="hud-icon" aria-hidden="true">📊</span>Manage</button>
+      <button type="button" data-hud="utilities" aria-label="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" alt="">Utilities</button>
+      <button type="button" data-hud="gamelab">${arcadeIcon('games')}Game Lab</button>
+      <button type="button" data-hud="store">${arcadeIcon('cart')}Store</button>
+      <button type="button" data-hud="status" aria-label="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span>Status</button>
+      <button type="button" data-hud="inventory"><span class="hud-icon" aria-hidden="true">📦</span>Inventory</button>
+      <button type="button" data-hud="vip" aria-label="VIP invitations">${arcadeIcon('premium')}VIP</button>
+      <button type="button" data-hud="training">${coachPortrait}Training Center</button>
+      <button type="button" data-hud="purchases" aria-pressed="false">${arcadeIcon('upgrades')}<span>Show optional purchases</span></button>
+      <button type="button" data-hud="sound" aria-label="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span>Sound</button>`;
+    this.element.append(actions);
+    const setMenu = (open: boolean) => {
+      actions.hidden = !open;
+      menu.setAttribute('aria-expanded', String(open));
+      if (open) actions.scrollTop = 0;
+    };
+    menu.onclick = () => setMenu(actions.hidden);
+    document.addEventListener('pointerdown', event => {
+      const target = event.target as Node;
+      if (!actions.hidden && !actions.contains(target) && !menu.contains(target)) setMenu(false);
     });
-    document.addEventListener('pointerdown', (event) => {
-      if (!morePopover.hidden && !rail.contains(event.target as Node)) {
-        morePopover.hidden = true;
-        moreBtn.setAttribute('aria-expanded', 'false');
-      }
+    document.addEventListener('keydown', event => {
+      if (actions.hidden || event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(false);
+      menu.focus({ preventScroll: true });
+    }, true);
+    document.addEventListener('focusin', event => {
+      if (!actions.hidden && event.target !== menu && !actions.contains(event.target as Node)) setMenu(false);
     });
     this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog';
     this.statusDialog.setAttribute('aria-labelledby', 'lounge-status-title');
@@ -106,17 +121,17 @@ export class TopBar {
     parent.append(this.statusDialog);
     this.statusDialog.querySelector('button')!.onclick = () => this.statusDialog.close();
     dismissOnBackdrop(this.statusDialog, () => this.statusDialog.close(), event => isOutsideDialog(event, this.statusDialog));
-    this.statusDialog.addEventListener('close', () => rail.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', 'false'));
-    rail.addEventListener('click', event => {
+    this.statusDialog.addEventListener('close', () => actions.querySelector('[data-hud="status"]')?.setAttribute('aria-expanded', 'false'));
+    actions.addEventListener('click', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hud]');
       if (!button) return;
-      morePopover.hidden = true;
-      moreBtn.setAttribute('aria-expanded', 'false');
+      setMenu(false);
+      menu.focus({ preventScroll: true });
       const action = button.dataset.hud;
       if (action === 'purchases') {
         const shown = this.onTogglePurchases?.() ?? false;
         button.setAttribute('aria-pressed', String(shown));
-        button.textContent = shown ? 'Hide optional purchases' : 'Show optional purchases';
+        button.querySelector('span')!.textContent = shown ? 'Hide optional purchases' : 'Show optional purchases';
       }
       if (action === 'training') this.onTraining?.();
       if (action === 'vip') this.onVip?.();
@@ -456,6 +471,12 @@ export class TopBar {
         ? `${warnings.length} Warning${warnings.length > 1 ? 's' : ''} · ${warnings.slice(0, 2).join(' · ')}`
         : 'All Systems OK';
     this.systemsPill.dataset.state = status;
+    const badge = this.systemsPill.querySelector('b')!;
+    const count = shortages.length + warnings.length;
+    badge.hidden = !count;
+    if (badge.textContent !== String(count)) badge.textContent = String(count);
+    this.systemsPill.title = text;
+    this.systemsPill.setAttribute('aria-label', 'Utilities · ' + text);
     const textEl = this.systemsPill.querySelector<HTMLElement>('.systems-text');
     if (textEl && textEl.textContent !== text) textEl.textContent = text;
   }
@@ -468,18 +489,18 @@ export class TopBar {
       </div>
       <div class="stats-group">
         <div class="stat-pill cash-pill">
-          <span class="stat-icon">💵</span>
+          ${arcadeIcon('cash')}
           <span id="cash-value" class="stat-val">$${this.economy.cash.toLocaleString()}</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-icon">⭐</span>
+          ${arcadeIcon('star')}
           <span id="rep-value" class="stat-val">${this.economy.reputation.toFixed(1)}%</span>
         </div>
         <div class="stat-pill visitors-stat">
           <span class="stat-icon">🎮</span>
           <span id="gamers-value" class="stat-val">0 Gamers</span>
         </div>
-        <div class="stat-pill level-pill" title="Experience toward your next level"><span id="level-value" class="stat-val"></span><span class="xp-track"><span id="xp-fill"></span></span></div>
+        <div class="stat-pill level-pill" title="Experience toward your next level">${coachPortrait}<span class="gzt-level"><span id="level-value" class="stat-val"></span><span class="gzt-xp"><span id="xp-fill"></span></span></span></div>
         <div class="stat-pill time-pill">
           <span class="stat-icon">🕒</span>
           <span id="time-value" class="stat-val">${this.economy.getFormattedTime()}</span>
@@ -499,6 +520,8 @@ export class TopBar {
     this.repDisplay = this.element.querySelector('#rep-value')!;
     for (const [id, selector] of [['cash', '#cash-value'], ['popularity', '#rep-value'], ['level', '#level-value']] as const) {
       const pill = this.element.querySelector(selector)!.closest<HTMLElement>('.stat-pill')!;
+      pill.tabIndex = 0;
+      pill.setAttribute('role', 'button');
       pill.dataset.quick = id;
       pill.onclick = () => this.onQuickTip?.(id);
       pill.onkeydown = event => {
@@ -557,15 +580,14 @@ export class TopBar {
     this.statusDialog.querySelector<HTMLElement>('.hud-details-guests')?.replaceChildren(document.createTextNode(gamersCount + ' guests'));
     const compact = typeof window !== 'undefined' && window.innerWidth <= 750;
     const fixedLevel = this.economy.fixedLevel !== undefined;
-    this.element.querySelector('#level-value')!.textContent = compact
-      ? `Lv ${this.economy.level}`
-      : fixedLevel ? `Lv ${this.economy.level} · Dev`
-        : `Lv ${this.economy.level} - ${this.economy.business.xp}/${this.economy.nextLevelXp} XP`;
-    if (SHOW_PROGRESS_BARS) {
-      this.element.querySelector<HTMLElement>('.xp-track')!.hidden = fixedLevel || compact;
-      const previousLevelXp = (this.economy.level - 1) ** 2 * 100;
-      this.element.querySelector<HTMLElement>('#xp-fill')!.style.width = ((this.economy.business.xp - previousLevelXp) / (this.economy.nextLevelXp - previousLevelXp) * 100) + '%';
-    }
+    const xp = this.economy.business.xp;
+    const target = this.economy.nextLevelXp;
+    const previous = (this.economy.level - 1) ** 2 * 100;
+    this.element.querySelector('#level-value')!.textContent =
+      `Lv. ${this.economy.level}   ${fixedLevel ? 'Dev' : xp + '/' + target + ' XP'}`;
+    this.element.querySelector<HTMLElement>('.gzt-xp')!.hidden = fixedLevel;
+    this.element.querySelector<HTMLElement>('#xp-fill')!.style.width =
+      Math.min(100, Math.max(0, (xp - previous) / (target - previous) * 100)) + '%';
     const cash = this.economy.cash;
     const absCash = Math.abs(Math.floor(cash));
     const compactCash = absCash >= 1_000_000 ? `${(absCash / 1_000_000).toFixed(1)}M`

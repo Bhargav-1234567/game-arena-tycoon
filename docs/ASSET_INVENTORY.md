@@ -102,3 +102,11 @@ Cordless vacuum cleaner: original procedural low-poly geometry in src/entities/S
 ## Alex training portraits
 
 `public/assets/training/alex-*.png` contains 22 transparent 256 x 256 portraits. The guide selects individual images from the lesson catalog in `src/data/Training.ts`. See [the art checklist](training/alex-artwork.md).
+
+## Landscape Store and HUD
+
+`public/assets/store/premium/` contains 11 opaque WebP illustrations. Four diamond packs, three chest rarities, a VIP ticket, a gift and a pass appear in the Store. The No Ads illustration is reserved for future use. `src/ui/ArcadeArt.ts` contains the vector controls and references the existing Alex portrait. Product text and controls are rendered separately.
+
+## Upgrade menu icons
+
+The 171 PNG originals in `source-assets/upgrade-icons/` produce 24 lossless tab icons up to 96 px and 147 item, action and metric icons up to 192 px in `public/assets/icons/upgrades/` (1,722,910 bytes). Run `python scripts/prepare_upgrade_icons.py` with Pillow installed to regenerate the WebPs. The UI mappings live in `src/ui/UpgradeIcons.ts`. Internet and server assets remain available for their hidden features.

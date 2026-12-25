@@ -1,3 +1,4 @@
+import { AD_ART, LEAGUE_ART, OFFICE_ART, OFFICE_TABS, upgradeIcon } from '../UpgradeIcons.ts';
 import { upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { OFFICE_ITEMS, type ManagerOffice } from '../../systems/ManagerOffice.ts';
 import { ADS, BENEFITS, DAY_SECONDS, LEAGUES, OUTCOMES, campaign, perks, quote, scoreboard, trend } from '../../data/OfficeBusiness.ts';
@@ -33,7 +34,7 @@ export class ManagerOfficeDialog {
     let tab = host ? 2 : 0, rank = 0, prize = 200, game = publisherGame ?? '';
     let error = '';
     const button = (action: string, label: string, disabled = false) =>
-      `<button data-office="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+      `<button data-office="${action}" ${disabled ? 'disabled' : ''}>${action.startsWith('up-') ? upgradeIcon(disabled ? 'action_max_level' : 'action_upgrade') : ''}${label}</button>`;
     const card = (name: string, detail: string, action = '') =>
       `<section class="office-row"><div><strong>${name}</strong><small>${detail}</small></div>${action}</section>`;
     const plan = () => ({ rank, prize, game: game || undefined, publisher: !!publisherGame && game === publisherGame });
@@ -74,19 +75,19 @@ export class ManagerOfficeDialog {
       const venue = system.arena ? 'Professional arena' : 'Community · 4 PCs';
       const bonus = perks(office.levels);
       const scroll = body.scrollTop;
-      nav.innerHTML = tabs.map((label, i) => `<button data-office="tab-${i}" aria-pressed="${tab === i}">${label}</button>`).join('');
+      nav.innerHTML = tabs.map((label, i) => `<button data-office="tab-${i}" aria-pressed="${tab === i}">${upgradeIcon(OFFICE_TABS[i])}<span>${label}</span></button>`).join('');
       status.textContent = error || 'Lv. ' + level + '   ·   ' + money(system.getCash()) + '   ·   ' + system.getReputation().toFixed(1) +
         '% popularity   ·   +' + system.trafficBoost.toFixed(1) + '% traffic';
-      const running = b ? card(LEAGUES[b.rank][0] + ' · ' + (b.stations.length ? 'Community' : 'Arena'),
+      const running = b ? card(upgradeIcon(LEAGUE_ART[b.rank]) + LEAGUES[b.rank][0] + ' · ' + (b.stations.length ? 'Community' : 'Arena'),
         b.preparation ? access.stations(0).filter(p => b.stations.includes(p.id) && !p.busy).length +
           '/4 PCs ready · Waiting for sessions or players · ' + Math.ceil(b.preparation) + 's to automatic refund'
           : (system.arena?.active?.show ? showPhase(system.arena) + ' · ' : '') + scoreboard(system.arena?.active ?? b.match),
         b.preparation ? button('cancel', 'Cancel · Refund ' + money(b.cost)) : button('watch', 'Watch match')) : '';
-      const campaigns = o.campaigns.map(c => card(ADS[c.index][0] + ' · +' + c.boost.toFixed(1) + '%',
+      const campaigns = o.campaigns.map(c => card(upgradeIcon(AD_ART[c.index]) + ADS[c.index][0] + ' · +' + c.boost.toFixed(1) + '%',
         (c.left / DAY_SECONDS).toFixed(2) + ' days left · ' + c.arrivals + ' arrivals · ' + money(c.cost) +
         `<progress max="${c.duration}" value="${c.left}"></progress>`)).join('');
-      const progress = LEAGUES.map(([name], i) => card(name, o.completed[i] + ' hosted' +
-        (i && o.completed[i - 1] < 10 ? ' · Requires 10 ' + LEAGUES[i - 1][0] : i >= 3 && !system.arena ? ' · Arena required' : '') +
+      const progress = LEAGUES.map(([name], i) => card(upgradeIcon(LEAGUE_ART[i]) + name, o.completed[i] + ' hosted' +
+        (i && o.completed[i - 1] < 10 && !(i === 4 && system.hasCoupon('international')) ? ' · Requires 10 ' + LEAGUES[i - 1][0] : i >= 3 && !system.arena ? ' · Arena required' : '') +
         (i < 4 ? `<progress max="10" value="${Math.min(10, o.completed[i])}"></progress>` : ''))).join('');
       if (tab === 0) body.innerHTML = running + card('Advertising', o.campaigns.length + '/' + bonus.slots +
         ' slots · 70% traffic cap', button('tab-1', 'Campaigns')) + campaigns +
@@ -96,7 +97,7 @@ export class ManagerOfficeDialog {
         body.innerHTML = campaigns + card('Reach more customers', 'Up to +70% demand · Lv. 5 lockers unlock a second slot. Attendance depends on available capacity.') +
         ADS.map(([name, , , , xp], i) => {
           const c = campaign(i, office.levels);
-          return card(name, '+' + c.boost.toFixed(1) + '% traffic · ' + (c.duration / DAY_SECONDS).toFixed(2) +
+          return card(upgradeIcon(AD_ART[i]) + name, '+' + c.boost.toFixed(1) + '% traffic · ' + (c.duration / DAY_SECONDS).toFixed(2) +
             ' days · Estimated extra arrivals ' + Math.round(c.duration * Math.min(c.boost, 70 - system.trafficBoost) / 100 /
               interval), button('ad-' + i, xp > level ? 'Lv. ' + xp : 'Run · ' + money(c.cost),
               xp > level || o.campaigns.length >= bonus.slots || o.campaigns.some(a => a.index === i)));
@@ -109,7 +110,7 @@ export class ManagerOfficeDialog {
           : card(venue, system.arena ? 'Dedicated equipment · Collect winnings at the arena' :
             'Sessions finish first. Cancel during preparation for a full refund. Collect earnings inside this office.') +
           `<div class="office-options"><label>League<select data-rank>${LEAGUES.map(([name], i) =>
-            `<option value="${i}" ${i === rank ? 'selected' : ''} ${i && o.completed[i - 1] < 10 ? 'disabled' : ''}>${name} · ${o.completed[i]} hosted</option>`).join('')}</select></label>
+            `<option value="${i}" ${i === rank ? 'selected' : ''} ${i && o.completed[i - 1] < 10 && !(i === 4 && system.hasCoupon('international')) ? 'disabled' : ''}>${name} · ${o.completed[i]} hosted${i === 4 && o.completed[3] < 10 && system.hasCoupon('international') ? ' · Uses coupon' : ''}</option>`).join('')}</select></label>
           <label>Game<select data-game><option value="">Open cup</option>${STORE_GAMES.map(g =>
             `<option value="${g.id}" ${game === g.id ? 'selected' : ''}>${escapeHtml(g.name)} · ${trend(g.id, day).name}</option>`).join('')}</select></label>
           <label>Prize fund · ${money(min)} – ${money(max)}<input type="range" min="${min}" max="${max}" step="50" value="${prize}"></label></div>
@@ -123,7 +124,7 @@ export class ManagerOfficeDialog {
         }).join('');
       if (tab === 4) body.innerHTML = OFFICE_ITEMS.map(([name], i) => {
         const n = office.levels[i];
-        return card(name + ' · Lv. ' + n + '/5', BENEFITS[i] + (i === 3 ? '' : ' · ' +
+        return card(upgradeIcon(OFFICE_ART[i]) + name + ' · Lv. ' + n + '/5', BENEFITS[i] + (i === 3 ? '' : ' · ' +
           ([10, 10, 15, 0, 15, 5, 10][i] * (n - 1) / 4).toFixed(2) + '%') +
           (n < 5 ? ' · +' + upgradePopularity(n + 1) + '% popularity on upgrade' : '') +
           `<progress value="${n}" max="5"></progress>`, button('up-' + i, n === 5 ? 'Max level' : money(office.price(i)), n === 5));

@@ -518,6 +518,19 @@ export class FacilityEntity {
     });
   }
 
+  public async maxFacility(save: () => void) {
+    if (this.isUpgrading || this.serviceOwner || this.reservedBy || this.isCleaningVR) throw new Error('Wait until the equipment is free.');
+    this.isUpgrading = true;
+    try {
+      const tier = this.getTiers().at(-1)!;
+      const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment.map(() => 5)) : await this.loadTierModel(tier);
+      if (this.prepareUpgradePlacement?.(tier)) throw new Error('Make room for this larger model first.');
+      save();
+      this.setModel(model, tier);
+      this.onLayoutChanged?.();
+    } finally { this.isUpgrading = false; }
+  }
+
   public async upgrade(nextTier: FacilityTier, beforeCommit: () => boolean = () => true): Promise<void> {
     if (this.serviceOwner) throw new Error('Wait for the employee to finish servicing the machine.');
     if (this.sport && this.reservedBy) throw new Error('Wait for the current game to finish.');

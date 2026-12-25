@@ -32,12 +32,13 @@ export function book(system: NeighborhoodSystem, plan: EventPlan) {
   const access = system.officeAccess!;
   const { arena } = system;
   const office = system.office;
+  if (arena?.rented && arena.last) throw new Error('Return to the lounge to finish the rental.');
   if (arena?.active || arena?.postMatchRemaining || office.booking) throw new Error('Finish the current event first.');
   if (access.clearing?.()) throw new Error('Wait for the previous players to exit.');
   if (office.cooldown > 0) throw new Error('Wait for the tournament cooldown.');
   if (system.getPlayerLevel() < 3) throw new Error('Reach XP level 3 first.');
   const { rank, prize, game } = plan;
-  if (!Number.isInteger(rank) || !LEAGUES[rank] || (rank > 0 && office.completed[rank - 1] < 10))
+  if (!Number.isInteger(rank) || !LEAGUES[rank] || (rank > 0 && office.completed[rank - 1] < 10 && !(rank === 4 && system.hasCoupon('international'))))
     throw new Error('Complete ten tournaments in the preceding league.');
   if (rank >= 3 && !arena) throw new Error('Build the tournament arena for this league.');
   if (!Number.isSafeInteger(prize) || prize < LEAGUES[rank][1] || prize > LEAGUES[rank][2])

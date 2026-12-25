@@ -119,3 +119,11 @@ The cordless vacuum cleaner is original project-authored procedural geometry; no
 ## Alex training portraits
 
 The user supplied the Alex_Expressions pack for Gaming Zone Tycoon. The 22 runtime PNGs under `public/assets/training/` were resized from the supplied 1024 x 1024 portraits with bicubic resampling. The pack README identifies six individual generations and sixteen enlarged contact-sheet crops. No separate third-party redistribution license was supplied. The source contact sheet is excluded from the build.
+
+## Landscape Store artwork
+
+The project owner supplied the GZT_UI_Kit artwork. The 11 WebP files in `public/assets/store/premium/` are unchanged copies of `temp/GZT_UI_Kit/assets/`. The kit contains no separate redistribution license. Reference screenshots are excluded from runtime assets. The HUD uses the existing Alex portrait and original inline SVG controls.
+
+## Gaming Zone Tycoon upgrade icons
+
+The project owner supplied the Gaming_Zone_Tycoon_Icons pack for this game. Originals are archived in `source-assets/upgrade-icons/`. Runtime WebP files are resized derivatives. No separate redistribution license is asserted.

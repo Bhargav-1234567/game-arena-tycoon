@@ -53,6 +53,7 @@ playwright-report/
 test-results/
 artifacts/gameplay/
 artifacts/audio-tools/
+artifacts/icon-tools/
 artifacts/audio-source-cache/
 
 # TypeScript (if generated accidentally)
@@ -68,5 +69,11 @@ artifacts/audio-source-cache/
 .vercel/
 .netlify/
 game-icons.net.svg
-android
+/android/*
+!/android/app/
+/android/app/*
+!/android/app/src/
+/android/app/src/*
+!/android/app/src/debug/
+!/android/app/src/release/
 temp

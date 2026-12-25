@@ -22,7 +22,7 @@ export const lessons = {
   build: { title: 'Buy equipment', pages: [
     ['thinking', 'Check the price before stepping onto a glowing pad. {pad}'],
     ['guide', 'Stand still on the marked pad to pay. Step off to pause and keep your deposit.'],
-    ['celebrate', 'That’s the basic loop! Find these lessons again under More → Training Center.']
+    ['celebrate', 'That’s the basic loop! Find these lessons again under Menu → Training Center.']
   ] },
   vip: { title: 'VIP visits', pages: [
     ['vip', 'Look for the crown. Keep a counter staffed and working equipment available during the visit.'],
@@ -68,7 +68,7 @@ export const lessons = {
   ] },
   lab: { title: 'Game Lab and your library', pages: [
     ['gamer', 'Play a minigame in Game Lab. Your first five wins across all games each give one random PC part. {drops}'],
-    ['excited', 'Find earned parts under More → Inventory. Compare the slot and tier before installing. One part serves one PC.'],
+    ['excited', 'Find earned parts under Menu → Inventory. Compare the slot and tier before installing. One part serves one PC.'],
     ['thinking', 'In Store, check all six hardware requirements. Each installed game needs its own copy on that PC.'],
     ['proud', 'Compatible games can boost session income. Completed paid sessions count toward publisher interest in that game.']
   ] },
