@@ -173,12 +173,6 @@ export class ReceptionDesk {
     this.group.add(this.mesh);
     this.addQueueMarkings();
 
-    const marker = new THREE.Mesh(new THREE.RingGeometry(.21, .28, 48),
-      new THREE.MeshBasicMaterial({ color: 0x50f2cf, side: THREE.DoubleSide }));
-    marker.rotation.x = -Math.PI / 2;
-    marker.position.set(0, .035, RECEPTION_STAFF_Z);
-    this.group.add(marker);
-
     // Selection highlight ring around reception table
     const ringGeo = new THREE.RingGeometry(.76, .85, 32);
     ringGeo.rotateX(-Math.PI / 2);

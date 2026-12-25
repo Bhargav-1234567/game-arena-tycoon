@@ -313,6 +313,9 @@ export class CustomerSystem {
 
   unloadVisuals(): void {
     this.background = true;
+    this.operations.circles.clear();
+    this.operations.circles.hidden = true;
+    this.deskSpots.clear();
     Customer.cancelPreload();
     for (const guest of this.building) guest.unloadVisual();
     for (const guest of this.customers.values()) guest.unloadVisual();
@@ -320,6 +323,7 @@ export class CustomerSystem {
 
   async restoreVisuals(): Promise<void> {
     this.background = false;
+    this.operations.circles.hidden = false;
     const guests = [...this.customers.values()];
     // Bound the burst of rig construction when returning to a busy lounge.
     for (let i = 0; i < guests.length; i += 12) {
@@ -423,10 +427,11 @@ export class CustomerSystem {
     if (desk && !saved) this.player.group.rotation.y = desk.group.rotation.y;
   }
 
+  private readonly deskSpots = new Map<string, THREE.Vector3>();
   public get activeDesk() {
     if (!this.player.enabled || !this.player.onDuty) return undefined;
     return [...this.placementSystem.receptionDesks.values()].find(desk => desk.group.visible && !desk.isUpgrading &&
-      this.player.group.position.distanceTo(desk.getStaffPosition()) <= .51);
+      this.player.group.position.distanceTo(this.deskSpots.get(desk.id) ?? desk.getStaffPosition()) <= .51);
   }
 
   private available(station: GamingStation) {
@@ -542,6 +547,17 @@ export class CustomerSystem {
     let probe: ReturnType<CollisionSystem['createNavigationQuery']> | undefined;
     const blocked = (a: THREE.Vector3, b: THREE.Vector3) =>
       (probe ??= this.collisionSystem.createNavigationQuery(CUSTOMER_RADIUS))(a, b);
+    const circles = this.operations.circles;
+    this.operations.beginFrame(deltaTime, this.placementSystem);
+    if (!this.background) for (const desk of this.placementSystem.receptionDesks.values()) {
+      this.deskSpots.delete(desk.id);
+      if (!desk.group.visible || desk.isUpgrading ||
+          (this.receptionHasPower(desk.id) && this.workforce?.receptionistAt(desk))) continue;
+      const head = this.deskQueues.get(desk.id)?.[0];
+      if (!head || head.state !== 'WAITING_CHECKIN') continue;
+      const point = circles.place('desk-' + desk.id, desk.getStaffPosition());
+      if (point) this.deskSpots.set(desk.id, point);
+    }
     const counter = this.activeDesk;
     this.playerCheckingIn = false;
     this.counterProgress.clear();
@@ -664,6 +680,7 @@ export class CustomerSystem {
       timer.elapsed += deltaTime * (this.receptionOnline && receptionist ? this.getCashierMultiplier(desk) : 1);
       const progress = timer.elapsed * desk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
       this.counterProgress.set(desk.id, Math.min(1,progress));
+      if (counter === desk && !receptionist) circles.mark('desk-' + desk.id, progress >= 1);
       if (progress < 1) continue;
       this.workforce?.checkedIn(desk);
       head.serviceBonus = (desk.currentTier.level - 1) + (receptionist || counter === desk ? 5 : 0) +
@@ -704,7 +721,7 @@ export class CustomerSystem {
     }
     const manualPosition = this.player.enabled && this.player.onDuty && !this.playerCheckingIn && !this.player.moving
       ? this.player.group.position : undefined;
-    const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce);
+    const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce, true);
     if (this.player.enabled) this.player.animate(deltaTime, this.playerCheckingIn, work);
     this.workforce?.update(deltaTime, this.counterProgress, this.isOpen);
   }

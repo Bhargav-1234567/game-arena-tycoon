@@ -61,7 +61,7 @@ export class CollisionSystem {
 
   /** Capture geometry once for a whole route search, including both segment endpoints. */
   public createNavigationQuery(radius = NAVIGATION_RADIUS, ignoreChairId?: string, supplied?: SolidObstacle[],
-    playerMovement = false): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
+    playerMovement = false, indexPlayerRoutes = false): (a: THREE.Vector3, b: THREE.Vector3) => boolean {
     const obstacles = supplied ? [...this.fixedObstacles, ...this.vrWalls, ...supplied] : this.getObstacles(ignoreChairId);
     // Compare actual collider coordinates, including upgrades, visibility and room boundaries.
     // Only the ordinary immutable search snapshot is reused.
@@ -83,7 +83,8 @@ export class CollisionSystem {
     // Index only long-lived searches. A short player movement rarely probes more than one cell.
     const buckets = new Map<number, SolidObstacle[]>();
     const key = (x: number, z: number) => x * 65536 + z;
-    if (!playerMovement) {
+    const indexed = !playerMovement || indexPlayerRoutes;
+    if (indexed) {
       for (const obstacle of obstacles) {
         for (let x = Math.floor((obstacle.minX - radius) / 2); x <= Math.floor((obstacle.maxX + radius) / 2); x++) {
           for (let z = Math.floor((obstacle.minZ - radius) / 2); z <= Math.floor((obstacle.maxZ + radius) / 2); z++) {
@@ -103,7 +104,7 @@ export class CollisionSystem {
         point.x = a.x + (b.x - a.x) * t;
         point.z = a.z + (b.z - a.z) * t;
         if (!playerMovement && this.isOutsideWorld(point.x, point.z, radius)) return true;
-        const nearby = playerMovement ? obstacles : buckets.get(key(Math.floor(point.x / 2), Math.floor(point.z / 2)));
+        const nearby = !indexed ? obstacles : buckets.get(key(Math.floor(point.x / 2), Math.floor(point.z / 2)));
         if (nearby) for (const obstacle of nearby) if (circleOverlaps(point, radius, obstacle)) return true;
       }
       return false;

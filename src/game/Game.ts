@@ -13,6 +13,7 @@ import { StationOverview, OVERVIEW_HEIGHT } from '../systems/StationOverview.ts'
 import { FrameMonitor } from '../ui/FrameMonitor.ts';
 import { GuestBatch } from '../characters/GuestBatch.ts';
 import { PerformancePanel } from '../ui/PerformancePanel.ts';
+import { FirstPersonHands } from '../entities/FirstPersonHands.ts';
 import { FirstPersonInterior } from '../systems/FirstPersonInterior.ts';
 import { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
 import { RearSection, REAR_CUT, inFront } from './RearSection.ts';
@@ -319,7 +320,7 @@ export class Game {
     };
     this.topBar.onPerformanceDebug = () => this.debugPanel.open();
     this.topBar.onCrowd = count => this.customerSystem.spawnCrowd(count);
-    this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem);
+    this.physicalCash = new PhysicalCash(this.sceneManager.scene, this.economySystem, undefined, this.customerSystem.operations.circles);
     this.stationInspector = new StationInspector(uiContainer, this.economySystem, this.particleSystem);
     this.stationInspector.actualPower = id => this.actualPowerKw.get(id) ?? 0;
     this.stationInspector.actualServerUnits = id => this.serverUnitsByDevice.get(id) ?? 0;
@@ -1000,6 +1001,7 @@ export class Game {
     this.placementSystem.facilities, this.drawScene, this.cameraController.viewCamera, this.firstPersonRooms.hiddenFacilities);
 
   private drawScene = () => this.guestBatch.render(this.customerSystem.guestModels, this.renderScene);
+  private readonly hands = new FirstPersonHands();
   private readonly firstPersonInterior = new FirstPersonInterior();
   private readonly firstPersonRooms = new FirstPersonRooms();
   private renderScene = () => {
@@ -1308,6 +1310,7 @@ export class Game {
     this.entranceSign.update(this.customerSystem.isOpen, !this.customerSystem.isOpen, reducedEffects ? 0 : elapsedTime);
     this.topBar.updateLoungeHours(this.customerSystem.isOpen, this.isNight, !this.viewingArena);
     if (this.customerSystem.operations.rollover(this.economySystem.day)) this.statsModal.showShiftResult();
+    this.refreshPurchasePads();
     this.customerSystem.update(deltaTime, this.cameraController.viewCamera, reducedEffects, this.updateView,
       this.debugPanel.active === 'poses', this.debugPanel.active !== 'original');
     this.updateVip(deltaTime);
@@ -1316,6 +1319,10 @@ export class Game {
       this.vip.state.active?.id, this.office.group.children.length ? this.office.deskPosition : undefined,
       this.expansionSystem.currentBounds, this.cameraController.mode === 'neighborhood' && !this.viewingArena);
     this.updatePurchases(deltaTime);
+    const operator = this.customerSystem.player;
+    this.hands.update(this.sceneManager.scene, this.cameraController.viewCamera,
+      operator.enabled && operator.onDuty ? operator.handAction ?? this.physicalCash.handAction : undefined,
+      operator.handColors, deltaTime);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
     const showBadges = this.debugPanel.comparingBadges ? this.debugPanel.active !== 'badges' : this.topBar.showBadges;
@@ -2002,6 +2009,7 @@ export class Game {
 
   private unloadLounge(): void {
     this.loungeUnloaded = true;
+    this.hands.hide();
     this.guestBatch.unloadVisual();
     this.customerSystem.unloadVisuals();
     this.community.unloadVisuals();
@@ -2075,6 +2083,7 @@ export class Game {
   private unloadHall() {
     this.surroundings?.dispose();
     this.surroundings = undefined;
+    this.hands.hide();
     this.hallCash?.dispose();
     this.hall?.dispose();
     this.hallCash = this.hallScene = this.hall = undefined;
@@ -2248,6 +2257,10 @@ export class Game {
     }
     camera.update(dt,player.moving?pos:undefined);
     this.neighborhoodUI.update(camera.viewCamera);
+    const circles = this.hallCash!.circles;
+    const blocked = hall.createNavigationQuery(.28);
+    circles.blocked = p => blocked(p,p);
+    circles.floor = (x,z) => hall.floor(x,z,arena);
     this.hallCash!.update(dt,player.group,player.enabled && player.onDuty && !this.loadingHall &&
       !document.querySelector('dialog[open]'),player.moving,()=>new THREE.Vector3(7,0,8),
       ()=>this.save(),msg=>this.floatingTextManager.spawn(msg,pos.clone().add(new THREE.Vector3(0,2,0)),'#ffbb55'));
@@ -2258,6 +2271,7 @@ export class Game {
       this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
       this.nextHud=now+150;
     }
+    this.hands.update(this.hallScene!, camera.viewCamera, this.hallCash!.handAction, player.handColors, dt);
     player.group.visible = !camera.firstPerson;
     const period = this.neighborhood.getLighting(economy.timeMinutes);
     this.exteriorEnvironmentSystem.setLighting(period);
@@ -2522,15 +2536,18 @@ export class Game {
       layout.receptionDesk?.getStaffPosition() ?? new THREE.Vector3();
   }
 
-  private updatePurchases(dt: number): void {
-    const player = this.customerSystem.player;
+  private refreshPurchasePads(): void {
     const key = [this.placementSystem.layoutRevision, this.expansionSystem.currentStage, this.canOpenVRWing(),
       this.economySystem.level, !!this.neighborhood.arena].join('/');
     if (this.padRevision !== key) {
       this.physicalCash.setPads(this.purchasePads());
       this.padRevision = key;
     }
-    this.physicalCash.update(dt, player.group, player.enabled && player.onDuty && !this.viewingArena &&
+  }
+
+  private updatePurchases(dt: number): void {
+    const player = this.customerSystem.player;
+    this.physicalCash.update(dt, player.group, player.enabled && player.onDuty && !player.handAction && !this.viewingArena &&
       !document.querySelector('dialog[open]') && !this.neighborhoodUI.isOpen && !this.utilityPanel.isOpen &&
       !this.training?.isOpen && !this.statsModal.isModalOpen(), player.moving, id => this.cashPoint(id), () => this.save(),
       message => this.floatingTextManager.spawn(message, player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffbb55'));

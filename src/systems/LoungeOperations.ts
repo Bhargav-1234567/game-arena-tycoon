@@ -1,4 +1,5 @@
-import { Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
+import { ActionCircles } from './ActionCircles.ts';
 import type { Scene } from 'three';
 import { JOB_SECONDS } from '../data/employees.ts';
 import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
@@ -97,19 +98,25 @@ export class LoungeOperations {
     return this.manualTarget === 'water-refill' ? (this.elapsed.get('water-refill') ?? 0) / JOB_SECONDS.refill : undefined;
   }
   private elapsed = new Map<string, number>();
-  private scene?: Scene;
-  private readonly markers = new Map<string, Mesh<RingGeometry, MeshBasicMaterial>>();
-  private readonly ringGeometry = new RingGeometry(.87, 1, 40);
-  private readonly ringMaterial = new MeshBasicMaterial({ color: 0x43e6aa, depthWrite: false });
-  private readonly cleaningRingMaterial = new MeshBasicMaterial({
-    color: 0x43e6aa, transparent: true, depthWrite: false,
-  });
-  private readonly reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private cleaningPulseTime = 0;
+  readonly circles: ActionCircles;
+  private revision = -1;
+
+  beginFrame(delta: number, placement: PlacementSystem) {
+    if (this.revision !== placement.layoutRevision) {
+      this.revision = placement.layoutRevision;
+      const collision = placement.collisionSystem;
+      const blocked = collision.createNavigationQuery(.25);
+      // Do not move an interaction through a partition when avoiding a pad.
+      this.circles.blocked = (p, origin) => blocked(p,p) || (
+        (p.x !== origin.x || p.z !== origin.z) && !blocked(origin,origin) && blocked(origin,p));
+    }
+    this.circles.begin(delta);
+  }
+
   readonly maintenanceActivities: Activity[] = [];
 
   constructor(scene?: Scene) {
-    this.scene = scene;
+    this.circles = new ActionCircles(scene);
   }
 
   rollover(day: number) {
@@ -119,13 +126,10 @@ export class LoungeOperations {
     return true;
   }
 
-  update(delta: number, placement: PlacementSystem, player?: Vector3, workforce?: Workforce): ManualWork | undefined {
+  update(delta: number, placement: PlacementSystem, player?: Vector3, workforce?: Workforce, frameStarted = false): ManualWork | undefined {
     this.manualTarget = undefined;
     this.maintenanceActivities.length = 0;
-    if (!this.reducedMotion) {
-      this.cleaningPulseTime = (this.cleaningPulseTime + delta) % 1.7;
-      this.cleaningRingMaterial.opacity = .74 - .26 * Math.cos(this.cleaningPulseTime / 1.7 * Math.PI * 2);
-    }
+    if (!frameStarted) this.beginFrame(delta, placement);
     const sites: ManualSite[] = [];
     for (const job of this.utilityRepairs) {
       const crew = workforce?.serviceProgress(job.id);
@@ -146,7 +150,7 @@ export class LoungeOperations {
       if (occupied || machine.serviceOwner || workforce?.hasAssignedJob(machine.id)) continue;
 
       const point = facility?.getApproachPosition() ?? ('getApproachWorldPosition' in machine ? machine.getApproachWorldPosition() : undefined);
-      if (!point || placement.collisionSystem.isPointBlocked(point.x, point.z, .23)) continue;
+      if (!point) continue;
       sites.push({
         id: machine.id, point, facing: machine.group.position, pose: refill ? 'Restock' : 'Repair',
         duration: refill ? JOB_SECONDS.refill : JOB_SECONDS.repair,
@@ -170,10 +174,19 @@ export class LoungeOperations {
       });
     }
 
-    const active = player ? sites.reduce<ManualSite | undefined>((nearest, site) =>
+    // Keep litter fixed. Other work may move to a free approach point.
+    if (!this.circles.hidden) {
+      sites.sort((a, b) => Number(a.point !== a.facing) - Number(b.point !== b.facing));
+      for (const site of sites) {
+        const point = this.circles.place(site.id, site.point);
+        if (point) site.point = point;
+      }
+    }
+    const active = player && !this.circles.pads.some(pad =>
+      Math.max(Math.abs(player.x-pad.x), Math.abs(player.z-pad.z)) < pad.size*.46) ? sites.reduce<ManualSite | undefined>((nearest, site) =>
       site.point.distanceToSquared(player) <= site.radius ** 2 &&
       (!nearest || site.point.distanceToSquared(player) < nearest.point.distanceToSquared(player)) ? site : nearest, undefined) : undefined;
-    const siteIds = new Set(sites.map(site => site.id));
+
     // Keep paused progress while an employee is handling the same target; clear it if the job is gone.
     const outstanding = new Set([
       ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.needsRestock)).map(machine => machine.id),
@@ -189,22 +202,19 @@ export class LoungeOperations {
         site.complete();
         this.shift.jobs = (this.shift.jobs ?? 0) + 1;
         this.elapsed.delete(site.id);
-        siteIds.delete(site.id);
+        this.circles.mark(site.id, true);
         continue;
       }
       const progress = elapsed / site.duration;
       if (doingWork) {
         this.elapsed.set(site.id, elapsed);
         this.manualTarget = site.id;
+        this.circles.mark(site.id);
         if (site.machine) site.machine.serviceOwner = PLAYER_SERVICE_OWNER;
         work = { pose: site.pose, progress, facing: site.facing, machine: site.facility };
       }
-      this.updateMarker(site);
     }
-    for (const [id, marker] of this.markers) if (!siteIds.has(id)) {
-      marker.removeFromParent();
-      this.markers.delete(id);
-    }
+    if (!frameStarted) this.circles.finish();
     this.updateMachineBadges(machines, workforce);
     return work;
   }
@@ -230,18 +240,4 @@ export class LoungeOperations {
     }
   }
 
-  private updateMarker(site: ManualSite): void {
-    if (!this.scene) return;
-    let marker = this.markers.get(site.id);
-    if (!marker) {
-      marker = new Mesh(this.ringGeometry, site.machine ? this.ringMaterial : this.cleaningRingMaterial);
-      marker.name = 'Player job marker · ' + site.id;
-      marker.rotation.x = -Math.PI / 2;
-      this.markers.set(site.id, marker);
-      this.scene.add(marker);
-    }
-    const size = site.machine ? site.radius : site.pose === 'Mop' ? .36 : .24;
-    marker.scale.set(size, size, 1);
-    marker.position.set(site.point.x, .035, site.point.z);
-  }
 }

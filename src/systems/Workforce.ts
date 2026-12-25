@@ -4,7 +4,7 @@ import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
 import { makeBin, makeLitter, makeCrate } from '../entities/StaffProps.ts';
 import { CLEANER_BAG_CAPACITY, efficiency, JOB_SECONDS, ROLE_JOB } from '../data/employees.ts';
 import type { Employee, JobType, Litter, SavedWorkforce } from '../data/employees.ts';
-import { findNavigationPath, loungeRoute } from './Navigation.ts';
+import { entranceReachability, findNavigationPath, loungeRoute } from './Navigation.ts';
 import type { StaffSystem } from './StaffSystem.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
 import type { Activity, LoungeOperations } from './LoungeOperations.ts';
@@ -212,13 +212,31 @@ export class Workforce {
       .sort((a,b)=>a.stop.distanceToSquared(origin)-b.stop.distanceToSquared(origin))[0];
   }
 
+  private litterRoutes?: ReturnType<typeof entranceReachability>;
+  private litterGeometry?: ReturnType<PlacementSystem['collisionSystem']['createNavigationQuery']>;
+
   drop(kind: Litter['kind'], origin: THREE.Vector3) {
     if (this.litter.length>=24 || this.litter.filter(l => Math.hypot(l.x-origin.x,l.z-origin.z)<2).length>=2) return;
+    const collision = this.placement.collisionSystem;
+    // Reuse a lazy flood fill until the collider snapshot changes. Round the
+    // grid outwards so the entrance sits on an exact half-metre grid vertex.
+    const geometry = collision.createNavigationQuery(.23);
+    if (!this.litterRoutes || geometry !== this.litterGeometry) {
+      const b = collision.roomBounds;
+      const blocked = collision.createNavigationQuery(.23, undefined, undefined, true, true);
+      this.litterRoutes = entranceReachability({
+        minX: Math.floor(b.minX), minZ: Math.floor(b.minZ),
+        maxX: Math.ceil(b.maxX), maxZ: Math.ceil(b.maxZ)
+      }, (a,b) => geometry(a,b) || blocked(a,b));
+      this.litterGeometry = geometry;
+    }
     for (let attempt = 0; attempt < 14; attempt++) {
       const angle = Math.random() * Math.PI * 2, distance = .45 + Math.random() * 1.3;
       const x = origin.x + Math.cos(angle) * distance, z = origin.z + Math.sin(angle) * distance;
-      if (this.placement.collisionSystem.isPointBlocked(x,z,.32) ||
+      if (!this.ops.circles.available(x,z) || collision.isPointBlocked(x,z,.32) ||
         this.litter.some(item => Math.hypot(item.x - x, item.z - z) < .65)) continue;
+      // Empty space behind a divider or in a closed room is not a valid drop.
+      if (!this.litterRoutes({ x, z })) continue;
       this.litter.push({id:'litter_'+crypto.randomUUID(),kind,x,z,delay:1.5+Math.random()*1.5});
       return;
     }

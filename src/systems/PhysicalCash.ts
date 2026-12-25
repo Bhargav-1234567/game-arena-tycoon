@@ -1,3 +1,4 @@
+import { ActionCircles } from './ActionCircles.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -113,6 +114,11 @@ export class PhysicalCash {
   onBuilt?: (pad: PurchasePad) => void;
   get trainingPads(): readonly PurchasePad[] { return this.pads; }
   private pads: PurchasePad[] = [];
+  private readonly approaches = new Map<string, THREE.Vector3>();
+  private collecting?: string;
+  private gestureTime = 0;
+  private gesture?: 'Collect' | 'Spend';
+  get handAction() { return this.gestureTime > 0 ? this.gesture : undefined; }
   private active = '';
   private spentPad?: PurchasePad;
   private time = 0;
@@ -121,7 +127,12 @@ export class PhysicalCash {
   private readonly collectionPlans = new Map<string, { amount: number; stacks: number }>();
 
   private readonly onlyPile?: string;
-  constructor(scene: THREE.Scene, economy: EconomySystem, onlyPile?: string) {
+  private readonly ownFrame: boolean;
+  readonly circles: ActionCircles;
+  constructor(scene: THREE.Scene, economy: EconomySystem, onlyPile?: string,
+    circles?: ActionCircles) {
+    this.ownFrame = !circles;
+    this.circles = circles ?? new ActionCircles(scene);
     this.onlyPile = onlyPile;
     this.scene = scene;
     this.economy = economy;
@@ -154,6 +165,7 @@ export class PhysicalCash {
   showBundle(show: boolean) { this.carried.visible = show; }
 
   dispose(): void {
+    this.circles.clear();
     this.setPads([]);
     this.carried.removeFromParent();
     this.piles.removeFromParent();
@@ -174,6 +186,7 @@ export class PhysicalCash {
     this.positions.clear();
     this.dirty = true;
     this.pads = pads;
+    this.circles.pads = pads;
     for (const [id, surface] of this.surfaces) {
       const pad = pads.find(p => p.id === id);
       if (pad && surface.mesh.position.x === pad.x && surface.mesh.position.z === pad.z) continue;
@@ -218,6 +231,8 @@ export class PhysicalCash {
   update(dt: number, player: THREE.Group, enabled: boolean, moving: boolean,
     point: (id: string) => THREE.Vector3, save: () => boolean, report: (message: string) => void) {
     const economy = this.economy;
+    if (this.ownFrame) this.circles.begin(dt);
+    this.gestureTime -= dt;
     if (!this.carried.parent) player.add(this.carried);
     this.carried.count = this.bundleCount(economy.cash);
     for (const f of this.flights) {
@@ -240,12 +255,20 @@ export class PhysicalCash {
         this.positions.set(id, pos);
         this.dirty = true;
       }
+      const key = 'collect-' + id;
+      const spot = economy.piles[id] > 0 ? this.circles.place(key, pos, .67, 1.68) : undefined;
+      if (this.collecting === id && this.handAction === 'Collect') this.circles.mark(key);
       if (economy.piles[id] > 0 && enabled && !this.busy && this.cooldown <= 0 &&
-        this.flights.some(flight => flight.t >= 1) && player.position.distanceToSquared(pos) < .95 ** 2) {
+        this.flights.some(flight => flight.t >= 1) && (player.position.distanceToSquared(pos) < .95 ** 2 ||
+          (spot && player.position.distanceToSquared(spot) <= .31 ** 2))) {
         const stacks = this.pileCount(id);
         const amount = economy.piles[id];
         const collected = economy.collect(id, save, Math.ceil(amount / stacks));
         if (collected) {
+          this.collecting = id;
+          this.gesture = 'Collect';
+          this.gestureTime = .33;
+          this.circles.mark(key, !economy.piles[id]);
           this.onCollected?.();
           const remaining = economy.piles[id] ?? 0;
           if (remaining > 0 && remaining === amount - collected && stacks > 1) this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
@@ -284,18 +307,30 @@ export class PhysicalCash {
       if (this.piles.instanceColor) this.piles.instanceColor.needsUpdate = true;
       this.dirty = false;
     }
+    this.approaches.clear();
+    for (const pad of this.pads) {
+      const d = pad.size / 2 + .36;
+      const approach = this.circles.place('buy-' + pad.id, new THREE.Vector3(pad.x,0,pad.z), d, d + .27);
+      if (approach) this.approaches.set(pad.id, approach);
+    }
+    this.circles.finish();
+    const onApproach = (id: string) => {
+      const p = this.approaches.get(id);
+      return p && (p.x-player.position.x)**2 + (p.z-player.position.z)**2 < .29**2;
+    };
     if (this.spentPad) {
       const { x, z, size } = this.spentPad;
-      if (Math.max(Math.abs(player.position.x - x), Math.abs(player.position.z - z)) <= size / 2) return;
+      if (onApproach(this.spentPad.id) || Math.max(Math.abs(player.position.x - x), Math.abs(player.position.z - z)) <= size / 2) return;
       this.spentPad = undefined;
     }
-    const pad = enabled && !moving && !this.busy && this.pads.find(p =>
+    const pad = enabled && !moving && !this.busy && this.handAction !== 'Collect' && this.pads.find(p => onApproach(p.id) ||
       Math.abs(player.position.x - p.x) < p.size * .46 && Math.abs(player.position.z - p.z) < p.size * .46);
     if (!pad || this.active !== pad.id) {
       this.active = pad ? pad.id : '';
       this.time = 0;
       return;
     }
+    this.circles.mark('buy-' + pad.id);
     this.time += dt;
     if (this.time < .6) return;
     this.time = .48;
@@ -307,6 +342,8 @@ export class PhysicalCash {
         this.time = -2;
         return;
       }
+      this.gesture = 'Spend';
+      this.gestureTime = .24;
       SoundManager.getInstance().playEvent('cashSpend');
       this.surfaces.get(pad.id)!.draw(economy.deposits[pad.id]);
       this.fly(this.carried.getWorldPosition(this.back), new THREE.Vector3(pad.x, .12, pad.z));
@@ -314,6 +351,7 @@ export class PhysicalCash {
     if (economy.deposits[pad.id] !== pad.price) return;
     this.busy = true;
     void Promise.resolve().then(pad.complete).then(() => {
+      this.circles.mark('buy-' + pad.id, true);
       this.onBuilt?.(pad);
       SoundManager.getInstance().playPlacement();
       if (pad.fixedUtility) this.spentPad = pad;

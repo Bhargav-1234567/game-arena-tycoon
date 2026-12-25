@@ -13,10 +13,16 @@ export class Receptionist {
   enabled = false;
   onDuty = true;
   public moving = false;
+  handAction?: ManualWork['pose'];
+  readonly handColors = { skin: 0xc38762, shirt: 0x23354d, trim: 0x36ddda };
 
   async build(scene: THREE.Scene) {
     const model = await AssetManager.getInstance().loadRequiredModel(RECEPTIONIST_CHARACTER.gamePath);
-    applyCharacterAppearance(model, randomCharacterAppearance('female', 'receptionist'));
+    const look = randomCharacterAppearance('female', 'receptionist');
+    applyCharacterAppearance(model, look);
+    this.handColors.skin = model.userData.skinTone ?? this.handColors.skin;
+    this.handColors.shirt = new THREE.Color(look.shirtColor).getHex();
+    this.handColors.trim = new THREE.Color(look.accentColor).getHex();
     this.avatar.attach(model, 'Receptionist_Isha', false);
     scene.add(this.group);
     this.enabled = true;
@@ -48,6 +54,7 @@ export class Receptionist {
       this.group.rotation.y += THREE.MathUtils.clamp(turn, -delta * 8, delta * 8);
     }
     const pose = this.moving ? 'Walk' : checkingIn ? 'Assist' : work?.pose ?? 'Idle';
+    this.handAction = checkingIn ? 'Assist' : work?.pose;
     this.avatar.animate(pose, delta, 1, 'receptionist', work?.machine, work?.progress);
   }
 }
