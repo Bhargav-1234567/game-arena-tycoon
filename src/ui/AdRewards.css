@@ -1,0 +1,90 @@
+/* Daily rewards beside the lounge HUD */
+.ad-reward-rail {
+  position: absolute;
+  z-index: 54;
+  top: calc(env(safe-area-inset-top) + clamp(58px, 7.5vw, 74px));
+  bottom: calc(env(safe-area-inset-bottom) + 76px);
+  left: max(6px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  pointer-events: auto;
+}
+.ad-reward-rail[hidden], .ad-reward-rail button[hidden], .ad-reward-dialog [hidden] { display: none; }
+.ad-reward-rail button {
+  position: relative;
+  flex: 0 0 46px;
+  width: 46px;
+  display: grid;
+  place-items: center;
+  padding: 3px 4px 12px;
+  border: 1px solid #ac7aff;
+  border-radius: 11px;
+  background: linear-gradient(155deg, #242775, #111a3e 55%, #0a1430);
+  color: #f5f8ff;
+  cursor: pointer;
+}
+.ad-reward-rail button :is(img,svg) { width: 27px; height: 27px; object-fit: contain; pointer-events: none; }
+.ad-reward-rail b {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: #ffe788;
+  background: #070e25;
+  font-size: 10px;
+  line-height: 13px;
+}
+.ad-reward-rail .ad-heart { color: #ff688e; font-size: 24px; line-height: 1; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #ui-layer:has(.reception-ui[data-side=left]) .ad-reward-rail {
+    left: auto;
+    right: max(6px, env(safe-area-inset-right));
+    top: calc(env(safe-area-inset-top) + 108px);
+  }
+}
+
+/* Reward confirmation */
+.ad-reward-dialog {
+  pointer-events: auto;
+  margin: auto;
+  width: min(360px, 90vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid #ac7aff;
+  color: #f5f8ff;
+  background: linear-gradient(145deg, #081a3a, #060d23);
+}
+.ad-reward-dialog::backdrop { background: #070e25b8; }
+.ad-reward-dialog header { display: flex; align-items: center; justify-content: space-between; color: #abecff; }
+.ad-reward-dialog h2 { margin: 4px 0; font-size: 19px; }
+.ad-reward-dialog p { margin: 7px 0; font-size: 14px; color: #deebff; }
+.ad-reward-dialog :is(button:not(.game-close-btn),select) {
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+  padding: 6px;
+  border: 1px solid #549adb;
+  border-radius: 9px;
+  background: #10254b;
+  color: #f5fbff;
+  color-scheme: dark;
+  font: inherit;
+}
+.ad-reward-dialog button.ad-watch:enabled {
+  background: linear-gradient(#fff3a2, #ffd417, #ffad05);
+  color: #351803;
+  border-color: #ffe788;
+  font-weight: 800;
+}
+.ad-reward-dialog button:disabled { background: #25385c; color: #c7d7f2; }
+.ad-reward-dialog [role=status] { color: #9bffe7; }
+.ad-reward-dialog :focus-visible, .ad-reward-rail :focus-visible { outline: 3px solid #35d8ff; outline-offset: -3px; }

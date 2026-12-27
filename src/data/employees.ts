@@ -1,19 +1,21 @@
 import { SECONDS_PER_GAME_HOUR } from './simulation.ts';
 
-export const STAFF_ROLES = ['receptionist', 'technician', 'janitor', 'attendant'] as const;
+export const STAFF_ROLES = ['receptionist', 'technician', 'janitor', 'attendant', 'collector'] as const;
 export type StaffRole = typeof STAFF_ROLES[number];
-export const JOB_TYPES = ['assist', 'repair', 'clean', 'refill'] as const;
+export const JOB_TYPES = ['assist', 'repair', 'clean', 'refill', 'collect'] as const;
 export type JobType = typeof JOB_TYPES[number];
 export type JobStage = 'supply' | 'work' | 'dispose';
 export const ROLE_JOB: Record<StaffRole, JobType> = {
-  receptionist: 'assist', technician: 'repair', janitor: 'clean', attendant: 'refill'
+  receptionist: 'assist', technician: 'repair', janitor: 'clean', attendant: 'refill', collector: 'collect'
 };
-export const BASE_WAGES = { receptionist: 5, technician: 8, janitor: 4, attendant: 6 };
-export const WAGE_STEPS = { receptionist: 2, technician: 3, janitor: 1, attendant: 2 };
-export const JOB_SECONDS = { assist: 2, repair: 5, clean: 3, refill: 3 };
+export const BASE_WAGES = { receptionist: 5, technician: 8, janitor: 4, attendant: 6, collector: 11 };
+export const WAGE_STEPS = { receptionist: 2, technician: 3, janitor: 1, attendant: 2, collector: 4 };
+export const JOB_SECONDS = { assist: 2, repair: 5, clean: 3, refill: 3, collect: .6 };
+export const COLLECTOR_UNLOCK_LEVEL = 20;
+export const COLLECTOR_PROMOTION_COSTS = [400, 650, 950] as const;
 export const MAX_RAISES = 3;
 export const MAX_HIRED_RECEPTIONISTS = 4;
-export const MAX_HIRED_WORKERS = MAX_HIRED_RECEPTIONISTS + 6;
+export const MAX_HIRED_WORKERS = MAX_HIRED_RECEPTIONISTS + 7;
 export const CLEANER_BAG_CAPACITY = 4;
 export interface StaffJob { kind: JobType; target: string; stage: JobStage; elapsed: number }
 export interface Employee {
@@ -37,6 +39,7 @@ export interface SavedWorkforce {
 }
 export const wage = (e: Employee) => BASE_WAGES[e.role] + e.raises * WAGE_STEPS[e.role];
 export const efficiency = (e: Employee) => 1 + e.raises * .25;
+export const movementMultiplier = (e: Employee) => 1 + e.raises * .10;
 
 export function validateWorkforce(state: SavedWorkforce, counts: {id: string; hiredCount: number}[]) {
   const whole = (v: number, max: number) => Number.isSafeInteger(v) && v >= 0 && v <= max;

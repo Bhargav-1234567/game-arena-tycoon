@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { LANE_X } from './CityRushEngine.ts';
-import type { CityRushEngine, ObstacleKind, PowerUpKind } from './CityRushEngine.ts';
+import { CityRunner } from './CityRunner.ts';
+import { DISTRICTS, LANE_X, POWER_ICONS, districtIndex } from './CityRushEngine.ts';
+import type { CityRushEngine, ObstacleKind, PickupKind } from './CityRushEngine.ts';
 
 const CHUNK_COUNT = 6;
 const CHUNK_LENGTH = 24;
 
 const MODEL_PATHS = {
-  runner: '/assets/models/game creation/human/men -gltf and devided in 4 parts so we can make combinations/Hoodie Character.glb',
   barricade: '/assets/models/game creation/Building Kit/Barricade.glb',
   tree: '/assets/models/environment/city/Tree.glb',
   trafficLight: '/assets/models/environment/city/Traffic Light.glb',
@@ -62,21 +61,28 @@ export class CityRushRenderer {
 
   private chunks: THREE.Group[] = [];
   private playerGroup: THREE.Group;
-  private fallbackRunner: THREE.Group;
-  private leftLeg: THREE.Mesh;
-  private rightLeg: THREE.Mesh;
-  private leftArm: THREE.Mesh;
-  private rightArm: THREE.Mesh;
+  private readonly runner = new CityRunner();
   private shieldBubble: THREE.Mesh;
-  private mixer: THREE.AnimationMixer | null = null;
-  private runAction: THREE.AnimationAction | null = null;
-  private rollAction: THREE.AnimationAction | null = null;
-  private jumpAction: THREE.AnimationAction | null = null;
-  private currentAnim: 'run' | 'roll' | 'jump' = 'run';
 
   private obstacleMeshes: Map<number, THREE.Group> = new Map();
-  private coinMeshes: Map<number, THREE.Mesh> = new Map();
-  private powerUpMeshes: Map<number, THREE.Mesh> = new Map();
+  private coins!: THREE.InstancedMesh;
+  private powerUpMeshes = new Map<number, THREE.Sprite>();
+  private pickupMaterials = new Map<PickupKind, THREE.SpriteMaterial>();
+  private readonly sky = new THREE.Color();
+  private readonly sun = new THREE.DirectionalLight(0xffd0a6, 1.65);
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly dust = new THREE.Mesh(new THREE.RingGeometry(.4, .75, 10),
+    new THREE.MeshBasicMaterial({ transparent: true, color: 0xffefcd, depthWrite: false }));
+  private readonly trail = new THREE.Mesh(new THREE.PlaneGeometry(1, 3),
+    new THREE.MeshBasicMaterial({ color: 0xffa232, transparent: true, opacity: .5, depthWrite: false }));
+  private airborne = false;
+  private landing = 0;
+  private readonly districtProps: THREE.InstancedMesh[] = [];
+  private readonly districtPaint = new THREE.Color();
+  private readonly districtFrame = new THREE.Object3D();
+  private readonly districtBlocks: THREE.InstancedMesh[] = [];
+  private readonly districtWindows: THREE.InstancedMesh[] = [];
+  private readonly districtIds: number[] = [];
   private templates: Partial<Record<keyof typeof MODEL_PATHS, THREE.Object3D>> = {};
   private runTime = 0;
   private obstacleStyles = new Map<string, THREE.Group>();
@@ -99,35 +105,13 @@ export class CityRushRenderer {
     this.camera.lookAt(0, 1.22, -10);
 
     const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.25);
-    const dir = new THREE.DirectionalLight(0xffd0a6, 1.65);
+    const dir = this.sun;
     dir.position.set(8, 16, 10);
     this.scene.add(hemi, dir);
 
     this.buildChunks();
 
-    // Instant fallback runner while Man.glb loads
     this.playerGroup = new THREE.Group();
-    this.fallbackRunner = new THREE.Group();
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
-    const limbMat = new THREE.MeshLambertMaterial({ color: 0xe0f2fe });
-    const headMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.38), bodyMat);
-    torso.position.y = 1.15;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), headMat);
-    head.position.y = 1.85;
-    const legGeo = new THREE.BoxGeometry(0.22, 0.65, 0.24);
-    this.leftLeg = new THREE.Mesh(legGeo, limbMat);
-    this.leftLeg.position.set(-0.18, 0.35, 0);
-    this.rightLeg = new THREE.Mesh(legGeo, limbMat);
-    this.rightLeg.position.set(0.18, 0.35, 0);
-    const armGeo = new THREE.BoxGeometry(0.18, 0.6, 0.2);
-    this.leftArm = new THREE.Mesh(armGeo, bodyMat);
-    this.leftArm.position.set(-0.46, 1.15, 0);
-    this.rightArm = new THREE.Mesh(armGeo, bodyMat);
-    this.rightArm.position.set(0.46, 1.15, 0);
-    this.fallbackRunner.add(torso, head, this.leftLeg, this.rightLeg, this.leftArm, this.rightArm);
-
     this.shieldBubble = new THREE.Mesh(
       new THREE.SphereGeometry(1.15, 14, 10),
       new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.55 })
@@ -135,7 +119,11 @@ export class CityRushRenderer {
     this.shieldBubble.position.y = 1.05;
     this.shieldBubble.visible = false;
 
-    this.playerGroup.add(this.fallbackRunner, this.shieldBubble);
+    this.dust.rotation.x = -Math.PI / 2;
+    this.dust.position.y = .035;
+    this.trail.rotation.x = -Math.PI / 2;
+    this.trail.position.set(0, .04, 1.6);
+    this.playerGroup.add(this.runner, this.shieldBubble, this.dust, this.trail);
     this.scene.add(this.playerGroup);
 
     this.initPools(engine);
@@ -146,40 +134,6 @@ export class CityRushRenderer {
   }
 
   private loadAssets(): void {
-    // Load animated human runner
-    void loadCachedGltf(MODEL_PATHS.runner).then((gltf) => {
-      if (this.disposed) return;
-      const cloned = cloneSkeleton(gltf.scene);
-      const fitted = fitToBox(cloned, 1.85);
-      fitted.rotation.y = Math.PI; // face forward (-Z)
-      fitted.userData.citySharedModel = true;
-      this.fallbackRunner.visible = gltf.animations.length === 0;
-      if (this.fallbackRunner.visible) return;
-      this.playerGroup.add(fitted);
-      this.needsRender = true;
-      if (gltf.animations.length > 0) {
-        this.mixer = new THREE.AnimationMixer(cloned);
-        const runClip = gltf.animations.find((a) => /run|sprint/i.test(a.name))
-          ?? gltf.animations.find((a) => /walk/i.test(a.name))
-          ?? gltf.animations[0];
-        this.runAction = this.mixer.clipAction(runClip);
-        this.runAction.play();
-
-        const rollClip = gltf.animations.find((a) => /roll|slide|duck|crouch/i.test(a.name));
-        if (rollClip) {
-          this.rollAction = this.mixer.clipAction(rollClip);
-          this.rollAction.setLoop(THREE.LoopOnce, 1);
-          this.rollAction.clampWhenFinished = true;
-        }
-        const jumpClip = gltf.animations.find((a) => /jump|leap/i.test(a.name));
-        if (jumpClip) {
-          this.jumpAction = this.mixer.clipAction(jumpClip);
-          this.jumpAction.setLoop(THREE.LoopOnce, 1);
-          this.jumpAction.clampWhenFinished = true;
-        }
-      }
-    }).catch(() => {});
-
     // Load city/obstacle GLB templates
     const entries: [keyof typeof MODEL_PATHS, number, number?][] = [
       ['barricade', 0.95, 1.75],
@@ -302,6 +256,12 @@ export class CityRushRenderer {
       blocks.count = blockIndex;
       windows.count = windowIndex;
       chunk.add(blocks, windows);
+      this.districtBlocks.push(blocks);
+      this.districtWindows.push(windows);
+      const props = new THREE.InstancedMesh(buildingGeo, windowMat, 16);
+      props.frustumCulled = false;
+      this.districtProps.push(props);
+      chunk.add(props);
       const lampFrames = new THREE.InstancedMesh(buildingGeo, lampMat, 8);
       const lampGlows = new THREE.InstancedMesh(windowGeo, lampGlowMat, 4);
       let lampIndex = 0;
@@ -343,27 +303,68 @@ export class CityRushRenderer {
     }
   }
 
+  private decorateDistrict(index: number, district: number): void {
+    if (this.districtIds[index] === district) return;
+    this.districtIds[index] = district;
+    const theme = DISTRICTS[district];
+    const blocks = this.districtBlocks[index], windows = this.districtWindows[index];
+    const props = this.districtProps[index], frame = this.districtFrame, paint = this.districtPaint;
+    for (const mesh of [blocks, windows]) {
+      mesh.scale.y = theme.height;
+      for (let i = 0; i < mesh.count; i++) {
+        paint.setHex(mesh === blocks ? theme.walls : district === 3 || district === 6 ? 0xff65ed : 0xffe6a4);
+        mesh.setColorAt(i, paint.multiplyScalar(.55 + (i % 4) * .15));
+      }
+      mesh.instanceColor!.needsUpdate = true;
+    }
+    let count = 0;
+    const add = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
+      frame.position.set(x, y, z);
+      frame.scale.set(w, h, d);
+      frame.updateMatrix();
+      props.setMatrixAt(count, frame.matrix);
+      props.setColorAt(count++, paint.setHex(color));
+    };
+    for (const side of [-1, 1]) {
+      const x = side * 5.5;
+      if (district === 0 || district === 4) {
+        add(side * 4.2, .55, 0, .13, .16, 24, district === 0 ? 0xf5ebcb : 0xb4b9cb);
+        for (let z = -10; z < 12; z += 4) add(side * 4.2, .32, z, .13, .63, .15, 0xaab0ba);
+      } else if (district === 2) {
+        add(x, 4, 0, .45, 8, .45, 0xffb826);
+        add(x, 8, 0, 6, .4, .4, 0xffb826);
+        add(x - side * 2.3, 6, 0, .08, 4, .08, 0x202836);
+      } else if (district === 5) {
+        for (let z = -9; z < 12; z += 6) add(x, 1.15, z, 2.1, 2.3, 5.4, z > 0 ? 0x36a5bd : 0xed7431);
+      } else {
+        for (let z = -9; z < 12; z += 6) add(x, 2.5, z, .85, .3, 4.8,
+          district === 1 ? 0xff923d : district === 3 ? 0xff3dce : 0x36faff);
+      }
+    }
+    if (district === 6 || district === 4) add(0, 6, 0, 12, .6, 1.2, theme.walls);
+    props.count = count;
+    props.instanceMatrix.needsUpdate = true;
+    props.instanceColor!.needsUpdate = true;
+  }
+
   private initPools(engine: CityRushEngine): void {
     const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12);
     coinGeo.rotateX(Math.PI / 2);
     const coinMat = new THREE.MeshLambertMaterial({ color: 0xfbbf24, emissive: 0x78350f });
-    for (const coin of engine.coinPool) {
-      const mesh = new THREE.Mesh(coinGeo, coinMat);
-      mesh.visible = false;
-      this.scene.add(mesh);
-      this.coinMeshes.set(coin.id, mesh);
-    }
+    this.coins = new THREE.InstancedMesh(coinGeo, coinMat, engine.coinPool.length);
+    this.coins.frustumCulled = false;
+    this.coins.count = 0;
+    this.scene.add(this.coins);
 
-    const puGeo = new THREE.OctahedronGeometry(0.55, 0);
-    const puColors: Record<PowerUpKind, number> = {
-      magnet: 0xf43f5e,
-      shield: 0x22d3ee,
-      boost: 0xf97316,
-      multiplier: 0xa855f7,
-    };
+    const loader = new THREE.TextureLoader();
+    for (const kind of Object.keys(POWER_ICONS) as PickupKind[]) {
+      const map = loader.load('/assets/city-rush/icons/' + POWER_ICONS[kind] + '.png');
+      map.colorSpace = THREE.SRGBColorSpace;
+      this.pickupMaterials.set(kind, new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
+    }
     for (const pu of engine.powerUps) {
-      const mat = new THREE.MeshLambertMaterial({ color: puColors[pu.kind], emissive: 0x111827 });
-      const mesh = new THREE.Mesh(puGeo, mat);
+      const mesh = new THREE.Sprite(this.pickupMaterials.get(pu.kind)!);
+      mesh.scale.setScalar(1.45);
       mesh.visible = false;
       this.scene.add(mesh);
       this.powerUpMeshes.set(pu.id, mesh);
@@ -432,7 +433,7 @@ export class CityRushRenderer {
       );
       body.position.y = 0.6;
       group.add(body);
-    } else {
+    } else if (kind === 'overhead') {
       // High-visibility overhead sign requiring slide
       const bar = new THREE.Mesh(
         new THREE.BoxGeometry(1.9, 0.95, 0.45),
@@ -455,6 +456,36 @@ export class CityRushRenderer {
       const postR = postL.clone();
       postR.position.x = 0.9;
       group.add(bar, postL, postR);
+    } else {
+      const box = (w: number, h: number, d: number, color: number, y: number, z = 0) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(0, y, z);
+        group.add(mesh);
+        return mesh;
+      };
+      if (kind === 'pothole') {
+        box(1.8, .02, 1.5, 0x090b14, .02);
+        box(1.85, .06, .12, 0xffbe32, .04, .74);
+      } else if (kind === 'tree') {
+        box(1.9, .48, .47, 0x75411c, .24);
+        box(.92, .76, .85, 0x38754c, .43, -.3);
+      } else if (kind === 'ramp') {
+        box(1.8, .18, 1.65, 0xff9337, .36).rotation.x = .42;
+        box(1.7, .1, .18, 0xffe573, .7, -.68);
+      } else if (kind === 'pipe') {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, 2.05, 8), new THREE.MeshLambertMaterial({ color: 0xfb7825 }));
+        pipe.rotation.z = Math.PI / 2;
+        pipe.position.y = 1.48;
+        group.add(pipe);
+      } else if (kind === 'falling') {
+        box(1.92, 1.92, .35, 0xf95132, .96);
+        box(1.7, .22, .06, 0xffea7e, .96, .2).rotation.z = -.46;
+      } else {
+        box(1.84, .75, 2.9, 0xef4a43, .52);
+        box(1.65, .65, 1.3, 0x274761, 1.2, .32);
+        box(1.78, .12, .08, 0xffe9ae, .52, 1.46);
+        if (kind === 'truck') box(1.9, 1.85, 2.1, 0x77badd, 1.17, -1.45);
+      }
     }
   }
 
@@ -472,7 +503,6 @@ export class CityRushRenderer {
   render(engine: CityRushEngine, dt: number): void {
     if (engine.status === 'playing') {
       this.runTime += dt * engine.speed * 0.45;
-      if (this.mixer) this.mixer.update(dt * (engine.speed / 12));
       const dz = engine.speed * dt;
       for (const chunk of this.chunks) {
         chunk.position.z += dz;
@@ -481,44 +511,33 @@ export class CityRushRenderer {
         }
       }
     }
+    const district = districtIndex(engine.distance);
+    const theme = DISTRICTS[district];
+    this.sky.setHex(theme.sky);
+    const blend = dt > 0 ? Math.min(1, dt * 2) : 1;
+    (this.scene.background as THREE.Color).lerp(this.sky, blend);
+    (this.scene.fog as THREE.Fog).color.lerp(this.sky, blend);
+    this.sun.intensity += ((district === 3 || district === 6 ? .8 : 1.65) - this.sun.intensity) * blend;
+    for (let i = 0; i < this.chunks.length; i++) {
+      this.decorateDistrict(i, districtIndex(Math.max(0, engine.distance - this.chunks[i].position.z)));
+    }
 
     // Player transform & pose / animation state
     this.playerGroup.position.set(engine.playerX, engine.playerY, 0);
-    const targetAnim: 'run' | 'roll' | 'jump' = engine.isSliding && this.rollAction
-      ? 'roll'
-      : engine.isJumping && this.jumpAction
-        ? 'jump'
-        : 'run';
-    if (this.mixer && targetAnim !== this.currentAnim) {
-      const prev = this.currentAnim === 'roll' ? this.rollAction : this.currentAnim === 'jump' ? this.jumpAction : this.runAction;
-      const next = targetAnim === 'roll' ? this.rollAction : targetAnim === 'jump' ? this.jumpAction : this.runAction;
-      if (next) {
-        next.reset();
-        next.play();
-        if (prev && prev !== next) prev.crossFadeTo(next, 0.1, false);
-      }
-      this.currentAnim = targetAnim;
-    }
-
-    if (engine.isSliding && !this.rollAction) {
-      this.playerGroup.scale.set(1.06, 0.54, 1.12);
-      this.playerGroup.rotation.x = 0.28;
-    } else {
-      this.playerGroup.scale.set(1, 1, 1);
-      this.playerGroup.rotation.x = 0;
-    }
-    if (this.fallbackRunner.visible) {
-      const swing = engine.isJumping ? 0.5 : Math.sin(this.runTime) * 0.65;
-      this.leftLeg.rotation.x = swing;
-      this.rightLeg.rotation.x = -swing;
-      this.leftArm.rotation.x = -swing * 0.8;
-      this.rightArm.rotation.x = swing * 0.8;
-    }
-    this.shieldBubble.visible = engine.activePowerUps.shield > 0 || engine.activePowerUps.boost > 0;
+    const animate = !this.reducedMotion.matches;
+    this.runner.update(engine, dt, !animate);
+    if (this.airborne && !engine.isJumping) this.landing = .28;
+    this.airborne = engine.isJumping;
+    this.landing = Math.max(0, this.landing - dt);
+    this.dust.visible = animate && this.landing > 0;
+    this.dust.scale.setScalar(1.5 - this.landing * 2);
+    this.dust.material.opacity = this.landing;
+    this.trail.visible = animate && engine.activePowerUps.boost > 0;
+    this.shieldBubble.visible = engine.activePowerUps.shield > 0;
     if (this.shieldBubble.visible) this.shieldBubble.rotation.y += dt * 2.5;
 
     this.camera.position.x += (engine.playerX * .24 - this.camera.position.x) * Math.min(1, dt * 8);
-    const speedFov = Math.max(53, THREE.MathUtils.radToDeg(2 * Math.atan(.48 / this.camera.aspect))) + (engine.activePowerUps.boost > 0 ? 5 : 0);
+    const speedFov = Math.max(53, THREE.MathUtils.radToDeg(2 * Math.atan(.48 / this.camera.aspect))) + (this.trail.visible ? 5 : 0);
     if (dt > 0 && Math.abs(speedFov - this.camera.fov) > .04) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, speedFov, Math.min(1, dt * 6));
       this.camera.updateProjectionMatrix();
@@ -527,48 +546,42 @@ export class CityRushRenderer {
     // Sync obstacles
     for (const obs of engine.obstacles) {
       const group = this.obstacleMeshes.get(obs.id)!;
-      group.visible = obs.active;
-      if (obs.active) {
+      group.visible = obs.active && obs.z > -116;
+      if (group.visible) {
         this.ensureObstacleVisual(group, obs.kind);
-        group.position.set(LANE_X[obs.lane], 0, obs.z);
+        group.position.set(LANE_X[obs.lane], obs.kind === 'falling' ? Math.max(0, Math.min(3, (-obs.z - 7) / 4)) : 0, obs.z);
       }
     }
 
     // Sync coins
+    let count = 0;
     for (const coin of engine.coinPool) {
-      const mesh = this.coinMeshes.get(coin.id)!;
-      mesh.visible = coin.active;
-      if (coin.active) {
-        mesh.position.set(coin.x, coin.y, coin.z);
-        mesh.rotation.y += dt * 4;
-      }
+      if (!coin.active) continue;
+      this.roadMatrix.makeRotationY(animate ? this.runTime * .6 : 0).setPosition(coin.x, coin.y, coin.z);
+      this.coins.setMatrixAt(count++, this.roadMatrix);
     }
+    this.coins.count = count;
+    this.coins.instanceMatrix.needsUpdate = true;
 
     // Sync power-ups
-    const puColors: Record<PowerUpKind, number> = {
-      magnet: 0xf43f5e,
-      shield: 0x22d3ee,
-      boost: 0xf97316,
-      multiplier: 0xa855f7,
-    };
     for (const pu of engine.powerUps) {
       const mesh = this.powerUpMeshes.get(pu.id)!;
       mesh.visible = pu.active;
       if (pu.active) {
-        (mesh.material as THREE.MeshLambertMaterial).color.setHex(puColors[pu.kind]);
-        mesh.position.set(LANE_X[pu.lane], 1.0 + Math.sin(this.runTime * 0.5 + pu.id) * 0.15, pu.z);
-        mesh.rotation.y += dt * 2.8;
+        mesh.material = this.pickupMaterials.get(pu.kind)!;
+        mesh.position.set(LANE_X[pu.lane], 1.0 + (animate ? Math.sin(this.runTime * 0.5 + pu.id) * 0.15 : 0), pu.z);
       }
     }
 
     this.renderer.render(this.scene, this.camera);
+    this.canvas.dataset.calls = String(this.renderer.info.render.calls);
+    this.canvas.dataset.triangles = String(this.renderer.info.render.triangles);
     this.needsRender = false;
   }
 
   dispose(): void {
     this.disposed = true;
     this.resizeObserver.disconnect();
-    this.mixer?.stopAllAction();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const visit = (object: THREE.Object3D) => {
@@ -584,6 +597,10 @@ export class CityRushRenderer {
     for (const template of this.obstacleResources) visit(template);
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
+    for (const material of this.pickupMaterials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
     this.renderer.dispose();
   }
 }

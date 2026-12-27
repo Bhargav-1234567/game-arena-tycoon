@@ -1,6 +1,7 @@
 export type LaneIndex = 0 | 1 | 2;
-export type ObstacleKind = 'barrier' | 'cone' | 'car' | 'overhead';
-export type PowerUpKind = 'magnet' | 'shield' | 'boost' | 'multiplier';
+export type ObstacleKind = 'barrier' | 'cone' | 'car' | 'overhead' | 'pothole' | 'tree' | 'truck' | 'traffic' | 'pipe' | 'ramp' | 'falling';
+export type PowerUpKind = 'magnet' | 'shield' | 'boost' | 'multiplier' | 'freeze' | 'score' | 'jump';
+export type PickupKind = PowerUpKind | 'mystery';
 
 export interface RunnerObstacle {
   id: number;
@@ -8,6 +9,8 @@ export interface RunnerObstacle {
   lane: LaneIndex;
   z: number;
   active: boolean;
+  approached?: boolean;
+  avoided?: boolean;
 }
 
 export interface RunnerCoin {
@@ -17,11 +20,12 @@ export interface RunnerCoin {
   y: number;
   z: number;
   active: boolean;
+  trail?: number;
 }
 
 export interface RunnerPowerUp {
   id: number;
-  kind: PowerUpKind;
+  kind: PickupKind;
   lane: LaneIndex;
   z: number;
   active: boolean;
@@ -49,6 +53,9 @@ export const CITY_RUSH_CONFIG = {
     shield: 10,
     boost: 4.5,
     multiplier: 8,
+    freeze: 5,
+    score: 10,
+    jump: 8,
   } as Record<PowerUpKind, number>,
 } as const;
 
@@ -61,6 +68,34 @@ export const CITY_RUSH_MILESTONES: readonly CityRushMilestone[] = [
   { id: 6, distance: 1800, rewardPartId: 'cpu_t3', diamonds: 6 },
   { id: 7, distance: 2500, rewardPartId: 'gpu_t4', diamonds: 8 },
 ];
+
+export const DISTRICTS = [
+  { id: 'residential', name: 'Residential', sky: 0x91c9f3, walls: 0xf1cba4, height: .52, hazards: ['cone', 'barrier'] },
+  { id: 'downtown-day', name: 'Downtown Day', sky: 0x62b6ee, walls: 0xadddff, height: 1.1, hazards: ['barrier', 'car', 'overhead'] },
+  { id: 'construction', name: 'Construction', sky: 0xf7bf8d, walls: 0xf1ad53, height: .76, hazards: ['cone', 'pothole', 'pipe', 'ramp'] },
+  { id: 'neon-night', name: 'Neon Night', sky: 0x322162, walls: 0x9465ec, height: 1.3, hazards: ['overhead', 'car', 'traffic', 'pothole'] },
+  { id: 'highway', name: 'Highway', sky: 0x7aa7d9, walls: 0x96bce1, height: .32, hazards: ['traffic', 'truck', 'overhead', 'tree'] },
+  { id: 'industrial', name: 'Industrial', sky: 0xe48259, walls: 0xbb8a65, height: .68, hazards: ['truck', 'pipe', 'falling', 'ramp'] },
+  { id: 'cyber-city', name: 'Cyber City', sky: 0x15396f, walls: 0x45d9fa, height: 1.7, hazards: ['falling', 'traffic', 'overhead', 'truck', 'pothole'] },
+] as const;
+
+export function districtIndex(distance: number): number {
+  const cycle = distance % CITY_RUSH_MILESTONES[6].distance;
+  let index = 0;
+  while (cycle >= CITY_RUSH_MILESTONES[index].distance) index++;
+  return index;
+}
+
+export const POWER_ICONS: Record<PickupKind, string> = {
+  magnet: 'coin-magnet', shield: 'shield', boost: 'turbo-boost', multiplier: 'double-coins',
+  freeze: 'time-freeze', score: 'score-multiplier', jump: 'super-jump', mystery: 'mystery-box',
+};
+
+export function hazardAction(kind: ObstacleKind): 'jump-over' | 'slide-under' | 'change-lanes' {
+  if (kind === 'overhead' || kind === 'pipe') return 'slide-under';
+  if (kind === 'car' || kind === 'traffic' || kind === 'truck' || kind === 'falling') return 'change-lanes';
+  return 'jump-over';
+}
 
 export interface CityRushStepEvents {
   coinsCollected: number;
@@ -78,6 +113,11 @@ export class CityRushEngine {
   public slideTimer = 0;
   public distance = 0;
   public coins = 0;
+  public combo = 0;
+  public bestCombo = 0;
+  private bonusPoints = 0;
+  private readonly trails = new Map<number, number>();
+  private nextTrail = 1;
   public speed: number = CITY_RUSH_CONFIG.baseSpeed;
   public status: 'playing' | 'paused' | 'gameover' = 'playing';
 
@@ -86,6 +126,9 @@ export class CityRushEngine {
     shield: 0,
     boost: 0,
     multiplier: 0,
+    freeze: 0,
+    score: 0,
+    jump: 0,
   };
 
   public obstacles: RunnerObstacle[] = [];
@@ -93,6 +136,7 @@ export class CityRushEngine {
   public powerUps: RunnerPowerUp[] = [];
 
   private nextSpawnZ = -28;
+  private readonly powers = Object.keys(this.activePowerUps) as PowerUpKind[];
   private rngState: number;
   private nextId = 1;
 
@@ -121,7 +165,13 @@ export class CityRushEngine {
 
   get isJumping(): boolean { return this.playerY > 0.05 || this.velocityY > 0; }
   get isSliding(): boolean { return this.slideTimer > 0 && !this.isJumping; }
-  get score(): number { return Math.floor(this.distance * 1.5 + this.coins * 15); }
+  get score(): number { return Math.floor(this.distance * 1.5 + this.coins * 15 + this.bonusPoints); }
+
+  private rewardCombo(points: number): void {
+    this.combo = Math.min(5, this.combo + 1);
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.bonusPoints += points * this.combo * (this.activePowerUps.score > 0 ? 2 : 1);
+  }
 
   moveLeft(): boolean {
     if (this.status !== 'playing' || this.lane === 0) return false;
@@ -137,7 +187,7 @@ export class CityRushEngine {
 
   jump(): boolean {
     if (this.status !== 'playing' || this.isJumping) return false;
-    this.velocityY = CITY_RUSH_CONFIG.jumpVelocity;
+    this.velocityY = CITY_RUSH_CONFIG.jumpVelocity * (this.activePowerUps.jump > 0 ? 1.25 : 1);
     this.slideTimer = 0;
     return true;
   }
@@ -159,10 +209,12 @@ export class CityRushEngine {
       gameOver: false,
     };
     if (this.status !== 'playing') return events;
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    if (!Number.isFinite(rawDt) || rawDt <= 0) return events;
+    const dt = Math.min(0.05, rawDt);
 
     // Tick power-ups
-    for (const k of ['magnet', 'shield', 'boost', 'multiplier'] as const) {
+    for (const k of this.powers) {
+      if (k === 'freeze' && this.activePowerUps.boost > 0) continue;
       if (this.activePowerUps[k] > 0) this.activePowerUps[k] = Math.max(0, this.activePowerUps[k] - dt);
     }
 
@@ -171,8 +223,9 @@ export class CityRushEngine {
       CITY_RUSH_CONFIG.maxSpeed,
       CITY_RUSH_CONFIG.baseSpeed + this.distance * CITY_RUSH_CONFIG.speedPerMeter
     );
-    this.speed = this.activePowerUps.boost > 0 ? baseTarget * 1.45 : baseTarget;
+    this.speed = this.activePowerUps.boost > 0 ? baseTarget * 1.45 : this.activePowerUps.freeze > 0 ? baseTarget * .45 : baseTarget;
     const dz = this.speed * dt;
+    if (this.activePowerUps.score > 0) this.bonusPoints += dz * 1.5;
     this.distance += dz;
 
     // Smooth lane X + vertical jump/slide
@@ -192,11 +245,17 @@ export class CityRushEngine {
     for (const obs of this.obstacles) {
       if (!obs.active) continue;
       const previousZ = obs.z;
-      obs.z += dz;
+      obs.z += dz * (obs.kind === 'traffic' || obs.kind === 'truck' ? 1.12 : 1);
+      if (obs.z < -2 && obs.z > -10 && this.lane === obs.lane &&
+        Math.abs(this.playerX - LANE_X[obs.lane]) < .85) obs.approached = true;
+      if (previousZ < .85 && obs.z >= .85 && obs.approached && !obs.avoided && this.lane !== obs.lane) {
+        this.rewardCombo(100);
+      }
       if (obs.z > 8) { obs.active = false; continue; }
-      if (previousZ < 0.85 && obs.z > -0.85 && Math.abs(this.playerX - LANE_X[obs.lane]) < 0.85) {
+      if (!obs.avoided && previousZ < 0.85 && obs.z > -0.85 && Math.abs(this.playerX - LANE_X[obs.lane]) < 0.85) {
         const hits = this.checkObstacleHit(obs.kind);
         if (hits) {
+          this.combo = 0;
           if (this.activePowerUps.boost > 0) {
             obs.active = false;
           } else if (this.activePowerUps.shield > 0) {
@@ -208,6 +267,9 @@ export class CityRushEngine {
             events.gameOver = true;
             return events;
           }
+        } else {
+          obs.avoided = true;
+          this.rewardCombo(50);
         }
       }
     }
@@ -227,7 +289,15 @@ export class CityRushEngine {
       if (previousZ < 0.9 && coin.z > -0.9 && Math.abs(this.playerX - coin.x) < 1.0 && Math.abs(this.playerY + 0.8 - coin.y) < 1.3) {
         coin.active = false;
         this.coins += coinVal;
+        if (this.activePowerUps.score > 0) this.bonusPoints += coinVal * 15;
+        if (coin.trail !== undefined && this.trails.has(coin.trail)) {
+          const remaining = this.trails.get(coin.trail)! - 1;
+          if (remaining) this.trails.set(coin.trail, remaining);
+          else { this.trails.delete(coin.trail); this.rewardCombo(100); }
+        }
         events.coinsCollected += coinVal;
+      } else if (coin.z >= .9 && coin.trail !== undefined && this.trails.delete(coin.trail)) {
+        this.combo = 0;
       }
     }
 
@@ -239,8 +309,9 @@ export class CityRushEngine {
       if (pu.z > 8) { pu.active = false; continue; }
       if (previousZ < 0.95 && pu.z > -0.95 && Math.abs(this.playerX - LANE_X[pu.lane]) < 0.95 && this.playerY < 1.8) {
         pu.active = false;
-        this.activePowerUps[pu.kind] = CITY_RUSH_CONFIG.powerUpDurations[pu.kind];
-        events.powerUpCollected = pu.kind;
+        const kind = pu.kind === 'mystery' ? this.powers[Math.floor(this.rand() * this.powers.length)] : pu.kind;
+        this.activePowerUps[kind] = CITY_RUSH_CONFIG.powerUpDurations[kind];
+        events.powerUpCollected = kind;
       }
     }
 
@@ -253,50 +324,74 @@ export class CityRushEngine {
   }
 
   private checkObstacleHit(kind: ObstacleKind): boolean {
-    if (kind === 'barrier' || kind === 'cone') return this.playerY < 0.85;
-    if (kind === 'overhead') return !this.isSliding && this.playerY < 1.9;
-    return this.playerY < 1.95; // 'car'
+    const action = hazardAction(kind);
+    if (action === 'jump-over') return this.playerY < 0.85;
+    if (action === 'slide-under') return !this.isSliding && this.playerY < 1.9;
+    return true;
   }
 
   private spawnWave(): void {
-    const gap = Math.max(15, 22 - (this.speed - CITY_RUSH_CONFIG.baseSpeed) * 0.25);
+    // Reserve time for two lane changes even at boosted speed. Moving traffic
+    // starts farther back so it reaches the player alongside its wave.
+    const gap = Math.max(22, 30 - this.distance * .012);
     const z = this.nextSpawnZ;
     this.nextSpawnZ -= gap;
 
     // Choose 1 or 2 lanes for obstacles, ALWAYS leaving at least 1 clear/passable lane
     const lanes: LaneIndex[] = [0, 1, 2];
     const safeLane = lanes[Math.floor(this.rand() * 3)];
-    const kinds: ObstacleKind[] = ['barrier', 'cone', 'car', 'overhead'];
+    const district = districtIndex(this.distance - z);
+    const kinds: readonly ObstacleKind[] = DISTRICTS[district].hazards;
+    let placed = 0;
     for (const lane of lanes) {
       if (lane === safeLane) continue;
-      if (this.rand() < 0.65) {
+      if (placed < (district < 2 ? 1 : 2) && this.rand() < .65 + district * .05) {
         const slot = this.obstacles.find((o) => !o.active);
         if (slot) {
           slot.kind = kinds[Math.floor(this.rand() * kinds.length)];
           slot.lane = lane;
-          slot.z = z;
+          slot.z = slot.kind === 'traffic' || slot.kind === 'truck' ? z * 1.12 : z;
+          slot.approached = slot.avoided = false;
           slot.active = true;
+          placed++;
         }
       }
     }
 
     // Spawn 3–5 coins in the safe lane
     const coinCount = 3 + Math.floor(this.rand() * 3);
+    const trail = this.nextTrail++;
+    this.trails.set(trail, coinCount);
     for (let i = 0; i < coinCount; i++) {
       const coin = this.coinPool.find((c) => !c.active);
       if (!coin) break;
       coin.lane = safeLane;
+      coin.trail = trail;
       coin.x = LANE_X[safeLane];
       coin.y = 0.75;
       coin.z = z - i * 2.1;
       coin.active = true;
     }
 
+    // Optional high coins reward a jump without altering the clear lane.
+    if (district >= 2 && this.rand() < .35) {
+      const hazard = this.obstacles.find(o => o.active && o.z === z && hazardAction(o.kind) === 'jump-over');
+      const coin = this.coinPool.find(c => !c.active);
+      if (hazard && coin) {
+        coin.lane = hazard.lane;
+        coin.x = LANE_X[hazard.lane];
+        coin.y = 2.35;
+        coin.z = z;
+        coin.trail = undefined;
+        coin.active = true;
+      }
+    }
+
     // Occasional power-up in safe lane
     if (this.rand() < 0.16) {
       const pu = this.powerUps.find((p) => !p.active);
       if (pu) {
-        const puKinds: PowerUpKind[] = ['magnet', 'shield', 'boost', 'multiplier'];
+        const puKinds: PickupKind[] = ['magnet', 'shield', 'boost', 'multiplier', 'freeze', 'score', 'jump', 'mystery'];
         pu.kind = puKinds[Math.floor(this.rand() * puKinds.length)];
         pu.lane = safeLane;
         pu.z = z - 6;

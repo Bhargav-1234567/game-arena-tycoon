@@ -1,7 +1,8 @@
-import { AD_OFFERS, grantChest, newLedger, TEST_PRODUCTS, type Product } from '../data/PremiumStore.ts';
+import { AD_OFFERS, CASH_AD_REWARDS, grantChest, newLedger, TEST_PRODUCTS, type Product } from '../data/PremiumStore.ts';
 import { COUPONS, DAY_MS, LOGIN, grantItem, newStore, openChest, rentalPart, replayReward, spendDiamonds, validateStore,
   type ChestKind, type StoreCoupon, type StoreState } from '../data/PremiumStore.ts';
 import type { PassCoupon, PassTrack } from '../data/GameLabPass.ts';
+import { chestItems, type RewardGrant } from '../data/RewardGrant.ts';
 import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS } from '../data/GameLabPass.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { getPart, HARDWARE_PARTS, PART_SLOTS } from '../data/parts.ts';
@@ -51,6 +52,7 @@ export interface LivesSnapshot extends LivesState {
   msUntilNext: number;
 }
 export interface WorkshopState {
+  offlineBonus?: number;
   store?: StoreState;
   hardwareDropClears?: string[];
   diamonds: number;
@@ -63,6 +65,7 @@ export interface WorkshopState {
   lifelinesEarned?: number;
   session: PuzzleSession | null;
   miniGames?: Record<string, MiniGameProgress>;
+  cityRushStarted?: boolean;
   lives?: LivesState;
   pass?: { points: number; nextReward: number; spares: number };
   ownedGames?: string[];
@@ -155,6 +158,7 @@ export class WorkshopSystem {
   private listeners = new Set<() => void>();
   public persist: (state: WorkshopState, cashChange?: number) => boolean = () => false;
   public getCash: () => number = () => 0;
+  public onGrant?: (grant: RewardGrant) => void;
   public getStationIds: () => string[] = () => [];
   public stationExists: (id: string) => boolean = () => false;
 
@@ -163,6 +167,8 @@ export class WorkshopSystem {
     this.sandbox = sandbox;
     WorkshopSystem.validate(state);
     this.value = structuredClone(state);
+    const counts = this.value.store?.sandbox?.counts;
+    if (counts) while (counts.length < AD_OFFERS.length) counts.push(0);
     this.value.gameLicenses ??= (state.ownedGames ?? []).map((gameId) => ({
       id: crypto.randomUUID(), gameId, stationId: null,
     }));
@@ -211,6 +217,7 @@ export class WorkshopSystem {
     }
     if (this.getCash() < game.price) throw new Error('Your lounge needs more cash.');
     this.transact((draft) => { (draft.gameLicenses ??= []).push({ id: crypto.randomUUID(), gameId: id, stationId: null }); }, -game.price);
+    this.onGrant?.({ title: 'Game purchased', items: [{ type: 'game', id }] });
   }
 
   gameLicenses(now = Date.now()): GameLicense[] {
@@ -256,6 +263,16 @@ export class WorkshopSystem {
     return !!this.sandbox && (this.value.store?.sandbox?.boostUntil ?? 0) > Date.now();
   }
 
+  get offlineBonus(): number { return this.value.offlineBonus ?? 0; }
+  get repairCredits(): number { return this.value.store?.sandbox?.repairs ?? 0; }
+  get automaticAdsEnabled(): boolean { return !!this.sandbox && !this.value.store?.sandbox?.noAds; }
+
+  creditOfflineIncome(amount: number): void {
+    if (!Number.isSafeInteger(amount) || amount <= 0) return;
+    this.transact(draft => { draft.offlineBonus = amount; }, amount);
+    this.onGrant?.({ title: 'Offline earnings', items: [{ type: 'cash', amount }] });
+  }
+
   private testDraft(receipt: string) {
     if (!this.sandbox) throw new Error('Test rewards disabled.');
     const draft = this.state;
@@ -279,20 +296,30 @@ export class WorkshopSystem {
     const amount = TEST_PRODUCTS[id][1];
     draft.diamonds += amount;
     let details = amount ? '+' + amount + ' diamonds' : 'Unlocked';
+    const grant: RewardGrant = { title: 'Test purchase complete', items: [] };
+    if (amount) grant.items.push({ type: 'diamonds', amount });
+    if (id === 'premium_pass') grant.items.push({ type: 'active', icon: 'premium', name: 'Premium Pass', detail: 'Premium rewards unlocked' });
+    if (id === 'no_ads') grant.items.push({ type: 'active', icon: 'rewards', name: 'No Ads', detail: 'Automatic ads disabled' });
     if (id === 'premium_pass') access.premium = true;
     if (id === 'no_ads') ledger.noAds = true;
     if (id === 'monthly_membership') {
       ledger.membershipEnd = day + 30;
       ledger.lastClaim = day;
+      grant.items.push({ type: 'active', icon: 'premium', name: 'Monthly membership',
+        detail: 'Active until ' + new Date(ledger.membershipEnd * DAY_MS).toISOString().slice(0, 10) + ' UTC' });
     }
     if (id === 'starter_bundle') {
       ledger.starter = true;
       access.coupons.vip = (access.coupons.vip ?? 0) + 1;
       const r = grantChest(draft,'game',1);
+      grant.title = 'Starter Bundle · Test purchase';
+      grant.chest = { kind: 'game', index: 1 };
+      grant.items.push({ type: 'coupon', coupon: 'vip' }, ...chestItems('game', r));
       cash = r.cash;
       details += ' · VIP coupon · ' + r.name + ' · $' + cash + ' · +' + r.gems + ' diamonds';
     }
     this.commitWorkshop(draft, cash);
+    this.onGrant?.(grant);
     return 'Test payment approved · ' + details;
   }
 
@@ -303,6 +330,7 @@ export class WorkshopSystem {
     draft.diamonds += TEST_PRODUCTS.monthly_membership[1];
     ledger.lastClaim = day;
     this.commitWorkshop(draft);
+    this.onGrant?.({ title: 'Membership reward', items: [{ type: 'diamonds', amount: TEST_PRODUCTS.monthly_membership[1] }] });
   }
 
   adRemaining(index: number) {
@@ -316,6 +344,7 @@ export class WorkshopSystem {
   adBlock(index: number) {
     if (this.adRemaining(index) <= 0) return 'Daily limit reached';
     if (index === 2 && this.getLives().current >= this.getLives().max) return 'Lives full';
+    if (index === 3 && !this.offlineBonus) return 'No offline earnings available';
     if (index === 4 && this.vipPending) return 'VIP pending';
     if (index === 6 && this.doubleSessions) return 'Boost active';
     return '';
@@ -331,10 +360,14 @@ export class WorkshopSystem {
     ledger.counts[index]++;
     let cash = 0;
     let message: string = AD_OFFERS[index][0];
+    const grant: RewardGrant = { title: 'Ad reward', items: [] };
     switch (index) {
-      case 0: draft.diamonds += 5; break;
+      case 0: draft.diamonds += 5; grant.items.push({ type: 'diamonds', amount: 5 }); break;
       case 1: {
-        const r = grantChest(draft, spare ? 'spare' : 'game', 0);
+        const kind = spare ? 'spare' : 'game';
+        const r = grantChest(draft, kind, 0);
+        grant.chest = { kind, index: 0 };
+        grant.items.push(...chestItems(kind, r));
         cash = r.cash;
         message = r.name + ' · $' + r.cash + ' · +' + r.gems + ' diamonds';
         break;
@@ -344,24 +377,32 @@ export class WorkshopSystem {
         state.current++;
         if (state.current === state.max) state.nextRecoveryAt = null;
         draft.lives = state;
+        grant.items.push({ type: 'active', icon: 'rewards', name: '+1 life', detail: state.current + '/' + state.max + ' lives' });
         break;
       }
       case 3:
-        // Fixture until the game has offline income.
-        cash = 2 * 100;
-        message = 'Sample offline earnings · $100 × 2';
+        cash = this.offlineBonus;
+        delete draft.offlineBonus;
+        message = 'Offline earnings doubled · +$' + cash.toLocaleString('en-US');
         break;
       case 4: {
         const pass = this.passAccess(draft);
         pass.coupons.vip = (pass.coupons.vip ?? 0) + 1;
         pass.vipArmed = true;
         message = 'VIP invited · Arrives when the lounge is open';
+        grant.items.push({ type: 'active', icon: 'star', name: 'VIP invited', detail: 'Arrives when the lounge is open' });
         break;
       }
-      case 5: ledger.repairs++; message = 'Repair credit ready'; break;
-      case 6: ledger.boostUntil = Date.now() + 300000; break;
+      case 5: ledger.repairs++; message = 'Repair credit ready'; grant.items.push({ type: 'repair' }); break;
+      case 6:
+        ledger.boostUntil = Date.now() + 300000;
+        grant.items.push({ type: 'active', icon: 'upgrades', name: 'Double session earnings', detail: 'Active for 5 minutes' });
+        break;
+      default: cash = CASH_AD_REWARDS[index - 7]; break;
     }
+    if (cash && !grant.chest) grant.items.push({ type: 'cash', amount: cash });
     this.commitWorkshop(draft, cash);
+    this.onGrant?.(grant);
     return 'Reward · ' + message;
   }
 
@@ -386,6 +427,7 @@ export class WorkshopSystem {
     const draft = this.state;
     const reward = openChest(draft, kind, index);
     this.commitWorkshop(draft, reward.cash);
+    this.onGrant?.({ title: 'Chest opened', chest: { kind, index }, items: chestItems(kind, reward) });
     return reward;
   }
 
@@ -400,6 +442,7 @@ export class WorkshopSystem {
       store.loginCount++;
       draft.diamonds += reward;
     });
+    this.onGrant?.({ title: 'Daily reward', items: [{ type: 'diamonds', amount: reward }] });
     return reward;
   }
 
@@ -419,6 +462,7 @@ export class WorkshopSystem {
         bag[key] = (bag[key] ?? 0) + 1;
       }
     });
+    this.onGrant?.({ title: 'Coupon purchased', items: [{ type: 'ticket', coupon: key }] });
   }
 
   redeemStore(keys: StoreCoupon[], persist: (draft: WorkshopState) => boolean, change?: (draft: WorkshopState) => void): void {
@@ -439,6 +483,7 @@ export class WorkshopSystem {
     this.redeemStore([key], this.persist, draft => {
       name = grantItem(draft, key.startsWith('game') ? 'game' : 'spare', id, Number(key.slice(-1)));
     });
+    this.onGrant?.({ title: 'Selection confirmed', items: [{ type: key.startsWith('game') ? 'game' : 'part', id }] });
     return name;
   }
 
@@ -450,6 +495,7 @@ export class WorkshopSystem {
     this.redeemStore(['spareRent'], this.persist, draft => {
       draft.store!.spare = { id, station, until: Date.now() + PASS_DURATION_MS };
     });
+    this.onGrant?.({ title: 'Spare rental', items: [{ type: 'active', name: part.name, detail: 'Installed for 30 minutes', icon: 'upgrades' }] });
   }
 
   purchaseUpgrade(price: number, persist: (draft: WorkshopState) => boolean): void {
@@ -489,6 +535,7 @@ export class WorkshopSystem {
         (lane === 'free' ? pass.claimedFree : pass.claimedPremium).push(entry.level);
       }
     }, cash);
+    this.onGrant?.({ title: 'Game Lab Pass rewards', items: claims.map(({ lane, entry }) => entry[lane]) });
   }
 
   couponCount(coupon: PassCoupon): number {
@@ -533,6 +580,7 @@ export class WorkshopSystem {
       pass.spares -= cost;
       draft.parts.push({ id: crypto.randomUUID(), partId, stationId: null });
     });
+    this.onGrant?.({ title: 'Hardware exchange', items: [{ type: 'part', id: partId }] });
   }
 
   useCoupon(coupon: PassCoupon, update?: (draft: WorkshopState) => void,
@@ -571,6 +619,8 @@ export class WorkshopSystem {
       if (part.tier === 5) throw new Error('This component already has the maximum tier.');
       instance.partId = getPart(part.slot + '_t5').id;
     });
+    const part = this.value.parts.find(part => part.id === instanceId)!;
+    this.onGrant?.({ title: 'Component upgraded', items: [{ type: 'part', id: part.partId }] });
   }
 
   rentGame(id: string, now = Date.now()): void {
@@ -583,6 +633,7 @@ export class WorkshopSystem {
       if (copies.some((copy) => copy.expiresAt !== undefined && copy.expiresAt > now)) throw new Error('A rental is already active.');
       copies.push({ id: crypto.randomUUID(), gameId: id, stationId: null, expiresAt: now + PASS_DURATION_MS });
     });
+    this.onGrant?.({ title: 'Game rental', items: [{ type: 'game', id, rental: true }] });
   }
 
   private awardHardwareDrop(draft: WorkshopState, clearId: string): void {
@@ -701,6 +752,12 @@ export class WorkshopSystem {
       const complete = session.collected >= getLevel(session.level).targetCount && session.board.cells.every((cell) => cell.obstacle === 'none');
       if ((session.status === 'won') !== complete || (session.status === 'lost' && session.movesLeft !== 0) ||
         (session.status === 'playing' && session.movesLeft === 0)) throw new Error('Invalid puzzle completion state.');
+    }
+    if (state.offlineBonus !== undefined && !integer(state.offlineBonus, 1)) {
+      throw new Error('Invalid offline earnings.');
+    }
+    if (state.cityRushStarted !== undefined && typeof state.cityRushStarted !== 'boolean') {
+      throw new Error('Invalid City Rush tutorial state.');
     }
     if (state.miniGames !== undefined) {
       if (!state.miniGames || typeof state.miniGames !== 'object' || Array.isArray(state.miniGames)) {
@@ -899,6 +956,12 @@ export class WorkshopSystem {
       draft.lives = state;
     });
     return consumed;
+  }
+
+  beginCityRush(): boolean {
+    if (this.value.cityRushStarted || this.value.miniGames?.game_03) return false;
+    this.transact(draft => { draft.cityRushStarted = true; });
+    return true;
   }
 
   recordMiniGameResult(

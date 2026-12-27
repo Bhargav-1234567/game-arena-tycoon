@@ -1,24 +1,25 @@
 import type { PassReward, PassTrack } from '../data/GameLabPass.ts';
-import { COUPON_LABELS, PASS_COUPONS, PASS_FIRST_CLEAR, PASS_LEVELS, PASS_REPLAY, PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
+import { COUPON_LABELS, PASS_FIRST_CLEAR, PASS_LEVELS, PASS_REPLAY, PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { getPart, HARDWARE_PARTS, PART_SLOTS, SLOT_LABELS } from '../data/parts.ts';
 import type { HardwarePart } from '../data/parts.ts';
 import { passProgress } from '../systems/WorkshopSystem.ts';
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import { escapeHtml } from './html.ts';
+import { arcadeIcon } from './ArcadeArt.ts';
 
 export function partArtwork(part: HardwarePart): string {
   return `<img class="workshop-part-art" src="${escapeHtml(part.image)}" alt="" loading="lazy" width="96" height="96">`;
 }
 
-function passIcon(icon: string, className = 'pass-reward-art'): string {
-  return `<img class="${className}" src="/assets/icons/game-icons/${icon}.svg" alt="" width="48" height="48">`;
+function passIcon(icon: string): string {
+  return `<img class="pass-reward-art" src="/assets/icons/game-icons/${icon}.svg" alt="" width="48" height="48">`;
 }
 
-function passRewardCard(reward: PassReward): { art: string; title: string; description: string } {
+export function passRewardCard(reward: PassReward): { art: string; title: string; description: string } {
   if (reward.type === 'cash' || reward.type === 'diamonds') {
     const cash = reward.type === 'cash';
-    return { art: passIcon(cash ? 'cash' : 'diamond'), title: cash ? '$' + reward.amount.toLocaleString() : reward.amount + ' Diamonds',
+    return { art: `<span class="pass-reward-art pass-currency-art">${arcadeIcon(cash ? 'cash' : 'gem')}</span>`, title: cash ? '$' + reward.amount.toLocaleString() : reward.amount + ' Diamonds',
       description: cash ? 'Lounge cash' : 'Game Lab currency' };
   }
   if (reward.type === 'part') {
@@ -37,24 +38,6 @@ function passRewardCard(reward: PassReward): { art: string; title: string; descr
   throw new Error('Unknown pass reward.');
 }
 
-export function passPreview(system: WorkshopSystem): string {
-  const { points, level, next, premium } = passProgress(system.state);
-  const access = system.state.passAccess;
-  const ready = level - (access?.claimedFree.length ?? 0) + (premium ? level - (access?.claimedPremium.length ?? 0) : 0);
-  const previous = PASS_LEVELS[level - 1]?.xp ?? 0;
-  const reward = passRewardCard((next ?? PASS_LEVELS[49]).free);
-  return `<button class="game-pass-launch" data-action="pass" aria-label="View Pass">
-    <span class="game-pass-emblem">${passIcon('trophy')}<b>${level}</b></span>
-    <span class="game-pass-progress"><strong>Game Lab Pass</strong>
-      <span>Level ${level} / 50 ${ready ? `· ${ready} ready to claim` : ''}</span>
-      ${next ? `<progress aria-label="XP to the next level" value="${points - previous}" max="${next.xp - previous}"></progress>`
-        : '<span>All levels reached</span>'}
-    </span>
-    <span class="game-pass-reward">${reward.art}<span><small>${next ? 'NEXT FREE REWARD' : 'LEVEL 50 REWARD'}</small><b>${escapeHtml(reward.title)}</b></span></span>
-    <span class="game-pass-arrow" aria-hidden="true">›</span>
-    </button>`;
-}
-
 export function renderPass(system: WorkshopSystem): string {
   const state = system.state;
   const progress = passProgress(state);
@@ -69,43 +52,33 @@ export function renderPass(system: WorkshopSystem): string {
     const { art, title, description } = passRewardCard(reward);
     return `<article class="pass-tile pass-${track} ${claimed ? 'pass-tile-claimed' : ready ? 'pass-tile-ready' : 'pass-tile-locked'}">
       ${art}<div class="pass-tile-copy"><h4>${escapeHtml(title)}</h4><small>${escapeHtml(description)}</small>
-        ${ready ? `<button class="workshop-secondary" data-claim-track="${track}" data-claim-level="${level}" aria-label="Claim ${track} level ${level} reward">Claim</button>`
-          : `<span class="pass-tile-status">${status}</span>`}</div></article>`;
+        ${ready ? '' : `<span class="pass-tile-status">${status}</span>`}</div>
+      ${ready ? `<button class="workshop-secondary pass-claim-button" data-claim-track="${track}" data-claim-level="${level}" aria-label="Claim ${track} level ${level} reward">Claim</button>` : ''}</article>`;
   };
   return `<div class="pass-layout">
     <aside class="pass-side">
+      <div class="pass-hero"><img src="/assets/training/alex-excited.png" alt=""><strong>Game Lab <em>Pass</em></strong></div>
       <div class="pass-summary">
-        <span class="workshop-eyebrow">LEVEL ${progress.level} / 50</span>
-        <h3>Pass progress</h3>
+        <div class="pass-summary-header"><h3>Pass Progress</h3><span>Lv. ${progress.level} / 50</span></div>
         <p>${PASS_FIRST_CLEAR} XP per first clear · ${PASS_REPLAY} XP per successful replay</p>
         ${progress.next ? `<progress aria-label="Pass XP" value="${progress.points}" max="${progress.next.xp}"></progress>
         <p>${progress.points} / ${progress.next.xp} XP · Level ${progress.next.level}</p>` : '<p>All 50 levels reached</p>'}
       </div>
-      <div class="pass-membership">${passIcon('trophy')}<div><h3>${progress.premium ? 'Premium active' : 'Premium Pass'}</h3>
+      <div class="pass-membership">${arcadeIcon('premium')}<div><h3>${progress.premium ? 'Premium active' : 'Premium Pass'}</h3>
         <p>Claim Premium rewards for every level you reach, including earlier levels.</p></div>
         ${progress.premium ? '' : `<button class="workshop-primary" disabled>Premium · ₹${PREMIUM_PASS_PRICE} · Coming soon</button>`}</div>
-      <details class="pass-vault"><summary>Reward wallet</summary>
-        ${PASS_COUPONS.filter((coupon) => system.couponCount(coupon)).map((coupon) => {
-          const [label, info, icon] = COUPON_LABELS[coupon];
-          return `<div class="pass-wallet-item">${passIcon(icon)}<div><b>${label} ×${system.couponCount(coupon)}</b><p>${info}</p></div>
-            ${coupon === 'refill' || coupon === 'unlimited' ? `<button class="workshop-secondary" data-health-coupon="${coupon}">Use</button>` : coupon === 'vip' ?
-              `<button class="workshop-secondary" data-action="pass-invite" ${access?.vipArmed ? 'disabled' : ''}>${access?.vipArmed ? 'Invited' : 'Invite'}</button>` : ''}</div>`;
-        }).join('') || '<p>No unused coupons.</p>'}
-        ${system.hasUnlimitedHealth() ? '<p>Unlimited health is active.</p>' : ''}
-        ${system.couponCount('maxUpgrade') ? '<button class="workshop-secondary" data-action="inventory">Choose a component</button>' : ''}
-        ${system.couponCount('rent') ? '<button class="workshop-secondary" data-action="store">Open Game Store</button>' : ''}
-      </details>
+      <button class="workshop-secondary pass-wallet-link" data-action="inventory-wallet">${arcadeIcon('rewards')} Reward Wallet</button>
     </aside>
     <div class="pass-main">
-      <div class="pass-lanes"><span>Lvl</span><strong>Free</strong><strong>${passIcon('trophy', 'pass-lane-icon')} Premium</strong></div>
+      <div class="pass-lanes"><span>Lvl</span><strong>${arcadeIcon('rewards')} Free Rewards</strong><strong>${arcadeIcon('premium')} Premium Rewards</strong></div>
       <div class="pass-timeline" tabindex="0" aria-label="Pass rewards by level">
         ${PASS_LEVELS.map(({ level, xp, free, premium }) => `<div class="pass-row ${level <= progress.level ? 'pass-row-reached' : ''}"
           data-pass-level="${level}" ${level === Math.max(1, progress.level) ? 'aria-current="step"' : ''}>
           <div class="pass-level-marker" title="${xp} Pass XP" aria-label="Level ${level}, ${xp} Pass XP"><b>${level}</b></div>
           ${card(free, 'free', level)}${card(premium, 'premium', level)}</div>`).join('')}
       </div>
-      <div class="pass-footer"><button class="workshop-secondary" data-action="pass-current">Current level</button>
-        <button class="workshop-primary" data-action="pass-claim-all" ${canClaim ? '' : 'disabled'}>Claim all</button></div>
+      <div class="pass-footer"><button class="workshop-secondary" data-action="pass-current">${arcadeIcon('star')}Current Level</button>
+        <button class="workshop-primary" data-action="pass-claim-all" ${canClaim ? '' : 'disabled'}>${arcadeIcon('rewards')}Claim All</button></div>
     </div>
   </div>`;
 }

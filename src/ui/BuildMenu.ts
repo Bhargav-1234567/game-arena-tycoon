@@ -51,12 +51,12 @@ export class BuildMenu {
       <p id="placement-status" class="placement-status" role="status" hidden></p>
       <div id="build-panel" class="build-panel" role="region" aria-label="Build menu" style="display:none">
         <div class="build-drawer-handle"></div>
-        <header class="build-header"><strong>🛠 Build Menu</strong><button class="build-close" aria-label="Close build menu">×</button></header>
+        <header class="build-header"><strong>🛠 Build Menu</strong><button type="button" class="build-close game-close-btn" aria-label="Close build menu">✕</button></header>
         <div class="build-toolbar"><div class="build-tabs">${[['all', 'All'], ['station', 'Stations'], ['facility', 'Facilities'], ['decor', 'Decor']].map(([key, label]) => `<button class="tab-btn ${key === 'all' ? 'active' : ''}" data-cat="${key}" aria-pressed="${key === 'all'}">${icon(key)}<span>${label}</span></button>`).join('')}</div>
         <div class="build-view-switch"><button data-view="grid" aria-label="Grid view">${icon('all')}</button><button data-view="list" aria-label="List view">${icon('list')}</button></div></div>
         <p class="build-purchase-error" role="alert" hidden></p>
         <div id="build-items-grid" class="build-items-grid"></div>
-        <div class="build-info-overlay" hidden><section class="build-info" role="dialog" aria-label="Item information"><header><strong class="build-info-name"></strong><button class="build-close build-info-close" aria-label="Close information">×</button></header><p class="build-info-desc"></p><strong class="build-info-price"></strong></section></div>
+        <div class="build-info-overlay" hidden><section class="build-info" role="dialog" aria-label="Item information"><header><strong class="build-info-name"></strong><button type="button" class="build-close build-info-close game-close-btn" aria-label="Close information">✕</button></header><p class="build-info-desc"></p><strong class="build-info-price"></strong></section></div>
       </div>`;
     this.renderItems();
   }

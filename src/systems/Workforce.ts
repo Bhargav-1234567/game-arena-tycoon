@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EmployeeAvatar } from '../entities/EmployeeAvatar.ts';
 import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
 import { makeBin, makeLitter, makeCrate } from '../entities/StaffProps.ts';
-import { CLEANER_BAG_CAPACITY, efficiency, JOB_SECONDS, ROLE_JOB } from '../data/employees.ts';
+import { CLEANER_BAG_CAPACITY, efficiency, JOB_SECONDS, movementMultiplier, ROLE_JOB } from '../data/employees.ts';
 import type { Employee, JobType, Litter, SavedWorkforce } from '../data/employees.ts';
 import { entranceReachability, findNavigationPath, loungeRoute } from './Navigation.ts';
 import type { StaffSystem } from './StaffSystem.ts';
@@ -12,11 +12,17 @@ import { PLAYER_SERVICE_OWNER } from './LoungeOperations.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
+import { NAVIGATION } from '../data/world-layout.ts';
 
 type Machine = FacilityEntity | GamingStation;
+type CashSite = {
+  id: string; label: string; point: THREE.Vector3;
+  collect: (avatar: EmployeeAvatar) => 'more' | 'done' | 'failed';
+};
 interface JobSite {
   id: string; label: string; kind: JobType; point: THREE.Vector3; facing: THREE.Vector3;
   machine?: Machine; dirt?: Litter;
+  collect?: CashSite['collect'];
   complete?: () => void;
 }
 interface Worker {
@@ -40,6 +46,7 @@ export class Workforce {
   private targets: JobSite[] = [];
 
   public idleRoomPosition?: (index: number) => THREE.Vector3;
+  public cashSites?: () => CashSite[];
 
   constructor(scene: THREE.Scene, placement: PlacementSystem, staff: StaffSystem, ops: LoungeOperations) {
     this.scene = scene; this.placement = placement; this.staff = staff; this.ops = ops;
@@ -52,7 +59,18 @@ export class Workforce {
     return { employees: this.staff.employees, litter: this.litter, payrollSeconds: this.staff.payrollSeconds, accruedWages: this.staff.accruedWages, owed: this.staff.owed };
   }
 
-  private route(start: THREE.Vector3, end: THREE.Vector3) {
+  private route(start: THREE.Vector3, end: THREE.Vector3): THREE.Vector3[] {
+    const nearSide = point(NAVIGATION.doorX, NAVIGATION.sidewalkZ);
+    const farSide = point(NAVIGATION.doorX, NAVIGATION.roadCenterZ + 3.05);
+    if (end.z >= farSide.z) {
+      const approach = start.z >= farSide.z ? [] : this.route(start, nearSide);
+      if (start.z < farSide.z && !approach.length) return [];
+      return [...approach, ...(start.z < farSide.z ? [farSide] : []), end.clone()];
+    }
+    if (start.z >= farSide.z && end.z < NAVIGATION.sidewalkZ) {
+      const approach = this.route(nearSide, end);
+      return approach.length ? [farSide, nearSide, ...approach] : [];
+    }
     const collision = this.placement.collisionSystem, annex = collision.utilityEntrance;
     if (annex && (start.x >= annex.minX || end.x >= annex.minX)) {
       const room = collision.roomBounds;
@@ -182,6 +200,7 @@ export class Workforce {
       return counters;
     }
     const options: [string,string][] = [['auto','Next available job']];
+    if (e.role === 'collector') return options;
     if (e.role === 'janitor') return [...options,['entrance','Entrance first'],['sofas','Sofas first']];
     const entities = e.role === 'technician' ? [...this.placement.stations.values(), ...this.placement.facilities.values()].filter(m => !('type' in m) || m.type==='arcade') :
         [...this.placement.facilities.values()].filter(m => m.type==='vending');
@@ -310,15 +329,20 @@ export class Workforce {
       sites.push({id:dirt.id,kind:'clean',label:dirt.kind+' ('+Math.round(dirt.x)+', '+Math.round(dirt.z)+')',dirt,
         point:this.placement.collisionSystem.isPointBlocked(stop.x,stop.z,.32) ? facing : stop, facing});
     }
+    if (this.staff.employees.some(e => e.role === 'collector')) {
+      for (const cash of this.cashSites?.() ?? []) {
+        sites.push({ ...cash, id: 'cash-' + cash.id, kind: 'collect', facing: cash.point });
+      }
+    }
     return sites;
   }
 
   private routeToJob(at: THREE.Vector3, site: JobSite): { goal: THREE.Vector3; path: THREE.Vector3[] } | undefined {
     const preferred = this.route(at, site.point);
     if (preferred.length) return { goal: site.point, path: preferred };
-    if (!site.dirt) return;
+    if (!site.dirt && !site.collect) return;
 
-    // A cleaner can reach down from either side, provided there is no fixture between them and the litter.
+    // Workers can reach a floor item from nearby if a fixture does not block it.
     const blocked = this.placement.collisionSystem.createNavigationQuery(.04);
     const alternatives = Array.from({ length: 8 }, (_, index) => {
       const angle = index * Math.PI / 4;
@@ -353,7 +377,8 @@ export class Workforce {
     }
     const carrying = pose === 'CarryCrate' || pose === 'CarryBag';
     const pace = carrying ? 1.32 : 1.65;
-    let remaining = Math.min(pace, Math.max(.48, at.distanceTo(to) * 3)) * dt;
+    const speed = movementMultiplier(e);
+    let remaining = Math.min(pace, Math.max(.48, at.distanceTo(to) * 3)) * speed * dt;
     while (remaining > 0 && w.path.length) {
       const target = w.path[0], distance = target.distanceTo(at);
       if (distance > .001) this.face(w, target, dt);
@@ -367,7 +392,7 @@ export class Workforce {
       }
     }
     e.x=at.x; e.z=at.z; w.status=label;
-    w.avatar.animate(pose, dt, Math.max(.55, Math.min(pace, at.distanceTo(to) * 3) / 1.65), e.role);
+    w.avatar.animate(pose, dt, Math.max(.55, Math.min(pace, at.distanceTo(to) * 3) / 1.65) * speed, e.role);
     return false;
   }
 
@@ -393,7 +418,7 @@ export class Workforce {
       const approach = this.routeToJob(at, site);
       if (!approach) { w.blocked=site.label; continue; }
       w.blocked = undefined;
-      if (site.dirt) {
+      if (site.dirt || site.collect) {
         w.goal = approach.goal.clone();
         w.path = approach.path;
         w.revision = this.placement.layoutRevision;
@@ -484,7 +509,7 @@ export class Workforce {
         // Finish the bag at the current spot for collection if no disposal point can be reached.
         walk='CarryBag'; label = `Taking litter to bin${e.bagItems ? ' · ' + e.bagItems + '/' + CLEANER_BAG_CAPACITY : ''}`;
       } else if (job.kind==='refill' && job.target !== 'water-refill') walk='CarryCrate';
-      if (site?.dirt && job.stage === 'work') {
+      if ((site?.dirt || site?.collect) && job.stage === 'work') {
         if (!w.goal || w.revision !== this.placement.layoutRevision) {
           const approach = this.routeToJob(w.avatar.group.position, site);
           if (approach) {
@@ -517,14 +542,25 @@ export class Workforce {
       const duration=job.stage==='work' ? (site?.dirt?.kind==='spill'?4:JOB_SECONDS[job.kind]) : 1.4;
       job.elapsed+=dt*speed; w.progress=Math.min(1,job.elapsed/duration); w.duty=true;
       const pose: WorkerPose=job.stage==='dispose'?'Dispose':job.stage==='supply'?'Collect':
-        job.kind==='repair'?'Repair':job.target==='water-refill'?'FillWater':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
-      const action={Dispose:bin || destination.distanceToSquared(stockroom) < .001 ? 'Emptying bag' : 'Bagging litter for collection',Collect:'Loading crate',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Vacuuming'}[pose];
+        job.kind==='collect'?'CollectCash':job.kind==='repair'?'Repair':job.target==='water-refill'?'FillWater':job.kind==='refill'?'Restock':site?.dirt?.kind==='spill'?'Mop':'PickUp';
+      const action={Dispose:bin || destination.distanceToSquared(stockroom) < .001 ? 'Emptying bag' : 'Bagging litter for collection',Collect:'Loading crate',CollectCash:'Collecting cash',FillWater:'Operating water pump',Repair:'Repairing',Restock:'Refilling',Mop:'Mopping',PickUp:'Vacuuming'}[pose];
       w.status = site ? action + ' · ' + site.label : action;
       const facility=machine && 'type' in machine ? machine : undefined;
       w.avatar.animate(pose, dt, speed, e.role, facility, w.progress);
       if (job.elapsed<duration) continue;
       if (job.stage==='supply') { job.stage='work'; job.elapsed=0; w.goal=undefined; continue; }
-      if (job.kind==='clean') {
+      if (job.kind === 'collect') {
+        const result = site?.collect?.(w.avatar);
+        if (result !== 'done') {
+          job.elapsed = 0;
+          if (result !== 'more') {
+            w.retry = 2;
+            e.job = undefined;
+            w.goal = undefined;
+          }
+          continue;
+        }
+      } else if (job.kind==='clean') {
         if (job.stage === 'dispose' && e.bagItems) {
           e.bagItems = undefined;
           e.job = undefined;

@@ -1,4 +1,5 @@
 import { VIP_RULES, type VipState } from '../../data/Vip.ts';
+import { internet } from '../../services/InternetConnection.ts';
 import { dismissOnBackdrop, isOutsideDialog } from '../BackdropDismissal.ts';
 import './VipDialog.css';
 
@@ -19,11 +20,11 @@ export class VipDialog {
 
   constructor() {
     const d = this.dialog;
-    d.className = 'stats-modal-card utility-panel vip-panel';
+    d.className = 'stats-modal-card utility-panel vip-panel upgrade-model vip-details-model';
     d.setAttribute('aria-label', 'VIP invitations');
     d.innerHTML = `<div class="utility-drawer-handle"></div>
       <header class="modal-header"><div class="modal-title-wrap"><h3>♛ VIP Invitations</h3></div>
-      <button class="close-btn" aria-label="Close VIP invitations">×</button></header>
+      <button class="close-btn game-close-btn" aria-label="Close VIP invitations">✕</button></header>
       <div class="utility-body">
         <svg viewBox="0 0 360 100" role="img" aria-label="VIP guest in a gold-trimmed jacket beside a luxury sedan">
           <ellipse cx="177" cy="92" rx="153" ry="5" fill="#11192c"/>
@@ -66,7 +67,7 @@ export class VipDialog {
     text('status', status || (open ? 'Ready for guests' : 'Open the lounge to welcome VIPs'));
     text('reward', '$' + reward.cash.toLocaleString('en-US') + ' cash · ★ +' + reward.stars + ' popularity');
     const remaining = this.testRemaining?.() ?? Math.max(0, VIP_RULES.adLimit - state.ads.length);
-    const available = navigator.onLine && (window.vipRewardProvider?.available() ?? false);
+    const available = internet.online && (window.vipRewardProvider?.available() ?? false);
     this.canInvite = open && !a && remaining > 0 && available;
     this.action.disabled = !this.canInvite || this.busy;
     const label = this.busy ? 'Loading…' : !available ? 'Rewarded ads unavailable' :
@@ -79,7 +80,7 @@ export class VipDialog {
     this.busy = this.action.disabled = true;
     const provider = window.vipRewardProvider;
     try {
-      const result = navigator.onLine && provider
+      const result = internet.online && provider
         ? await requestVipReward(provider, crypto.randomUUID(), this.invite) : 'failed';
       this.feedback.textContent = result === 'confirmed' ? 'VIP invitation confirmed.' :
         result === 'failed' ? 'Ad unavailable. No invitation used.' : 'No reward confirmed. No invitation used.';

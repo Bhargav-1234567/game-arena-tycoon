@@ -1,4 +1,5 @@
 import { touchControls } from '../services/TouchControls.ts';
+import { internet } from '../services/InternetConnection.ts';
 import * as THREE from 'three';
 import { CITY_BOUNDS } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
@@ -214,6 +215,13 @@ export class CameraController {
       if (this.lookPointer === e.pointerId) this.lookPointer = undefined;
     });
     window.addEventListener('blur', () => { this.lookPointer = undefined; });
+    internet.addEventListener('change', () => {
+      this.lookPointer = undefined;
+      this.touches.clear();
+      this.pinchDistance = 0;
+      this.isDragging = false;
+      this.domElement.style.cursor = 'default';
+    });
 
     // Zoom via Wheel
     this.domElement.addEventListener('wheel', (e) => {

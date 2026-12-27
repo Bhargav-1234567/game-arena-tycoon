@@ -128,8 +128,9 @@ export function maximizeZone(save: GameSaveState): void {
 
   const workforce = save.workforce ??= { employees: [], litter: [], payrollSeconds: 0, owed: 0 };
   save.staff = STAFF_ROLES.map(role => {
-    const count = role === 'receptionist' ? MAX_HIRED_RECEPTIONISTS : 2;
     const team = workforce.employees.filter(e => e.role === role);
+    if (role === 'collector') return { id: role, hiredCount: team.length };
+    const count = role === 'receptionist' ? MAX_HIRED_RECEPTIONISTS : 2;
     for (let i = 0; i < count; i++) {
       const priority = role === 'receptionist' ? save.receptions![i].id : 'auto';
       const employee = team[i];

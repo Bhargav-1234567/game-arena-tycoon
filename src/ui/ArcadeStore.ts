@@ -1,7 +1,5 @@
 import { upgradeIcon, type UpgradeIcon } from './UpgradeIcons.ts';
 import { TEST_PRODUCTS, type Product, AD_OFFERS, CHESTS, COUPONS, LOGIN, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
-import { HARDWARE_PARTS } from '../data/parts.ts';
 export interface UpgradeOffer { id: string; name: string; price: number; buy: () => void | Promise<void> }
 interface Context { stations: { id: string; name: string }[]; offers: UpgradeOffer[]; notice: string }
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
@@ -10,11 +8,20 @@ import { PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
 import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
 import { getPart } from '../data/parts.ts';
 import { escapeHtml } from './html.ts';
+import { chestArtwork } from './ChestPreview.ts';
 
 const couponArt: Partial<Record<string, UpgradeIcon>> = {
   flyers: 'advertising_flyers', newspaper: 'advertising_newspaper', web: 'advertising_web', tv: 'advertising_tv',
   international: 'league_international', hall: 'tournament_arena_expansion'
 };
+
+export function ticketArtwork(key: StoreCoupon): string {
+  const icon = couponArt[key];
+  if (icon) return upgradeIcon(icon);
+  if (key === 'vip') return '<img class="gzt-ticket-art" src="/assets/store/premium/coupon-vip.webp" alt="">';
+  if (key.startsWith('spare')) return '<img class="gzt-ticket-art" src="' + getPart('gpu_t5').image + '" alt="">';
+  return arcadeIcon(key.startsWith('game') || key === 'rent' ? 'games' : 'coupons');
+}
 const sections = [
   ['games', 'Games'], ['chests', 'Chests'], ['coupons', 'Coupons'], ['upgrades', 'Upgrades'],
   ['gem', 'Diamonds'], ['premium', 'Premium'], ['rewards', 'Free Rewards']
@@ -80,20 +87,19 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
           <div class="gzt-grid gzt-offers">${bundle}${pass}</div>`;
     case 'premium':
       return `<div class="gzt-grid gzt-three">${pass}${bundle}<article class="gzt-card"><h3>Monthly membership</h3>${art("diamonds-medium")}<p>15 diamonds daily for 30 days</p>${membership}</article>
-        ${test ? `<article class="gzt-card"><h3>No Ads · Test only</h3>${art('no-ads')}<p>There are no forced ads. Optional rewards remain available.</p>${purchase('no_ads', ledger?.noAds)}</article>` : ''}</div>`;
+        ${test ? `<article class="gzt-card"><h3>No Ads · Test only</h3>${art('no-ads')}<p>Removes automatic ads. Optional rewards remain available.</p>${purchase('no_ads', ledger?.noAds)}</article>` : ''}</div>`;
     case 'chests':
       return `<div class="gzt-filter">${['Game', 'Spare'].map((label, i) =>
         `<button data-chest="${i}" aria-pressed="${spare === Boolean(i)}">${label} chests</button>`).join('')}</div>
-        <div class="gzt-grid gzt-three">${['Rare','Epic','Legendary'].map((name, index) =>
+        <div class="gzt-grid gzt-three">${CHESTS.map(({ name }, index) =>
           `<article class="gzt-card" data-tone="${name.toLowerCase()}"><h3>${name} ${spare ? 'Spare' : 'Game'} Chest</h3>
-          <div class="gzt-chest">${art('chest-' + name.toLowerCase())}${spare ?
-            `<img class="gzt-part" alt="" src="${getPart(['cpu_t3', 'cooling_t4', 'gpu_t5'][index]).image}">` : ''}</div><p>One Tier 1–5 item · odds in order<br>
+          <div class="gzt-chest" data-kind="${kind}" data-rarity="${name.toLowerCase()}">${chestArtwork(kind, index)}</div><p>One Tier 1–5 item · odds in order<br>
           ${index === 2 && store.misses[kind] === 4 ? 'Guaranteed Tier 5 · 100%' : CHESTS[index].odds.join('% / ') + '%'}
           <br>Cash $${CHESTS[index].cash.join('–')} + ${CHESTS[index].gems.join('–')} diamonds</p>
           <button data-open-box="${index}">Open · ${CHESTS[index][kind]} 💎</button></article>`).join('')}</div>
           <p>Tier 5 guaranteed within five Legendary ${kind} chests · ${store.misses[kind]}/4 misses</p>`;
     case 'coupons':
-      return `<div class="gzt-filter"><h2>Coupons</h2><button data-action="pass">Pass inventory</button></div>
+      return `<div class="gzt-filter"><h2>Coupons</h2><button data-action="inventory-wallet">Reward Wallet</button></div>
         ${active && active.until > Date.now() ? '<p>Borrowed ' + escapeHtml(getPart(active.id).name) + ' · ' +
           escapeHtml(context.stations.find(pc => pc.id === active.station)?.name ?? 'PC') + ' until ' + until(active.until) + '</p>' : ''}
         ${rental?.expiresAt ? '<p>Game rental until ' + until(rental.expiresAt) + ' · Install from Game Inventory</p>' : ''}
@@ -102,18 +108,11 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
           const [title, price, detail] = COUPONS[key];
           const count = system.storeCount(key);
           const select = /[345]$/.test(key);
-          const items = !count ? [] : select ? (key.startsWith('game') ? STORE_GAMES : HARDWARE_PARTS).filter(i => i.tier === Number(key.slice(-1))) :
-            key === 'spareRent' ? HARDWARE_PARTS.filter(p => p.tier > 1) : key === 'rent' ? STORE_GAMES : [];
-          const art = couponArt[key];
-          const icon = art ? upgradeIcon(art) : key === 'vip' ? '<img class="gzt-ticket-art" src="/assets/store/premium/coupon-vip.webp" alt="">' :
-            key.startsWith('spare') ? '<img class="gzt-ticket-art" src="' + getPart('gpu_t5').image + '" alt="">' :
-            arcadeIcon(select || key === 'rent' ? 'games' : 'coupons');
-          return `<article class="gzt-card" data-tone="${key.endsWith('5') ? 'legendary' : key.endsWith('3') ? 'rare' : ''}"><h3>${icon} ${title} × ${count}</h3><p>${detail}</p>
+          const icon = ticketArtwork(key);
+          return `<article class="gzt-card" data-tone="${key.endsWith('5') ? 'legendary' : key.endsWith('4') ? 'epic' : key.endsWith('3') ? 'rare' : ''}"><h3>${icon} ${title} × ${count}</h3><p>${detail}</p>
             <button data-buy-ticket="${key}">Buy · ${price} 💎</button>
             ${!count ? '' : key === 'international' ? '<p>Applied at booking if the league is locked.</p>' :
-              `${items.length ? '<select aria-label="Item">' + options(items) + '</select>' : ''}
-               ${key === 'spareRent' ? '<select aria-label="PC" data-pc>' + options(context.stations) + '</select>' : ''}
-               <button data-use-ticket="${key}" ${key === 'vip' && system.vipPending ? 'disabled' : ''}>${key === 'vip' && system.vipPending ? 'Invite pending' : 'Use coupon'}</button>`}
+              `<button data-use-ticket="${key}" ${key === 'vip' && system.vipPending ? 'disabled' : ''}>${key === 'vip' && system.vipPending ? 'Invite pending' : select || key === 'rent' || key === 'spareRent' ? 'Choose item' : 'Use coupon'}</button>`}
             </article>`;
         }).join('')}</div>`;
     case 'upgrades':
@@ -143,13 +142,14 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
       ${test ? '<p>Daily limits reset at midnight UTC.</p>' : ''}
       <div class="gzt-grid gzt-three">
       ${AD_OFFERS.map(([label,n],i) => {
+        if (test && system.adRemaining(i) === 0 && !(i === 5 && ledger?.repairs)) return '';
         const reason = system.adBlock(i);
         return `<article class="gzt-card"><h3>${label}</h3>
           ${test && i === 1 ? '<select aria-label="Rare chest type"><option value="game">Game</option><option value="spare">Spare</option></select><p>Tier 1–5 odds · 35 / 35 / 22 / 7 / 1%</p>' : ''}
-          ${test && i === 3 ? '<p>Sample payout · $100 × 2</p>' : ''}
+          ${test && i === 3 && system.offlineBonus ? '<p>Already received $' + system.offlineBonus.toLocaleString('en-US') + ' · Watch for the same amount again.</p>' : ''}
           ${test && i === 5 && ledger?.repairs ? '<button data-test-repair>Use repair · ' + ledger.repairs + '</button>' : ''}
           ${test && i === 6 && system.doubleSessions ? '<p>Active until ' + until(ledger!.boostUntil) + '</p>' : ''}
-          ${test ? `<button data-watch="${i}" ${reason ? 'disabled' : ''}>${reason || 'Watch · ' + system.adRemaining(i) + '/' + n}</button>` :
+          ${test ? system.adRemaining(i) ? `<button data-watch="${i}" ${reason ? 'disabled' : ''}>${reason || 'Watch · ' + system.adRemaining(i) + '/' + n}</button>` : '' :
             `<button disabled>Up to ${n} per day</button>`}
           </article>`;
       }).join('')}</div>`;
@@ -162,7 +162,7 @@ export function renderArcadeStore(system: WorkshopSystem, tab: StoreTab, spare: 
   const percent = Math.min(100, Math.max(0, (status.xp - previous) * 100 / (status.target - previous)));
   return `<section class="workshop-dialog gzt-store" role="dialog" aria-modal="true" aria-labelledby="workshop-title" data-tab="${tab}">
     <header class="gzt-bar">
-      <button data-action="close" aria-label="Close store">${arcadeIcon('back')}</button>
+      <button type="button" class="game-close-btn" data-action="close" aria-label="Close store">✕</button>
       <h2 id="workshop-title">${arcadeIcon('cart')}STORE</h2>
       <div class="gzt-rank">${coachPortrait}<div>Lv. ${status.level}　${status.xp}/${status.target} XP<span class="gzt-xp"><i style="width:${percent}%"></i></span></div></div>
       <span class="gzt-balance">${arcadeIcon('cash')}$${Math.floor(system.getCash()).toLocaleString()}</span>

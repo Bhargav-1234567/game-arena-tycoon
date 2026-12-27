@@ -31,9 +31,11 @@ export const CAMPAIGN_KEYS = ['flyers','newspaper','web','tv'] as const;
 export const LOGIN = [3,4,5,6,7,8,10];
 export const REPLAY_LIMIT = 5;
 export const DAY_MS = 86400000;
+export const CASH_AD_REWARDS = [250, 500, 1000] as const;
 export const AD_OFFERS = [
   ['5 diamonds', 5], ['Rare chest', 1], ['Restore one life', 5], ['Double offline earnings', 2],
-  ['VIP arrival', 2], ['Free repair', 3], ['Double session earnings · 5 min', 3]
+  ['VIP arrival', 2], ['Free repair', 3], ['Double session earnings · 5 min', 3],
+  ...CASH_AD_REWARDS.map(amount => ['Cash · $' + amount.toLocaleString('en-US'), 1] as const)
 ] as const;
 export const TEST_PRODUCTS = {
   diamonds_100: [49, 100], diamonds_250: [99, 250], diamonds_600: [199, 600], diamonds_1800: [499, 1800],
@@ -75,7 +77,8 @@ export function validateStore(value: StoreState): void {
   if (test !== undefined && (!test || typeof test.starter !== 'boolean' || typeof test.noAds !== 'boolean' ||
     ![test.day,test.membershipEnd,test.lastClaim,test.boostUntil,test.repairs].every(count) ||
     !Array.isArray(test.receipts) || !test.receipts.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128) ||
-    new Set(test.receipts).size !== test.receipts.length || !Array.isArray(test.counts) || test.counts.length !== AD_OFFERS.length ||
+    new Set(test.receipts).size !== test.receipts.length || !Array.isArray(test.counts) ||
+    (test.counts.length !== 7 && test.counts.length !== AD_OFFERS.length) ||
     !test.counts.every((n,i) => count(n) && n <= AD_OFFERS[i][1]))) throw new Error('Invalid test reward history.');
   if (!value || !value.coupons || typeof value.coupons !== 'object' || Array.isArray(value.coupons) ||
       !Object.entries(value.coupons).every(([key,n]) => Object.hasOwn(COUPONS,key) && count(n)) ||
@@ -114,12 +117,13 @@ export function grantChest(state: WorkshopState, kind: ChestKind, index: number,
   let r = roll(0,99);
   const tier = index === 2 && store.misses[kind] === 4 ? 5 : 1 + chest.odds.findIndex(n => (r -= n) < 0);
   const pool = (kind === 'game' ? STORE_GAMES : HARDWARE_PARTS).filter(item => item.tier === tier);
-  const name = grantItem(state, kind, pool[roll(0,pool.length - 1)].id, tier);
+  const id = pool[roll(0,pool.length - 1)].id;
+  const name = grantItem(state, kind, id, tier);
   if (index === 2) store.misses[kind] = tier === 5 ? 0 : store.misses[kind] + 1;
   const cash = roll(chest.cash[0],chest.cash[1]);
   const gems = roll(chest.gems[0],chest.gems[1]);
   state.diamonds += gems;
-  return { name, tier, cash, gems };
+  return { id, name, tier, cash, gems };
 }
 
 export function replayReward(state: WorkshopState, day: number): number {

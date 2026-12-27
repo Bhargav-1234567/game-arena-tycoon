@@ -8,6 +8,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(android.os.Bundle state) {
+        registerPlugin(InternetStatus.class);
         DevelopmentPlugins.register(this);
         super.onCreate(state);
     }

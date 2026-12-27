@@ -1,6 +1,8 @@
+import { upgradeBoard, upgradeShell } from '../UpgradeModel.ts';
 import { AD_ART, LEAGUE_ART, OFFICE_ART, OFFICE_TABS, upgradeIcon } from '../UpgradeIcons.ts';
 import { upgradePopularity } from '../../data/EquipmentBalance.ts';
 import { OFFICE_ITEMS, type ManagerOffice } from '../../systems/ManagerOffice.ts';
+import { MAX_PLAYER_POWERUP_LEVEL, PLAYER_POWERUPS, playerSpeedMultiplier, type PlayerPowerup } from '../../data/PlayerPowerups.ts';
 import { ADS, BENEFITS, DAY_SECONDS, LEAGUES, OUTCOMES, campaign, perks, quote, scoreboard, trend } from '../../data/OfficeBusiness.ts';
 import { arenaOffer, showIncome, showPhase } from '../../data/TournamentArena.ts';
 import { STORE_GAMES } from '../../data/GameStore.ts';
@@ -19,14 +21,14 @@ export class ManagerOfficeDialog {
     this.dialog.setAttribute('aria-label', 'Manager office');
     this.dialog.innerHTML = `<div class="utility-drawer-handle"></div>
       <header class="modal-header"><div class="modal-title-wrap"><h3>Manager’s Office</h3></div>
-      <button class="close-btn" aria-label="Close office">×</button></header>
+      <button class="close-btn game-close-btn" aria-label="Close office">✕</button></header>
       <nav class="utility-tabs"></nav><div role="status"></div><div class="utility-body"></div>`;
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
     dismissOnBackdrop(this.dialog, () => this.dialog.close(), e => isOutsideDialog(e, this.dialog));
   }
 
   open(office: ManagerOffice, system: NeighborhoodSystem, upgrade: (index: number) => string,
-    host: boolean, publisherGame: string | undefined, watch: () => void): void {
+    upgradePowerup: (kind: PlayerPowerup) => string, host: boolean, publisherGame: string | undefined, watch: () => void): void {
     const access = system.officeAccess!;
     const body = this.dialog.querySelector<HTMLElement>('.utility-body')!;
     const status = this.dialog.querySelector<HTMLElement>('[role=status]')!;
@@ -37,6 +39,19 @@ export class ManagerOfficeDialog {
       `<button data-office="${action}" ${disabled ? 'disabled' : ''}>${action.startsWith('up-') ? upgradeIcon(disabled ? 'action_max_level' : 'action_upgrade') : ''}${label}</button>`;
     const card = (name: string, detail: string, action = '') =>
       `<section class="office-row"><div><strong>${name}</strong><small>${detail}</small></div>${action}</section>`;
+    const powerupCard = (kind: PlayerPowerup) => {
+      const { label } = PLAYER_POWERUPS[kind];
+      const level = office.playerPowerups[kind];
+      const max = MAX_PLAYER_POWERUP_LEVEL;
+      const bonus = (tier: number) => Math.round((playerSpeedMultiplier(kind, tier) - 1) * 100);
+      const scope = kind === 'operation' ? 'Speeds up check-in, repairs, cleaning, refills, cash pickup and floor purchases.'
+        : 'Increases walking speed on desktop and mobile, in both venues.';
+      return card(upgradeIcon(kind === 'operation' ? 'action_repair' : 'stat_speed') + label + ' · Lv. ' + level + '/' + max,
+        scope + '<br>Current bonus +' + bonus(level) + '%' +
+        (level < max ? ' · Next level +' + bonus(level + 1) + '%' : '') +
+        `<progress value="${level}" max="${max}"></progress>`,
+        button('up-' + kind, level === max ? 'Max level' : 'Upgrade · ' + money(office.powerupPrice(kind)), level === max));
+    };
     const plan = () => ({ rank, prize, game: game || undefined, publisher: !!publisherGame && game === publisherGame });
     const estimate = () => {
       const q = quote(plan(), office.levels, access.day(), system.office.lastGame);
@@ -122,7 +137,7 @@ export class ManagerOfficeDialog {
           return t.cash ? [card(escapeHtml(g.name), t.name + ' · +' + Math.round(t.cash * 100) + '% revenue · +' +
             Math.round(t.popularity * 100) + '% popularity · ' + access.copies(g.id).length + '/4 copies', button('game-' + g.id, 'Plan'))] : [];
         }).join('');
-      if (tab === 4) body.innerHTML = OFFICE_ITEMS.map(([name], i) => {
+      if (tab === 4) body.innerHTML = powerupCard('operation') + powerupCard('movement') + OFFICE_ITEMS.map(([name], i) => {
         const n = office.levels[i];
         return card(upgradeIcon(OFFICE_ART[i]) + name + ' · Lv. ' + n + '/5', BENEFITS[i] + (i === 3 ? '' : ' · ' +
           ([10, 10, 15, 0, 15, 5, 10][i] * (n - 1) / 4).toFixed(2) + '%') +
@@ -131,6 +146,8 @@ export class ManagerOfficeDialog {
       }).join('');
       if (tab === 5) body.innerHTML = o.history.map(line => card(escapeHtml(line), '')).join('') ||
         card('No reports yet', 'Completed campaigns and tournament results will appear here.');
+      upgradeShell(this.dialog, 'manager-office');
+      if (tab === 4) upgradeBoard(this.dialog, body, 'Office Upgrades', '.office-row');
       body.scrollTop = scroll;
     };
     this.dialog.oninput = e => {
@@ -148,7 +165,10 @@ export class ManagerOfficeDialog {
       try {
         if (action.startsWith('tab-')) { tab = Number(action.slice(4)); body.scrollTop = 0; }
         if (action.startsWith('ad-')) system.advertise(Number(action.slice(3)));
-        if (action.startsWith('up-')) error = upgrade(Number(action.slice(3)));
+        if (action.startsWith('up-')) {
+          const item = action.slice(3);
+          error = item === 'operation' || item === 'movement' ? upgradePowerup(item) : upgrade(Number(item));
+        }
         if (action.startsWith('game-')) { game = action.slice(5); tab = 2; }
         if (action === 'cancel') system.cancelBooking();
         if (action === 'host' || action === 'watch') {

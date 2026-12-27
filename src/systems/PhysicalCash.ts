@@ -1,4 +1,4 @@
-import { ActionCircles } from './ActionCircles.ts';
+import { ActionCircles, actionDistanceSquared } from './ActionCircles.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -115,7 +115,6 @@ export class PhysicalCash {
   get trainingPads(): readonly PurchasePad[] { return this.pads; }
   private pads: PurchasePad[] = [];
   private readonly approaches = new Map<string, THREE.Vector3>();
-  private collecting?: string;
   private gestureTime = 0;
   private gesture?: 'Collect' | 'Spend';
   get handAction() { return this.gestureTime > 0 ? this.gesture : undefined; }
@@ -228,11 +227,35 @@ export class PhysicalCash {
     flight.mesh.visible = true;
   }
 
+  collectBundle(id: string, save: () => boolean, effect?: { point: THREE.Vector3; target: THREE.Vector3 }): number {
+    if (this.onlyPile && this.onlyPile !== id) return 0;
+    const stacks = this.pileCount(id);
+    if (!stacks) return 0;
+    const amount = this.economy.piles[id];
+    const collected = this.economy.collect(id, save, Math.ceil(amount / stacks));
+    if (!collected) return 0;
+
+    const remaining = this.economy.piles[id] ?? 0;
+    if (remaining > 0 && remaining === amount - collected && stacks > 1) {
+      this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
+    } else {
+      this.collectionPlans.delete(id);
+    }
+    if (effect) {
+      const top = (this.positions.get(id) ?? effect.point).clone().setY(.09 + (stacks - 1) * .099);
+      this.fly(top, effect.target);
+      SoundManager.getInstance().playCash();
+    }
+    this.dirty = true;
+    return collected;
+  }
+
   update(dt: number, player: THREE.Group, enabled: boolean, moving: boolean,
-    point: (id: string) => THREE.Vector3, save: () => boolean, report: (message: string) => void) {
+    point: (id: string) => THREE.Vector3, save: () => boolean, report: (message: string) => void, operationSpeed = 1) {
     const economy = this.economy;
     if (this.ownFrame) this.circles.begin(dt);
-    this.gestureTime -= dt;
+    const workTime = dt * operationSpeed;
+    this.gestureTime -= workTime;
     if (!this.carried.parent) player.add(this.carried);
     this.carried.count = this.bundleCount(economy.cash);
     for (const f of this.flights) {
@@ -243,7 +266,7 @@ export class PhysicalCash {
       f.mesh.rotation.y = f.t * Math.PI;
       f.mesh.visible = f.t < 1;
     }
-    this.cooldown -= dt;
+    this.cooldown -= workTime;
     for (const id of this.collectionPlans.keys()) if (!economy.piles[id]) this.collectionPlans.delete(id);
     let size = 0;
     for (const id in economy.piles) {
@@ -255,29 +278,13 @@ export class PhysicalCash {
         this.positions.set(id, pos);
         this.dirty = true;
       }
-      const key = 'collect-' + id;
-      const spot = economy.piles[id] > 0 ? this.circles.place(key, pos, .67, 1.68) : undefined;
-      if (this.collecting === id && this.handAction === 'Collect') this.circles.mark(key);
       if (economy.piles[id] > 0 && enabled && !this.busy && this.cooldown <= 0 &&
-        this.flights.some(flight => flight.t >= 1) && (player.position.distanceToSquared(pos) < .95 ** 2 ||
-          (spot && player.position.distanceToSquared(spot) <= .31 ** 2))) {
-        const stacks = this.pileCount(id);
-        const amount = economy.piles[id];
-        const collected = economy.collect(id, save, Math.ceil(amount / stacks));
+        this.flights.some(flight => flight.t >= 1) && actionDistanceSquared(pos, player.position) < .95 ** 2) {
+        const collected = this.collectBundle(id, save, { point: pos, target: this.carried.getWorldPosition(this.back) });
         if (collected) {
-          this.collecting = id;
           this.gesture = 'Collect';
           this.gestureTime = .33;
-          this.circles.mark(key, !economy.piles[id]);
           this.onCollected?.();
-          const remaining = economy.piles[id] ?? 0;
-          if (remaining > 0 && remaining === amount - collected && stacks > 1) this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
-          else this.collectionPlans.delete(id);
-          const top = pos.clone();
-          top.y += (stacks - 1) * .099;
-          this.fly(top, this.carried.getWorldPosition(this.back));
-          SoundManager.getInstance().playCash();
-          this.dirty = true;
         } else report('Cash collection could not be saved.');
         this.cooldown = .25;
       }
@@ -316,7 +323,7 @@ export class PhysicalCash {
     this.circles.finish();
     const onApproach = (id: string) => {
       const p = this.approaches.get(id);
-      return p && (p.x-player.position.x)**2 + (p.z-player.position.z)**2 < .29**2;
+      return p && actionDistanceSquared(p, player.position) < .29 ** 2;
     };
     if (this.spentPad) {
       const { x, z, size } = this.spentPad;
@@ -331,7 +338,7 @@ export class PhysicalCash {
       return;
     }
     this.circles.mark('buy-' + pad.id);
-    this.time += dt;
+    this.time += workTime;
     if (this.time < .6) return;
     this.time = .48;
     if ((economy.deposits[pad.id] ?? 0) < pad.price) {

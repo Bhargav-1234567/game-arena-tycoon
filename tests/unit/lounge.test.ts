@@ -17,6 +17,7 @@ import { geometryFor } from '../../src/systems/LayoutGeometry.ts';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { BUS_PASSENGERS, EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, WAITING_SOFA, ZONED_STARTER_RECEPTION, ROOM_FOOTPRINTS, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { MAX_HIRED_WORKERS } from '../../src/data/employees.ts';
+import { PhysicalCash } from '../../src/systems/PhysicalCash.ts';
 import { serviceWing } from '../../src/data/world-layout.ts';
 import { walkwayLayout } from '../../src/systems/LoungeWalkways.ts';
 import { annexRooms, UtilitySuite } from '../../src/systems/UtilitySuite.ts';
@@ -24,6 +25,7 @@ import { UtilityAnnex } from '../../src/systems/UtilityAnnex.ts';
 import { VISIBLE_RESOURCES } from '../../src/ui/ResourceMeters.ts';
 import { unrestrictedService } from '../../src/systems/GameZoneNetwork.ts';
 import { ManagerOffice } from '../../src/systems/ManagerOffice.ts';
+import { playerSpeedMultiplier } from '../../src/data/PlayerPowerups.ts';
 import { EmployeeRoom } from '../../src/systems/EmployeeRoom.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 import { NeighborhoodScene } from '../../src/systems/NeighborhoodScene.ts';
@@ -949,6 +951,12 @@ test('player movement stops at furniture and walls but can leave through the ent
   player.group.position.set(2,0,7);
   for(let i=0;i<30;i++) player.update(.05,collision);
   assert.ok(player.group.position.z < collision.roomBounds.maxZ);
+  player.input.set(1, 0);
+  const openSpace = { createNavigationQuery: () => () => false };
+  player.group.position.set(0, 0, 0);
+  player.movementSpeed = playerSpeedMultiplier('movement', 5);
+  player.update(.1, openSpace);
+  assert.ok(Math.abs(player.group.position.length() - .392) < 1e-8);
   const before=player.group.position.clone(); player.onDuty=false; player.input.set(1,0);
   player.update(.1,collision); assert.ok(player.group.position.equals(before));
 });
@@ -1036,6 +1044,49 @@ test('uncollected litter is capped both locally and across the lounge', () => {
   assert.equal(workforce.litter.length,24);
 });
 
+test('the collector walks to cash piles and skips cash the player already picked up', () => {
+  const { scene, placement, economy } = setup();
+  economy.business.xp = 36_100;
+  const staff = new StaffSystem(economy);
+  assert.equal(staff.hire('collector'), true);
+  const [collector] = staff.employees;
+  const operations = new CustomerSystem(scene, placement, economy).operations;
+  const workforce = new Workforce(scene, placement, staff, operations);
+  const group = new Group();
+  group.position.set(0, 0, 6);
+  workforce.workers.set(collector.id, {
+    avatar: { ready: true, group, animate() {}, dispose() {} },
+    status: '', arrived: false, duty: false, path: [], revision: -1, retry: 0, entering: false,
+  } as any);
+  const targets = {
+    vip: new Vector3(0, 0, 5.8),
+    station: new Vector3(0, 0, 5),
+    arena: new Vector3(16.5, 0, 19.6),
+  };
+  economy.piles = { vip: 20, station: 40, arena: 100 };
+  const cash = new PhysicalCash(scene, economy);
+  workforce.cashSites = () => Object.entries(targets).filter(([id]) => economy.piles[id]).map(([id, point]) => ({
+    id, point, label: id, collect: () => {
+      if (!cash.collectBundle(id, () => true)) return 'failed';
+      return economy.piles[id] ? 'more' : 'done';
+    },
+  }));
+  workforce.update(.05);
+  assert.equal(collector.job?.target, 'cash-vip');
+  assert.equal(economy.collect('vip', () => true), 20);
+
+  for (let tick = 0; tick < 100 && economy.piles.station === 40; tick++) workforce.update(.05);
+  assert.equal(economy.piles.station, 20);
+  assert.equal(collector.job?.target, 'cash-station');
+  assert.equal(collector.jobs, 0);
+  for (let tick = 0; tick < 1400 && Object.keys(economy.piles).length; tick++) workforce.update(.05);
+  assert.deepEqual(economy.piles, {});
+  assert.equal(economy.cash, 2_660);
+  assert.equal(collector.jobs, 2);
+  assert.equal(operations.shift.jobs, 2);
+  assert.ok(group.position.distanceTo(targets.arena) < .1);
+});
+
 
 test('a receptionist can move between counters without finishing a guest remotely or duplicating progress', () => {
   const {scene,placement,economy} = setup();
@@ -1107,7 +1158,7 @@ test('legacy cashier preferences migrate to exclusive, existing counters without
   assert.equal(economy.cash,cash);
 });
 
-test('the player can pause repairs, refill vending stock and clean without taking a crew assignment', () => {
+test('the player can resume a staff-assigned repair, refill vending stock and clean', () => {
   const { scene, placement, economy } = setup();
   const system = new CustomerSystem(scene, placement, economy);
   const staff = new StaffSystem(economy);
@@ -1128,10 +1179,10 @@ test('the player can pause repairs, refill vending stock and clean without takin
   assert.equal(system.operations.maintenanceActivities.find(row => row.id === 'maintenance-' + station.id)?.progress, .4);
   assert.equal(staff.hire('technician'), true);
   staff.employees[0].job = { kind: 'repair', target: station.id, elapsed: 0, stage: 'work' };
-  assert.equal(tick(5, approach), undefined);
+  assert.equal(tick(1, approach)?.pose, 'Repair');
   assert.equal(station.needsService, true);
-  staff.employees[0].job = undefined;
-  tick(3, approach);
+  assert.equal(system.operations.manualTarget, station.id);
+  tick(2, approach);
   assert.equal(station.needsService, false);
 
   const vending = new FacilityEntity('drink', 'vending', 3, 0, 0);
@@ -1207,6 +1258,40 @@ test('office upgrades respect cash, failed saves, reload and level caps', () => 
     }
     assert.ok(office.upgrade(index, 99999, () => assert.fail()));
   }
+});
+
+test('office player powerups have independent levels, prices and rollback', () => {
+  const office = new ManagerOffice();
+  assert.deepEqual(office.playerPowerups, { operation: 1, movement: 1 });
+  assert.ok(office.upgradePowerup('operation', 5_000, () => assert.fail('Office must be available')));
+  office.fit(13, 19);
+  assert.ok(office.upgradePowerup('operation', 749, () => assert.fail('Requires collected cash')));
+  assert.ok(office.upgradePowerup('operation', 750, () => false));
+  assert.equal(office.playerPowerups.operation, 1);
+  assert.equal(office.upgradePowerup('operation', 750, cost => {
+    assert.equal(cost, 750);
+    assert.deepEqual(office.playerPowerups, { operation: 2, movement: 1 });
+    return true;
+  }), '');
+  assert.equal(office.powerupPrice('operation'), 1_500);
+  assert.equal(office.powerupPrice('movement'), 500);
+  const restored = new ManagerOffice(office.levels, office.playerPowerups);
+  assert.equal(playerSpeedMultiplier('operation', restored.playerPowerups.operation), 1.15);
+  assert.equal(playerSpeedMultiplier('movement', restored.playerPowerups.movement), 1);
+});
+
+test('player Operation Speed reduces time spent standing on repair markers', () => {
+  const { scene, placement, economy } = setup();
+  const { operations } = new CustomerSystem(scene, placement, economy);
+  const station = stationAt(placement);
+  station.sessionsSinceService = 6;
+  const speed = playerSpeedMultiplier('operation', 5);
+  const approach = station.getApproachWorldPosition();
+  const work = operations.update(2, placement, approach, undefined, false, speed);
+  assert.equal(work?.pose, 'Repair');
+  assert.ok(Math.abs(work!.progress - .64) < 1e-8);
+  operations.update(1.125, placement, approach, undefined, false, speed);
+  assert.equal(station.needsService, false);
 });
 
 test('zoned starter reception placement clears the entrance check while doorway stays blocked', () => {

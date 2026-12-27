@@ -1,4 +1,4 @@
-import { BASE_WAGES, MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
+import { BASE_WAGES, COLLECTOR_PROMOTION_COSTS, COLLECTOR_UNLOCK_LEVEL, MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
 import type { Employee, StaffRole, SavedWorkforce } from '../data/employees.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { EconomySystem } from './EconomySystem.ts';
@@ -11,6 +11,7 @@ export interface EmployeeRole {
   hiredCount: number;
   maxCount: number;
   hiringCost: number;
+  unlockLevel?: number;
   perkDescription: string;
   icon: string;
 }
@@ -55,6 +56,12 @@ export class StaffSystem {
       id: 'attendant', name: 'Vending Attendant', title: 'Stockroom',
       wagePerHour: BASE_WAGES.attendant, hiredCount: 0, maxCount: 2, hiringCost: 180,
       perkDescription: 'Collects crates and refills low-stock vending machines.', icon: '📦'
+    },
+    {
+      id: 'collector', name: 'Cash Collector', title: 'Cash Collection',
+      wagePerHour: BASE_WAGES.collector, hiredCount: 0, maxCount: 1, hiringCost: 500,
+      unlockLevel: COLLECTOR_UNLOCK_LEVEL,
+      perkDescription: 'Collects cash piles across the Game Zone, including VIP tips and tournament payouts.', icon: '💵'
     }
   ];
 
@@ -70,7 +77,7 @@ export class StaffSystem {
     const names = seed % 5 < 3 ? ['Dev', 'Nikhil', 'Om', 'Ravi', 'Jay', 'Arun', 'Neel', 'Manav'] :
       ['Tara', 'Diya', 'Pia', 'Kavya', 'Ria', 'Mira', 'Nina', 'Avni'];
     const candidates = names.map((_, i) => names[(seed % names.length + i) % names.length]);
-    // A full ten-person crew can exhaust either eight-name pool.
+    // A full crew can exhaust either eight-name pool.
     const name = candidates.find(n => !this.employees.some(e => e.name === n)) ??
       candidates.map(n => n + ' II').find(n => !this.employees.some(e => e.name === n))!;
     this.employees.push({ id: crypto.randomUUID(), name, role, seed, raises: 0, jobs: 0,
@@ -88,10 +95,19 @@ export class StaffSystem {
     this.accruedWages = saved?.accruedWages ?? this.payrollSeconds*this.getTotalHourlyWages()/SECONDS_PER_GAME_HOUR;
   }
 
-  public raise(id: string) {
+  public promotionCost(employee: Employee): number {
+    return employee.role === 'collector' ? COLLECTOR_PROMOTION_COSTS[employee.raises] ?? 0 : 0;
+  }
+
+  public raise(id: string, persist = () => true) {
     const e = this.employees.find(e => e.id === id);
     if (!e || e.raises >= MAX_RAISES) return false;
+    const cost = this.promotionCost(e);
     e.raises++;
+    if (cost && !this.economy.purchaseAndSave(cost, persist)) {
+      e.raises--;
+      return false;
+    }
     this.onChange?.();
     return true;
   }
@@ -115,7 +131,7 @@ export class StaffSystem {
 
   public hire(roleId: string): boolean {
     const role = this.roles.find((r) => r.id === roleId);
-    if (!role || role.hiredCount >= role.maxCount) return false;
+    if (!role || role.hiredCount >= role.maxCount || this.economy.level < (role.unlockLevel ?? 1)) return false;
 
     if (this.economy.spend(role.hiringCost)) {
       role.hiredCount++;

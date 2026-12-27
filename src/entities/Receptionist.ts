@@ -12,6 +12,8 @@ export class Receptionist {
   readonly input = new THREE.Vector2();
   enabled = false;
   onDuty = true;
+  movementSpeed = 1;
+  operationSpeed = 1;
   public moving = false;
   handAction?: ManualWork['pose'];
   readonly handColors = { skin: 0xc38762, shirt: 0x23354d, trim: 0x36ddda };
@@ -35,7 +37,7 @@ export class Receptionist {
     const before = p.clone();
     if (this.onDuty && this.input.lengthSq() > .001) {
       const { x, y } = this.input.clone().clampLength(0, 1);
-      const speed = delta * 2.8 * Math.SQRT1_2;
+      const speed = delta * 2.8 * Math.SQRT1_2 * this.movementSpeed;
       const blocked = collision.createNavigationQuery(.23, undefined, undefined, true);
       for (const [dx, dz] of [[(x+y)*speed, 0], [0, (y-x)*speed]]) {
         const next = p.clone().set(p.x + dx, 0, p.z + dz);
@@ -55,6 +57,7 @@ export class Receptionist {
     }
     const pose = this.moving ? 'Walk' : checkingIn ? 'Assist' : work?.pose ?? 'Idle';
     this.handAction = checkingIn ? 'Assist' : work?.pose;
-    this.avatar.animate(pose, delta, 1, 'receptionist', work?.machine, work?.progress);
+    const speed = this.moving ? this.movementSpeed : this.handAction ? this.operationSpeed : 1;
+    this.avatar.animate(pose, delta, speed, 'receptionist', work?.machine, work?.progress);
   }
 }

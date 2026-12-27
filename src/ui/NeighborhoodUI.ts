@@ -1,3 +1,4 @@
+import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
 import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
 import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
@@ -228,6 +229,9 @@ export class NeighborhoodUI {
     }
     if (this.selected === 'expansion') {
       this.facilityDialog.innerHTML = renderPropertyDialog(this.propertyTab, state, this.getExpansion(), this.getVRWing(), this.error, this.expanding);
+      upgradeShell(this.facilityDialog, 'property-' + this.propertyTab);
+      upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!,
+        this.propertyTab === 'design' ? 'Design Upgrades' : this.propertyTab === 'vr' ? 'VR Wing' : 'Property Upgrades');
       return;
     }
     if (this.selected === 'plaza') {
@@ -277,6 +281,13 @@ export class NeighborhoodUI {
         }
       }
       cards.forEach(bindMobileDetails);
+      const area = ['station','desk','chair','scoreboard','seating','lighting','broadcast','camera',
+        'podium','entrance','sound','vending','vending','vip','security'][this.arenaItem ?? -1] ?? 'arena';
+      upgradeShell(this.facilityDialog, 'tournament-' + area);
+      if (this.tournamentTab === 'upgrades') {
+        upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!,
+          'Tournament Upgrades', '[data-equipment]', 'arena-' + this.arenaItem);
+      }
       if (keepScroll && previousBody) {
         this.facilityDialog.querySelector<HTMLElement>('.utility-body')!.scrollTop = scrollTop;
       }
@@ -285,9 +296,12 @@ export class NeighborhoodUI {
     }
     if (this.selected === 'cafe') {
       this.facilityDialog.innerHTML = renderCafeDialog(state.cafePartner, this.error);
+      upgradeShell(this.facilityDialog, 'cafe');
+      upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!, 'Café Partnership');
       return;
     }
     if (this.selected === 'bus' || this.selected === 'parking') {
+      this.facilityDialog.classList.add('upgrade-model', this.selected + '-details-model');
       this.facilityDialog.innerHTML = renderVisitorAccessDialog(this.selected);
       this.updateSummary();
       return;
@@ -296,7 +310,7 @@ export class NeighborhoodUI {
     const content = `<p>Your lounge is the heart of a compact gaming neighborhood. Pan with right-drag or one finger; zoom with the wheel, pinch or the + / − buttons.</p>
       <div class="district-guide">${DISTRICT_PLACES.map((place) => `<button class="workshop-secondary" data-place="${place.id}">${place.label} →</button>`).join('')}</div>
       <p>Grow from a local gaming corner into the district flagship. Play puzzles at Build & Boot, connect earned hardware to your PCs, partner with the café and compete in the Neighborhood Cup.</p>`;
-    this.dialog.innerHTML = `<section class="district-dialog" role="dialog" aria-modal="true" aria-labelledby="district-dialog-title"><header><div><span>PIXEL DISTRICT</span><h2 id="district-dialog-title">${title}</h2></div><button data-world-action="close" aria-label="Close district panel">✕</button></header>
+    this.dialog.innerHTML = `<section class="district-dialog" role="dialog" aria-modal="true" aria-labelledby="district-dialog-title"><header><div><span>PIXEL DISTRICT</span><h2 id="district-dialog-title">${title}</h2></div><button type="button" class="game-close-btn" data-world-action="close" aria-label="Close district panel">✕</button></header>
       <p class="workshop-error" role="alert" ${this.error ? '' : 'hidden'}>${escapeHtml(this.error)}</p>${content}<footer>Your lounge stays open while you explore the district.</footer></section>`;
     this.updateSummary();
   }

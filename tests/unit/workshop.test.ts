@@ -26,6 +26,16 @@ function winningState(): WorkshopState {
   return state;
 }
 
+test('City Rush hints are limited to the first run, including after a reload or a legacy result', () => {
+  const system = setup();
+  assert.equal(system.beginCityRush(), true);
+  assert.equal(system.beginCityRush(), false);
+  assert.equal(setup(system.state).beginCityRush(), false);
+  const legacy = setup();
+  legacy.recordMiniGameResult('game_03', { distance: 10, score: 15, sessionWon: false });
+  assert.equal(legacy.beginCityRush(), false);
+});
+
 test('first puzzle win awards hardware alongside unchanged pass progress', () => {
   const system = setup(winningState());
   system.play(2, 9);

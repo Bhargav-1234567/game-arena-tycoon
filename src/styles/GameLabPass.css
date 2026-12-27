@@ -1,0 +1,228 @@
+/* Game Lab Pass — full-screen shell */
+.workshop-backdrop[data-view=pass] > .workshop-dialog.arcade-pass-shell.pass-details-model {
+  --pass-text: #f5f8ff;
+  --pass-ice: #35d8ff;
+  --pass-gold: #ffd459;
+  --pass-edge: #ac7aff;
+  --pass-gap: clamp(5px, 1.15dvh, 13px);
+  display: grid !important;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--pass-gap);
+  border: none;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 20% 35%, #3c1678, transparent 53%), linear-gradient(125deg, #101c52, #070e25 72%) !important;
+  color: var(--pass-text);
+  overflow: hidden !important;
+}
+.pass-details-model > .pass-screen-header {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+  padding: 2px 0 7px;
+  border-bottom: 2px solid #9250ff;
+}
+.pass-details-model .pass-title-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px clamp(9px, 1.8vw, 24px);
+  min-height: 44px;
+  border: 1px solid #b97cff;
+  border-radius: 11px;
+  background: linear-gradient(125deg, #6323bb, #261557 80%);
+}
+.pass-details-model .pass-title-badge > .gzt-icon { width: clamp(26px, 6dvh, 45px); }
+.pass-details-model .pass-title-badge h2 {
+  margin: 0;
+  color: var(--pass-text);
+  font-size: clamp(17px, min(3.1vw, 5.6dvh), 36px);
+  font-style: italic;
+  line-height: 1.1;
+}
+.pass-details-model .pass-title-badge em { color: var(--pass-gold); }
+.pass-details-model .pass-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pass-details-model .pass-header-actions :is(.pass-lab-button,.pass-close-button,.pass-diamond-pill,.lives-pill) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 9px;
+  min-height: 44px;
+  border: 1px solid #52caff;
+  border-radius: 9px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  color: #f5f8ff;
+  font: 800 clamp(11px, 2.9dvh, 17px)/1.15 system-ui, sans-serif;
+}
+.pass-details-model .pass-header-actions .lives-pill { background: #331334; border-color: #e060a7; }
+.pass-details-model .pass-header-actions .pass-close-button { min-width: 44px; font-size: 24px; background: #a91e50; border-color: #ff81ac; cursor: pointer; }
+.pass-details-model .pass-header-actions .pass-lab-button { cursor: pointer; }
+.pass-details-model .pass-header-actions .gzt-icon { width: clamp(21px, 5.6dvh, 29px); height: auto; }
+.pass-details-model .pass-diamond-pill b { color: inherit; }
+.pass-details-model > .workshop-error { grid-row: 2; margin: 0; max-height: 15dvh; overflow: auto; }
+.pass-details-model > .workshop-error[hidden] { display: none; }
+.pass-details-model > .workshop-footer { grid-row: 4; padding: 3px 0; }
+
+/* Left column — Alex, progress, membership and wallet */
+.pass-details-model .pass-layout {
+  grid-row: 3;
+  --pass-spine: clamp(24px, 5vw, 68px);
+  min-height: 0;
+  grid-template-columns: minmax(0, 29fr) minmax(0, 71fr);
+  align-items: stretch;
+  gap: var(--pass-gap);
+  margin: 0;
+}
+.pass-details-model .pass-side {
+  min-height: 0;
+  padding: 2px 3px 2px 1px;
+  gap: max(6px, var(--pass-gap));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.pass-details-model .pass-hero {
+  position: relative;
+  min-height: clamp(56px, 18dvh, 200px);
+  border-radius: 14px;
+  border: 1px solid var(--pass-edge);
+  background: radial-gradient(ellipse at 20% 60%, #7926de, #351075 52%, #121743);
+  overflow: hidden;
+}
+.pass-details-model .pass-hero img {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 100%;
+  width: 60%;
+  object-fit: contain;
+  object-position: left bottom;
+}
+.pass-details-model .pass-hero strong {
+  position: absolute;
+  inset: auto 5% 10% 42%;
+  font-size: clamp(12px, min(2.4vw, 5.8dvh), 34px);
+  font-style: italic;
+  line-height: 1;
+}
+.pass-details-model .pass-hero em { display: block; color: var(--pass-gold); }
+.pass-details-model :is(.pass-summary, .pass-membership, .pass-vault) {
+  padding: var(--pass-gap);
+  background: linear-gradient(145deg, #35216b, #17143b 78%);
+  border: 1px solid #a26be1;
+  border-radius: 10px;
+  font-size: clamp(11px, 2.7dvh, 16px);
+}
+.pass-details-model :is(.pass-summary, .pass-membership, .pass-vault) p { margin: 4px 0; line-height: 1.3; }
+.pass-details-model .pass-summary-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.pass-details-model .pass-summary-header span { border: 1px solid var(--pass-edge); border-radius: 7px; padding: 2px 6px; color: #f5f8ff; background: #291860; white-space: nowrap; }
+.pass-details-model .pass-summary progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  background: #16234c;
+  border: 1px solid #9878e3;
+  border-radius: 999px;
+  accent-color: var(--pass-ice);
+}
+.pass-details-model .pass-summary progress::-webkit-progress-bar { background: #16234c; }
+.pass-details-model .pass-summary progress::-webkit-progress-value { background: linear-gradient(#92faff, #22b8ff); }
+.pass-details-model .pass-summary progress::-moz-progress-bar { background: linear-gradient(#92faff, #22b8ff); }
+html.hide-progress-bars .pass-details-model .pass-summary progress { display: block !important; }
+.pass-details-model .pass-vault summary { min-height: 34px; color: var(--pass-text); }
+.pass-details-model .pass-vault summary .gzt-icon { display: inline-block; width: 19px; vertical-align: middle; }
+.pass-details-model .pass-membership { background: linear-gradient(135deg, #492186, #241747); }
+.pass-details-model .pass-membership > .gzt-icon { width: clamp(24px, 6dvh, 36px); height: auto; }
+.pass-details-model .pass-membership > button { margin: 0; min-height: 42px; padding: 5px 8px; white-space: normal; }
+
+/* Reward tracks — fixed headers and actions with a scrollable timeline */
+.pass-details-model .pass-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: var(--pass-gap);
+}
+.pass-details-model .pass-timeline { max-height: none; min-height: 0; padding: 0; scrollbar-color: #8848fa transparent; }
+.pass-details-model :is(.pass-lanes,.pass-row) {
+  grid-template-columns: var(--pass-spine) repeat(2,minmax(0,1fr));
+  gap: var(--pass-gap);
+  margin: 0;
+}
+.pass-details-model .pass-lanes > strong {
+  background: linear-gradient(#254fc8, #192960);
+  border: 1px solid #59e5ff;
+  padding: 4px;
+  font-size: clamp(10px, 3.2dvh, 20px);
+}
+.pass-details-model .pass-lanes > strong:last-child { background: linear-gradient(#986221, #503219); border-color: var(--pass-gold); }
+.pass-details-model .pass-lanes .gzt-icon { width: clamp(14px, 3.8dvh, 26px); }
+.pass-details-model .pass-lanes > span { background: #3d236d; border: 1px solid #a26be1; font-size: clamp(10px, 2.6dvh, 16px); }
+.pass-details-model .pass-row { min-height: clamp(62px, 13dvh, 98px); padding-bottom: var(--pass-gap); }
+.pass-details-model .pass-level-marker::before { background: #9250ff; }
+.pass-details-model .pass-level-marker b { width: min(100%, 34px); height: min(100%, 38px); }
+.pass-details-model .pass-tile {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 1vw, 13px);
+  padding: clamp(5px, 1.5dvh, 12px) clamp(6px, 1.1vw, 16px);
+  border: 1px solid #4b84e2;
+  background: linear-gradient(125deg, #223977, #111a3e);
+}
+.pass-details-model .pass-tile.pass-premium { border-color: #d8984a; background: linear-gradient(125deg, #58341f, #282039); }
+.pass-details-model .pass-tile:has(.pass-claim-button) { grid-template-columns: auto minmax(0,1fr) auto; }
+.pass-details-model .pass-tile :is(.pass-reward-art,.workshop-part-art) {
+  display: grid;
+  place-items: center;
+  width: clamp(29px, min(5vw, 9dvh), 64px);
+  height: clamp(29px, min(5vw, 9dvh), 64px);
+  object-fit: contain;
+}
+.pass-details-model .pass-currency-art .gzt-icon { width: 100%; height: 100%; filter: none; }
+.pass-details-model .pass-tile-copy h4 { color: #f5f8ff; font-size: clamp(12px, 3.45dvh, 20px); }
+.pass-details-model .pass-tile-copy small { color: #deebff; }
+.pass-details-model .pass-tile-copy :is(small,.pass-tile-status) { font-size: clamp(10px, 2.7dvh, 15px); line-height: 1.15; }
+.pass-details-model .pass-tile-locked .pass-tile-status { color: #cbd3eb; }
+.workshop-dialog.pass-details-model :is(.pass-footer button,.pass-claim-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: clamp(11px, 3dvh, 17px);
+  white-space: normal;
+}
+.workshop-dialog.pass-details-model .pass-footer button:first-child { background: linear-gradient(#1d366a, #0c1b3c); border: 1px solid #52a9ff; color: #f5f8ff; }
+.pass-details-model .pass-footer .gzt-icon { width: 20px; height: 20px; }
+.workshop-dialog.pass-details-model .pass-claim-button { background: linear-gradient(#a9ff81, #49d42b); border-color: #caffbd; color: #102709; }
+.workshop-dialog.pass-details-model .pass-footer .workshop-primary:enabled,
+.workshop-dialog.pass-details-model .pass-premium .pass-claim-button {
+  background: linear-gradient(#fff3a2, #ffd417 38%, #ffad05);
+  border-color: #ffe788;
+  color: #351803;
+}
+.workshop-dialog.pass-details-model :is(.pass-footer,.pass-membership) button:disabled {
+  opacity: 1; background: #25385c; border: 1px solid #657da5; color: #d4dff3; box-shadow: none;
+}
+.pass-details-model .pass-footer { margin: 0; }
+.pass-details-model :is(button,.pass-timeline):focus-visible { outline: 2px solid var(--pass-ice); outline-offset: -3px; }
+
+@media (orientation: landscape) and (max-width: 760px) {
+  .pass-details-model .pass-tile:has(.pass-claim-button) { grid-template-columns: auto minmax(0,1fr); }
+  .pass-details-model .pass-claim-button { grid-column: 2; justify-self: start; }
+  .pass-details-model .pass-hero { min-height: 56px; }
+}
+
+@media (orientation: portrait) {
+  .pass-details-model .pass-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0, 32fr) minmax(0, 68fr);
+  }
+}

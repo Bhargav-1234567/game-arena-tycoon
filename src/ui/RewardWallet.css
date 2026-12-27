@@ -1,0 +1,71 @@
+/* Inventory navigation */
+.inventory-details-model .catalog-view-toolbar .store-inventory-tabs button[data-action=inventory-wallet] {
+  white-space: normal !important;
+  min-height: 44px !important;
+  line-height: 1.15 !important;
+  --tab-icon: url('/assets/icons/game-icons/ticket.svg');
+}
+.inventory-details-model .catalog-view-toolbar .store-inventory-tabs button[aria-pressed=true][data-action=inventory-wallet] {
+  background: linear-gradient(#9c45ff, #5314cc, #361182) !important;
+  border-color: #99f6ff !important;
+}
+.pass-details-model .pass-wallet-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  color: #f5f8ff;
+  border: 1px solid #365b99;
+}
+
+/* Owned rewards and active benefits */
+.inventory-details-model > .wallet-panel {
+  grid-area: 3 / 2 / 4 / -1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: clamp(6px, 1vw, 16px);
+  border: 2px solid #ac7aff;
+  border-radius: 12px;
+  background: linear-gradient(#081a3a, #060d23);
+  color: #f5f8ff;
+  font-size: clamp(13px, 1.55vw, 17px);
+  touch-action: pan-y;
+}
+.wallet-panel h3, .wallet-panel p { margin: 0 0 6px; }
+.wallet-panel > h3 { color: #abecff; font-size: 1.25em; }
+.wallet-panel .wallet-card {
+  display: grid;
+  grid-template-columns: clamp(38px, 6vw, 74px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(6px, 1vw, 16px);
+  padding: 8px;
+  background: linear-gradient(155deg, #242775, #111a3e 55%, #0a1430);
+  border: 1px solid #ac7aff;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.wallet-panel .wallet-card h3 { font-size: 1em; margin-bottom: 3px; }
+.wallet-panel .wallet-card p { color: #deebff; font-size: .9em; margin: 0; }
+.wallet-panel .wallet-card b { color: #abecff; font-size: .9em; }
+.wallet-panel .wallet-art :is(img,svg) { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.wallet-panel .wallet-active { color: #9bffe7; border-radius: 8px; background: #0a3246; padding: 6px 10px; }
+.wallet-panel button {
+  padding: 6px 12px;
+  border: 1px solid #a8fff3;
+  border-radius: 10px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 750;
+  color: #062840;
+  background: linear-gradient(#9afbe8, #2bd1be);
+}
+.wallet-panel button:disabled { background: #25385c; color: #c7d7f2; border-color: #475d84; }
+.wallet-panel .wallet-store { color: #f5f8ff; background: linear-gradient(#1d366a, #0c1b3c); border-color: #365b99; }
+.wallet-panel button:focus-visible { outline: 3px solid #35d8ff; outline-offset: -3px; }
+@media (max-width: 780px) {
+  .inventory-details-model .catalog-view-toolbar .store-inventory-tabs button[data-action=inventory-wallet]::before { display: none !important; }
+}

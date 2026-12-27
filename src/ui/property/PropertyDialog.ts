@@ -92,7 +92,7 @@ export function renderPropertyDialog(
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
       <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon('tab_property')}</div><h3 id="property-dialog-title">Property and Expansion</h3></div>
-      <button type="button" class="close-btn" aria-label="Close Property and Expansion" data-world-action="close">×</button>
+      <button type="button" class="close-btn game-close-btn" aria-label="Close Property and Expansion" data-world-action="close">✕</button>
     </header>
     <nav class="utility-tabs" aria-label="Property sections">${(Object.keys(TABS) as PropertyTab[]).map(key =>
       `<button type="button" data-property-tab="${key}" aria-pressed="${key === tab}">${upgradeIcon(ICONS[key])}<span>${TABS[key]}</span></button>`).join('')}</nav>

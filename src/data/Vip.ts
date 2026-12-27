@@ -15,6 +15,7 @@ export interface VipVisit {
 
 export interface VipState {
   day: number;
+  utcDay?: boolean;
   free: number;
   ads: string[];
   next: number;
@@ -27,7 +28,8 @@ export function validVip(s: VipState): boolean {
   const integer = (n: number) => Number.isSafeInteger(n) && n >= 0;
   const id = (v: string) => typeof v === 'string' && /^[\w-]{1,110}$/.test(v);
   const ids = (v: string[], max: number) => Array.isArray(v) && v.length <= max && v.every(id) && new Set(v).size === v.length;
-  if (!s || !integer(s.day) || !integer(s.free) || s.free > VIP_RULES.maxFree ||
+  if (!s || !integer(s.day) || (s.utcDay !== undefined && typeof s.utcDay !== 'boolean') ||
+    !integer(s.free) || s.free > VIP_RULES.maxFree ||
     !ids(s.ads, 5) /* accept prior saves with five ads */ || !Number.isFinite(s.next) || s.next < 0 ||
     !integer(s.recoveryDay) || !ids(s.completed, 32)) return false;
   const a = s.active;

@@ -142,8 +142,20 @@ body .topbar.gzt-hud .level-pill[data-quick] { order: -1; padding: 0; border: no
 .gzt-card strong { display: flex; justify-content: center; align-items: center; gap: .35em; font-size: 1.12em; margin-top: auto; }
 .gzt-card p { font-size: .9em; color: #deebff; }
 .gzt-card .gzt-coupon { width: 44%; margin: auto; aspect-ratio: 1; }
-.gzt-chest { position: relative; }
-.gzt-part { position: absolute; width: 27%; height: 42%; left: 36.5%; top: 40%; object-fit: cover; object-position: center 20%; border: 2px solid var(--edge); border-radius: 18%; box-shadow: 0 2px 4px #0009; }
+/* Transparent chest previews */
+.gzt-store .gzt-chest {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: clamp(90px, 26dvh, 200px);
+}
+.gzt-store .gzt-chest .chest-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
 .gzt-pair { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 0; }
 .gzt-pair .gzt-card :is(.gzt-art,.gzt-device,.gzt-icon) { height: clamp(80px,30dvh,280px); width: 100%; object-fit: contain; margin: auto; border-radius: 10px; }
 .gzt-pair .gzt-card .gzt-device { width: min(100%,34dvh); object-fit: cover; object-position: center 22%; }
@@ -292,8 +304,7 @@ body .topbar.gzt-hud .level-pill[data-quick] { order: -1; padding: 0; border: no
 .gzt-store .gzt-card [data-claim-login]:disabled,
 .gzt-store .gzt-card button:disabled { color: #c7d7f2; background: #25385c; border-color: #475d84; box-shadow: none; text-shadow: none; }
 @media (max-height: 480px) and (orientation: landscape) {
-  .gzt-store[data-tab=chests] .gzt-chest { height: clamp(60px,21dvh,98px); }
-  .gzt-store[data-tab=chests] .gzt-chest .gzt-art { height: 100%; }
+  .gzt-store[data-tab=chests] .gzt-chest { height: clamp(68px,23dvh,108px); }
   .gzt-store .gzt-card p { margin: 0; }
 }
 .gzt-sandbox {

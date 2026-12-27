@@ -1,3 +1,4 @@
+import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
 import { upgradeIcon, UTILITY_ART } from './UpgradeIcons.ts';
 import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
@@ -79,7 +80,7 @@ export class UtilityPanel {
           <h3>Utilities</h3>
         </div>
       </div>
-      <button type="button" class="close-btn" aria-label="Close utilities">×</button>
+      <button type="button" class="close-btn game-close-btn" aria-label="Close utilities">✕</button>
     </header>`;
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
     dismissOnBackdrop(this.dialog, () => this.close(), event => isOutsideDialog(event, this.dialog));
@@ -438,6 +439,7 @@ export class UtilityPanel {
     this.meters.setSelected(this.selected);
     this.tabs.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.resource === this.selected)));
     const generators = providers.filter(provider => provider.kind === 'generator');
+    this.body.before(this.telemetry);
     this.units.replaceChildren();
     // Build the original equipment nodes, then present them as a selector and one detail view.
     try {
@@ -643,6 +645,12 @@ export class UtilityPanel {
         acGrid.append(this.createAddCard(`+ Add AC · $${AC_PRICES[0].toLocaleString()}`, 'buy-ac'));
       }
       this.units.append(acGrid);
-    } finally { this.presentEquipment(); }
+    } finally {
+      this.presentEquipment();
+      upgradeShell(this.dialog, 'utility-' + (this.selected ?? 'power'));
+      const label = this.tabs.querySelector('[aria-pressed=true] span')?.textContent ?? 'Utility';
+      upgradeBoard(this.dialog, this.units, label + ' Upgrades');
+      if (!this.units.querySelector('.um-board')) this.units.prepend(this.telemetry);
+    }
   }
 }

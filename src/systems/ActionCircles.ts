@@ -1,11 +1,16 @@
 import { Color, Group, InstancedMesh, Object3D, MeshBasicMaterial, RingGeometry, Vector3, type Scene } from 'three';
 import type { PurchasePad } from './PhysicalCash.ts';
 
-const radius = .28;
-const geometry = new RingGeometry(.76, 1, 32);
-const material = new MeshBasicMaterial({ depthWrite: false });
+export const ACTION_CIRCLE_RADIUS = .34;
+const radius = ACTION_CIRCLE_RADIUS;
+const geometry = new RingGeometry(.74, 1, 32);
+const material = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
 const ready = new Color(0x50f2df), working = new Color(0xffc343), done = new Color(0x61ff81);
 type Spot = { anchor: Object3D; color: Color; source: Vector3; frame: number; flash: number };
+
+export function actionDistanceSquared(point: Vector3, player: Vector3): number {
+  return (point.x - player.x) ** 2 + (point.z - player.z) ** 2;
+}
 
 export function clearOfPads(x: number, z: number, pads: readonly PurchasePad[], clearance = radius + .04) {
   return pads.every(p => {
@@ -15,7 +20,7 @@ export function clearOfPads(x: number, z: number, pads: readonly PurchasePad[], 
   });
 }
 
-// One pass per venue. Reserve work locations before cash and optional purchase approach points.
+// One pass per venue. Reserve work locations before optional purchase approach points.
 export class ActionCircles {
   private readonly spots = new Map<string, Spot>();
   private frame = 0;
@@ -56,7 +61,7 @@ export class ActionCircles {
     for (const [key, spot] of this.spots) {
       if (key === except || (spot.frame !== this.frame && spot.flash <= 0)) continue;
       const p = spot.anchor.position;
-      if ((x-p.x)**2 + (z-p.z)**2 < .63**2) return false;
+      if ((x-p.x)**2 + (z-p.z)**2 < (2 * radius + .06)**2) return false;
     }
     return true;
   }
@@ -66,17 +71,20 @@ export class ActionCircles {
     let spot = this.spots.get(id);
     const p = new Vector3();
     const fits = () => this.available(p.x, p.z, id) && !this.blocked?.(p, origin);
-    p.copy(origin).setY(0);
-    if (offset > 0 || (spot?.color === working && spot.source.equals(origin)) || !fits()) {
-      if (spot && spot.source.equals(origin)) p.copy(spot.anchor.position).setY(0);
-      else p.copy(origin).setY(0);
-      let found = !!spot && spot.source.equals(origin) && fits();
-      for (let d = offset || .65; d <= limit + .001 && !found; d += .25) {
+    const sameOrigin = spot?.source.equals(origin) ?? false;
+    p.copy(sameOrigin && spot ? spot.anchor.position : origin).setY(0);
+    const atAnchor = sameOrigin && offset <= Math.sqrt(actionDistanceSquared(p, origin)) + .001;
+    if (!(atAnchor && fits())) {
+      p.copy(origin).setY(0);
+      let found = offset === 0 && fits();
+      for (let d = offset || .45; d <= limit + .001 && !found;) {
         for (let i = 0; i < 12; i++) {
           const a = i * Math.PI / 6;
           p.set(origin.x + Math.sin(a)*d, 0, origin.z + Math.cos(a)*d);
           if (fits()) { found = true; break; }
         }
+        if (d === limit) break;
+        d = Math.min(limit, d + .25);
       }
       if (!found) {
         if (spot) spot.anchor.visible = false;
@@ -96,7 +104,7 @@ export class ActionCircles {
     }
     spot.frame = this.frame;
     spot.source.copy(origin);
-    spot.anchor.position.set(p.x, (this.floor?.(p.x,p.z) ?? 0) + .055, p.z);
+    spot.anchor.position.set(p.x, (this.floor?.(p.x,p.z) ?? 0) + .065, p.z);
     spot.anchor.visible = true;
     spot.color = spot.flash > 0 ? done : ready;
     return p;
@@ -120,6 +128,8 @@ export class ActionCircles {
       this.batch?.dispose();
       this.batch = new InstancedMesh(geometry, material, Math.max(16, this.spots.size * 2));
       this.batch.frustumCulled = false;
+      // Equipment glow is transparent. Draw the ring after it, with depth testing against furniture.
+      this.batch.renderOrder = 2;
       this.batch.raycast = () => {};
       this.layer.add(this.batch);
     }

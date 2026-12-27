@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
-import { MONETIZATION_CONFIG, watchTestAd } from '../services/Monetization.ts';
+import { adInProgress, MONETIZATION_CONFIG, watchTestAd } from '../services/Monetization.ts';
+import { internet } from '../services/InternetConnection.ts';
+import { AdRewards } from '../ui/AdRewards.ts';
 import { commitFields } from '../data/PremiumStore.ts';
 import { loungeOffers, scaledCosts } from './PremiumUpgrades.ts';
 import { maxPrice } from '../data/PremiumStore.ts';
@@ -21,6 +23,8 @@ import { BranchBenchmark } from './BranchBenchmark.ts';
 import { renderProbe } from './PerformanceProbe.ts';
 import { maximizeZone } from './MaxZone.ts';
 import { VipVisits } from '../systems/VipVisits.ts';
+import { DAY_MS } from '../data/PremiumStore.ts';
+import { offlineEarnings, offlineHourlyRate } from '../systems/OfflineEarnings.ts';
 import { VipDialog } from '../ui/vip/VipDialog.ts';
 import { vipSedan, VIP_STOP } from '../entities/VipModels.ts';
 import { premiumColumns, premiumNames, premiumRows, type PremiumKind } from '../data/PremiumStation.ts';
@@ -32,6 +36,7 @@ import { UtilityAnnex } from '../systems/UtilityAnnex.ts';
 import { TrainingGuide, type TrainingTip } from '../ui/TrainingGuide.ts';
 import type { LessonId } from '../data/Training.ts';
 import { campaign } from '../data/OfficeBusiness.ts';
+import { playerSpeedMultiplier } from '../data/PlayerPowerups.ts';
 import { meterState, RESOURCE_METERS, VISIBLE_RESOURCES, type ResourceKey, type ResourceReadings } from '../ui/ResourceMeters.ts';
 import { EquipmentAlerts, type EquipmentAlert, type ResourceFault } from '../ui/EquipmentAlerts.ts';
 import { BusArrivalScale, GuestDemand, customerFlowMultiplier, reputationDemand } from '../systems/GuestDemand.ts';
@@ -144,7 +149,7 @@ export class Game {
   private readonly infrastructure = new InfrastructureSystem(this.restored?.infrastructure);
   private readonly lobbyLayout = this.restored ? this.restored.lobbyLayout : 'zoned';
   private zonedLobby?: ZonedLobby;
-  private readonly vip = new VipVisits(this.restored?.economy.day ?? 1, this.restored?.vip);
+  private readonly vip = VipVisits.restore(this.restored?.vip, this.restored?.timestamp);
   private readonly vipPanel = new VipDialog();
   private readonly vipCar = vipSedan();
   private vipRiding = false;
@@ -152,7 +157,7 @@ export class Game {
   private vipRefresh = 0;
   private vipOpenSeconds = 0;
   private readonly manager = new OfficeManager();
-  private readonly office = new ManagerOffice(this.restored?.officeLevels);
+  private readonly office = new ManagerOffice(this.restored?.officeLevels, this.restored?.playerPowerups);
   private readonly community: CommunityTournament;
   private readonly officePanel = new ManagerOfficeDialog();
   private employeeRoom: EmployeeRoom;
@@ -168,6 +173,8 @@ export class Game {
   private inspectedId?: string;
   private ready = false;
   private autoSaveTimer = 0;
+  private adRewards?: AdRewards;
+  private away?: { at: number; rate: number };
   private pausedBackgroundDirty = true;
   public sceneManager: SceneManager;
   public cameraController: CameraController;
@@ -233,9 +240,21 @@ export class Game {
       this.economySystem
     );
 
+    this.applyPlayerPowerups();
     this.customerSystem.zonedWaitingRoom = this.lobbyLayout === 'zoned';
     this.workforce = new Workforce(this.sceneManager.scene,this.placementSystem,this.staffSystem,this.customerSystem.operations);
     this.workforce.idleRoomPosition = (index) => this.employeeRoom.idlePosition(index);
+    this.workforce.cashSites = () => Object.entries(this.economySystem.piles).flatMap(([id, amount]) => {
+      if (amount <= 0) return [];
+      const label = id === 'arena' || id === 'community' ? 'Tournament payout' :
+        id.startsWith('vip-') ? 'VIP tip' : 'Cash pile';
+      const point = this.cashPoint(id).clone().setY(0);
+      return [{ id, label, point, collect: (avatar) => {
+        const hand = !this.viewingArena && !this.loadingHall ? avatar.cashPickupPosition() : undefined;
+        if (!this.physicalCash.collectBundle(id, () => this.save(), hand ? { point, target: hand } : undefined)) return 'failed';
+        return this.economySystem.piles[id] ? 'more' : 'done';
+      } }];
+    });
     this.customerSystem.workforce = this.workforce;
     this.customerSystem.receptionHasPower = id => !this.offlinePower.has(id);
     this.customerSystem.isPersonHot = id => this.cooling.isPersonHot(id);
@@ -272,7 +291,7 @@ export class Game {
       this.vipPanel.open();
       this.refreshVipPanel();
     };
-    this.vipPanel.invite = id => this.customerSystem.isOpen && this.vip.state.day === this.economySystem.day &&
+    this.vipPanel.invite = id => this.customerSystem.isOpen && this.vip.state.day === Math.floor(Date.now() / DAY_MS) &&
       this.vip.start('ad', id, this.vipEstimate(), () => this.save());
     this.topBar.onOpenUtilities = resource => this.openUtilities(resource);
     this.utilityPanel.onSection = resource => this.openUtilities(resource);
@@ -369,6 +388,7 @@ export class Game {
       else throw new Error('No equipment needs repair. Your credit is saved.');
       return pc ? pc.currentPC.name : machine!.currentTier.name;
     };
+    if (this.workshop.sandbox) this.adRewards = new AdRewards(uiContainer, this.workshop, this.workshopUI.repairOne);
     this.neighborhood = new NeighborhoodSystem(this.restored?.neighborhood);
     this.neighborhood.getCash = () => this.economySystem.cash;
     this.neighborhood.getPlayerLevel = () => this.economySystem.level;
@@ -477,7 +497,8 @@ export class Game {
       if (this.neighborhood.allowsBusArrivals()) await this.customerSystem.spawnBusPassenger(index);
       else this.customerSystem.cancelBusReservations();
     };
-    this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0;
+    this.exteriorEnvironmentSystem.crossingOccupied = () => this.customerSystem.getCrossingCount() > 0 ||
+      this.staffSystem.employees.some(e => e.role === 'collector' && e.z > 12.8 && e.z < 18.8);
     this.customerSystem.demand = new GuestDemand();
     this.customerSystem.campaignTier = () => this.neighborhood.campaignTier;
     this.neighborhood.baseInterval = () => this.customerSystem.getSpawnInterval() * (1 + this.neighborhood.trafficBoost / 100);
@@ -529,7 +550,15 @@ export class Game {
     };
     this.statsModal.onSave = () => this.save();
     this.expansionSystem.onSave = () => { this.save(); };
-    window.addEventListener('pagehide', () => { this.save(); });
+    window.addEventListener('pagehide', () => this.markAway());
+    window.addEventListener('pageshow', () => this.returnFromAway());
+    internet.addEventListener('change', () => {
+      if (internet.online) this.returnFromAway();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.markAway();
+      else this.returnFromAway();
+    });
     window.addEventListener('resize', () => { this.pausedBackgroundDirty = true; });
     window.addEventListener('storage', (event) => {
       if (event.key !== SaveManager.getInstance().key || !this.ready) return;
@@ -788,11 +817,16 @@ export class Game {
     this.physicalCash.onBuilt = pad => {
       if (!pad.fixedUtility && pad.id !== 'arena' && !pad.id.startsWith('expand_')) this.training?.progress.action('built');
     };
+    await internet.wait();
     this.ready = true;
+    if (this.restored?.loungeOpen) {
+      this.away = { at: this.restored.timestamp, rate: this.restored.offlineHourlyRate ?? this.awayRate() };
+      this.returnFromAway();
+    }
     this.updateNeighborhood();
     this.applyView(this.neighborhood.state.view, true);
     if (matchMedia('(pointer: coarse) and (orientation: landscape)').matches) this.topBar.enterFirstPerson();
-    if (!this.save()) {
+    if (this.away || !this.save()) {
       const warning = document.createElement('p');
       warning.className = 'save-warning';
       warning.setAttribute('role', 'alert');
@@ -858,6 +892,7 @@ export class Game {
       multiTouch = false;
     };
     window.addEventListener('blur', resetPointers);
+    internet.addEventListener('change', resetPointers);
     window.addEventListener('resize', resetPointers);
 
     canvas.addEventListener('pointermove', (e) => {
@@ -1230,6 +1265,41 @@ export class Game {
     }
   }
 
+  private awayRate(): number {
+    return this.customerSystem.isOpen ? offlineHourlyRate(this.placementSystem, this.economySystem.business.priceMultiplier) : 0;
+  }
+
+  private markAway(): void {
+    if (!this.ready || this.away || adInProgress()) return;
+    const rate = this.awayRate();
+    if (this.save()) this.away = { at: Date.now(), rate };
+  }
+
+  private returnFromAway(): void {
+    if (!this.away || document.hidden || !this.ready || !internet.online) return;
+    const { at, rate } = this.away;
+    this.away = undefined;
+    const amount = offlineEarnings(rate, at, Date.now());
+    if (!amount) return;
+    try {
+      this.workshop.creditOfflineIncome(amount);
+    } catch (error) {
+      this.away = { at, rate };
+      console.warn('Offline earnings could not be saved.', error);
+      return;
+    }
+    this.floatingTextManager.spawn('Offline earnings +$' + amount.toLocaleString('en-US'),
+      this.customerSystem.player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#5af4cf');
+  }
+
+  private autoSave(seconds: number): void {
+    this.autoSaveTimer += seconds;
+    if (this.autoSaveTimer < 10) return;
+    this.autoSaveTimer = 0;
+    if (this.away) this.returnFromAway();
+    else this.save();
+  }
+
   private animate = () => {
     requestAnimationFrame(this.animate);
 
@@ -1237,6 +1307,14 @@ export class Game {
     const now = performance.now();
     const frameMs = now - this.lastFrame;
     this.lastFrame = now;
+    if (!internet.online || document.hidden || adInProgress() || this.workshopUI.rewardOpen) return;
+    if (this.adRewards) {
+      const playing = this.ready && !this.loadingHall && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
+        !this.statsModal.isModalOpen() && !this.training?.isOpen && !this.placementSystem.busy &&
+        !this.placementSystem.activeItem && !document.body.classList.contains('startup-active') &&
+        !document.querySelector('dialog[open], .gzt-actions:not([hidden]), .floating-mode-popover:not([hidden]), .systems-pill[aria-expanded=true]');
+      this.adRewards.update(frameMs, playing);
+    }
     const elapsedTime = this.clock.elapsedTime;
     this.receptionUI.readInput();
     this.cameraController.orientInput(this.customerSystem.player.input);
@@ -1281,8 +1359,7 @@ export class Game {
       this.drawView(this.renderScene);
       return;
     }
-    this.autoSaveTimer += deltaTime;
-    if (this.autoSaveTimer >= 10) { this.autoSaveTimer = 0; this.save(); }
+    this.autoSave(deltaTime);
 
     // System Updates
     const period = this.neighborhood.getLighting(this.economySystem.timeMinutes);
@@ -1322,7 +1399,7 @@ export class Game {
     const operator = this.customerSystem.player;
     this.hands.update(this.sceneManager.scene, this.cameraController.viewCamera,
       operator.enabled && operator.onDuty ? operator.handAction ?? this.physicalCash.handAction : undefined,
-      operator.handColors, deltaTime);
+      operator.handColors, deltaTime * operator.operationSpeed);
     this.utilityAnnex.animateWater(this.customerSystem.operations.waterPanelProgress ??
       this.workforce.serviceProgress('water-refill'));
     const showBadges = this.debugPanel.comparingBadges ? this.debugPanel.active !== 'badges' : this.topBar.showBadges;
@@ -1741,7 +1818,7 @@ export class Game {
       if ('needsService' in machine && machine.needsService) {
         reasons.push(['Maintenance required', 'wrench', 'Repair at the machine']);
         faults.push({ icon: 'wrench', title: 'Maintenance required',
-          detail: 'Stand on the repair marker or have a technician service the machine.' });
+          detail: 'Stand on the floor circle to repair the machine yourself, even if a technician is assigned.' });
       }
       if (this.cooling.isPcHot(machine.id)) {
         reasons.push(['Equipment cooling shortage', 'sun', 'Add or upgrade an AC']);
@@ -1976,6 +2053,12 @@ export class Game {
     this.exteriorEnvironmentSystem.setView(view);
   }
 
+  private applyPlayerPowerups(): void {
+    const player = this.customerSystem.player;
+    player.operationSpeed = playerSpeedMultiplier('operation', this.office.playerPowerups.operation);
+    player.movementSpeed = playerSpeedMultiplier('movement', this.office.playerPowerups.movement);
+  }
+
   private openOffice(host = false, game?: string): void {
     if (!this.ready || this.officePanel.dialog.open || this.workshopUI.isOpen || this.placementSystem.busy) return;
     this.stationInspector.closeAll();
@@ -1985,7 +2068,12 @@ export class Game {
       this.economySystem.addReputation(bonus);
       this.economySystem.spend(cost);
       return true;
-    }), host, game, () => {
+    }), kind => {
+      const error = this.office.upgradePowerup(kind, this.economySystem.cash,
+        cost => this.economySystem.purchaseAndSave(cost, () => this.save()));
+      if (!error) this.applyPlayerPowerups();
+      return error;
+    }, host, game, () => {
       if (this.neighborhood.arena?.active) this.neighborhoodUI.onArenaView?.();
       else {
         const ids = this.neighborhood.office.booking?.stations ?? [];
@@ -2096,7 +2184,10 @@ export class Game {
     if (this.loadingHall || this.viewingArena === enter || !arena) return;
     this.loadingHall = true;
     const overlay = venueLoading(enter);
-    const frame = () => new Promise<void>(resolve => requestAnimationFrame(()=>resolve()));
+    const frame = async () => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (!internet.online) await internet.wait();
+    };
     const player = this.customerSystem.player;
     const camera = this.cameraController;
     try {
@@ -2199,8 +2290,7 @@ export class Game {
     if (!this.workshopUI.isOpen) {
       this.neighborhood.update(dt);
       this.backgroundTime += dt;
-      this.autoSaveTimer += dt;
-      if (this.autoSaveTimer >= 10) { this.autoSaveTimer = 0; this.save(); }
+      this.autoSave(dt);
       if (this.backgroundTime >= .2) {
         const step = this.backgroundTime;
         this.backgroundTime = 0;
@@ -2263,7 +2353,8 @@ export class Game {
     circles.floor = (x,z) => hall.floor(x,z,arena);
     this.hallCash!.update(dt,player.group,player.enabled && player.onDuty && !this.loadingHall &&
       !document.querySelector('dialog[open]'),player.moving,()=>new THREE.Vector3(7,0,8),
-      ()=>this.save(),msg=>this.floatingTextManager.spawn(msg,pos.clone().add(new THREE.Vector3(0,2,0)),'#ffbb55'));
+      ()=>this.save(),msg=>this.floatingTextManager.spawn(msg,pos.clone().add(new THREE.Vector3(0,2,0)),'#ffbb55'),
+      player.operationSpeed);
     this.floatingTextManager.update(dt,undefined,camera.viewCamera);
     this.userAudio.update(dt,pos,player.moving,this.isNight,hall.visibleCount,true,arena,
       undefined,undefined,hallBounds(arena.level),false);
@@ -2271,7 +2362,7 @@ export class Game {
       this.topBar.updateValues(this.customerSystem.getActiveCustomerCount());
       this.nextHud=now+150;
     }
-    this.hands.update(this.hallScene!, camera.viewCamera, this.hallCash!.handAction, player.handColors, dt);
+    this.hands.update(this.hallScene!, camera.viewCamera, this.hallCash!.handAction, player.handColors, dt * player.operationSpeed);
     player.group.visible = !camera.firstPerson;
     const period = this.neighborhood.getLighting(economy.timeMinutes);
     this.exteriorEnvironmentSystem.setLighting(period);
@@ -2385,15 +2476,17 @@ export class Game {
   private save(workshop: WorkshopState = this.workshop.state, neighborhood: NeighborhoodState = this.neighborhood.state,
     cashChange = 0, reputationChange = 0, business = this.businessSnapshot(cashChange),
     vrCouponUpgrade?: { facilityId: string; componentIndex: number }, newCounter?: ReceptionDesk, newVRSystem?: FacilityEntity, infrastructure = this.infrastructure.snapshot(), newStation?: GamingStation, decoration?: THREE.Group, maxZone = false): boolean {
-    if (!this.ready || (this.placementSystem.busy && !newVRSystem && !newStation && !decoration) || this.placementSystem.isMovingItem) return false;
+    if (!this.ready || this.away || (this.placementSystem.busy && !newVRSystem && !newStation && !decoration) || this.placementSystem.isMovingItem) return false;
     const snapshot: GameSaveState = {
       infrastructure,
       lobbyLayout: this.lobbyLayout,
       purchaseUnlocks: [...this.purchaseUnlocks],
       loungeOpen: this.customerSystem.isOpen,
+      offlineHourlyRate: this.awayRate(),
       employeeRoomX: this.employeeRoom.x,
       studioLayout: 'east',
       officeLevels: this.office.levels.slice(),
+      playerPowerups: { ...this.office.playerPowerups },
       vip: structuredClone(this.vip.state),
       business,
       workforce: this.workforce.snapshot(),
@@ -2466,7 +2559,7 @@ export class Game {
 
   private updateVip(dt: number): void {
     const e = this.economySystem, guests = this.customerSystem, car = this.vipCar;
-    this.vip.roll(e.day);
+    this.vip.roll(Math.floor(Date.now() / DAY_MS));
     if (guests.isOpen) this.vipOpenSeconds += dt;
     this.vipRefresh -= dt;
     this.vipRetry -= dt;
@@ -2550,7 +2643,8 @@ export class Game {
     this.physicalCash.update(dt, player.group, player.enabled && player.onDuty && !player.handAction && !this.viewingArena &&
       !document.querySelector('dialog[open]') && !this.neighborhoodUI.isOpen && !this.utilityPanel.isOpen &&
       !this.training?.isOpen && !this.statsModal.isModalOpen(), player.moving, id => this.cashPoint(id), () => this.save(),
-      message => this.floatingTextManager.spawn(message, player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffbb55'));
+      message => this.floatingTextManager.spawn(message, player.group.position.clone().add(new THREE.Vector3(0, 2, 0)), '#ffbb55'),
+      player.operationSpeed);
   }
 
   private purchasePads(): PurchasePad[] {

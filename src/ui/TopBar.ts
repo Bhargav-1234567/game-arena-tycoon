@@ -88,6 +88,7 @@ export class TopBar {
       <button type="button" data-hud="utilities" aria-label="Infrastructure"><img class="hud-icon" src="/assets/icons/game-icons/wrench.svg" alt="">Utilities</button>
       <button type="button" data-hud="gamelab">${arcadeIcon('games')}Game Lab</button>
       <button type="button" data-hud="store">${arcadeIcon('cart')}Store</button>
+      <button type="button" data-hud="pass">${arcadeIcon('premium')}Game Lab Pass</button>
       <button type="button" data-hud="status" aria-label="Lounge status" aria-expanded="false"><span class="hud-icon" aria-hidden="true">☀️</span>Status</button>
       <button type="button" data-hud="inventory"><span class="hud-icon" aria-hidden="true">📦</span>Inventory</button>
       <button type="button" data-hud="vip" aria-label="VIP invitations">${arcadeIcon('premium')}VIP</button>
@@ -115,7 +116,7 @@ export class TopBar {
     document.addEventListener('focusin', event => {
       if (!actions.hidden && event.target !== menu && !actions.contains(event.target as Node)) setMenu(false);
     });
-    this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog';
+    this.statusDialog.className = 'stats-modal-card utility-panel lounge-status-dialog upgrade-model status-details-model';
     this.statusDialog.setAttribute('aria-labelledby', 'lounge-status-title');
     this.statusDialog.innerHTML = LOUNGE_STATUS_CONTENT;
     parent.append(this.statusDialog);
@@ -143,6 +144,7 @@ export class TopBar {
       }
       const selectors: Record<string, string> = {
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
+        pass: '[data-open="pass"]',
         management: '#btn-stats-modal', sound: '#btn-sound-toggle'
       };
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();

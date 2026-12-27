@@ -99,7 +99,7 @@ export function renderTournamentDialog(
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
       <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon('tab_cup')}</div><h3 id="tournament-dialog-title">${escapeHtml(title)}</h3></div>
-      <button type="button" class="close-btn" data-world-action="close" aria-label="Close tournament controls">×</button>
+      <button type="button" class="close-btn game-close-btn" data-world-action="close" aria-label="Close tournament controls">✕</button>
     </header>
     <nav class="utility-tabs" aria-label="Tournament sections">${(Object.keys(TABS) as TournamentTab[]).filter(key => key !== 'upgrades' || arena).map(key =>
       `<button type="button" data-tournament-tab="${key}" aria-pressed="${key === tab}">${upgradeIcon(ICONS[key])}<span>${TABS[key]}</span></button>`).join('')}</nav>

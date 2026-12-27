@@ -133,6 +133,7 @@ export const UPGRADE_ICONS = [
   'employee_cleaner',
   'employee_receptionist',
   'employee_technician',
+  'employee_cash_collector',
   'employee_vending_attendant',
   'action_cancel',
   'action_confirm',
@@ -175,7 +176,7 @@ export const UPGRADE_ICONS = [
 export type UpgradeIcon = typeof UPGRADE_ICONS[number];
 
 export function upgradeUrl(name: UpgradeIcon): string {
-  return '/assets/icons/upgrades/' + name + '.webp';
+  return '/assets/icons/upgrades/' + name + (name === 'employee_cash_collector' ? '.png' : '.webp');
 }
 
 export function upgradeIcon(name: UpgradeIcon): string {
@@ -214,7 +215,8 @@ export const OFFICE_TABS = ['tab_overview','tab_advertising','tab_tournaments','
 export const AD_ART = ['advertising_flyers','advertising_newspaper','advertising_web','advertising_tv'] as const;
 export const LEAGUE_ART = ['league_local','league_street','league_city','league_country','league_international'] as const;
 export const STAFF_ART = {
-  receptionist: 'employee_receptionist', technician: 'employee_technician', janitor: 'employee_cleaner', attendant: 'employee_vending_attendant'
+  receptionist: 'employee_receptionist', technician: 'employee_technician', janitor: 'employee_cleaner',
+  attendant: 'employee_vending_attendant', collector: 'employee_cash_collector'
 } as const;
 export const RESOURCE_ART = {
   power: 'utility_generator', water: 'utility_water_tank', cooling: 'utility_equipment_cooling',

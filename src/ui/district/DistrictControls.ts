@@ -12,7 +12,7 @@ export function renderDistrictControls(shopName: string, view: WorldView): strin
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
       <div class="modal-title-wrap"><div class="hq-emblem">${icon(DISTRICT_ICON)}</div><h3 id="district-controls-title">District and Camera</h3></div>
-      <button type="button" class="close-btn" data-world-action="close-district-controls" aria-label="Close District and Camera">×</button>
+      <button type="button" class="close-btn game-close-btn" data-world-action="close-district-controls" aria-label="Close District and Camera">✕</button>
     </header>
     <nav class="utility-tabs" aria-label="Camera view">
       <button type="button" data-view="lounge" aria-pressed="${view === 'lounge'}">${icon(LOUNGE_ICON)}<span>Lounge</span></button>

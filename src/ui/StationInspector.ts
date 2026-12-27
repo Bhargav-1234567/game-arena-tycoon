@@ -1,3 +1,4 @@
+import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
 import { upgradeIcon, upgradeUrl, STATION_ART, SPORT_ART, VR_ART, type UpgradeIcon } from './UpgradeIcons.ts';
 import { WAITING_SOFA } from '../data/world-layout.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
@@ -342,7 +343,7 @@ export class StationInspector {
           <div class="hq-emblem">${upgradeIcon('reception_counter')}</div>
           <h3>Reception Counter</h3>
         </div>
-        <button id="close-inspector-btn" class="close-btn" aria-label="Close Reception Counter">×</button>
+        <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close Reception Counter">✕</button>
       </header>
       <nav class="utility-tabs" aria-label="Reception details">
         ${([['counter', 'Counter', 'tab_counter'], ['staff', 'Staff', 'tab_staff'], ['vr', 'VR Wing', 'tab_vr_wing']] as const)
@@ -431,7 +432,10 @@ export class StationInspector {
     handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
     handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectReception(null); };
 
+    upgradeShell(this.element, 'reception');
     this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['reception_counter', 'employee_receptionist']);
+    upgradeBoard(this.element, sections[0], 'Counter Upgrades');
+    upgradeBoard(this.element, sections[2], 'VR Wing', '.reception-vr-card');
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
     });
@@ -546,7 +550,7 @@ export class StationInspector {
       <header class="modal-header">
         <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon(icon)}</div><h3>${title}</h3></div>
         <div class="facility-dialog-actions">
-          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
+          <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close ${title}">✕</button>
         </div>
       </header>
       ${vr ? `<nav class="utility-tabs" aria-label="${title} sections">
@@ -623,6 +627,9 @@ export class StationInspector {
       for (const section of sections) section.hidden = section.dataset.vrSection !== this.facilityDialogTab;
       body.scrollTop = 0;
     };
+    upgradeShell(this.element, vending ? 'vending' : vr ? 'vr' : icon.replaceAll('_','-'));
+    upgradeBoard(this.element, sections[0], upgradeTitle, '.inspector-upgrade-card', icon);
+    if (vr) upgradeBoard(this.element, sections[1], 'VR Equipment');
     const components = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-component]');
     const cards = this.element.querySelectorAll<HTMLElement>('[data-vr-card]');
     for (const button of components) button.onclick = () => {
@@ -657,6 +664,7 @@ export class StationInspector {
 
     const tabScroll = this.element.querySelector('.pc-tab-content')?.scrollTop ?? 0;
     const showDetails = this.element.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details')?.open;
+    const showLibraryLayout = this.pcTab !== 'upgrades';
     this.element.innerHTML = `
       <div class="utility-drawer-handle" aria-hidden="true"></div>
       <header class="modal-header">
@@ -665,7 +673,7 @@ export class StationInspector {
           <h3>${title} #${s.id.slice(-4).toUpperCase()}</h3>
         </div>
         <div class="station-dialog-actions">
-          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
+          <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close ${title}">✕</button>
         </div>
       </header>
 
@@ -674,7 +682,7 @@ export class StationInspector {
           .map(([key, label, icon]) => `<button type="button" data-pc-tab="${key}" aria-pressed="${this.pcTab === key}">
             ${upgradeIcon(icon)}<span>${label}</span></button>`).join('')}
       </nav>
-      <div class="pc-tab-content utility-body">
+      <div class="pc-tab-content utility-body${showLibraryLayout ? ' pc-station-library' : ''}">
         <div class="utility-telemetry-bar">
       <div class="inspector-status-card ${s.isOccupied ? 'occupied' : 'idle'}">
         <span class="status-dot"></span>
@@ -693,7 +701,7 @@ export class StationInspector {
       </div>
 
       <details class="utility-details" ${showDetails ? 'open' : ''}>
-        <summary>More information</summary>
+        <summary>${showLibraryLayout ? upgradeIcon('action_information') : ''}More information</summary>
         <p>Popularity +${s.balance.popularity}% per completed session · Cooling ${s.balance.heat} units</p>
         ${this.powerDetails(s.id, stationDemand(s))}
         ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
@@ -843,9 +851,12 @@ export class StationInspector {
     let startY = 0;
     handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
     handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectStation(null); };
+    upgradeShell(this.element, premium ? (premium.kind === 'stream' ? 'streaming' : 'console') : 'battlestation');
     if (this.pcTab === 'upgrades') {
       this.presentStationUpgrades();
       this.layoutUpgradeCards('.upgrade-row', STATION_ART[premium?.kind ?? 'pc']);
+      upgradeBoard(this.element, this.element.querySelector<HTMLElement>('.pc-tab-content')!,
+        premium ? title + ' Upgrades' : 'Station Upgrades', '.upgrade-row', s.id);
     }
     this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = tabScroll;
     this.element.querySelectorAll<HTMLButtonElement>('[data-pc-tab]').forEach((button) => {
@@ -1087,7 +1098,7 @@ export class StationInspector {
           <div class="hq-emblem">${upgradeIcon('tab_equipment')}</div>
           <h3>${escapeHtml(name)}</h3>
         </div>
-        <button id="close-inspector-btn" class="close-btn" aria-label="Close item details">×</button>
+        <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close item details">✕</button>
       </header>
       <div class="utility-body">
         <article class="utility-unit-card">
@@ -1125,7 +1136,7 @@ export class StationInspector {
     if (!this.workshop) return '';
     const { parts } = this.workshop.state;
     const build = this.workshop.stationBuild(stationId);
-    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>Rig Loadout</h4><span class="hardware-hint">Build ${build}</span></div>
+    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>${upgradeIcon('tab_parts')}Rig Loadout</h4><span class="hardware-hint">Build ${build}</span></div>
       ${PART_SLOTS.map((slot) => {
         const installed = parts.find((part) => part.stationId === stationId && getPart(part.partId).slot === slot);
         const free = parts.filter((part) => !part.stationId && getPart(part.partId).slot === slot);
@@ -1162,10 +1173,10 @@ export class StationInspector {
         <div><strong>${escapeHtml(game.name)}</strong><small>${game.tier > build ? `Requires Build ${game.tier}` : equipped ? 'Ready to play' : 'Available copy'}${rental ? ' · Rental' : ''}</small></div>
         ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">${upgradeIcon('action_remove')}Uninstall</button>`
           : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>${upgradeIcon(game.tier > build ? 'action_locked' : 'action_install')}Install</button>`}</article>`;
-    return `<section class="pc-game-list"><header><h4>Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
+    return `<section class="pc-game-list"><header><h4>${upgradeIcon('tab_games')}Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
       <p>Compatible games increase session income and popularity. Library bonuses have diminishing returns, up to 25%. Completed sessions build publisher interest for the game played.</p>
       ${installed.map((copy) => row(STORE_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
-      <h4>Available in Inventory</h4>
+      <h4 class="pc-library-subheading">Available in Inventory</h4>
       ${STORE_GAMES.map((game) => {
         const copy = free.find((entry) => entry.gameId === game.id);
         return copy ? row(game, copy.id, false, !!copy.expiresAt) : '';

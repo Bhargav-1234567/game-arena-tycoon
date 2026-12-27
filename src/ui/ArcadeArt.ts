@@ -1,7 +1,6 @@
 // Small vector controls stay sharp at Android WebView display densities.
 const glyphs = {
   gem: '<path fill="#04baff" stroke="#a1fbff" d="M2 11 8 4h16l6 7-14 17Z"/><path fill="#2278ed" d="m3 12 13 16 13-16Z"/><path fill="#82ffff" d="M8 4h16l-3 7H11Z"/><path fill="#00e8ff" d="M11 11h10l-5 17Z"/><path fill="none" stroke="#efffff" d="M2 11h28M8 4l8 24 8-24M11 11l5-7 5 7"/>',
-  star: '<path fill="#ffb300" stroke="#ffe967" stroke-width="2" d="m16 2 4.7 9 10 1-7.6 7 1.9 10-9-5-9 5 2-10-7.5-7 10-1Z"/><path fill="#ffe34c" d="m16 3 4 9 9 1-21 13 2-8-6-5 8-1Z"/>',
   cash: '<path fill="#36b922" stroke="#a9ff72" d="m2 13 17-10 11 6v10L13 29 2 23Z"/><path fill="#93f820" d="m2 13 17-10 11 6-17 10Z"/><path fill="#138232" d="M13 19 30 9v10L13 29Z"/><path fill="#fff9a2" d="m9 9 4-2 11 6v10l-4 2V15Z"/>',
   bell: '<circle cx="16" cy="26" r="4" fill="#ff9520"/><path fill="#ffcb23" stroke="#fff39b" stroke-width="1.5" d="M4 25c0-4 4-3 4-13a8 8 0 0 1 16 0c0 10 4 9 4 13Z"/><path stroke="white" stroke-width="2" d="m11 12 2-4"/><circle cx="16" cy="4" r="3" fill="#ffe049"/>',
   games: '<path fill="#a676ff" stroke="#ecc3ff" d="M3 24Q0 20 6 9q2-5 10-2 8-3 10 2 6 11 3 15-3 4-9-4h-8q-6 8-9 4Z"/><path stroke="#281c61" stroke-width="3" d="M6 14h8m-4-4v8m10-2h3m0-4h3"/>',
@@ -15,7 +14,8 @@ const glyphs = {
   back: '<path stroke="white" stroke-width="5" stroke-linecap="round" fill="none" d="M20 6 10 16l10 10"/>',
 };
 
-export function arcadeIcon(name: keyof typeof glyphs): string {
+export function arcadeIcon(name: keyof typeof glyphs | 'star'): string {
+  if (name === 'star') return '<img class="gzt-icon" src="/assets/icons/game-icons/star.svg" alt="" aria-hidden="true">';
   return `<svg class="gzt-icon" aria-hidden="true" viewBox="0 0 32 32" stroke-linejoin="round">${glyphs[name]}</svg>`;
 }
 

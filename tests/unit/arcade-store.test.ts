@@ -37,18 +37,20 @@ test('pack bonus is display-only and opt-in', () => {
   assert.equal(packLabel({ quantity: 100, bonus: 10 }), '100 + 10');
 });
 
-test('all categories share one continuous grid and spare chest portraits use real inventory assets', () => {
+test('all categories share one continuous grid and both chest types have three mesh previews', () => {
   const system = new WorkshopSystem(newWorkshopState());
   const all = renderGameStore(system, [], '', 0);
   assert.equal(all.match(/class="store-game-grid"/g)?.length, 1);
   const category = STORE_GAMES[0].group;
   const filtered = renderGameStore(system, [], '', 0, category);
   assert.equal(filtered.match(/data-buy-game=/g)?.length, STORE_GAMES.filter(game => game.group === category).length);
-  const spare = renderArcadeStore(system, 'chests', true, () => '', status, '');
-  assert.doesNotMatch(spare, /wrench/);
-  const images = [...spare.matchAll(/class="gzt-part" alt="" src="([^"]+)"/g)];
-  assert.equal(images.length, 3);
-  for (const [, path] of images) assert.ok(existsSync('public' + decodeURI(path)), path);
+  for (const kind of ['game', 'spare']) {
+    const html = renderArcadeStore(system, 'chests', kind === 'spare', () => '', status, '');
+    assert.doesNotMatch(html, /wrench|gzt-part|chest-\w+\.webp/);
+    for (const rarity of ['rare', 'epic', 'legendary']) {
+      assert.ok(html.includes('class="gzt-chest" data-kind="' + kind + '" data-rarity="' + rarity + '"'));
+    }
+  }
 });
 
 test('store retains tier filter, PC compatibility and single-copy rental controls', () => {

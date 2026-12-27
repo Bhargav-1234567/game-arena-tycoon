@@ -19,8 +19,15 @@ Game-icons.net archive. Icons made by **Delapouite** and **Lorc**, from
 [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/).
 The original white backgrounds were removed and the foregrounds recolored.
 The maintenance refill marker uses Delapouite’s **Water Bottle** icon, recolored with a transparent background.
+The shared `star.svg` uses the game's original HUD popularity artwork.
 
 The archive's contributor and license notice is in game-icons.net.svg/icons/license.txt.
+
+## City Rush
+
+The project owner supplied the CityRush AI Implementation Pack. The PNG files in `public/assets/city-rush/` come from its asset manifest. The pack includes no separate redistribution license. The new district props and hazards are original procedural Three.js geometry.
+
+The original City Rush runner uses procedural geometry and joint animation in `CityRunner.ts`, with the supplied launcher illustration as a costume reference.
 
 ## Original characters
 
@@ -106,6 +113,8 @@ Generation prompt:
 The playable avatar at `public/assets/models/characters/playable-custom.glb` uses the user-supplied `Untitled.glb` mesh and the project-authored Aarav rig, animations, and accessories. The supplied mesh has no embedded license metadata.
 
 ### Playful Arcade startup kit
+The main-menu Alex pose at `public/assets/startup/branding/alex-main-menu.png` was generated with OpenAI ImageGen using the project owner's `alex-guide.png` as the character reference. The generated transparent artwork was resized for runtime.
+
 Startup artwork in public/assets/startup was supplied by the user from Gaming_Zone_Tycoon_Playful_Arcade_Kit. Its ASSET_LICENSES.md describes original programmatically authored mascot, logo, room illustrations and layouts; reused controls/icons from the earlier kit; system fonts only and no included audio. No external stock or third-party brand logos are declared. No trademark clearance is supplied.
 
 ### Cartoon facial expressions
@@ -124,6 +133,10 @@ The user supplied the Alex_Expressions pack for Gaming Zone Tycoon. The 22 runti
 
 The project owner supplied the GZT_UI_Kit artwork. The 11 WebP files in `public/assets/store/premium/` are unchanged copies of `temp/GZT_UI_Kit/assets/`. The kit contains no separate redistribution license. Reference screenshots are excluded from runtime assets. The HUD uses the existing Alex portrait and original inline SVG controls.
 
+The Store chest meshes are original procedural geometry in `src/entities/ChestMesh.ts`. They use the project's Three.js dependency and existing game, part and currency artwork for the rewards.
+
 ## Gaming Zone Tycoon upgrade icons
 
 The project owner supplied the Gaming_Zone_Tycoon_Icons pack for this game. Originals are archived in `source-assets/upgrade-icons/`. Runtime WebP files are resized derivatives. No separate redistribution license is asserted.
+
+OpenAI ImageGen generated the Cash Collector portrait for this project using the supplied Technician portrait as a style reference. The generated original is archived in `source-assets/generated-icons/`.

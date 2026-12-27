@@ -116,7 +116,7 @@ export const GAME_LAB_REGISTRY: readonly MiniGameDefinition[] = [
         unlocked: true,
         completed: milestones >= 7,
         statusLabel: milestones >= 7 ? 'Completed' : bestDist > 0 ? 'In Progress' : 'Available',
-        progressLabel: `${milestones} / 7 milestones · Best: ${bestDist}m`,
+        progressLabel: `${milestones} / 7 milestones · Best: ${progress?.bestScore ?? 0} pts`,
         bestScoreLabel: progress && progress.bestScore > 0 ? `Best: ${progress.bestScore}` : null,
         actionLabel: bestDist > 0 ? 'Run Again →' : 'Play Game #3 →',
       };

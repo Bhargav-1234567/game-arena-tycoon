@@ -18,6 +18,7 @@ import { WorkshopSystem, newWorkshopState } from '../systems/WorkshopSystem.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState } from '../systems/NeighborhoodSystem.ts';
+import { MAX_PLAYER_POWERUP_LEVEL, type PlayerPowerupLevels } from '../data/PlayerPowerups.ts';
 
 export interface SavedStationData {
   id: string;
@@ -77,10 +78,12 @@ export interface GameSaveState {
   infrastructure?: InfrastructureState;
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
+  offlineHourlyRate?: number;
   employeeRoomX?: number;
   studioLayout?: 'east';
   vip?: VipState;
   officeLevels?: number[];
+  playerPowerups?: PlayerPowerupLevels;
   receptionWingSize?: number;
   business?: BusinessState;
   workforce?: SavedWorkforce;
@@ -203,7 +206,11 @@ function validateSave(state: GameSaveState): void {
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
     (state.purchaseUnlocks !== undefined && (!array(state.purchaseUnlocks) || !state.purchaseUnlocks.every(identifier))) ||
     (state.loungeOpen !== undefined && typeof state.loungeOpen !== 'boolean') ||
+    (state.offlineHourlyRate !== undefined && !finite(state.offlineHourlyRate, 0, Number.MAX_SAFE_INTEGER / 8)) ||
     (state.vip !== undefined && !validVip(state.vip)) ||
+    (state.playerPowerups !== undefined && (!state.playerPowerups ||
+      !whole(state.playerPowerups.operation, 1, MAX_PLAYER_POWERUP_LEVEL) ||
+      !whole(state.playerPowerups.movement, 1, MAX_PLAYER_POWERUP_LEVEL))) ||
     (state.officeLevels !== undefined && (!Array.isArray(state.officeLevels) || state.officeLevels.length !== 7 ||
       state.officeLevels.some(level => !Number.isInteger(level) || level < 1 || level > 5))) ||
     (state.studioLayout !== undefined && state.studioLayout !== 'east') ||
@@ -284,7 +291,8 @@ function validateSave(state: GameSaveState): void {
   const roleIds = new Set<string>();
   for (const role of state.staff) {
     if (!role || roleIds.has(role.id) || !STAFF_ROLES.some(id => id === role.id) ||
-      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0, role.id === 'receptionist' ? MAX_HIRED_RECEPTIONISTS + 1 : 2)) throw new Error('Invalid saved staff.');
+      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0,
+        role.id === 'receptionist' ? MAX_HIRED_RECEPTIONISTS + 1 : role.id === 'collector' ? 1 : 2)) throw new Error('Invalid saved staff.');
     roleIds.add(role.id);
   }
   if (state.workforce !== undefined) validateWorkforce(state.workforce, state.staff);

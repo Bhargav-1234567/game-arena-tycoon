@@ -11,6 +11,8 @@ import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { LoungeOperations } from '../../src/systems/LoungeOperations.ts';
 import { Workforce } from '../../src/systems/Workforce.ts';
 import { StaffSystem } from '../../src/systems/StaffSystem.ts';
+import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
+import { GamingStation } from '../../src/entities/GamingStation.ts';
 
 const pad = { id: 'test', x: 0, z: 0, price: 100, size: 1.5, label: '', icon: '', complete() {} };
 
@@ -86,10 +88,13 @@ test('hand models follow the perspective camera and disappear in isometric or id
     assert.equal(scene.children.length, 1);
     assert.ok(scene.children[0].position.equals(camera.position));
     assert.ok(scene.children[0].quaternion.equals(camera.quaternion));
+    const left = scene.children[0].children[0];
+    const leftStart = left.position.clone();
     const arm = scene.children[0].children[1];
     const start = arm.position.clone();
     hands.update(scene, camera, pose, colors, .1);
     assert.ok(!start.equals(arm.position));
+    if (pose === 'Collect') assert.ok(left.position.equals(leftStart));
   }
   hands.update(scene, new OrthographicCamera(), 'Repair', colors, .1);
   assert.equal(scene.children.length, 0);
@@ -98,7 +103,7 @@ test('hand models follow the perspective camera and disappear in isometric or id
   assert.equal(scene.children.length, 0);
 });
 
-test('arena purchase and cash rings work beside the pad and share one draw batch', t => {
+test('arena purchases use a ring and cash stays collectible without one', t => {
   const scene = new Scene(), player = new Group(), economy = new EconomySystem();
   const cash = new PhysicalCash(scene, economy, 'arena');
   t.mock.method(SoundManager.getInstance(), 'playEvent', () => {});
@@ -112,12 +117,12 @@ test('arena purchase and cash rings work beside the pad and share one draw batch
     () => new Vector3(3,0,2), () => true, assert.fail);
   player.position.set(5,0,5);
   tick(.1);
-  const collect = scene.getObjectByName('Player job marker · collect-arena')!;
   const purchase = scene.getObjectByName('Player job marker · buy-test')!;
   assert.ok(clearOfPads(purchase.position.x,purchase.position.z,[pad]));
   const batch = purchase.parent!.children.find(node => node instanceof InstancedMesh) as InstancedMesh;
-  assert.equal(batch.count, 2);
-  player.position.copy(collect.position).setY(0);
+  assert.equal(scene.getObjectByName('Player job marker · collect-arena'), undefined);
+  assert.equal(batch.count, 1);
+  player.position.set(3,0,2);
   tick(.3);
   assert.equal(cash.handAction, 'Collect');
   assert.equal(economy.cash, 210);
@@ -126,4 +131,51 @@ test('arena purchase and cash rings work beside the pad and share one draw batch
   tick(.61);
   assert.equal(cash.handAction, 'Spend');
   assert.equal(economy.deposits.test, 6);
+});
+
+test('repair still completes at the original work spot when the marker cannot be placed', () => {
+  const scene = new Scene();
+  const ops = new LoungeOperations(scene);
+  const placement = new PlacementSystem(scene, new GridSystem(), new EconomySystem());
+  let completed = false;
+  ops.utilityRepairs = [{ id: 'generator-repair', label: 'Generator', point: new Vector3(1, 0, 1),
+    facing: new Vector3(1, 0, 2), complete() { completed = true; } }];
+  ops.update(.1, placement);
+  ops.circles.blocked = () => true;
+  const player = new Vector3(1.5, 0, 1);
+  assert.equal(ops.update(.1, placement, player)?.pose, 'Repair');
+  assert.equal(scene.getObjectByName('Player job marker · generator-repair')?.visible, false);
+  ops.update(10, placement, player);
+  assert.equal(completed, true);
+});
+
+test('assigned PC and arcade repairs both show circles, and the player can take over', t => {
+  const scene = new Scene(), economy = new EconomySystem(), ops = new LoungeOperations(scene);
+  const placement = new PlacementSystem(scene, new GridSystem(), economy);
+  const workforce = new Workforce(scene, placement, new StaffSystem(economy), ops);
+  const pc = new GamingStation('repair-pc', -3, 0);
+  pc.group.position.set(-3, 0, 0);
+  pc.sessionsSinceService = 100;
+  pc.serviceOwner = 'technician';
+  placement.stations.set(pc.id, pc);
+  const arcade = new FacilityEntity('repair-arcade', 'arcade', 3, 0);
+  arcade.group.position.set(3, 0, 0);
+  arcade.playsSinceService = 3;
+  arcade.serviceOwner = 'other-technician';
+  placement.facilities.set(arcade.id, arcade);
+  t.mock.method(workforce, 'hasAssignedJob', (id: string) => id === pc.id || id === arcade.id);
+  t.mock.method(workforce, 'serviceProgress', (id: string) => id === pc.id ? .4 : undefined);
+  ops.update(.1, placement, undefined, workforce);
+  const pcMark = scene.getObjectByName('Player job marker · ' + pc.id);
+  const arcadeMark = scene.getObjectByName('Player job marker · ' + arcade.id);
+  assert.ok(pcMark?.visible);
+  assert.ok(arcadeMark?.visible);
+  const player = pcMark.position.clone().setY(0);
+  const repair = ops.update(.1, placement, player, workforce);
+  assert.equal(repair?.pose, 'Repair');
+  assert.ok((repair?.progress ?? 0) > .4);
+  assert.equal(ops.manualTarget, pc.id);
+  ops.update(10, placement, player, workforce);
+  assert.equal(pc.needsService, false);
+  assert.equal(arcade.needsService, true);
 });

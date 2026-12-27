@@ -1,32 +1,26 @@
+import { mountLoadingScreen } from './StartupLoadingScreen.ts';
+
 export function venueLoading(enter: boolean) {
   const overlay = document.createElement('div');
   overlay.className = 'arcade-startup startup-loading venue-loading';
-  overlay.innerHTML = `
-    <section class="startup-content" role="status">
-      <img class="startup-logo" src="/assets/startup/branding/game-logo.svg" alt="Gaming Zone Tycoon">
-      <strong></strong>
-      <div class="venue-meter"><div></div></div>
-      <div class="startup-note">${enter ? 'TIP: Select an arena item to see its upgrades.' : 'TIP: Upgrade your PCs to improve earnings.'}</div>
-    </section>`;
-  const status = overlay.querySelector('strong')!;
-  const fill = overlay.querySelector<HTMLElement>('.venue-meter div')!;
-  const update = (percent: number) => {
-    status.textContent = (enter ? 'Opening Tournament Plaza' : 'Returning to the Game Zone') + '... ' + percent + '%';
-    fill.style.width = percent + '%';
-  };
+  const message = enter ? 'Opening the Tournament Arena…' : 'Returning to the Game Zone…';
+  const tip = enter ? 'Tip: Select an arena item to see its upgrades.' : 'Tip: Upgrade your PCs to improve earnings.';
+  const loading = mountLoadingScreen(overlay, message, tip);
+  const update = (percent: number) => loading.update(message, percent, 100);
   update(5);
   document.body.append(overlay);
   const waitForRetry = () => new Promise<void>(resolve => {
-    status.textContent = 'Game Zone assets could not be loaded.';
+    const actions = loading.showFailure('Game Zone assets could not be loaded.');
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'startup-button startup-primary';
     button.textContent = 'Retry loading Game Zone';
     button.onclick = () => {
-      button.remove();
-      status.textContent = 'Restoring Game Zone...';
+      actions.remove();
+      loading.update('Restoring the Game Zone…');
       resolve();
     };
-    overlay.querySelector('.startup-content')!.append(button);
+    actions.append(button);
     button.focus();
   });
   return { update, waitForRetry, remove: () => overlay.remove() };

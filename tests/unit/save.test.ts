@@ -77,11 +77,13 @@ test('Max Zone unlocks International booking without erasing higher league total
 });
 
 test('four hired receptionists and a full support crew survive save and reload', t => {
-  // Seed the same name pool for all ten hires, including the two overflow names.
+  // Seed the same name pool for the full crew, including overflow names.
   t.mock.method(crypto, 'getRandomValues', (values: Uint32Array) => values.fill(0));
-  const staff = new StaffSystem(new EconomySystem());
+  const economy = new EconomySystem();
+  economy.business.xp = 36_100;
+  const staff = new StaffSystem(economy);
   for (const role of staff.roles) {
-    const hires = role.id === 'receptionist' ? 4 : 2;
+    const hires = role.maxCount - role.hiredCount;
     for (let index = 0; index < hires; index++) assert.equal(staff.hire(role.id), true);
     assert.equal(staff.hire(role.id), false);
   }
@@ -93,12 +95,14 @@ test('four hired receptionists and a full support crew survive save and reload',
   const loaded = save.load()!;
   const restored = new StaffSystem(new EconomySystem());
   restored.restore(loaded.staff, loaded.workforce);
-  assert.equal(restored.employees.length, 10);
+  assert.equal(restored.employees.length, 11);
   assert.equal(restored.employees.filter((e) => e.role === 'receptionist').length, 4);
+  assert.equal(restored.employees.filter((e) => e.role === 'collector').length, 1);
 });
 
 test('full state round-trips through browser storage including assignments and diamonds', () => {
   const save = new SaveManager(storage()), state = snapshot();
+  state.playerPowerups = { operation: 3, movement: 2 };
   state.workshop.parts = [{ id: 'part_a', partId: 'gpu_t4', stationId: 'pc_a' }];
   state.workshop.diamonds = 42;
   assert.equal(save.save(state), true); assert.deepEqual(save.load(), state);

@@ -100,7 +100,7 @@ export class TrainingGuide {
       this.measure = true;
       this.lastFrame = '';
     };
-    this.center.className = 'alex-center';
+    this.center.className = 'alex-center training-details-model';
     this.center.setAttribute('aria-label', 'Training Center');
     this.center.addEventListener('close', () => { this.refreshAt = 0; });
     this.spot.className = 'alex-spot';
@@ -218,7 +218,7 @@ export class TrainingGuide {
     const p = this.progress.state;
     const id = this.review;
     const count = lessonIds.filter(k => p.status[k] === 'done').length;
-    const controls = '<button data-do="close" aria-label="Close training">Close</button>';
+    const controls = '<button type="button" class="game-close-btn" data-do="close" aria-label="Close training">✕</button>';
     this.center.innerHTML = `<header><div><small>ALEX · ${count} COMPLETE &middot; ${lessonIds.length - count} LEFT</small>
       <h2>Training Center</h2></div>${controls}</header><section></section><footer></footer>`;
     const body = this.center.querySelector('section')!;

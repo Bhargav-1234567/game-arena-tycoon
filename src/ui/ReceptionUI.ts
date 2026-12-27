@@ -1,4 +1,5 @@
 import { sideChanges, stickResponse, touchControls } from '../services/TouchControls.ts';
+import { internet } from '../services/InternetConnection.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { ActivityBadges } from './ActivityBadges.ts';
 import type { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
@@ -34,6 +35,7 @@ export class ReceptionUI {
     positionStick();
     sideChanges.addEventListener('change', positionStick);
     window.addEventListener('blur', reset);
+    internet.addEventListener('change', reset);
     window.addEventListener('resize', () => {
       rect = undefined;
       if (this.pointer !== undefined) reset();

@@ -430,8 +430,13 @@ export class CustomerSystem {
   private readonly deskSpots = new Map<string, THREE.Vector3>();
   public get activeDesk() {
     if (!this.player.enabled || !this.player.onDuty) return undefined;
-    return [...this.placementSystem.receptionDesks.values()].find(desk => desk.group.visible && !desk.isUpgrading &&
-      this.player.group.position.distanceTo(this.deskSpots.get(desk.id) ?? desk.getStaffPosition()) <= .51);
+    return [...this.placementSystem.receptionDesks.values()].find(desk => {
+      if (!desk.group.visible || desk.isUpgrading) return false;
+      const player = this.player.group.position;
+      const marker = this.deskSpots.get(desk.id);
+      return player.distanceToSquared(desk.getStaffPosition()) <= .51 ** 2 ||
+        (marker !== undefined && player.distanceToSquared(marker) <= .51 ** 2);
+    });
   }
 
   private available(station: GamingStation) {
@@ -551,11 +556,10 @@ export class CustomerSystem {
     this.operations.beginFrame(deltaTime, this.placementSystem);
     if (!this.background) for (const desk of this.placementSystem.receptionDesks.values()) {
       this.deskSpots.delete(desk.id);
-      if (!desk.group.visible || desk.isUpgrading ||
-          (this.receptionHasPower(desk.id) && this.workforce?.receptionistAt(desk))) continue;
+      if (!desk.group.visible || desk.isUpgrading) continue;
       const head = this.deskQueues.get(desk.id)?.[0];
       if (!head || head.state !== 'WAITING_CHECKIN') continue;
-      const point = circles.place('desk-' + desk.id, desk.getStaffPosition());
+      const point = circles.place('desk-' + desk.id, desk.getStaffPosition(), 0, 1.5);
       if (point) this.deskSpots.set(desk.id, point);
     }
     const counter = this.activeDesk;
@@ -661,6 +665,7 @@ export class CustomerSystem {
       this.inviteWaitingGuests(counter);
       this.admitArrivals();
     }
+    let manualDeskId: string | undefined;
     for (const desk of this.placementSystem.receptionDesks.values()) {
       const old = this.deskQueues.get(desk.id) ?? [];
       const queue = old.filter((customer) => ['WALKING_TO_RECEPTION', 'WAITING_CHECKIN', 'WAITING_PC'].includes(customer.state));
@@ -672,17 +677,22 @@ export class CustomerSystem {
       let timer = this.serviceTimers.get(desk.id);
       if (!timer || timer.customerId !== head.id) { timer = { customerId: head.id, elapsed: 0 }; this.serviceTimers.set(desk.id, timer); }
       const receptionist = this.receptionHasPower(desk.id) ? this.workforce?.receptionistAt(desk) : undefined;
-      if (counter !== desk && !receptionist) continue;
-      if (counter === desk && !receptionist) {
+      const marker = this.deskSpots.get(desk.id);
+      const playerServes = counter === desk && (!receptionist || (
+        !!marker && !this.player.moving && this.player.group.position.distanceToSquared(marker) <= .51 ** 2));
+      if (!playerServes && !receptionist) continue;
+      if (playerServes) {
+        manualDeskId = desk.id;
         this.playerCheckingIn = true;
         this.player.group.rotation.y = desk.group.rotation.y;
       }
-      timer.elapsed += deltaTime * (this.receptionOnline && receptionist ? this.getCashierMultiplier(desk) : 1);
+      const cashierSpeed = this.receptionOnline && receptionist ? this.getCashierMultiplier(desk) : 1;
+      timer.elapsed += deltaTime * cashierSpeed * (playerServes ? this.player.operationSpeed : 1);
       const progress = timer.elapsed * desk.currentTier.checkInMultiplier / BASE_CHECK_IN_SECONDS;
       this.counterProgress.set(desk.id, Math.min(1,progress));
-      if (counter === desk && !receptionist) circles.mark('desk-' + desk.id, progress >= 1);
+      if (playerServes) circles.mark('desk-' + desk.id, progress >= 1);
       if (progress < 1) continue;
-      this.workforce?.checkedIn(desk);
+      if (!playerServes) this.workforce?.checkedIn(desk);
       head.serviceBonus = (desk.currentTier.level - 1) + (receptionist || counter === desk ? 5 : 0) +
         ((this.waitTotals.get(head.id) ?? 0) <= 8 ? 5 : 0);
       if (head === this.vipGuest && this.vipVisit) {
@@ -697,7 +707,7 @@ export class CustomerSystem {
       head.waitingForPc = true;
       head.state = 'WAITING_PC';
       this.onCheckedIn?.();
-      if (counter === desk && !receptionist) this.playerCheckIns.add(head);
+      if (playerServes) this.playerCheckIns.add(head);
       this.pending.push(head);
       this.serviceTimers.delete(desk.id);
       this.onFloatingText?.('Checked in', desk.group.position, '#50f2cf');
@@ -721,9 +731,13 @@ export class CustomerSystem {
     }
     const manualPosition = this.player.enabled && this.player.onDuty && !this.playerCheckingIn && !this.player.moving
       ? this.player.group.position : undefined;
-    const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce, true);
+    const work = this.operations.update(deltaTime, this.placementSystem, manualPosition, this.workforce, true, this.player.operationSpeed);
     if (this.player.enabled) this.player.animate(deltaTime, this.playerCheckingIn, work);
-    this.workforce?.update(deltaTime, this.counterProgress, this.isOpen);
+    if (this.workforce) {
+      const staffProgress = manualDeskId ? new Map(this.counterProgress) : this.counterProgress;
+      if (manualDeskId) staffProgress.delete(manualDeskId);
+      this.workforce.update(deltaTime, staffProgress, this.isOpen);
+    }
   }
 
   private inviteWaitingGuests(playerDesk?: ReceptionDesk): void {

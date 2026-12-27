@@ -105,7 +105,8 @@ export class FirstPersonHands {
     const wave = Math.sin(cycle);
     this.arms.forEach((arm,i) => {
       const side = i ? 1 : -1;
-      const reach = action === 'Collect' ? Math.cos(this.time*16) : action === 'Spend' ? -Math.cos(this.time*16) : wave;
+      const reach = action === 'Collect' ? (i === 1 ? Math.cos(this.time*16) : 0) :
+        action === 'Spend' ? -Math.cos(this.time*16) : wave;
       arm.visible = !!i || typing || box || action === 'Collect' || action === 'Spend';
       arm.position.set(side*(box ? .22 : typing ? .29 : .39),
         -.68 + (typing ? side*wave*.07 : reach*.09), -.42/scale - (typing ? side*wave*.05 : reach*.17));

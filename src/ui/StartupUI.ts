@@ -1,10 +1,17 @@
 import { mobileSettings } from './MobileSettings.ts';
-import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
+import { internet } from '../services/InternetConnection.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { SoundManager } from '../services/SoundManager.ts';
+import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
+import { upgradeIcon } from './UpgradeIcons.ts';
+import { mountLoadingScreen } from './StartupLoadingScreen.ts';
 import '../styles/startup.css';
+import '../styles/StartupSplash.css';
+import '../styles/StartupMainMenu.css';
 
 const ART = '/assets/startup/';
+export type StartupDestination = 'lounge' | 'manage' | 'hub' | 'store' | 'pass';
+type StartupProgress = (message: string, completed?: number, total?: number) => void;
 
 /** Separate startup DOM; no game scene or simulation exists until entry. */
 export class StartupUI {
@@ -13,7 +20,7 @@ export class StartupUI {
   private splashTimer?: number;
   private onVisibility = () => { this.root.classList.toggle('startup-paused', document.hidden); };
 
-  constructor(private launch: (progress: (message: string, completed?: number, total?: number) => void) => Promise<void>) {
+  constructor(private launch: (progress: StartupProgress, destination: StartupDestination) => Promise<void>) {
     this.root.className = 'arcade-startup';
     document.body.classList.add('startup-active');
     document.body.append(this.root);
@@ -45,50 +52,123 @@ export class StartupUI {
 
   private splash(): void {
     const content = this.screen('splash');
-    const tagline = document.createElement('p'); tagline.className = 'startup-tag'; tagline.textContent = 'LET THE GAMES BEGIN!';
+    this.root.classList.add('startup-intro');
+    content.classList.add('startup-intro-card');
+    const alex = document.createElement('img');
+    alex.className = 'startup-intro-alex'; alex.src = '/assets/training/alex-welcome.png'; alex.alt = '';
+    this.root.prepend(alex);
+    const tagline = document.createElement('p'); tagline.className = 'startup-tag';
+    tagline.textContent = 'Build · Upgrade · Manage · Expand';
     content.append(tagline);
-    const advance = () => { clearTimeout(this.splashTimer); void this.prepareMenu(); };
-    this.button(content, 'Skip', advance);
-    this.splashTimer = window.setTimeout(advance, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800);
+    const status = document.createElement('p');
+    status.className = 'startup-intro-status'; status.setAttribute('role', 'status');
+    status.textContent = 'Preparing the main menu';
+    const progress = document.createElement('progress');
+    progress.className = 'startup-intro-progress'; progress.max = 3; progress.value = 0;
+    progress.setAttribute('aria-label', 'Main menu artwork loading');
+    const features = document.createElement('div');
+    features.className = 'startup-intro-features';
+    features.innerHTML = upgradeIcon('pc_rig') + upgradeIcon('tab_vr_wing') + upgradeIcon('tab_games') + upgradeIcon('console_sofa');
+    content.append(status, progress, features);
+    const splashDelay = new Promise<void>(resolve => {
+      const advance = () => {
+        clearTimeout(this.splashTimer);
+        skip.hidden = true;
+        resolve();
+      };
+      const skip = this.button(this.root, 'Skip', advance);
+      skip.classList.add('startup-intro-skip');
+      this.splashTimer = window.setTimeout(advance, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800);
+    });
+    void this.prepareMenu(content, status, progress, splashDelay);
   }
 
-  private async prepareMenu(): Promise<void> {
-    const content = this.screen('loading');
-    const status = document.createElement('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-    const progress = document.createElement('progress'); progress.max = 3; progress.value = 0; progress.setAttribute('aria-label', 'Startup artwork loading');
-    content.append(status, progress);
+  private async prepareMenu(
+    content: HTMLElement, status: HTMLElement, progress: HTMLProgressElement, splashDelay?: Promise<void>
+  ): Promise<void> {
+    progress.value = 0;
     status.textContent = 'Preparing the main menu';
     try {
       let completed = 0;
-      await Promise.all(['backgrounds/home-background.webp', 'backgrounds/loading-background.webp', 'branding/game-logo.svg'].map(async path => {
+      const artwork = await Promise.allSettled(['backgrounds/home-background.webp', 'backgrounds/loading-background.webp', 'branding/game-logo.svg'].map(async path => {
         const image = new Image(); image.src = `${ART}${path}`;
         await image.decode();
         completed++;
-        if (SHOW_PROGRESS_BARS) progress.value = completed;
-        status.textContent = `Preparing the main menu · ${completed} / 3`;
+        progress.value = completed;
+        status.textContent = `Preparing the main menu · ${Math.round(completed / progress.max * 100)}%`;
       }));
+      await splashDelay;
+      await internet.wait();
+      if (artwork.some(result => result.status === 'rejected')) throw new Error('Startup artwork could not be loaded.');
       this.home();
     } catch {
       status.textContent = 'Startup artwork could not be loaded. Check your connection and retry.';
-      progress.remove();
-      this.button(content, 'Retry', () => { void this.prepareMenu(); }, true);
+      this.button(content, 'Retry', () => {
+        content.querySelector('.startup-intro-retry')?.remove();
+        void this.prepareMenu(content, status, progress);
+      }, true).classList.add('startup-intro-retry');
     }
   }
 
   private home(): void {
     const content = this.screen('home');
-    let valid = false, invalid = false;
-    try { valid = SaveManager.getInstance().load() !== null; } catch { invalid = true; }
-    if (valid) this.button(content, 'CONTINUE', () => { void this.enter(false); }, true);
-    this.button(content, valid || invalid ? 'NEW GAME' : 'PLAY', () => {
+    this.root.classList.add('startup-menu');
+    content.classList.add('startup-menu-actions');
+    let save: ReturnType<SaveManager['load']> = null, invalid = false;
+    try { save = SaveManager.getInstance().load(); } catch { invalid = true; }
+    const valid = save !== null;
+    const header = document.createElement('header');
+    header.className = 'startup-menu-header';
+    header.innerHTML = `<div class="startup-menu-profile">${coachPortrait}<div><strong>Gaming Zone Tycoon</strong>${save ? `<small>Day ${save.economy.day}</small>` : ''}</div></div>
+      ${save ? `<div class="startup-menu-balances"><span>${arcadeIcon('cash')}$${save.economy.cash.toLocaleString()}</span><span>${arcadeIcon('gem')}${save.workshop.diamonds.toLocaleString()}</span></div>` : ''}`;
+    this.root.prepend(header);
+
+    const welcome = document.createElement('aside');
+    welcome.className = 'startup-menu-welcome';
+    welcome.innerHTML = `<p><strong>Alex</strong> Welcome to your Gaming Zone!</p>
+      <img src="${ART}branding/alex-main-menu.png" width="480" height="720" alt="">`;
+    this.root.append(welcome);
+    if (save) {
+      const resume = this.button(content, 'Continue', () => { void this.enter(false); }, true);
+      resume.classList.add('startup-menu-continue');
+      resume.insertAdjacentHTML('afterbegin', `<img src="${ART}icons/continue.svg" alt="">`);
+    }
+    const newGame = this.button(content, valid || invalid ? 'New Game' : 'Play', () => {
       if ((valid || invalid) && !confirm('Start a new lounge? This permanently replaces your saved lounge, inventory, diamonds and progress.')) return;
       void this.enter(valid || invalid);
     }, !valid);
+    newGame.classList.add('startup-menu-new');
+    newGame.insertAdjacentHTML('afterbegin', valid || invalid ? arcadeIcon('games') : `<img src="${ART}icons/play.svg" alt="">`);
     const actions = document.createElement('div'); actions.className = 'startup-actions'; content.append(actions);
-    this.button(actions, 'Settings', () => this.settings());
-    this.button(actions, 'Credits', () => this.credits());
+    this.button(actions, 'Settings', () => this.settings()).insertAdjacentHTML('afterbegin', `<img src="${ART}icons/settings.svg" alt="">`);
+    this.button(actions, 'Credits', () => this.credits()).insertAdjacentHTML('afterbegin', `<img src="${ART}icons/credits.svg" alt="">`);
+
+    const openDestination = (destination: StartupDestination) => {
+      if (invalid) {
+        content.querySelector<HTMLElement>('.startup-menu-save-warning')?.focus();
+        return;
+      }
+      void this.enter(false, destination);
+    };
+    const pass = this.button(this.root, 'Game Lab Pass', () => openDestination('pass'));
+    pass.classList.add('startup-menu-pass');
+    pass.insertAdjacentHTML('afterbegin', arcadeIcon('premium'));
+    pass.insertAdjacentHTML('beforeend', '<small>Free &amp; Premium rewards</small>');
+    const shortcuts = document.createElement('nav');
+    shortcuts.className = 'startup-menu-shortcuts';
+    shortcuts.setAttribute('aria-label', 'Game shortcuts');
+    for (const [destination, label, icon] of [
+      ['manage', 'Manage', upgradeIcon('tab_staff')],
+      ['hub', 'Game Lab', arcadeIcon('games')],
+      ['store', 'Store', arcadeIcon('cart')],
+      ['pass', 'Game Lab Pass', arcadeIcon('premium')],
+    ] as const) {
+      this.button(shortcuts, label, () => openDestination(destination)).insertAdjacentHTML('afterbegin', icon);
+    }
+    this.root.append(shortcuts);
     if (invalid) {
-      const warning = document.createElement('p'); warning.className = 'startup-note';
+      const warning = document.createElement('p'); warning.className = 'startup-note startup-menu-save-warning';
+      warning.tabIndex = -1;
       warning.textContent = 'Your save could not be read. It has been kept. Continue is unavailable; New Game requires confirmation.';
       content.append(warning);
     }
@@ -124,34 +204,22 @@ export class StartupUI {
     this.button(content, 'Back', () => this.home());
   }
 
-  private async enter(reset: boolean): Promise<void> {
-    if (this.busy) return;
+  private async enter(reset: boolean, destination: StartupDestination = 'lounge'): Promise<void> {
+    if (this.busy || !internet.online) return;
     this.busy = true;
     const content = this.screen('loading');
-    const status = document.createElement('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-    const progress = document.createElement('progress'); progress.max = 1; progress.removeAttribute('value'); progress.setAttribute('aria-label', 'Game loading');
-    const tip = document.createElement('p'); tip.className = 'startup-note'; tip.textContent = 'TIP: Upgrade your PCs to improve earnings.';
-    content.append(status, progress, tip);
+    const loading = mountLoadingScreen(this.root, 'Opening your Game Zone…', 'Tip: Upgrade your PCs to improve earnings.', content);
     try {
-      if (matchMedia('(pointer: coarse)').matches && document.fullscreenEnabled && !document.fullscreenElement) {
-        void document.documentElement.requestFullscreen().catch(() => {});
-      }
       if (reset) SaveManager.getInstance().clear();
-      await this.launch((message, completed, total) => {
-        status.textContent = completed !== undefined && total ? `${message} · ${completed} / ${total}` : message;
-        if (!SHOW_PROGRESS_BARS) return;
-        if (completed !== undefined && total) { progress.max = total; progress.value = completed; }
-        else progress.removeAttribute('value');
-      });
+      await this.launch(loading.update, destination);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.root.remove(); document.body.classList.remove('startup-active');
       document.body.dataset.gameReady = 'true';
     } catch (error) {
-      status.textContent = `Your lounge could not be opened. ${error instanceof Error ? error.message : 'Please retry.'}`;
-      progress.remove();
+      const actions = loading.showFailure(`Your lounge could not be opened. ${error instanceof Error ? error.message : 'Please retry.'}`);
       // A partial Game owns listeners/resources. Reload before retrying rather than creating a second scene.
-      this.button(content, 'Retry', () => location.reload(), true);
-      this.button(content, 'Return to menu', () => location.reload());
+      this.button(actions, 'Retry', () => location.reload(), true);
+      this.button(actions, 'Return to menu', () => location.reload());
     }
   }
 }

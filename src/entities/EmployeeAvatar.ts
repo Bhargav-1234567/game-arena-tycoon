@@ -8,8 +8,8 @@ import { AssetManager } from '../services/AssetManager.ts';
 import type { FacilityEntity } from './FacilityEntity.ts';
 import { makeTools } from './StaffProps.ts';
 
-export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CarryCrate' | 'Restock' | 'FillWater';
-const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1', receptionist: '#704b80' };
+export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CollectCash' | 'CarryCrate' | 'Restock' | 'FillWater';
+const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1', receptionist: '#704b80', collector: '#347147' };
 
 export class EmployeeAvatar {
   readonly group = new THREE.Group();
@@ -27,6 +27,11 @@ export class EmployeeAvatar {
   private readonly left = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   pose: WorkerPose = 'Idle';
+
+  cashPickupPosition(): THREE.Vector3 | undefined {
+    if (!this.rig) return;
+    return this.group.localToWorld(this.rig.handPosition('R', new THREE.Vector3()));
+  }
 
   async build(e: Employee) {
     if (this.background) { this.ready = true; return; }
@@ -68,8 +73,15 @@ export class EmployeeAvatar {
     if (!this.ready) return;
     const walking = pose === 'Walk' || pose === 'CarryCrate' || pose === 'CarryBag';
     const action = this.clips.get(walking ? 'Walk' : pose === 'Assist' ? 'CheckIn' : 'Idle') ?? this.clips.get('Idle');
-    if (action && this.current !== action) {
+    if (action && pose === 'CollectCash' && this.pose !== 'CollectCash') {
+      this.mixer!.stopAllAction();
+      action.reset().play();
+      action.paused = true;
+      this.current = action;
+    } else if (action && pose !== 'CollectCash' && this.current !== action) {
       this.current?.fadeOut(.12); action.reset().fadeIn(.12).play(); this.current = action;
+    } else if (action && this.pose === 'CollectCash' && pose !== 'CollectCash') {
+      action.paused = false;
     }
     if (this.pose !== pose) this.elapsed = 0;
     this.pose = pose; this.elapsed += delta * speed;
@@ -132,6 +144,9 @@ export class EmployeeAvatar {
       const lowerGrip = this.left.set(0, .72, .17).applyEuler(vacuum.rotation).add(vacuum.position);
       const upperGrip = this.right.set(0, .94, .08).applyEuler(vacuum.rotation).add(vacuum.position);
       rig.workPose(lowerGrip, upperGrip, .025, .12, blend);
+    } else if (pose === 'CollectCash') {
+      const reach = THREE.MathUtils.smoothstep(progress, 0, .8);
+      rig.workPose(undefined, this.right.set(.24, .86 + reach * .1, .15 + reach * .23), 0, 0, blend);
     } else if (pose === 'Collect') {
       const height = .85 - reachPhase * .43;
       const left = this.left.set(-.20, height, .25);
