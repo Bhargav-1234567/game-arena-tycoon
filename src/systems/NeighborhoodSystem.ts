@@ -1,3 +1,5 @@
+import { AVATARS } from '../data/TycoonJourney.ts';
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
 import { CAMPAIGN_KEYS, type StoreCoupon } from '../data/PremiumStore.ts';
 import { ADS, campaign, newOffice, validateOffice, type EventPlan, type OfficeState } from '../data/OfficeBusiness.ts';
 import { buyAd, book, finishBooking, report, type OfficeAccess } from './OfficeActions.ts';
@@ -19,8 +21,10 @@ export interface NeighborhoodEvent {
   served: number;
   remaining: number;
 }
+
 export interface NeighborhoodState {
   shopName: string;
+  avatar?: string;
   frontageLevel: number;
   cafePartner: boolean;
   view: WorldView;
@@ -53,7 +57,7 @@ export class NeighborhoodSystem {
   private uiTimer = 0;
   public hasCoupon = (_key: StoreCoupon) => false;
   public insideArena = () => false;
-  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean, coupon?: StoreCoupon) => boolean = () => false;
+  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean, coupon?: StoreCoupon, payment?: DiamondPayment) => boolean = () => false;
   public getPlayerLevel: () => number = () => 1;
   public getReputation: () => number = () => 0;
   public getCash: () => number = () => 0;
@@ -77,7 +81,7 @@ export class NeighborhoodSystem {
         Object.entries(counters).some(([id, count]) => !STORE_GAMES.some(game => game.id === id) || !Number.isSafeInteger(count) || count < 0))) throw new Error('Invalid publisher progression.');
     }
     const whole = (value: number, max: number) => Number.isSafeInteger(value) && value >= 0 && value <= max;
-    if (!state || typeof state.shopName !== 'string' || !/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(state.shopName) ||
+    if (!state || (state.avatar !== undefined && !AVATARS.includes(state.avatar)) || typeof state.shopName !== 'string' || !/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(state.shopName) ||
       state.shopName.trim() !== state.shopName || !whole(state.frontageLevel, 3) || typeof state.cafePartner !== 'boolean' ||
       !['lounge', 'neighborhood'].includes(state.view) || !['auto', 'day', 'evening', 'night'].includes(state.lighting) ||
       !whole(state.eventsWon, Number.MAX_SAFE_INTEGER) || !Number.isFinite(state.busIn) || state.busIn < 0 || state.busIn > 60) {
@@ -102,30 +106,30 @@ export class NeighborhoodSystem {
       (event.status === 'won' && event.served !== EVENT_GOAL))) throw new Error('The saved tournament is invalid.');
   }
 
-  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false, coupon?: StoreCoupon): void {
-    if (cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
+  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false, coupon?: StoreCoupon, payment?: DiamondPayment): void {
+    if (!payment && cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
     const draft = this.state; change(draft); NeighborhoodSystem.validate(draft);
-    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass, coupon)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
+    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass, coupon, payment)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
     this.value = draft; this.notify();
   }
 
-  rename(name: string): void {
+  rename(name: string, avatar = this.value.avatar): void {
     const trimmed = name.trim();
-    if (!/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(trimmed)) throw new Error('Use 2–28 letters, numbers, spaces or simple punctuation for your lounge name.');
-    this.transact((state) => { state.shopName = trimmed; });
+    if (trimmed !== this.value.shopName && !/^[\p{L}\p{N} .&'!-]{2,20}$/u.test(trimmed)) throw new Error('Use 2–20 letters, numbers, spaces or simple punctuation for your lounge name.');
+    this.transact((state) => { state.shopName = trimmed; state.avatar = avatar; });
   }
   setView(_view: WorldView): void { this.transact((state) => { state.view = 'lounge'; }); }
   setLighting(lighting: WorldLighting): void { this.transact((state) => { state.lighting = lighting; }); }
-  upgradeLoungeFinish(key: LoungeFinish): void {
+  upgradeLoungeFinish(key: LoungeFinish, payment?: DiamondPayment): void {
     if (!LOUNGE_FINISH_KEYS.includes(key)) throw new Error('Unknown lounge finish.');
     const tier = this.value.loungeDesign?.[key] ?? 1;
     if (tier >= 5) throw new Error('This finish is fully upgraded.');
-    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier, upgradePopularity(tier + 1));
+    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier, upgradePopularity(tier + 1), undefined, false, undefined, payment);
   }
-  upgradeFrontage(): void {
+  upgradeFrontage(payment?: DiamondPayment): void {
     const cost = FRONTAGE_PRICES[this.value.frontageLevel];
     if (cost === undefined) throw new Error('Your frontage is fully upgraded.');
-    this.transact((state) => { state.frontageLevel++; }, -cost, 2);
+    this.transact((state) => { state.frontageLevel++; }, -cost, 2, undefined, false, undefined, payment);
   }
   partnerCafe(): void {
     if (this.value.cafePartner) throw new Error('Your café partnership is already active.');
@@ -166,7 +170,7 @@ export class NeighborhoodSystem {
     this.notify();
   }
 
-  upgradeArena(component?: number, prepaid = false): void {
+  upgradeArena(component?: number, prepaid = false, payment?: DiamondPayment): void {
     const arena = this.value.arena;
     if (!arena || arena.rented || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
     const equipment = component === undefined ? undefined : ARENA_EQUIPMENT[component];
@@ -178,7 +182,7 @@ export class NeighborhoodSystem {
     this.transact(state => {
       if (component === undefined) state.arena!.level++;
       else state.arena!.equipment[component]++;
-    }, level === 0 && prepaid ? 0 : -price, upgradePopularity(level + 1));
+    }, level === 0 && prepaid ? 0 : -price, upgradePopularity(level + 1), undefined, false, undefined, payment);
   }
 
   publisherOffers() {

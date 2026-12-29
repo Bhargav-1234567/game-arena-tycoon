@@ -104,6 +104,8 @@ The illuminated repair wrench (public/assets/icons/game-icons/repair-light.svg) 
 
 ### Cooking Rush food art
 
+The project owner supplied `CookingRush_2_Full_Implementation_Pack/CookingRush_2`. The runtime uses the individual WebP files listed in its `config/asset-manifest.json` and preserves the original food atlas. The pack describes project-generated artwork and original atlas crops. Source sheets, PNG masters and previews stay outside runtime assets. The appliance models are original procedural Three.js geometry.
+
 `public/assets/cooking/food-atlas.webp` was generated for this project using the built-in ImageGen tool. The original transparent sprite sheet was resized and encoded as WebP for runtime use.
 
 Generation prompt:
@@ -140,3 +142,7 @@ The Store chest meshes are original procedural geometry in `src/entities/ChestMe
 The project owner supplied the Gaming_Zone_Tycoon_Icons pack for this game. Originals are archived in `source-assets/upgrade-icons/`. Runtime WebP files are resized derivatives. No separate redistribution license is asserted.
 
 OpenAI ImageGen generated the Cash Collector portrait for this project using the supplied Technician portrait as a style reference. The generated original is archived in `source-assets/generated-icons/`.
+
+## Cooking Rush kitchen and guest art
+
+OpenAI ImageGen generated the original transparent six-portrait sheet and the six-cell equipment sheet for this project. They are used directly from `public/assets/cooking/art/`. The supplied kitchen screenshots guided composition only.

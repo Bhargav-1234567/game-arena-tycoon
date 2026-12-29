@@ -6,6 +6,7 @@ import { ticketArtwork } from './ArcadeStore.ts';
 import { passRewardCard } from './WorkshopCatalogUI.ts';
 import { upgradeIcon } from './UpgradeIcons.ts';
 import { escapeHtml } from './html.ts';
+import { arcadeIcon } from './ArcadeArt.ts';
 
 export function isSelector(key: StoreCoupon): boolean {
   return /^(game|spare)[345]$/.test(key) || key === 'rent' || key === 'spareRent';
@@ -17,7 +18,7 @@ export function renderRewardWallet(system: WorkshopSystem): string {
   const rows: string[] = [];
   const card = (art: string, name: string, count: number, detail: string, action: string) => {
     rows.push(`<article class="wallet-card"><div class="wallet-art">${art}</div>
-      <div><h3>${escapeHtml(name)} × ${count}</h3><p>${escapeHtml(detail)}</p></div>${action}</article>`);
+      <div class="wallet-copy"><h3>${escapeHtml(name)} × ${count}</h3><p>${escapeHtml(detail)}</p></div>${action}</article>`);
   };
   for (const key of tickets) {
     const count = system.storeCount(key);
@@ -47,8 +48,12 @@ export function renderRewardWallet(system: WorkshopSystem): string {
   const rental = state.gameLicenses?.find(copy => copy.expiresAt && copy.expiresAt > Date.now());
   if (rental?.expiresAt) active.push('Game rental until ' + until(rental.expiresAt));
   if (system.doubleSessions) active.push('Double session earnings until ' + until(state.store!.sandbox!.boostUntil));
-  return `<section class="wallet-panel"><h3>Reward Wallet</h3>
-    ${active.map(text => '<p class="wallet-active">' + escapeHtml(text) + '</p>').join('')}
-    ${rows.join('') || '<p>No unused coupons or repair credits.</p>'}
-    <button class="wallet-store" data-action="store-coupons">Browse Store coupons</button></section>`;
+  return `<section class="wallet-panel">
+    <div class="wallet-heading"><h3>${arcadeIcon('rewards')}Reward Wallet</h3>
+      <button class="wallet-store" data-action="store-coupons">${arcadeIcon('cart')}Browse coupons</button></div>
+    ${active.length ? `<div class="wallet-effects">${active.map(text => '<p class="wallet-active">' + escapeHtml(text) + '</p>').join('')}</div>` : ''}
+    ${rows.length ? `<div class="wallet-items">${rows.join('')}</div>` :
+      `<div class="wallet-empty">${arcadeIcon('coupons')}<h3>No unused coupons or repair credits</h3>
+        <p>Earn rewards in Game Lab or browse coupons in the Store.</p></div>`}
+  </section>`;
 }

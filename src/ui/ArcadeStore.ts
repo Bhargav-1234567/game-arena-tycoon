@@ -1,11 +1,11 @@
+import { EXCHANGE_PACKS, EXCHANGE_BONUS, exchangeCash } from '../data/DiamondEconomy.ts';
 import { upgradeIcon, type UpgradeIcon } from './UpgradeIcons.ts';
 import { TEST_PRODUCTS, type Product, AD_OFFERS, CHESTS, COUPONS, LOGIN, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
 export interface UpgradeOffer { id: string; name: string; price: number; buy: () => void | Promise<void> }
 interface Context { stations: { id: string; name: string }[]; offers: UpgradeOffer[]; notice: string }
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import { passProgress } from '../systems/WorkshopSystem.ts';
-import { PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
-import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
+import { arcadeIcon, playerPortrait } from './ArcadeArt.ts';
 import { getPart } from '../data/parts.ts';
 import { escapeHtml } from './html.ts';
 import { chestArtwork } from './ChestPreview.ts';
@@ -24,7 +24,7 @@ export function ticketArtwork(key: StoreCoupon): string {
 }
 const sections = [
   ['games', 'Games'], ['chests', 'Chests'], ['coupons', 'Coupons'], ['upgrades', 'Upgrades'],
-  ['gem', 'Diamonds'], ['premium', 'Premium'], ['rewards', 'Free Rewards']
+  ['gem', 'Currency'], ['premium', 'Premium'], ['rewards', 'Free Rewards']
 ] as const;
 export type StoreTab = typeof sections[number][0];
 
@@ -46,6 +46,15 @@ export function packLabel({ quantity, bonus = 0 }: Pick<PackPreview, 'quantity' 
 
 function art(name: string): string {
   return `<img class="gzt-art" src="/assets/store/premium/${name}.webp" alt="">`;
+}
+
+export const premiumPassProduct = { name: 'Premium Game Pass', art: art('premium-pass') };
+
+export function premiumPassButton(system: WorkshopSystem): string {
+  const price = '₹' + TEST_PRODUCTS.premium_pass[0];
+  return system.sandbox
+    ? `<button class="premium-pass-buy" data-test-buy="premium_pass">Test · ${price}</button>`
+    : `<button class="premium-pass-buy" disabled>Purchases unavailable · ${price}</button>`;
 }
 
 function banner(title: string, subtitle: string, artwork: string): string {
@@ -75,8 +84,8 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
   const active = store.spare;
   const until = (time: number) => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const rental = state.gameLicenses?.find(g => g.expiresAt && g.expiresAt > Date.now());
-  const pass = `<article class="gzt-card" data-tone="gold"><h3>Premium Game Pass</h3>${art('premium-pass')}
-    <p>${owned ? 'Premium unlocked' : test ? 'Unlock premium rewards' : '₹' + PREMIUM_PASS_PRICE + ' · Coming soon'}</p>${!owned && test ? purchase('premium_pass') : ''}<button data-action="pass">${owned ? 'View rewards' : 'View pass'}</button></article>`;
+  const pass = `<article class="gzt-card" data-tone="gold"><h3>${premiumPassProduct.name}</h3>${premiumPassProduct.art}
+    <p>${owned ? 'Premium unlocked' : 'Unlock premium rewards'}</p>${owned ? '' : premiumPassButton(system)}<button data-action="pass">${owned ? 'View rewards' : 'View pass'}</button></article>`;
   const bundle = `<article class="gzt-card"><h3>Starter Bundle</h3>${art('gift-bundle')}<p>200 diamonds · Epic game chest · VIP arrival</p>${purchase('starter_bundle', ledger?.starter)}</article>`;
   switch (tab) {
     case 'gem':
@@ -84,6 +93,10 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
         `<div class="gzt-grid">${packs.map(pack => `<article class="gzt-card" data-tone="${pack.name.toLowerCase()}">
           <h3>${pack.name} Pack</h3>${art('diamonds-' + pack.name.toLowerCase())}
           <strong>${arcadeIcon('gem')}${packLabel(pack)}</strong>${purchase(('diamonds_' + pack.quantity) as Product)}</article>`).join('')}</div>
+          <h3>Exchange diamonds for cash · +${EXCHANGE_BONUS}% included</h3>
+          <div class="gzt-grid">${EXCHANGE_PACKS.map(quantity => `<article class="gzt-card">
+            <h3><span class="diamond-line">${arcadeIcon('cash')}$${exchangeCash(quantity).toLocaleString()}</span></h3>
+            <button data-exchange="${quantity}"><span class="diamond-line">Exchange${arcadeIcon('gem')}${quantity.toLocaleString()}</span></button></article>`).join('')}</div>
           <div class="gzt-grid gzt-offers">${bundle}${pass}</div>`;
     case 'premium':
       return `<div class="gzt-grid gzt-three">${pass}${bundle}<article class="gzt-card"><h3>Monthly membership</h3>${art("diamonds-medium")}<p>15 diamonds daily for 30 days</p>${membership}</article>
@@ -157,14 +170,14 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
 }
 
 export function renderArcadeStore(system: WorkshopSystem, tab: StoreTab, spare: boolean, games: () => string,
-  status: { level: number; xp: number; target: number; popularity: number }, error: string, context: Context = { stations: [], offers: [], notice: '' }): string {
+  status: { avatar?: string; level: number; xp: number; target: number; popularity: number }, error: string, context: Context = { stations: [], offers: [], notice: '' }): string {
   const previous = (status.level - 1) ** 2 * 100;
   const percent = Math.min(100, Math.max(0, (status.xp - previous) * 100 / (status.target - previous)));
   return `<section class="workshop-dialog gzt-store" role="dialog" aria-modal="true" aria-labelledby="workshop-title" data-tab="${tab}">
     <header class="gzt-bar">
       <button type="button" class="game-close-btn" data-action="close" aria-label="Close store">✕</button>
       <h2 id="workshop-title">${arcadeIcon('cart')}STORE</h2>
-      <div class="gzt-rank">${coachPortrait}<div>Lv. ${status.level}　${status.xp}/${status.target} XP<span class="gzt-xp"><i style="width:${percent}%"></i></span></div></div>
+      <div class="gzt-rank">${playerPortrait(status.avatar)}<div>Lv. ${status.level}　${status.xp}/${status.target} XP<span class="gzt-xp"><i style="width:${percent}%"></i></span></div></div>
       <span class="gzt-balance">${arcadeIcon('cash')}$${Math.floor(system.getCash()).toLocaleString()}</span>
       <span class="gzt-rating">${arcadeIcon('star')}${status.popularity.toFixed(1)}%</span>
       <button class="gzt-gems" data-section="gem" aria-label="${system.state.diamonds} diamonds">${arcadeIcon('gem')}${system.state.diamonds}<b>+</b></button>

@@ -1,0 +1,350 @@
+[
+  {
+    "id": "bread",
+    "name": "Bread",
+    "asset": "bread",
+    "source": "original_atlas"
+  },
+  {
+    "id": "bun",
+    "name": "Bun",
+    "asset": "bun",
+    "source": "original_atlas"
+  },
+  {
+    "id": "patty",
+    "name": "Patty",
+    "asset": "patty",
+    "source": "original_atlas"
+  },
+  {
+    "id": "cheese",
+    "name": "Cheese",
+    "asset": "cheese",
+    "source": "original_atlas"
+  },
+  {
+    "id": "tomato",
+    "name": "Tomato",
+    "asset": "tomato",
+    "source": "original_atlas"
+  },
+  {
+    "id": "onion",
+    "name": "Onion",
+    "asset": "onion",
+    "source": "original_atlas"
+  },
+  {
+    "id": "lettuce",
+    "name": "Lettuce",
+    "asset": "lettuce",
+    "source": "original_atlas"
+  },
+  {
+    "id": "potato",
+    "name": "Potato",
+    "asset": "potato",
+    "source": "original_atlas"
+  },
+  {
+    "id": "salt",
+    "name": "Salt",
+    "asset": "salt",
+    "source": "original_atlas"
+  },
+  {
+    "id": "sauce",
+    "name": "Sauce",
+    "asset": "sauce",
+    "source": "original_atlas"
+  },
+  {
+    "id": "butter",
+    "name": "Butter",
+    "asset": "butter",
+    "source": "new"
+  },
+  {
+    "id": "flour",
+    "name": "Flour",
+    "asset": "flour",
+    "source": "new"
+  },
+  {
+    "id": "sugar",
+    "name": "Sugar",
+    "asset": "sugar",
+    "source": "new"
+  },
+  {
+    "id": "milk",
+    "name": "Milk",
+    "asset": "milk",
+    "source": "new"
+  },
+  {
+    "id": "oil",
+    "name": "Oil",
+    "asset": "oil",
+    "source": "new"
+  },
+  {
+    "id": "pancake_batter",
+    "name": "Pancake Batter",
+    "asset": "pancake_batter",
+    "source": "new"
+  },
+  {
+    "id": "strawberry",
+    "name": "Strawberry",
+    "asset": "strawberry",
+    "source": "new"
+  },
+  {
+    "id": "banana",
+    "name": "Banana",
+    "asset": "banana",
+    "source": "new"
+  },
+  {
+    "id": "apple",
+    "name": "Apple",
+    "asset": "apple",
+    "source": "new"
+  },
+  {
+    "id": "orange",
+    "name": "Orange",
+    "asset": "orange",
+    "source": "new"
+  },
+  {
+    "id": "mango",
+    "name": "Mango",
+    "asset": "mango",
+    "source": "new"
+  },
+  {
+    "id": "chocolate",
+    "name": "Chocolate",
+    "asset": "chocolate",
+    "source": "new"
+  },
+  {
+    "id": "maple_syrup",
+    "name": "Maple Syrup",
+    "asset": "maple_syrup",
+    "source": "new"
+  },
+  {
+    "id": "garlic",
+    "name": "Garlic",
+    "asset": "garlic",
+    "source": "new"
+  },
+  {
+    "id": "paneer",
+    "name": "Paneer",
+    "asset": "paneer",
+    "source": "new"
+  },
+  {
+    "id": "bell_pepper_green",
+    "name": "Bell Pepper Green",
+    "asset": "bell_pepper_green",
+    "source": "new"
+  },
+  {
+    "id": "bell_pepper_red",
+    "name": "Bell Pepper Red",
+    "asset": "bell_pepper_red",
+    "source": "new"
+  },
+  {
+    "id": "mushroom",
+    "name": "Mushroom",
+    "asset": "mushroom",
+    "source": "new"
+  },
+  {
+    "id": "carrot",
+    "name": "Carrot",
+    "asset": "carrot",
+    "source": "new"
+  },
+  {
+    "id": "peas",
+    "name": "Peas",
+    "asset": "peas",
+    "source": "new"
+  },
+  {
+    "id": "corn",
+    "name": "Corn",
+    "asset": "corn",
+    "source": "new"
+  },
+  {
+    "id": "cabbage",
+    "name": "Cabbage",
+    "asset": "cabbage",
+    "source": "new"
+  },
+  {
+    "id": "mint",
+    "name": "Mint",
+    "asset": "mint",
+    "source": "new"
+  },
+  {
+    "id": "lime",
+    "name": "Lime",
+    "asset": "lime",
+    "source": "new"
+  },
+  {
+    "id": "rice_raw",
+    "name": "Rice Raw",
+    "asset": "rice_raw",
+    "source": "new"
+  },
+  {
+    "id": "pasta_raw",
+    "name": "Pasta Raw",
+    "asset": "pasta_raw",
+    "source": "new"
+  },
+  {
+    "id": "noodles_raw",
+    "name": "Noodles Raw",
+    "asset": "noodles_raw",
+    "source": "new"
+  },
+  {
+    "id": "pizza_dough",
+    "name": "Pizza Dough",
+    "asset": "pizza_dough",
+    "source": "new"
+  },
+  {
+    "id": "tortilla",
+    "name": "Tortilla",
+    "asset": "tortilla",
+    "source": "new"
+  },
+  {
+    "id": "veg_sausage",
+    "name": "Veg Sausage",
+    "asset": "veg_sausage",
+    "source": "new"
+  },
+  {
+    "id": "nacho_chips",
+    "name": "Nacho Chips",
+    "asset": "nacho_chips",
+    "source": "new"
+  },
+  {
+    "id": "tomato_puree",
+    "name": "Tomato Puree",
+    "asset": "tomato_puree",
+    "source": "new"
+  },
+  {
+    "id": "tea_leaves",
+    "name": "Tea Leaves",
+    "asset": "tea_leaves",
+    "source": "new"
+  },
+  {
+    "id": "coffee_beans",
+    "name": "Coffee Beans",
+    "asset": "coffee_beans",
+    "source": "new"
+  },
+  {
+    "id": "cocoa",
+    "name": "Cocoa",
+    "asset": "cocoa",
+    "source": "new"
+  },
+  {
+    "id": "water",
+    "name": "Water",
+    "asset": "water",
+    "source": "new"
+  },
+  {
+    "id": "ice",
+    "name": "Ice",
+    "asset": "ice",
+    "source": "new"
+  },
+  {
+    "id": "strawberry_syrup",
+    "name": "Strawberry Syrup",
+    "asset": "strawberry_syrup",
+    "source": "new"
+  },
+  {
+    "id": "soda_syrup",
+    "name": "Soda Syrup",
+    "asset": "soda_syrup",
+    "source": "new"
+  },
+  {
+    "id": "yogurt",
+    "name": "Yogurt",
+    "asset": "yogurt",
+    "source": "new"
+  },
+  {
+    "id": "ice_cream",
+    "name": "Ice Cream",
+    "asset": "ice_cream",
+    "source": "new"
+  },
+  {
+    "id": "brownie",
+    "name": "Brownie",
+    "asset": "brownie",
+    "source": "new"
+  },
+  {
+    "id": "patty_raw",
+    "name": "Patty Raw",
+    "asset": "patty_raw",
+    "source": "new"
+  },
+  {
+    "id": "potato_sticks",
+    "name": "Potato Sticks",
+    "asset": "potato_sticks",
+    "source": "new"
+  },
+  {
+    "id": "onion_battered",
+    "name": "Onion Battered",
+    "asset": "onion_battered",
+    "source": "new"
+  },
+  {
+    "id": "paneer_marinated",
+    "name": "Paneer Marinated",
+    "asset": "paneer_marinated",
+    "source": "new"
+  },
+  {
+    "id": "vegetables_chopped",
+    "name": "Vegetables Chopped",
+    "asset": "vegetables_chopped",
+    "source": "new"
+  },
+  {
+    "id": "mozzarella_grated",
+    "name": "Mozzarella Grated",
+    "asset": "mozzarella_grated",
+    "source": "new"
+  }
+]

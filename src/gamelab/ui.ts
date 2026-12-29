@@ -77,29 +77,7 @@ export function renderGameArtwork(gameType: MiniGameType, variant: 'hero' | 'car
   if (gameType === 'city_rush') {
     return `<div class="${cls}" aria-hidden="true"><img class="city-cover" src="/assets/city-rush/art/launcher.png" alt=""></div>`;
   }
-  return `<div class="${cls}" aria-hidden="true">
-    <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="ck-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#2a120a"/>
-          <stop offset="100%" stop-color="#3b1610"/>
-        </linearGradient>
-      </defs>
-      <rect width="320" height="150" fill="url(#ck-bg)"/>
-      <rect x="0" y="104" width="320" height="46" fill="#451a12" stroke="#f97316" stroke-opacity="0.4"/>
-      <rect x="28" y="20" width="54" height="32" rx="6" fill="#7c2d12" stroke="#fb923c" stroke-width="1.5"/>
-      <rect x="92" y="20" width="54" height="32" rx="6" fill="#7c2d12" stroke="#f87171" stroke-width="1.5"/>
-      <g transform="translate(130,52)">
-        <path d="M8 26 C8 10, 62 10, 62 26 Z" fill="#f59e0b"/>
-        <rect x="6" y="28" width="58" height="7" rx="3" fill="#22c55e"/>
-        <rect x="6" y="36" width="58" height="9" rx="4" fill="#ef4444"/>
-        <rect x="8" y="46" width="54" height="5" rx="2" fill="#facc15"/>
-        <path d="M8 52 H62 V59 C62 63, 8 63, 8 59 Z" fill="#d97706"/>
-      </g>
-      <circle cx="248" cy="76" r="24" fill="#7f1d1d" stroke="#fb923c" stroke-width="2"/>
-      <circle cx="248" cy="76" r="14" fill="#fca5a5" opacity="0.35"/>
-    </svg>
-  </div>`;
+  return `<div class="${cls}" aria-hidden="true"><img class="cr-cover" src="/assets/cooking/art/launcher.webp" alt=""></div>`;
 }
 
 export function renderGameHUD(metrics: HudMetric[]): string {

@@ -20,6 +20,44 @@ import { networkSlot } from '../systems/GameZoneNetwork.ts';
 import { acMount } from '../systems/GameZoneCooling.ts';
 import { newInfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { newNeighborhoodState } from '../systems/NeighborhoodSystem.ts';
+import { PUZZLE_LEVELS } from '../puzzle/catalog.ts';
+import { SNAKE_LEVELS } from '../gamelab/snake/levels.ts';
+import { CITY_RUSH_MILESTONES } from '../gamelab/cityrush/CityRushEngine.ts';
+import { COOKING_LEVELS, COOKING_RECIPES } from '../gamelab/cooking/catalog.ts';
+import type { MiniGameProgress, WorkshopState } from '../systems/WorkshopSystem.ts';
+
+// Seed the pending save directly so no first-clear payouts or pass XP are issued.
+function completeGameLab(workshop: WorkshopState): void {
+  workshop.completed = PUZZLE_LEVELS.map(level => level.number);
+  workshop.highestUnlocked = PUZZLE_LEVELS.length;
+  workshop.wins = Math.max(workshop.wins, workshop.completed.length);
+  workshop.session = null;
+
+  const games = workshop.miniGames ??= {};
+  function complete(id: string, levels: number[]): MiniGameProgress {
+    const progress = games[id] ??= {
+      currentLevel: 1, completedLevels: [], bestScore: 0, bestDistance: 0, sessionsCompleted: 0,
+    };
+    progress.completedLevels = levels;
+    progress.currentLevel = Math.max(progress.currentLevel, ...levels);
+    progress.sessionsCompleted = Math.max(progress.sessionsCompleted, levels.length);
+    return progress;
+  }
+
+  complete('game_02', SNAKE_LEVELS.map(level => level.number));
+  const city = complete('game_03', CITY_RUSH_MILESTONES.map(milestone => milestone.id));
+  city.bestDistance = Math.max(city.bestDistance, ...CITY_RUSH_MILESTONES.map(milestone => milestone.distance));
+  workshop.cityRushStarted = true;
+
+  const kitchen = complete('game_04', COOKING_LEVELS.map(level => level.number));
+  kitchen.cooking = {
+    version: 2,
+    runs: Math.max(kitchen.cooking?.runs ?? 0, kitchen.sessionsCompleted),
+    scores: kitchen.cooking?.scores ?? {},
+    stars: Object.fromEntries(COOKING_LEVELS.map(level => [level.id, 3])),
+    tutorials: COOKING_RECIPES.map(recipe => recipe.id),
+  };
+}
 
 // Only called on the pending development save. Live geometry is rebuilt by normal startup.
 export function maximizeZone(save: GameSaveState): void {
@@ -62,6 +100,7 @@ export function maximizeZone(save: GameSaveState): void {
   }
   save.stations = stations;
   const workshop = save.workshop;
+  completeGameLab(workshop);
   const games = workshop.gameLicenses ??= [];
   for (const { id, premium } of stations) {
     if (premium) continue;

@@ -6,6 +6,7 @@ import { offlineEarnings } from '../../src/systems/OfflineEarnings.ts';
 import { WorkshopSystem, newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
 import { renderArcadeStore } from '../../src/ui/ArcadeStore.ts';
 import { renderRewardWallet } from '../../src/ui/RewardWallet.ts';
+import { renderPass } from '../../src/ui/WorkshopCatalogUI.ts';
 import type { RewardGrant } from '../../src/data/RewardGrant.ts';
 import { STORE_GAMES } from '../../src/data/GameStore.ts';
 
@@ -26,6 +27,21 @@ test('normal builds expose no ad or purchase controls and cannot grant test rewa
   const dev = html(sandbox());
   for (const key of Object.keys(TEST_PRODUCTS)) assert.ok(dev.includes('data-test-buy="' + key + '"'));
   assert.equal(dev.match(/data-watch=/g)?.length, AD_OFFERS.length);
+});
+
+test('Game Lab and Store share premium pricing and hide checkout after approval', () => {
+  const game = sandbox();
+  const store = () => renderArcadeStore(game, 'premium', false, () => '',
+    { level: 1, xp: 0, target: 100, popularity: 0 }, '');
+  const checkout = `data-test-buy="premium_pass">Test · ₹${TEST_PRODUCTS.premium_pass[0]}`;
+  assert.ok(store().includes(checkout));
+  assert.ok(renderPass(game).includes(checkout));
+  assert.doesNotMatch(renderPass(new WorkshopSystem()), /data-test-buy|Coming soon/);
+  game.simulatePurchase('premium_pass', 'premium-test', 'pending');
+  assert.ok(renderPass(game).includes(checkout));
+  game.simulatePurchase('premium_pass', 'premium-test', 'approved');
+  assert.match(renderPass(sandbox(game.state)), /Premium active/);
+  assert.doesNotMatch(renderPass(game) + store(), /data-test-buy="premium_pass"/);
 });
 
 test('only approved payments grant items and receipts survive reload', () => {

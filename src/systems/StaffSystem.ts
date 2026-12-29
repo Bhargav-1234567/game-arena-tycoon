@@ -1,3 +1,5 @@
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
+import type { WorkshopState } from './WorkshopSystem.ts';
 import { BASE_WAGES, COLLECTOR_PROMOTION_COSTS, COLLECTOR_UNLOCK_LEVEL, MAX_HIRED_RECEPTIONISTS, MAX_RAISES, efficiency, wage } from '../data/employees.ts';
 import type { Employee, StaffRole, SavedWorkforce } from '../data/employees.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
@@ -99,12 +101,12 @@ export class StaffSystem {
     return employee.role === 'collector' ? COLLECTOR_PROMOTION_COSTS[employee.raises] ?? 0 : 0;
   }
 
-  public raise(id: string, persist = () => true) {
+  public raise(id: string, persist: (draft?: WorkshopState) => boolean = () => true, payment?: DiamondPayment) {
     const e = this.employees.find(e => e.id === id);
     if (!e || e.raises >= MAX_RAISES) return false;
     const cost = this.promotionCost(e);
     e.raises++;
-    if (cost && !this.economy.purchaseAndSave(cost, persist)) {
+    if (cost && !(payment ? payment(cost, persist) : this.economy.purchaseAndSave(cost, persist))) {
       e.raises--;
       return false;
     }

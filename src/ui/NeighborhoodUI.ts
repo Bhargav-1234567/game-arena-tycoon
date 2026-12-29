@@ -1,8 +1,11 @@
+import { tournamentDisplay } from './SettingsDialog.ts';
+import type { DiamondPayments } from './DiamondPayments.ts';
+import type { DiamondPayment } from './../data/DiamondEconomy.ts';
 import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
 import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
-import { BUS_MIN_REPUTATION } from '../systems/NeighborhoodSystem.ts';
-import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
-import { showPhase, showTime, SHOW_SECONDS, arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
+import { BUS_MIN_REPUTATION, FRONTAGE_PRICES } from '../systems/NeighborhoodSystem.ts';
+import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
+import { ARENA_PRICES, ARENA_EQUIPMENT, upgradeCost, showPhase, showTime, SHOW_SECONDS, arenaCommentary, ARENA_ROUND_SECONDS, arenaPhase, arenaRound, arenaTeams, arenaScore } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import * as THREE from 'three';
 import { DISTRICT_PLACES } from '../data/world-layout.ts';
@@ -19,6 +22,7 @@ import { renderCafeDialog } from './cafe/CafeDialog.ts';
 import { renderVisitorAccessDialog } from './visitor-access/VisitorAccessDialog.ts';
 
 export class NeighborhoodUI {
+  payments?: DiamondPayments;
   private root: HTMLDivElement;
   private labels: HTMLDivElement;
   private dialog: HTMLDivElement;
@@ -72,7 +76,7 @@ export class NeighborhoodUI {
     dismissOnBackdrop(this.facilityDialog, () => this.close(), event => isOutsideDialog(event, this.facilityDialog));
     this.facilityDialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
     this.root.append(this.labels, this.arenaBar, this.dialog, this.facilityDialog); parent.append(this.root);
-    this.root.addEventListener('click', (event) => {
+    this.root.addEventListener('click', async (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button || button.disabled) return;
       if (this.usesFacilityDialog && button.dataset.worldAction === 'close') { this.close(); return; }
@@ -94,7 +98,10 @@ export class NeighborhoodUI {
       if (button.dataset.place) this.open(button.dataset.place as WorldLocation);
       else if (button.dataset.view) { this.close(); this.onView?.(button.dataset.view as WorldView); }
       else if (button.dataset.zoom) this.onZoom?.(Number(button.dataset.zoom));
-      else void this.action(button.dataset.worldAction ?? '');
+      else {
+        const payment = await this.payments?.authorize(button);
+        if (payment !== false) void this.action(button.dataset.worldAction ?? '', payment);
+      }
     });
     window.addEventListener('keydown', (event) => {
       if (!this.isOpen) return;
@@ -170,6 +177,7 @@ export class NeighborhoodUI {
       const current = this.activeDialog.querySelector('[data-arena-status]');
       if (current) current.textContent = this.arenaStatus(arena);
       const indicator = this.arenaBar.querySelector('[data-arena-live]')!;
+      indicator.toggleAttribute('hidden', !tournamentDisplay.status);
       indicator.textContent = this.arenaStatus(arena);
       this.updateCommentary(arena);
       this.activeDialog.querySelectorAll<HTMLButtonElement>('[data-idle-arena-action]').forEach(button => {
@@ -188,7 +196,7 @@ export class NeighborhoodUI {
     const caption = this.arenaBar.querySelector<HTMLElement>('[data-commentary]')!;
     const text = cue ? (cue.host ? 'Analyst · ' : 'Anchor · ') + cue.line : '';
     if (caption.textContent !== text) caption.textContent = text;
-    caption.hidden = !cue;
+    caption.hidden = !cue || !tournamentDisplay.commentary;
 
   }
 
@@ -219,6 +227,23 @@ export class NeighborhoodUI {
     return winner + ' won ' + score.join(' – ') + ' · $' + arena.last.prize + ' paid to the winners';
   }
 
+  private offerUpgrades(): void {
+    const state = this.system.state;
+    for (const button of this.facilityDialog.querySelectorAll<HTMLButtonElement>('[data-world-action]')) {
+      const action = button.dataset.worldAction!;
+      const key = LOUNGE_FINISH_KEYS.find(key => action === 'finish-' + key);
+      if (key) this.payments?.offer(button, LOUNGE_FINISHES[key].price * (state.loungeDesign?.[key] ?? 1));
+      if (action === 'frontage') this.payments?.offer(button, FRONTAGE_PRICES[state.frontageLevel], 'Frontage');
+      const arena = state.arena;
+      if (!arena) continue;
+      if (action === 'arena-upgrade') this.payments?.offer(button, ARENA_PRICES[arena.level], 'Arena expansion');
+      if (action.startsWith('arena-component-')) {
+        const index = Number(action.slice('arena-component-'.length));
+        this.payments?.offer(button, upgradeCost(arena, index), ARENA_EQUIPMENT[index].name);
+      }
+    }
+  }
+
   private renderDialog(): void {
     const state = this.system.state;
     if (this.usesFacilityDialog) {
@@ -232,6 +257,7 @@ export class NeighborhoodUI {
       upgradeShell(this.facilityDialog, 'property-' + this.propertyTab);
       upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!,
         this.propertyTab === 'design' ? 'Design Upgrades' : this.propertyTab === 'vr' ? 'VR Wing' : 'Property Upgrades');
+      this.offerUpgrades();
       return;
     }
     if (this.selected === 'plaza') {
@@ -287,6 +313,7 @@ export class NeighborhoodUI {
       if (this.tournamentTab === 'upgrades') {
         upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!,
           'Tournament Upgrades', '[data-equipment]', 'arena-' + this.arenaItem);
+        this.offerUpgrades();
       }
       if (keepScroll && previousBody) {
         this.facilityDialog.querySelector<HTMLElement>('.utility-body')!.scrollTop = scrollTop;
@@ -321,7 +348,7 @@ export class NeighborhoodUI {
     this.updateSummary(); if (this.isOpen) this.renderDialog();
   }
 
-  private async action(action: string): Promise<void> {
+  private async action(action: string, payment?: DiamondPayment): Promise<void> {
     if (action === 'close') { this.close(); return; }
     if (action === 'cooling') { this.close(); this.onOpenCooling?.(); return; }
     if (this.onPlanMatch && (action === 'arena-start' || action.startsWith('publisher-'))) {
@@ -355,10 +382,10 @@ export class NeighborhoodUI {
     }
     this.run(() => {
       if (action === 'rename') this.system.rename(this.facilityDialog.querySelector<HTMLInputElement>('#lounge-name')!.value);
-      else if (action === 'frontage') this.system.upgradeFrontage();
+      else if (action === 'frontage') this.system.upgradeFrontage(payment);
       else if (action.startsWith('finish-')) {
         const key = LOUNGE_FINISH_KEYS.find((finish) => action === `finish-${finish}`);
-        if (key) this.system.upgradeLoungeFinish(key);
+        if (key) this.system.upgradeLoungeFinish(key, payment);
       }
       else if (action === 'cafe') this.system.partnerCafe();
       else if (action === 'tournament') this.system.startEvent();
@@ -371,8 +398,8 @@ export class NeighborhoodUI {
         this.close();
         if (!this.arenaViewing) this.onArenaView?.();
       }
-      else if (action === 'arena-upgrade') this.system.upgradeArena();
-      else if (action.startsWith('arena-component-')) this.system.upgradeArena(Number(action.slice('arena-component-'.length)));
+      else if (action === 'arena-upgrade') this.system.upgradeArena(undefined, false, payment);
+      else if (action.startsWith('arena-component-')) this.system.upgradeArena(Number(action.slice('arena-component-'.length)), false, payment);
     });
   }
 

@@ -1,6 +1,7 @@
 import { VipVisits } from '../../src/systems/VipVisits.ts';
 import { NeighborhoodSystem } from '../../src/systems/NeighborhoodSystem.ts';
 import { maximizeZone } from '../../src/game/MaxZone.ts';
+import { getRegisteredGames } from '../../src/gamelab/registry.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveManager } from '../../src/services/SaveManager.ts';
@@ -54,6 +55,28 @@ test('Max Zone fills the fixed layout and survives repeated application without 
   maximizeZone(loaded);
   assert.ok(manager.save(loaded));
   assert.deepEqual(manager.load(), firstSave);
+});
+
+test('Max Zone completes every Game Lab game on reload without extra payouts or lost records', () => {
+  const state = snapshot();
+  const manager = new SaveManager(storage());
+  const { diamonds, pass } = structuredClone(state.workshop);
+  state.workshop.miniGames = {
+    game_03: { currentLevel: 2, completedLevels: [1], bestDistance: 4500, bestScore: 9000, sessionsCompleted: 25 },
+  };
+  maximizeZone(state);
+  assert.ok(manager.save(state));
+  const workshop = manager.load()!.workshop;
+  for (const game of getRegisteredGames()) assert.ok(game.getProgress(workshop).completed, game.name);
+  assert.equal(workshop.highestUnlocked, 100);
+  assert.equal(workshop.miniGames!.game_02.currentLevel, 100);
+  assert.equal(workshop.miniGames!.game_03.bestScore, 9000);
+  assert.equal(workshop.miniGames!.game_03.bestDistance, 4500);
+  assert.equal(workshop.miniGames!.game_03.sessionsCompleted, 25);
+  assert.equal(workshop.miniGames!.game_04.currentLevel, 100);
+  assert.equal(Object.values(workshop.miniGames!.game_04.cooking!.stars).reduce((a, b) => a + b, 0), 300);
+  assert.equal(workshop.diamonds, diamonds);
+  assert.deepEqual(workshop.pass, pass);
 });
 
 test('Max Zone unlocks International booking without erasing higher league totals',()=>{

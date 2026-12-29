@@ -1,6 +1,7 @@
 import type { PassReward, PassTrack } from '../data/GameLabPass.ts';
-import { COUPON_LABELS, PASS_FIRST_CLEAR, PASS_LEVELS, PASS_REPLAY, PREMIUM_PASS_PRICE } from '../data/GameLabPass.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
+import { COUPON_LABELS, PASS_FIRST_CLEAR, PASS_LEVELS, PASS_REPLAY } from '../data/GameLabPass.ts';
+import { premiumPassButton } from './ArcadeStore.ts';
+import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
 import { getPart, HARDWARE_PARTS, PART_SLOTS, SLOT_LABELS } from '../data/parts.ts';
 import type { HardwarePart } from '../data/parts.ts';
 import { passProgress } from '../systems/WorkshopSystem.ts';
@@ -27,7 +28,7 @@ export function passRewardCard(reward: PassReward): { art: string; title: string
     return { art: partArtwork(part), title: part.name, description: `Tier ${part.tier} · ${SLOT_LABELS[part.slot]}` };
   }
   if (reward.type === 'game') {
-    const game = STORE_GAMES.find((entry) => entry.id === reward.id)!;
+    const game = LIBRARY_GAMES.find((entry) => entry.id === reward.id)!;
     return { art: `<img class="pass-reward-art pass-poster" src="${escapeHtml(game.poster)}" alt="" loading="lazy" width="48" height="64">`,
       title: game.name, description: `Build ${game.tier} · permanent license` };
   }
@@ -66,7 +67,7 @@ export function renderPass(system: WorkshopSystem): string {
       </div>
       <div class="pass-membership">${arcadeIcon('premium')}<div><h3>${progress.premium ? 'Premium active' : 'Premium Pass'}</h3>
         <p>Claim Premium rewards for every level you reach, including earlier levels.</p></div>
-        ${progress.premium ? '' : `<button class="workshop-primary" disabled>Premium · ₹${PREMIUM_PASS_PRICE} · Coming soon</button>`}</div>
+        ${progress.premium ? '' : premiumPassButton(system)}</div>
       <button class="workshop-secondary pass-wallet-link" data-action="inventory-wallet">${arcadeIcon('rewards')} Reward Wallet</button>
     </aside>
     <div class="pass-main">
@@ -83,20 +84,34 @@ export function renderPass(system: WorkshopSystem): string {
   </div>`;
 }
 
-export function renderHardwareExchange(system: WorkshopSystem): string {
-  const credits = system.state.pass?.spares ?? 0;
-  return `<section class="workshop-catalog"><div class="workshop-track-banner"><div class="track-summary">
-    <h3>${credits} spare credits</h3>
-    <p>Earn 3 credits per first clear and 1 per successful replay. Exchange credits for the parts your PCs need.</p>
-    <p>Tiers 2–5 open at pass levels 10, 20, 34, and 46. Tiers 4 and 5 also require one and two expert clears, respectively.</p>
-    <p>Expert clears: Puzzle 60, Snake Escape 12, City Rush 2,500 m, and Cooking Rush 8.</p>
-    </div></div>${[1, 2, 3, 4, 5].map((tier) => `<section class="workshop-catalog-section"><h3>Tier ${tier}</h3>
-      <div class="pass-reward-grid">${HARDWARE_PARTS.filter((part) => part.tier === tier).map((part) => {
+export function renderHardwareExchange(system: WorkshopSystem, tier = 1): string {
+  const state = system.state;
+  const credits = state.pass?.spares ?? 0;
+  const requirements = ['Available from the start', 'Pass level 10', 'Pass level 20',
+    'Pass level 34 and 1 expert clear', 'Pass level 46 and 2 expert clears'];
+  return `<nav class="stock-rail exchange-tiers" aria-label="Hardware tiers">
+    ${requirements.map((_, i) => `<button data-exchange-tier="${i + 1}" aria-pressed="${tier === i + 1}">
+      ${arcadeIcon('upgrades')}Tier ${i + 1}</button>`).join('')}
+    </nav><section class="exchange-shelf">
+      <div class="exchange-summary"><strong>Tier ${tier} · ${requirements[tier - 1]}</strong>
+        <span>Spare credits <b>${credits.toLocaleString()}</b></span></div>
+      <details class="exchange-help"><summary>How to earn credits and unlock tiers</summary>
+        <p>Earn 3 credits per first clear and 1 per successful replay. Your Game Lab Pass is level ${passProgress(state).level}.</p>
+        <p>Expert clears include Puzzle 60, Snake Escape 12, City Rush 2,500 m and Cooking Rush 8.</p>
+      </details>
+      <div class="exchange-grid">${HARDWARE_PARTS.filter(part => part.tier === tier).map(part => {
         const offer = system.hardwareOffer(part.id);
-        return `<article class="inventory-card pass-reward">${partArtwork(part)}<h4>${part.name}</h4>
-          <button class="workshop-secondary" data-exchange-part="${part.id}" ${offer.unlocked && credits >= offer.cost ? '' : 'disabled'}>
-          ${offer.unlocked ? 'Exchange' : 'Locked'} · ${offer.cost} credits</button></article>`;
-      }).join('')}</div></section>`).join('')}</section>`;
+        const owned = state.parts.filter(copy => copy.partId === part.id).length;
+        const available = offer.unlocked && credits >= offer.cost;
+        return `<article class="exchange-item">
+          <div><span>${SLOT_LABELS[part.slot]}</span><small>${owned} owned</small></div>
+          ${partArtwork(part)}
+          <h3>${part.name}</h3><p>${part.detail}</p>
+          <button class="stock-primary" data-exchange-part="${part.id}" ${available ? '' : 'disabled'}>
+            ${offer.unlocked ? 'Exchange' : 'Locked'} · ${offer.cost} credits</button>
+        </article>`;
+      }).join('')}</div>
+    </section>`;
 }
 
 export function renderGameStore(system: WorkshopSystem, stations: { id: string; name: string }[],

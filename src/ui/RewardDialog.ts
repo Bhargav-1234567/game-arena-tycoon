@@ -1,5 +1,5 @@
 import { CHESTS, COUPONS, type StoreCoupon } from '../data/PremiumStore.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
+import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
 import { HARDWARE_PARTS } from '../data/parts.ts';
 import type { GrantItem, RewardGrant } from '../data/RewardGrant.ts';
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
@@ -16,7 +16,7 @@ export type InventoryTab = 'games' | 'parts' | 'wallet';
 const rarity = (tier: number) => ['basic', 'basic', 'basic', 'rare', 'epic', 'legendary'][tier];
 const titleCase = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-function describe(item: GrantItem, system: WorkshopSystem) {
+export function describe(item: GrantItem, system?: WorkshopSystem) {
   if (item.type === 'active') return { art: arcadeIcon(item.icon), title: item.name, description: item.detail };
   if (item.type === 'repair') return { art: upgradeIcon('action_repair'), title: 'Repair credit', description: 'Reward Wallet' };
   if (item.type === 'ticket') {
@@ -24,8 +24,8 @@ function describe(item: GrantItem, system: WorkshopSystem) {
     return { art: ticketArtwork(item.coupon), title, description: 'Reward Wallet · ' + description };
   }
   const card = passRewardCard(item);
-  if (item.type === 'cash') card.description = 'Balance $' + Math.floor(system.getCash()).toLocaleString();
-  if (item.type === 'diamonds') card.description = 'Balance ' + system.state.diamonds.toLocaleString();
+  if (system && item.type === 'cash') card.description = 'Balance $' + Math.floor(system.getCash()).toLocaleString();
+  if (system && item.type === 'diamonds') card.description = 'Balance ' + system.state.diamonds.toLocaleString();
   if (item.type === 'game' && item.rental) card.description = '30-minute rental';
   if (item.type === 'part' || item.type === 'game') card.description += ' · Inventory';
   if (item.type === 'coupon') card.description = 'Reward Wallet · ' + card.description;
@@ -106,7 +106,7 @@ export class RewardDialog {
       const { art, title, description } = describe(item, this.system);
       let tone = 'basic';
       if (item.type === 'game' || item.type === 'part') {
-        const entry = (item.type === 'game' ? STORE_GAMES : HARDWARE_PARTS).find(entry => entry.id === item.id)!;
+        const entry = (item.type === 'game' ? LIBRARY_GAMES : HARDWARE_PARTS).find(entry => entry.id === item.id)!;
         tone = rarity(entry.tier);
         destinations.set(item.type === 'game' ? 'games' : 'parts', title);
       } else if (item.type === 'ticket' || item.type === 'coupon' || item.type === 'repair') {

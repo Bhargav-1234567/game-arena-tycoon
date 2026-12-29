@@ -1,8 +1,7 @@
-import { mobileSettings } from './MobileSettings.ts';
+import { openSettings } from './SettingsDialog.ts';
 import { internet } from '../services/InternetConnection.ts';
 import { SaveManager } from '../services/SaveManager.ts';
-import { SoundManager } from '../services/SoundManager.ts';
-import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
+import { arcadeIcon, playerPortrait } from './ArcadeArt.ts';
 import { upgradeIcon } from './UpgradeIcons.ts';
 import { mountLoadingScreen } from './StartupLoadingScreen.ts';
 import '../styles/startup.css';
@@ -119,7 +118,7 @@ export class StartupUI {
     const valid = save !== null;
     const header = document.createElement('header');
     header.className = 'startup-menu-header';
-    header.innerHTML = `<div class="startup-menu-profile">${coachPortrait}<div><strong>Gaming Zone Tycoon</strong>${save ? `<small>Day ${save.economy.day}</small>` : ''}</div></div>
+    header.innerHTML = `<div class="startup-menu-profile">${playerPortrait(save?.neighborhood?.avatar)}<div><strong>Gaming Zone Tycoon</strong>${save ? `<small>Day ${save.economy.day}</small>` : ''}</div></div>
       ${save ? `<div class="startup-menu-balances"><span>${arcadeIcon('cash')}$${save.economy.cash.toLocaleString()}</span><span>${arcadeIcon('gem')}${save.workshop.diamonds.toLocaleString()}</span></div>` : ''}`;
     this.root.prepend(header);
 
@@ -140,7 +139,7 @@ export class StartupUI {
     newGame.classList.add('startup-menu-new');
     newGame.insertAdjacentHTML('afterbegin', valid || invalid ? arcadeIcon('games') : `<img src="${ART}icons/play.svg" alt="">`);
     const actions = document.createElement('div'); actions.className = 'startup-actions'; content.append(actions);
-    this.button(actions, 'Settings', () => this.settings()).insertAdjacentHTML('afterbegin', `<img src="${ART}icons/settings.svg" alt="">`);
+    this.button(actions, 'Settings', () => openSettings()).insertAdjacentHTML('afterbegin', `<img src="${ART}icons/settings.svg" alt="">`);
     this.button(actions, 'Credits', () => this.credits()).insertAdjacentHTML('afterbegin', `<img src="${ART}icons/credits.svg" alt="">`);
 
     const openDestination = (destination: StartupDestination) => {
@@ -172,26 +171,6 @@ export class StartupUI {
       warning.textContent = 'Your save could not be read. It has been kept. Continue is unavailable; New Game requires confirmation.';
       content.append(warning);
     }
-  }
-
-  private settings(): void {
-    const content = this.screen('splash', 'SETTINGS'); content.classList.add('startup-panel');
-    const sound = SoundManager.getInstance();
-    for (const [category, title] of [['music', 'Music'], ['effects', 'Sound effects']] as const) {
-      const label = document.createElement('label'); label.textContent = title;
-      const slider = document.createElement('input'); slider.type = 'range'; slider.min = '0'; slider.max = '100';
-      slider.value = String(Math.round(sound[`${category}Volume`] * 100));
-      slider.setAttribute('aria-label', title);
-      slider.oninput = () => sound.setVolume(category, Number(slider.value) / 100);
-      label.append(slider); content.append(label);
-    }
-    content.append(mobileSettings());
-    const mute = this.button(content, sound.isMuted ? 'Unmute audio' : 'Mute audio', () => {
-      mute.textContent = sound.toggleMute() ? 'Unmute audio' : 'Mute audio';
-    });
-    const note = document.createElement('p'); note.className = 'startup-note';
-    note.textContent = 'Visual quality and performance use the existing game configuration.'; content.append(note);
-    this.button(content, 'Back', () => this.home());
   }
 
   private credits(): void {

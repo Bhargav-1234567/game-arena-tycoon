@@ -1,3 +1,4 @@
+import { avatarUrl } from '../data/TycoonJourney.ts';
 // Small vector controls stay sharp at Android WebView display densities.
 const glyphs = {
   gem: '<path fill="#04baff" stroke="#a1fbff" d="M2 11 8 4h16l6 7-14 17Z"/><path fill="#2278ed" d="m3 12 13 16 13-16Z"/><path fill="#82ffff" d="M8 4h16l-3 7H11Z"/><path fill="#00e8ff" d="M11 11h10l-5 17Z"/><path fill="none" stroke="#efffff" d="M2 11h28M8 4l8 24 8-24M11 11l5-7 5 7"/>',
@@ -19,4 +20,5 @@ export function arcadeIcon(name: keyof typeof glyphs | 'star'): string {
   return `<svg class="gzt-icon" aria-hidden="true" viewBox="0 0 32 32" stroke-linejoin="round">${glyphs[name]}</svg>`;
 }
 
-export const coachPortrait = '<span class="gzt-portrait" aria-hidden="true"><img src="/assets/training/alex-happy.png" alt=""></span>';
+export const playerPortrait = (avatar?: string) => '<span class="gzt-portrait" aria-hidden="true"><img src="' + avatarUrl(avatar) + '" alt=""></span>';
+export const coachPortrait = playerPortrait();

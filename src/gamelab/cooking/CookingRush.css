@@ -1,0 +1,851 @@
+/* Cooking Rush workspace and launcher */
+.arcade-art-cooking_rush .cr-cover { display: block; width: 100%; height: 100%; object-fit: cover; }
+.workshop-backdrop[data-view] > .game-lab-workspace.cooking-details-model {
+  width: 100% !important;
+  padding: clamp(4px, 1dvh, 10px) !important;
+  gap: 4px;
+  font: 600 clamp(12px, 1.45vw, 17px)/1.2 system-ui, sans-serif;
+  --cr-gap: clamp(4px, 1dvh, 9px);
+  --cr-ink: #11182e;
+  --cr-panel: #26354a;
+  --cr-gold: #ffc84b;
+  --cr-ready: #55df93;
+  --cr-danger: #ff6876;
+}
+.game-lab-workspace.cooking-details-model > .workshop-footer { display: none; }
+.game-lab-workspace.cooking-details-model > .game-lab-content { overflow: hidden; }
+.game-lab-workspace.cooking-details-model > .arcade-header .workshop-header-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.game-lab-workspace.cooking-details-model > .arcade-header .workshop-header-actions > * {
+  flex: none;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+.cooking-details-model .cr-art { width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
+.cooking-details-model :is(.cr-map,.cr-book,.cr-modal) button {
+  color: var(--lab-text);
+  background: var(--lab-control);
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  padding: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cooking-details-model :is(.cr-map,.cr-book,.cr-modal) button[aria-pressed=true] {
+  border-color: var(--cr-gold);
+  background: var(--lab-active);
+}
+.cooking-details-model :is(.cr-map,.cr-book,.cr-modal) button:disabled {
+  background: #25385c;
+  color: #c7d7f2;
+  border-color: #475d84;
+  cursor: default;
+}
+.cooking-details-model :is(.cr-map,.cr-modal) button.workshop-primary:enabled {
+  background: var(--lab-gold);
+  color: #351803;
+  border-color: #ffe788;
+}
+.cooking-details-model :is(h3,p) { margin: 0; }
+.cooking-details-model h3 { font-size: 1.15em; color: #fff; }
+.cooking-details-model :is(.cr-grid,.cr-description,.cr-recipes,.cr-tray,.cr-modal section) {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Shift map and recipes */
+.cr-map { display: grid; height: 100%; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--cr-gap); }
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); grid-auto-rows: 78px; gap: var(--cr-gap); }
+.cr-grid button { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+.cr-grid button .cr-art { height: 34px; }
+.cr-grid button small { grid-column: 1 / -1; color: var(--cr-gold); }
+.cr-grid button[aria-label*=Locked] small { color: #bfcae1; }
+.cr-description, .cr-recipes article, .cr-modal section {
+  background: var(--lab-card);
+  border: 1px solid var(--lab-violet);
+  border-radius: 12px;
+  padding: 10px;
+  color: var(--lab-secondary);
+}
+.cr-description { display: flex; flex-direction: column; gap: var(--cr-gap); }
+.cr-description > * { flex: none; }
+.cr-description > .cr-art { height: clamp(55px, 22dvh, 190px); }
+.cr-description button { margin-top: auto; }
+.cr-book { display: grid; height: 100%; grid-template-rows: 44px minmax(0,1fr); gap: var(--cr-gap); }
+.cr-book input { background: #10254b; border: 1px solid #549adb; border-radius: 10px; color: #fff; padding: 8px; font: inherit; }
+.cr-recipes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--cr-gap); }
+.cr-recipes article { display: grid; gap: 6px; }
+.cr-recipes article[hidden] { display: none; }
+.cr-stages { display: flex; height: 60px; justify-content: center; }
+.cr-stages .cr-art { width: min(22%, 75px); }
+
+/* Full-bleed service. Keep the normal Game Lab frame on the map and book. */
+.workshop-backdrop[data-view]:has(.cooking-details-model .cr-service) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
+  height: 100vh;
+  height: 100dvh;
+}
+.workshop-backdrop[data-view] > .workshop-dialog.game-lab-workspace.cooking-details-model:has(.cr-service),
+.workshop-backdrop[data-view] > .game-lab-workspace.cooking-details-model > .game-lab-content:has(.cr-service) {
+  padding: 0 !important;
+  gap: 0;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+.workshop-backdrop[data-view] > .game-lab-workspace.cooking-details-model:has(.cr-service) > .arcade-header { display: none !important; }
+.cr-service {
+  --wood: #904222;
+  --top: #efa663;
+  --rim: #ffdb9c;
+  --trim: #74280f;
+  --paper: #fff1ce;
+  --ink: #421e11;
+  --type: clamp(10px, min(1.45vw, 2.9vh), 18px);
+  position: relative;
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: clamp(32px, 9.3%, 72px) minmax(0, 1fr);
+  background: center 34% / cover;
+  overflow: hidden;
+  font-size: var(--type);
+  line-height: 1.1;
+}
+.cr-morning { background-image: url('/assets/cooking/art/background-morning.webp'); }
+.cr-afternoon { background-image: url('/assets/cooking/art/background-afternoon.webp'); --top: #e8d8c7; --wood: #946259; --trim: #8f1919; }
+.cr-evening { background-image: url('/assets/cooking/art/background-evening.webp'); --top: #be8e82; --wood: #603431; --trim: #0d494e; --rim: #b4f7fc; }
+.cr-service button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: .65em;
+  box-shadow: none;
+}
+.cr-service button:focus-visible { outline: 2px solid var(--lab-focus); outline-offset: -2px; }
+.cr-service button:active:enabled { transform: translateY(1px); }
+.cr-service .cr-art { min-width: 0; max-height: 100%; }
+.cr-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px .5em;
+  background: linear-gradient(#222a42, #090e1d);
+  color: white;
+  font-size: 1.16em;
+  white-space: nowrap;
+  border-bottom: 2px solid var(--trim);
+}
+.cr-hud em { color: #ffca49; font-weight: 1000; font-size: 1.32em; text-shadow: 0 2px #9b3112; }
+.cr-hud > b { text-transform: capitalize; }
+.cr-hud span { padding: .32em .6em; border-radius: 2em; background: #080e1f; border: 1px solid #61667a; }
+.cr-hud b { color: #ffdc80; }
+.cr-hud .cr-lives { color: #ff7785; }
+.cr-service .cr-hud button { aspect-ratio: 1; background: linear-gradient(#ffbe4a,#ad3e10); border: 2px solid #ffe59d; border-radius: 50%; font-size: 1.4em; }
+.cr-hud button img { position: absolute; inset: 0; }
+.cr-counter-panel { background: linear-gradient(transparent 70%,var(--wood) 72%,var(--trim)); position: relative; display: grid; grid-template-rows: 29% minmax(0,1fr) 19%; grid-template-columns: minmax(0,1fr); min-height: 0; min-width: 0; }
+.cr-counter-panel > * { min-width: 0; min-height: 0; }
+
+/* Guests and paper tickets */
+.cr-tickets { display: flex; justify-content: space-evenly; align-items: stretch; padding: 0 1%; }
+.cr-ticket { display: flex; flex: 1; min-width: 0; max-width: 34%; align-items: center; justify-content: center; }
+.cr-service .cr-guest { width: 46%; max-width: 29vh; align-self: end; }
+.cr-portrait {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  background: url('/assets/cooking/art/guests.png') 0 0 / 300% 200% no-repeat;
+  clip-path: inset(0 0 1% 0);
+  transform: translateY(1%);
+}
+.cr-portrait[data-name=Maya] { background-position: 50% 0; }
+.cr-portrait[data-name=Leo] { background-position: 100% 0; }
+.cr-portrait[data-name=Zoe] { background-position: 0 100%; }
+.cr-portrait[data-name=Sam] { background-position: 50% 100%; }
+.cr-portrait[data-name=Kai] { background-position: 100% 100%; }
+.cr-guest > .cr-art, .cr-guest [data-mood] { position: absolute; width: 38%; height: 36%; bottom: 55%; left: 0; }
+.cr-guest [data-mood] { bottom: 0; }
+.cr-bubble {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  width: 51%;
+  height: 82%;
+  max-width: 31vh;
+  color: var(--ink);
+  background: linear-gradient(145deg,#fffcf0,#ffdfad);
+  border: 1px solid white;
+  border-radius: 1.6em;
+  box-shadow: 0 2px 4px #501c0690;
+  padding: .14em .58em .46em;
+}
+.cr-bubble::before { content: ''; position: absolute; top: 50%; left: -.8em; border: .9em solid transparent; border-right-color: #fff2d6; border-left: 0; }
+.cr-bubble[data-selected=true] { outline: 2px solid #ffb900; }
+.cr-lines { display: flex; min-height: 0; }
+.cr-service .cr-lines button { flex: 1; width: 100%; }
+.cr-lines .cr-art { position: absolute; inset: 0; transform: scale(1.16); }
+.cr-lines b { position: absolute; bottom: 2%; right: 0; background: #fff3cf; border-radius: 1em; padding: .1em .25em; }
+.cr-lines [disabled] { opacity: .45; }
+.cr-service .cr-patience { width: 100%; height: auto; grid-template-columns: 1fr auto; justify-items: start; gap: 2px; }
+.cr-patience span { text-align: left; }
+.cr-service .cr-patience progress { grid-column: 1 / -1; appearance: none; border: 1px solid #975b27; border-radius: 1em; overflow: hidden; }
+.cr-patience progress::-webkit-progress-bar { background: #cebba4; }
+.cr-patience progress::-webkit-progress-value { background: linear-gradient(#a3ec35,#41a105); }
+.cr-ticket[data-mood=impatient] progress::-webkit-progress-value { background: #ee8600; }
+.cr-ticket[data-mood=angry] progress::-webkit-progress-value { background: #d12816; }
+.cr-patience progress { width: 100%; height: .75em; accent-color: #56b918; }
+.cr-ticket[data-mood=impatient] progress { accent-color: #ee8600; }
+.cr-ticket[data-mood=angry] progress { accent-color: #d12816; }
+.cr-ticket:is([data-mood=impatient],[data-mood=angry]) small::before { content: '! '; }
+.cr-ticket[data-state=ready] .cr-bubble { border-color: #61ed63; }
+
+/* Each square sprite is positioned by its physical base. Slots share its coordinate space. */
+.cr-work {
+  background: repeating-linear-gradient(0deg, transparent 0 4px,#60230a0d 5px 6px),
+    linear-gradient(var(--top),var(--wood) 8%,var(--top) 34%,var(--top) 84%,var(--wood));
+  border-block: 3px solid var(--rim);
+}
+.cr-machines { display: flex; height: 100%; align-items: stretch; padding: 0 .5%; gap: .5%; }
+.cr-machine { position: relative; flex: 1; container-type: size; clip-path: inset(-12% 0 0); }
+.cr-machine[data-machine=griddle] { flex: 1.62; }
+.cr-machine[data-machine=prep_board] { flex: 1.17; }
+.cr-machine[data-machine=juice_machine] { flex: .78; }
+.cr-machine[data-machine=serving_counter] { flex: 1.5; }
+.cr-machine[data-machine=blender] { flex: .62; }
+.cr-body {
+  position: absolute;
+  width: min(var(--size,120cqw),var(--cap,150cqh));
+  aspect-ratio: 1;
+  left: 50%;
+  bottom: 7%;
+  transform: translate(-50%,var(--foot,14%));
+  pointer-events: none;
+}
+.cr-machine[data-machine=griddle] { --size: 100cqw; --cap: 192cqh; --foot: 20%; --surface: 38%; --portion: 42%; }
+.cr-machine[data-machine=prep_board] { --size: 102cqw; --cap: 142cqh; --foot: 17%; --surface: 47%; --portion: 59%; }
+.cr-machine[data-machine=coffee_machine] { --size: 104cqw; --cap: 108cqh; --foot: 3%; --surface: 66%; --portion: 39%; }
+.cr-machine[data-machine=juice_machine] { --size: 122cqw; --cap: 106cqh; --foot: 2%; --surface: 78%; --portion: 38%; }
+.cr-machine[data-machine=oven] { --size: 101cqw; --cap: 108cqh; --foot: 4%; --surface: 60%; --portion: 41%; }
+.cr-machine[data-machine=soda_dispenser] { --surface: 64%; --portion: 38%; --foot: 8%; --cap: 118cqh; }
+.cr-machine[data-machine=blender] { --size: 192cqw; --cap: 116cqh; --foot: 8%; }
+.cr-machine[data-machine=grill], .cr-machine[data-machine=stove], .cr-machine[data-machine=wok] { --foot: 20%; --surface: 37%; }
+.cr-appliance, .cr-machine .cr-body > .cr-art {
+  display: block; position: absolute; inset: 0;
+  filter: drop-shadow(0 .3em .2em #3c140870);
+}
+.cr-appliance, .cr-machine[data-machine=serving_counter] .cr-position::before {
+  background: url('/assets/cooking/art/kitchen.png') 0 0 / 300% 200% no-repeat;
+}
+[data-machine=griddle] .cr-appliance { background-position: 50% 0; clip-path: inset(20% 0 15%); }
+[data-machine=oven] .cr-appliance { background-position: 100% 0; }
+[data-machine=juice_machine] .cr-appliance { background-position: 0 100%; }
+[data-machine=prep_board] .cr-appliance { background-position: 100% 100%; clip-path: inset(14% 0 12%); }
+.cr-slots { position: absolute; inset: 0; display: flex; }
+.cr-service .cr-position { flex: 1; pointer-events: auto; clip-path: inset(12% 0 8%); color: white; }
+.cr-machine[data-machine=serving_counter] .cr-body { width: 100%; height: 94%; transform: translateX(-50%); bottom: 0; }
+[data-machine=serving_counter] .cr-slots { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+[data-machine=serving_counter] .cr-slots[data-count="6"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.cr-service [data-machine=serving_counter] .cr-position { width: 100%; clip-path: none; opacity: 1; }
+.cr-machine[data-machine=serving_counter] .cr-position::before {
+  content: ''; position: absolute; bottom: 0; left: 0; width: 100%; aspect-ratio: 1;
+  background-position: 50% 100%; filter: drop-shadow(0 .25em .15em #421e1166);
+}
+.cr-machine:not([data-machine=serving_counter]) .cr-slots[data-count="3"] .cr-job b { padding-inline: 1px; font-size: clamp(8px, 8cqw, 14px); }
+.cr-job > .cr-art { position: absolute; width: 98%; height: var(--portion,52%); top: var(--surface,42%); transform: translateY(-50%); filter: drop-shadow(0 2px 2px #33100099); }
+.cr-service [data-machine=serving_counter] .cr-job > .cr-art { height: auto; aspect-ratio: 1; top: auto; bottom: 8%; transform: none; }
+.cr-job > .cr-art:nth-child(2) { height: 32%; left: 16%; }
+.cr-job b { position: absolute; bottom: 13%; background: #441900; border: 1px solid #ffe29c; border-radius: 1em; padding: .2em .42em; white-space: nowrap; text-transform: capitalize; }
+.cr-job:is([data-state=ready],[data-state=held]) b { background: #126426; }
+.cr-job:is([data-state=burnt],[data-state=stale]) b { background: #b31212; }
+.cr-job b.cr-warning { background: #bd4800; }
+.cr-job progress { position: absolute; bottom: 10%; width: 65%; height: 4px; accent-color: #ffc335; }
+[data-machine=griddle] .cr-job b { bottom: 29%; }
+[data-machine=griddle] .cr-job progress { bottom: 27%; }
+.cr-board-food { position: absolute; inset: 23% 12% 29% 6%; display: flex; align-items: center; }
+.cr-board-food .cr-art { flex: 1; width: 0; filter: drop-shadow(0 2px 2px #421e1166); }
+.cr-machine[data-highlight=true] .cr-body > :first-child { filter: drop-shadow(0 0 .3em #ffe558); }
+
+/* Align food with each machine's usable surface, away from handles and casing. */
+.cr-machine:not([data-machine=serving_counter]) .cr-slots { inset-inline: 9%; }
+.cr-machine[data-machine=griddle] .cr-slots { inset-inline: 0; }
+.cr-machine[data-machine=coffee_machine] .cr-slots { inset-inline: 17%; }
+.cr-machine[data-machine=blender] .cr-slots { inset-inline: 25%; }
+.cr-machine[data-machine=oven] .cr-slots { inset-inline: 20%; }
+.cr-machine[data-machine=fryer] .cr-slots { inset-inline: 17% 10%; }
+
+.cr-machine[data-machine=prep_board] .cr-slots { inset-inline: 5% 10%; }
+.cr-machine[data-machine=grill] .cr-slots { inset-inline: 18% 11%; }
+.cr-machine[data-machine=grill] { --surface: 35%; }
+.cr-machine[data-machine=griddle] { --surface: 40%; }
+.cr-job[data-state=cooking] > img[src$="/pancakes_prepared.webp"] {
+  clip-path: ellipse(35% 17% at 50% 44%);
+  transform: translateY(-43%) scale(1.32);
+}
+.cr-machine .cr-job b { z-index: 1; min-width: 2.8em; }
+.cr-machine .cr-job progress { z-index: 1; }
+.cr-machine[data-machine=serving_counter] .cr-slots:is([data-count="4"],[data-count="6"]) {
+  grid-template-rows: repeat(2,minmax(0,1fr));
+}
+.cr-machine[data-machine=serving_counter] .cr-position::before {
+  width: min(100%, 125cqh); left: 50%; transform: translateX(-50%);
+}
+.cr-machine[data-machine=serving_counter] :is([data-count="4"],[data-count="6"]) .cr-position::before {
+  width: min(100%, 58cqh);
+}
+.cr-machine[data-machine=serving_counter] .cr-job b { bottom: 0; }
+.cr-machine[data-machine=serving_counter] .cr-job progress { bottom: 0; }
+/* Raised service ledge, front worktop and period-specific side counters */
+.cr-preview-menu { display: grid; grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 4px; }
+.cr-preview-menu span { display: flex; align-items: center; gap: 4px; font-size: .9em; }
+.cr-preview-menu span .cr-art { width: 32px; height: 32px; flex: none; }
+.cr-service .cr-guest { max-width: 25vh; }
+.cr-machines {
+  padding: 0 .6%;
+  gap: .45%;
+  background: linear-gradient(#5d291a, #341a0b);
+}
+.cr-island {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  padding: 0 .3%;
+  background: repeating-linear-gradient(0deg,#61200910 0 1px,transparent 1px 6px),
+    linear-gradient(var(--wood),var(--top) 18%,var(--top) 86%,var(--wood));
+  border-bottom: .55em ridge var(--wood);
+  box-shadow: inset 0 0 0 2px #ffe5b652;
+}
+.cr-afternoon .cr-hot, .cr-evening .cr-hot {
+  background: linear-gradient(#757074,#e5d7c3 15%,#b0a197 85%,#73695e);
+  border-bottom-color: #b9a598;
+}
+.cr-island[data-units="2"] { flex: 1.45; }
+.cr-island[data-units="3"], .cr-island[data-units="4"] { flex: 1.85; }
+.cr-island.cr-pass {
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 42% 58%;
+  flex: 1.4;
+  background: linear-gradient(#845130,#cd9263 39%,#673016 42%,#f1bf82 44%,#ae562c);
+}
+.cr-pass::after {
+  z-index: -1;
+  content: '';
+  position: absolute;
+  inset: 40% 0 auto;
+  height: 4%;
+  background: linear-gradient(var(--rim),var(--wood) 50%,#56260f);
+  pointer-events: none;
+}
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-position { max-width: 124cqh; }
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-position::before { width: min(100%,118cqh); }
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-job > .cr-art { height: 96%; }
+.cr-pass .cr-machine[data-machine=prep_board] { --cap: 155cqh; }
+.cr-pass .cr-machine[data-machine=griddle] { --cap: 175cqh; --surface: 42%; }
+.cr-machine[data-machine=griddle] .cr-slots[data-count="1"] .cr-job > .cr-art { width: 50%; left: 0; }
+.cr-machine[data-machine=griddle] .cr-slots[data-count="1"] .cr-job :is(b,progress) { left: 15%; width: 20%; }
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-position::before { bottom: -6%; }
+.cr-pass .cr-machine[data-machine=serving_counter] .cr-position { align-self: center; }
+.cr-service .cr-tools [aria-expanded] { padding-bottom: 1px; }
+.cr-tools.cr-boosts:has(> :nth-child(5)) button { width: clamp(32px,4.25vw,60px); }
+.cr-service .cr-supplies .cr-tools.cr-boosts { max-width: 34vw; }
+.cr-island:not(.cr-pass) {
+  border-radius: 0 0 8px 8px;
+  box-shadow: inset 0 4px 1px #fff6cb8a, inset 0 -6px 4px #38170638, inset 0 -2px 1px #ffe7ae;
+}
+.cr-machines .cr-island > .cr-machine { z-index: 1; }
+.cr-island:has(.cr-machine:only-child) .cr-body { bottom: 4%; }
+.cr-island[data-units="3"], .cr-island[data-units="4"] {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-rows: repeat(2,minmax(0,1fr));
+}
+.cr-island[data-units="3"] .cr-machine:first-child { grid-row: span 2; }
+.cr-island[data-units="3"] .cr-machine:first-child .cr-body { bottom: 18%; }
+.cr-bakery[data-units="2"] { display: grid; grid-template-rows: 55% 45%; }
+.cr-bakery[data-units="2"]:not(:has([data-machine=prep_board])) { display: flex; }
+
+/* Continuous worktop. Project only the surface so upright appliances keep their height. */
+.cr-service .cr-work {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  border: 0;
+  background:
+    linear-gradient(90deg, #3d16084a, transparent 12% 88%, #3d16084a),
+    repeating-linear-gradient(0deg, transparent 0 3px, #51210d1a 3px 4px),
+    linear-gradient(var(--wood), var(--top) 45%, var(--wood));
+}
+.cr-work::before, .cr-work::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.cr-work::before {
+  inset: 1% .7% 7%;
+  transform-origin: center bottom;
+  transform: perspective(660cqh) rotateX(40deg) scaleY(1.48);
+  border-radius: 1.6cqh;
+  background:
+    linear-gradient(180deg, #36140575, transparent 13%, transparent 94%, #ffffff47),
+    linear-gradient(114deg, transparent 22%, #ffffff35 33%, transparent 45% 73%, #ffffff26 80%, transparent 87%),
+    linear-gradient(180deg, var(--wood), var(--top) 42%, var(--top));
+  box-shadow: inset 0 0 0 1cqh #fff0cf80, 0 0 0 1.5cqh #542b1b85;
+}
+.cr-afternoon .cr-work::before, .cr-evening .cr-work::before {
+  background:
+    linear-gradient(#32202473, transparent 14%, transparent 95%, #ffffff75),
+    linear-gradient(115deg, #a49a93, #e4ddd4 20%, #c1b9b2 32%, #eee7df 60%, #c5bcb6 84%, #aaa29e);
+}
+.cr-work::after {
+  inset: 93% .7% 0;
+  border-radius: 0 0 2cqh 2cqh;
+  background: linear-gradient(#fff5d5, var(--rim) 10%, var(--wood) 26%, var(--wood) 67%, #47241b 95%);
+}
+.cr-work .cr-machines {
+  box-sizing: border-box;
+  padding: 0 3.6cqw 8cqh;
+  gap: 1%;
+  background: none;
+}
+.cr-work .cr-machines .cr-island {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.cr-work .cr-pass::after { content: none; }
+
+/* Contact shadows follow each appliance base, including multi-row counters. */
+.cr-work .cr-machine:not([data-machine=serving_counter]) .cr-body::before {
+  content: '';
+  position: absolute;
+  inset: auto 4% calc(var(--foot, 14%) - 4%) 4%;
+  height: 30%;
+  background: radial-gradient(ellipse, #28160dcc, #361e1259 50%, transparent 71%);
+  pointer-events: none;
+}
+.cr-work .cr-machine[data-machine=prep_board] .cr-body {
+  transform: translate(-50%, var(--foot)) perspective(420cqh) rotateX(22deg);
+  transform-origin: center 84%;
+}
+.cr-work .cr-pass .cr-machine[data-machine=serving_counter] .cr-body {
+  width: 93%;
+  bottom: 1%;
+}
+.cr-work .cr-machine[data-machine=fryer]:has(.cr-model) {
+  --foot: 7%;
+  --cap: 105cqh;
+}
+.cr-service .cr-cut {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 2;
+  left: 25%;
+  width: 50%;
+  bottom: 17%;
+  height: 28%;
+  color: var(--ink);
+  background: var(--lab-gold);
+}
+.cr-supplies { display: flex; align-items: stretch; padding: 0 .35em; }
+.cr-tools { display: flex; align-items: center; gap: 2px; }
+.cr-tools button { width: clamp(38px,5vw,74px); max-height: 94%; }
+.cr-tools button .cr-art { position: absolute; inset: 0; }
+.cr-tools button span { align-self: end; z-index: 1; text-shadow: 0 1px 3px black; }
+.cr-tools [data-action=cr-menu] .cr-art { height: 77%; }
+.cr-tools [aria-expanded=true] { background: var(--wood); }
+.cr-tools.cr-boosts:has(> :nth-child(5)) { max-width: 26vw; overflow-x: auto; scrollbar-width: none; }
+.cr-boosts button { flex: none; touch-action: pan-x; }
+.cr-supplies .cr-tray { flex: 1; min-width: 0; }
+.cr-service .cr-tray:has(:nth-child(12)) { scrollbar-width: thin; scrollbar-color: #ffdb9c #5a341b; }
+.cr-service .cr-tray:has(:nth-child(12))::-webkit-scrollbar { height: 4px; }
+.cr-service .cr-tray:has(:nth-child(12))::-webkit-scrollbar-thumb { background: var(--rim); }
+.cr-counter-panel:has(.cr-footer) { grid-template-rows: 27% minmax(0,1fr) 16% 14%; }
+.cr-counter-panel:has(.cr-footer) .cr-guest { max-width: 23vh; }
+
+/* One stainless mise en place rail */
+.cr-service [data-scroll] { display: flex; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; }
+.cr-service [data-scroll] button { touch-action: pan-x; }
+.cr-service [data-scroll] > :first-child { margin-left: auto; }
+.cr-service [data-scroll] > :last-child { margin-right: auto; }
+.cr-tray {
+  margin: .28em .6em;
+  border: .35em ridge #ecd6bc;
+  border-radius: 1em;
+  background: linear-gradient(#543021,#a47d64 60%,#ebc79e);
+  box-shadow: 0 .3em .2em #37100399, inset 0 .3em .6em #34170499;
+}
+.cr-service .cr-tray button { flex: 1 0 clamp(44px,5vw,86px); border-radius: 0; }
+.cr-tray button + button::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: linear-gradient(90deg,#785340,#fff1d9,#895d49); }
+.cr-tray button .cr-art { position: absolute; inset: 0; filter: drop-shadow(0 2px 2px #33100088); transform: scale(1.14); }
+.cr-tray button[data-needed=true] { background: #ffbd365e; box-shadow: inset 0 -4px #ffe855; }
+.cr-tray [data-cook-ing=ice] .cr-art:nth-child(2) { inset: auto 0 10% auto; width: 50%; height: 45%; }
+.cr-tray b { position: absolute; top: 0; right: 0; border-radius: .5em; background: #ffe44f; color: var(--ink); padding: 2px; }
+.cr-footer { display: flex; align-items: center; gap: .25em; background: var(--trim); padding: 2px .4em; }
+.cr-service .cr-footer > button { width: clamp(32px,5vw,78px); flex: none; color: white; background: #55200d; border: 1px solid var(--rim); }
+.cr-footer > button .cr-art { position: absolute; inset: 0; }
+.cr-service .cr-footer > [data-cr-page] { width: 1.3em; font-size: 1.75em; }
+.cr-service .cr-menu [data-cr-draft] { background: #ffd779; }
+.cr-menu { flex: 1; height: 100%; background: var(--paper); border-radius: .8em; }
+.cr-service .cr-menu button { padding: 1px 0 2px; flex: 1 0 clamp(60px,8vw,105px); grid-template-rows: minmax(0,1fr) auto; line-height: 1; color: var(--ink); font-size: max(10px,.86em); max-width: 120px; border-right: 1px solid #d6a978; border-radius: 0; }
+.cr-service .cr-menu [data-cr-recipe] span { font-size: .95em; }
+.cr-service .cr-menu [data-cr-recipe] .cr-art { transform: scale(1.13); }
+.cr-service .cr-menu [aria-pressed=true] { background: #ffcf62; }
+.cr-power:disabled { opacity: .55; }
+.cr-power progress { position: absolute; bottom: 0; width: 100%; height: .5em; accent-color: var(--cr-ready); }
+
+/* Recipe assistance, transfers and optional camera */
+.cr-service .cr-guide { height: 100%; display: flex; flex: 0 0 auto; align-items: center; gap: .75em; background: var(--paper); color: var(--ink); white-space: nowrap; }
+.cr-guide > * { flex: none; }
+.cr-guide .cr-art { width: 2em; height: 2em; vertical-align: middle; }
+.cr-guide span { margin-left: .6em; }
+.cr-service .cr-menu .cr-guide button { flex: none; position: sticky; left: 0; width: 2.7em; color: white; align-content: center; grid-template-rows: 1fr; background: #ae2414; }
+.cr-feedback:empty { display: none; }
+.cr-feedback { position: absolute; top: 9%; left: 50%; transform: translateX(-50%); pointer-events: none; background: #241508eb; padding: .4em .9em; border-radius: 1em; color: white; }
+.cr-camera { position: absolute; top: 10%; left: 1%; width: 22%; height: 24%; border: 2px solid var(--rim); border-radius: .75em; overflow: hidden; }
+.cr-camera canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.cr-service:has(.cr-camera) .cr-tickets { margin-left: 24%; }
+@media (max-width: 760px) {
+  .cr-hud em { font-size: 1.08em; }
+
+  .cr-service .cr-footer > button { width: 32px; }
+  .cr-service .cr-footer > [data-cr-page] { width: 24px; }
+}
+@media (max-width: 1050px) {
+  .cr-job b { font-size: 10px; padding: 2px 4px; }
+  .cr-ticket:has(.cr-lines > :nth-child(3)) .cr-guest { width: 36%; }
+  .cr-ticket:has(.cr-lines > :nth-child(3)) .cr-bubble { width: 70%; }
+}
+/* Lessons, pause, transitions and results */
+.cooking-details-model .cr-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: #070e25d9;
+  padding: 8px;
+}
+.cr-modal section { box-sizing: border-box; max-width: min(620px, 94%); max-height: 100%; text-align: center; }
+.cr-modal section > .cr-art { height: min(17dvh, 100px); }
+.cr-modal section p { margin: 6px 0; }
+.cr-modal button { margin: 4px; padding-inline: 12px; }
+.cr-modal button .cr-art { width: 32px; height: 32px; vertical-align: middle; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .workshop-backdrop[data-view] > .game-lab-workspace.cooking-details-model > .arcade-header {
+    flex-direction: row;
+    flex-wrap: nowrap !important;
+    padding-bottom: 2px !important;
+  }
+  .cooking-details-model > .arcade-header h2 { font-size: 14px; white-space: nowrap; }
+  .cr-grid { grid-auto-rows: 60px; }
+  .cr-grid button .cr-art { height: 23px; }
+  .cr-description { padding: 6px; }
+  .cr-description > .cr-art { height: 15dvh; }
+}
+
+/* 3D appliances only. Keep the existing image-mode sizing and ingredient controls. */
+.cr-service .cr-model {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 .32em .23em #36170966);
+}
+.cr-service .cr-machine:has(.cr-model) {
+  --size: 110cqw;
+  --cap: 108cqh;
+  --foot: 6%;
+  --surface: 70%;
+  --portion: 31%;
+}
+.cr-service .cr-machine:has(.cr-model) .cr-slots { inset-inline: 14%; }
+.cr-service .cr-machine[data-machine=fryer]:has(.cr-model) { --size: 106cqw; --surface: 46%; --portion: 34%; }
+.cr-service .cr-machine[data-machine=fryer]:has(.cr-model) .cr-slots { inset-inline: 12.7% 15%; }
+.cr-service .cr-machine:is([data-machine=griddle],[data-machine=stove],[data-machine=grill],[data-machine=wok]):has(.cr-model) {
+  --size: 110cqw;
+  --cap: 137cqh;
+  --foot: 13%;
+  --surface: 44%;
+  --portion: 39%;
+}
+.cr-service .cr-machine[data-machine=wok]:has(.cr-model) { --surface: 40%; }
+.cr-service .cr-machine[data-machine=oven]:has(.cr-model) { --surface: 62%; --portion: 27%; --foot: 9%; }
+.cr-service .cr-machine[data-machine=blender]:has(.cr-model) { --surface: 50%; --size: 136cqw; }
+.cr-service .cr-machine:has(.cr-model) .cr-slots[data-count="1"] .cr-job > .cr-art { width: 60%; left: 20%; }
+.cr-service .cr-machine:has(.cr-model) .cr-slots[data-count="1"] .cr-job :is(b,progress) { left: auto; width: auto; }
+.cr-service .cr-machine:has(.cr-model) .cr-slots[data-count="1"] .cr-job progress { width: 45%; }
+.cr-service .cr-machine:has(.cr-model) .cr-job b { bottom: 13%; }
+.cr-service .cr-machine:has(.cr-model) .cr-job progress { bottom: 10%; }
+.cr-service :is(.cr-tray,.cr-tools) .cr-model { object-fit: contain; }
+
+/* Wraparound kitchen – the back line rests above the freestanding prep island. */
+.cr-service .cr-counter-panel:has(.cr-kitchen) { grid-template-rows: 26% 48% 26%; }
+.cr-service .cr-counter-panel:has(.cr-footer) { grid-template-rows: 23% 42% 21% 14%; }
+.cr-service .cr-work.cr-kitchen {
+  --counter-metal: linear-gradient(115deg,#887575,#f1e0d8 23%,#ae9892 49%,#ffe9dc 77%,#907c7c);
+  --cabinet: linear-gradient(90deg,#482522,#a1634b 5%,#62382d 86%,#301718);
+  background:
+    linear-gradient(#f5bf8f 0 1%,#532823 1.5%,transparent 5%),
+    linear-gradient(#462926,#82534a 26%,#bd8773 37%,#54291f 38%,#291211 62%,#ae6540 63%,#edac6e);
+}
+.cr-kitchen::before { content: none; }
+.cr-work.cr-kitchen .cr-machines { display: block; padding: 0; position: relative; }
+.cr-kitchen .cr-machines::before, .cr-kitchen .cr-machines::after {
+  content: '';
+  position: absolute;
+  inset: 36% 0 0;
+  background: repeating-linear-gradient(90deg,#261416 0 .25%,transparent .35% 10%),
+    linear-gradient(#24131688,transparent 60%),var(--cabinet);
+  clip-path: polygon(0 20%,22% 0,78% 0,100% 20%,100% 100%,85% 100%,73% 42%,27% 42%,15% 100%,0 100%);
+  pointer-events: none;
+}
+.cr-kitchen .cr-machines::after {
+  inset: 0;
+  background: linear-gradient(#542b24 19%,#80493970 23%,transparent 37%),var(--counter-metal);
+  clip-path: polygon(0 27%,19% 20%,81% 20%,100% 27%,100% 73%,91% 73%,75% 41.5%,25% 41.5%,9% 73%,0 73%);
+}
+/* The front fascia follows the inner rim of the U, below the appliance feet. */
+.cr-work.cr-kitchen::after {
+  content: '';
+  inset: 0;
+  z-index: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg,#ffecdb 41.5%,#b4948c 42.2%,#604039 44%,transparent 44%),
+    linear-gradient(90deg,#73483e,#cbaca1 10%,#77524a 24%,#77524a 76%,#cbaca1 90%,#73483e);
+  clip-path: polygon(0 73%,9% 73%,25% 41.5%,75% 41.5%,91% 73%,100% 73%,100% 76%,91% 76%,75% 44%,25% 44%,9% 76%,0 76%);
+}
+.cr-back-line {
+  position: absolute;
+  z-index: 1;
+  inset: 0 4% 59%;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-evenly;
+  gap: .4%;
+  pointer-events: none;
+}
+.cr-kitchen .cr-back-line .cr-machine {
+  flex: 1 1 0;
+  max-width: 24%;
+  min-width: 0;
+  height: 94%;
+  align-self: flex-start;
+  pointer-events: auto;
+  clip-path: inset(-5% 0 0);
+}
+.cr-kitchen .cr-back-line:has(> :nth-child(3)) { justify-content: space-between; }
+.cr-kitchen .cr-back-line:has(> :nth-child(3)) .cr-machine:is(:first-child,:last-child) {
+  top: 12%;
+  height: 123%;
+  max-width: 19%;
+}
+.cr-kitchen .cr-back-line .cr-machine:has(.cr-model) {
+  --cap: 103cqh;
+  --size: 104cqw;
+  --foot: 6%;
+}
+.cr-kitchen .cr-back-line .cr-machine:is([data-machine=griddle],[data-machine=stove],[data-machine=grill],[data-machine=wok]):has(.cr-model) {
+  --cap: 127cqh;
+}
+.cr-kitchen .cr-back-line .cr-machine[data-machine=fryer]:has(.cr-model) { --cap: 113cqh; }
+.cr-kitchen .cr-back-line .cr-machine:has(.cr-model) .cr-body::before {
+  inset: auto 1% 2% 1%;
+  height: 19%;
+  background: radial-gradient(ellipse,#361c18a8 8%,#35151152 42%,transparent 70%);
+}
+
+/* Slot boundaries and food centers use the same projection as the 3D counter. */
+@supports (left: attr(data-slot-start type(<percentage>))) {
+  .cr-kitchen .cr-back-line .cr-machine:has(.cr-model) .cr-slots { inset-inline: 0; }
+  .cr-kitchen .cr-back-line .cr-machine .cr-position[data-slot-start] {
+    position: absolute;
+    left: attr(data-slot-start type(<percentage>));
+    width: attr(data-slot-width type(<percentage>));
+    clip-path: none;
+  }
+  .cr-kitchen .cr-back-line .cr-machine .cr-slots .cr-position[data-dish-x] {
+    --dish-x: attr(data-dish-x type(<percentage>));
+    --dish-y: attr(data-dish-y type(<percentage>));
+  }
+  .cr-kitchen .cr-back-line .cr-machine .cr-slots .cr-position[data-dish-x] > .cr-art:first-child {
+    left: var(--dish-x);
+    top: var(--dish-y);
+    translate: -50% 0;
+    width: 72%;
+  }
+}
+.cr-kitchen .cr-back-line .cr-hold :is(.cr-model,.cr-art) {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 .2em .16em #341710aa);
+}
+.cr-kitchen .cr-back-line .cr-machine .cr-job b { font-size: clamp(8px,1.12vw,14px); padding: .12em .23em; min-width: 0; }
+.cr-kitchen .cr-back-line .cr-machine .cr-position { clip-path: inset(4% 0 4%); }
+
+/* Prep island – serving plates, cutting board and ingredient bowls. */
+.cr-prep-island {
+  position: absolute;
+  inset: 46% 23% 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 30% 40% 30%;
+  padding: 0 2% 0;
+  grid-template-rows: 80%;
+  background: linear-gradient(90deg,transparent 3%,#44201a 3% 4%,#63382c 4% 96%,#361a16 96% 97%,transparent 97%) center bottom / 100% 28% no-repeat;
+}
+.cr-prep-island::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 17%;
+  clip-path: polygon(10% 0,90% 0,100% 90%,100% 100%,0 100%,0 90%);
+  background: linear-gradient(180deg,#fff3cf 1%,transparent 4% 89%,#fff2e1 90%,#856960 94%,#513332),var(--counter-metal);
+}
+.cr-prep-island::after {
+  content: '';
+  position: absolute;
+  inset: 83% 6% 0;
+  background: repeating-linear-gradient(90deg,#3e211b 0 1%,transparent 1% 25%),linear-gradient(#26100d,#9d5940);
+}
+.cr-kitchen .cr-prep-island .cr-machine[data-machine=prep_board] { --cap: 138cqh; --size: 100cqw; }
+.cr-kitchen .cr-prep-island .cr-machine[data-machine=serving_counter] .cr-body { height: 92%; bottom: 1%; }
+.cr-prep-island [data-machine=serving_counter] .cr-slots { grid-template-rows: 100%; }
+.cr-prep-island [data-machine=serving_counter] .cr-position { align-self: center; height: 100%; }
+.cr-prep-island .cr-machine[data-machine=serving_counter] .cr-position::before {
+  width: min(100%,125cqh);
+  bottom: 50%;
+  transform: translate(-50%,50%);
+}
+.cr-prep-island .cr-machine[data-machine=serving_counter] .cr-slots:is([data-count="4"],[data-count="6"]) .cr-position::before {
+  width: min(100%,70cqh);
+}
+.cr-prep-island .cr-machine[data-machine=serving_counter] .cr-position.cr-job > .cr-art { bottom: 0; height: 100%; }
+.cr-bowls { display: grid; grid-template-columns: repeat(2,1fr); grid-template-rows: repeat(2,50%); padding: 3% 10% 2% 1%; }
+.cr-bowls button::before {
+  content: '';
+  position: absolute;
+  inset: 24% 4% 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse,#907268,#ebdaca 58%,white 62%,#b5988a 70%);
+  box-shadow: 0 2px 2px #4724148a;
+}
+.cr-bowls .cr-art { position: absolute; inset: -6% 0 auto; width: 100%; height: 100%; object-fit: contain; }
+
+/* Front ingredient bins and dedicated side controls. */
+.cr-service .cr-pantry {
+  position: relative;
+  padding: 0 .5% 1vh;
+  gap: .6%;
+  background: linear-gradient(#aa5d39,#58271d);
+}
+.cr-service .cr-pantry .cr-tray {
+  margin: 0;
+  padding: .24em .42em .46em;
+  border: 0;
+  gap: .42em;
+  background: var(--counter-metal,linear-gradient(115deg,#866b61,#ebcfb5,#947367));
+  box-shadow: 0 .32em #391916;
+  scrollbar-width: thin;
+  scrollbar-color: #ffca73 #4b2115;
+}
+.cr-pantry .cr-bin {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  flex: 1 0 auto;
+  padding: .14em .22em .24em;
+  border-radius: .75em;
+  border: 1px solid #ffbd66;
+  background: linear-gradient(#a45a2c,#4d1e0d 40%,#963f19);
+  box-shadow: inset 0 -3px #673116,0 2px 2px #321104aa;
+}
+.cr-bin strong {
+  font-size: clamp(9px,1.2vw,18px);
+  text-align: center;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: #fff7de;
+  padding: 0 .45em;
+  border-radius: .5em;
+  background: linear-gradient(#72361b,#39140e);
+  border: 1px solid #e3a058;
+}
+.cr-bin-food {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(clamp(36px,4.3vw,86px),1fr);
+  grid-template-rows: minmax(0,1fr);
+}
+.cr-bin-food:has(> :nth-child(3)) { grid-template-rows: repeat(2,minmax(0,1fr)); }
+.cr-service .cr-pantry .cr-bin-food button { border-radius: .5em; }
+.cr-pantry .cr-bin-food button::before { content: none; }
+.cr-pantry .cr-bin-food button .cr-art { transform: none; object-fit: contain; }
+.cr-pantry .cr-bin-food b { font-size: .9em; }
+.cr-pantry .cr-recipe-tools, .cr-pantry .cr-clean-tools { flex: 0 0 10%; }
+.cr-pantry .cr-clean-tools { display: grid; grid-template-rows: repeat(2,minmax(0,1fr)); }
+.cr-service .cr-pantry :is(.cr-clean-tools,.cr-recipe-tools) button {
+  width: 100%;
+  max-height: none;
+  border: 2px solid #ffcc6a;
+  border-radius: 1em;
+  background: linear-gradient(#864023,#431109);
+  box-shadow: inset 0 1px #ffefb9,0 2px 2px #36120899;
+}
+.cr-service .cr-pantry .cr-recipe-tools button { background: linear-gradient(#ffdb52,#df710b); }
+.cr-service .cr-pantry .cr-clean-tools button:last-child { background: linear-gradient(#db3329,#7d100e); }
+.cr-pantry .cr-clean-tools button .cr-art { inset: 0 auto 0 3%; width: 37%; }
+.cr-pantry .cr-clean-tools button span { align-self: center; justify-self: end; padding-right: 5%; font-size: clamp(9px,1.16vw,17px); }
+.cr-pantry .cr-recipe-tools button span { padding-bottom: .3em; }
+.cr-service .cr-pantry .cr-tools.cr-boosts {
+  position: absolute;
+  bottom: 105%;
+  left: .65%;
+  max-width: 21%;
+  height: clamp(34px,10vh,86px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 3;
+}
+.cr-service .cr-pantry .cr-boosts button { flex: 0 0 clamp(34px,5vw,78px); width: auto; }
+@media (max-height: 350px) {
+  .cr-bin-food:has(> :nth-child(3)) { grid-template-rows: minmax(0,1fr); }
+  .cr-pantry .cr-clean-tools button .cr-art { width: 29%; }
+}

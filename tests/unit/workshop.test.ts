@@ -38,7 +38,11 @@ test('City Rush hints are limited to the first run, including after a reload or 
 
 test('first puzzle win awards hardware alongside unchanged pass progress', () => {
   const system = setup(winningState());
+  let cash = 0;
+  system.persist = (_draft, change = 0) => { cash += change; return true; };
   system.play(2, 9);
+  assert.equal(cash, 100);
+  assert.equal(system.dailyLabPlays, 1);
   assert.equal(system.state.session!.status, 'won');
   assert.equal(system.state.parts.length, 1);
   assert.equal(system.state.pass?.points, 10);

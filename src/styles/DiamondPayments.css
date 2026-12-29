@@ -1,0 +1,74 @@
+/* Diamond upgrade and exchange confirmations */
+dialog.diamond-payment {
+  margin: auto;
+  width: min(490px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  border: 2px solid #ac7aff;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #1e245d, #060d23);
+  padding: clamp(10px, 3vh, 22px);
+  color: #f5f8ff;
+  text-align: center;
+  font-size: clamp(13px, 2.8vh, 16px);
+}
+.diamond-payment::backdrop { background: #070e25ca; }
+.diamond-payment h2 { font-size: 1.4em; font-style: italic; }
+.diamond-payment p { margin-block: .7em; line-height: 1.45; color: #deebff; }
+.diamond-payment div, .diamond-payment form {
+  display: flex;
+  gap: .65em;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.diamond-payment div { color: #abecff; margin-bottom: 1em; }
+.diamond-payment b { color: #ffe788; }
+.diamond-payment form button {
+  flex: 1;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 800;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  color: #f5f8ff;
+  border: 1px solid #365b99;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.diamond-payment form button[value="ok"] {
+  background: linear-gradient(#fff3a2, #ffd417, #ffad05);
+  border-color: #ffe788;
+  color: #351803;
+}
+
+/* Inline currency symbols */
+.diamond-payment .gzt-icon, .diamond-line > .gzt-icon {
+  width: 1.45em;
+  height: 1.45em;
+  flex-shrink: 0;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+/* Keep the action, currency and amount together even inside block-style controls. */
+.stats-modal-card.upgrade-model .um-detail .um-actions button.diamond-upgrade,
+button.diamond-upgrade, .gzt-store .gzt-card button[data-exchange],
+.diamond-line {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.diamond-line {
+  width: 100%;
+  gap: .32em;
+  line-height: 1.15;
+  pointer-events: none;
+}
+.gzt-store .gzt-card button[data-exchange] {
+  padding-inline: 2px;
+  font-size: clamp(11px, 1.42vw, 18px);
+}
+.gzt-store .gzt-card button[data-exchange] .diamond-line { gap: .18em; }
+.gzt-store .gzt-card button[data-exchange] .gzt-icon { width: 1.22em; height: 1.22em; }

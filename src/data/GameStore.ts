@@ -8,6 +8,15 @@ export interface StoreGame {
   requiresOnline: boolean;
 }
 
+// Permanent business milestones. Never include these in random or paid pools.
+export const JOURNEY_GAMES: StoreGame[] = [
+  'SPIDER-MAIN', 'FORZA HIGHRIZON', 'GRAND TURISMO', 'BATMAN - ARKHAM NIGHT', 'GAT',
+  'RED HAT REDEMPTION', 'THE LAST OF THEM', 'ELDER RING', 'GOD OF WARLORDS', 'CYBERPUNK 2078'
+].map((name, index) => ({
+  id: 'journey-' + (index + 1), name, group: 'Tycoon Journey', tier: index < 5 ? 3 : index < 9 ? 4 : 5,
+  price: 0, poster: encodeURI('/game posters/' + name + '.png'), requiresOnline: false
+}));
+
 const GROUPS: [number, string, ...string[]][] = [
   [1, 'Block & Life', 'MINECRAFTERS', 'FITMAN'],
   [1, 'Casual Action', 'PBG', 'FREE FLYER'],
@@ -43,3 +52,4 @@ export const STORE_GAMES: StoreGame[] = GROUPS.flatMap(([tier, group, ...names])
     requiresOnline: ONLINE_TITLES.has(name),
   }))
 );
+export const LIBRARY_GAMES = [...STORE_GAMES, ...JOURNEY_GAMES];

@@ -1,3 +1,5 @@
+import type { DiamondPayments } from '../DiamondPayments.ts';
+import type { DiamondPayment } from '../../data/DiamondEconomy.ts';
 import { upgradeBoard, upgradeShell } from '../UpgradeModel.ts';
 import { AD_ART, LEAGUE_ART, OFFICE_ART, OFFICE_TABS, upgradeIcon } from '../UpgradeIcons.ts';
 import { upgradePopularity } from '../../data/EquipmentBalance.ts';
@@ -14,6 +16,7 @@ import './ManagerOfficeDialog.css';
 const tabs = ['Overview', 'Advertising', 'Tournaments', 'Game trends', 'Upgrades', 'History'];
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 export class ManagerOfficeDialog {
+  payments?: DiamondPayments;
   readonly dialog = document.createElement('dialog');
 
   constructor() {
@@ -27,8 +30,8 @@ export class ManagerOfficeDialog {
     dismissOnBackdrop(this.dialog, () => this.dialog.close(), e => isOutsideDialog(e, this.dialog));
   }
 
-  open(office: ManagerOffice, system: NeighborhoodSystem, upgrade: (index: number) => string,
-    upgradePowerup: (kind: PlayerPowerup) => string, host: boolean, publisherGame: string | undefined, watch: () => void): void {
+  open(office: ManagerOffice, system: NeighborhoodSystem, upgrade: (index: number, payment?: DiamondPayment) => string,
+    upgradePowerup: (kind: PlayerPowerup, payment?: DiamondPayment) => string, host: boolean, publisherGame: string | undefined, watch: () => void): void {
     const access = system.officeAccess!;
     const body = this.dialog.querySelector<HTMLElement>('.utility-body')!;
     const status = this.dialog.querySelector<HTMLElement>('[role=status]')!;
@@ -148,6 +151,11 @@ export class ManagerOfficeDialog {
         card('No reports yet', 'Completed campaigns and tournament results will appear here.');
       upgradeShell(this.dialog, 'manager-office');
       if (tab === 4) upgradeBoard(this.dialog, body, 'Office Upgrades', '.office-row');
+      if (tab === 4) for (const button of body.querySelectorAll<HTMLButtonElement>('[data-office^="up-"]:enabled')) {
+        const item = button.dataset.office!.slice(3);
+        const price = item === 'operation' || item === 'movement' ? office.powerupPrice(item) : office.price(Number(item));
+        this.payments?.offer(button, price);
+      }
       body.scrollTop = scroll;
     };
     this.dialog.oninput = e => {
@@ -158,8 +166,9 @@ export class ManagerOfficeDialog {
       } else if (el instanceof HTMLSelectElement) game = el.value;
       body.querySelector('[data-quote]')!.innerHTML = estimate();
     };
-    this.dialog.onclick = e => {
-      const action = (e.target as HTMLElement).closest('button')?.dataset.office;
+    this.dialog.onclick = async e => {
+      const button = (e.target as HTMLElement).closest('button');
+      const action = button?.dataset.office;
       if (!action) return;
       error = '';
       try {
@@ -167,7 +176,9 @@ export class ManagerOfficeDialog {
         if (action.startsWith('ad-')) system.advertise(Number(action.slice(3)));
         if (action.startsWith('up-')) {
           const item = action.slice(3);
-          error = item === 'operation' || item === 'movement' ? upgradePowerup(item) : upgrade(Number(item));
+          const payment = await this.payments?.authorize(button!);
+          if (payment === false) return;
+          error = item === 'operation' || item === 'movement' ? upgradePowerup(item, payment) : upgrade(Number(item), payment);
         }
         if (action.startsWith('game-')) { game = action.slice(5); tab = 2; }
         if (action === 'cancel') system.cancelBooking();

@@ -53,6 +53,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, aspect: number, index: number
 }
 
 export class LoungeFixtures {
+  shopName = 'ZONE';
   readonly frontage = new THREE.Group();
   readonly interior = new THREE.Group();
   private panels = new THREE.Group();
@@ -135,9 +136,9 @@ export class LoungeFixtures {
       ctx.font = '900 335px system-ui';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, aspect, 'ZONE', 256, 270, 470);
+      drawFittedText(ctx, aspect, this.shopName, 256, 270, 470);
     });
-    sign.position.set(doorX, 2.79, doorZ + .13);
+    sign.position.set(doorX, entry >= 4 ? 2.83 : 2.79, doorZ + (entry >= 4 ? 1.04 : .13));
     this.panels.add(sign);
     box(this.frontage, frame, 2.32, .27, .24, doorX, 2.79, doorZ);
     box(this.frontage, neon, Math.min(4.8, 2.8 + entry * .35), .065, .22, doorX, 2.96, doorZ + .12);

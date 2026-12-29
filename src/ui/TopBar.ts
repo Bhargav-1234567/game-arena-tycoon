@@ -7,7 +7,8 @@ import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { sideChanges, touchControls } from '../services/TouchControls.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
-import { SoundManager } from '../services/SoundManager.ts';
+import { avatarUrl } from '../data/TycoonJourney.ts';
+import { upgradeIcon } from './UpgradeIcons.ts';
 import { meterState, VISIBLE_RESOURCES, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export class TopBar {
@@ -18,7 +19,13 @@ export class TopBar {
   private repDisplay!: HTMLElement;
   private gamersDisplay!: HTMLElement;
   private readonly statusDialog = document.createElement('dialog');
-  private soundBtn!: HTMLButtonElement;
+  public onProfile?: () => void;
+  public onSettings?: () => void;
+
+  setAvatar(id?: string): void {
+    const image = this.element.querySelector<HTMLImageElement>('.level-pill img');
+    if (image && image.getAttribute('src') !== avatarUrl(id)) image.src = avatarUrl(id);
+  }
 
   public onTogglePurchases?: () => boolean;
   public onQuickTip?: (id: 'cash' | 'popularity' | 'level') => void;
@@ -94,7 +101,7 @@ export class TopBar {
       <button type="button" data-hud="vip" aria-label="VIP invitations">${arcadeIcon('premium')}VIP</button>
       <button type="button" data-hud="training">${coachPortrait}Training Center</button>
       <button type="button" data-hud="purchases" aria-pressed="false">${arcadeIcon('upgrades')}<span>Show optional purchases</span></button>
-      <button type="button" data-hud="sound" aria-label="Toggle sound"><span class="hud-icon" aria-hidden="true">🔇</span>Sound</button>`;
+      <button type="button" data-hud="settings">${upgradeIcon('tab_system')}Settings</button>`;
     this.element.append(actions);
     const setMenu = (open: boolean) => {
       actions.hidden = !open;
@@ -142,10 +149,11 @@ export class TopBar {
         this.statusDialog.showModal();
         button.setAttribute('aria-expanded', 'true');
       }
+      if (action === 'settings') this.onSettings?.();
       const selectors: Record<string, string> = {
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
         pass: '[data-open="pass"]',
-        management: '#btn-stats-modal', sound: '#btn-sound-toggle'
+        management: '#btn-stats-modal'
       };
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
@@ -186,7 +194,7 @@ export class TopBar {
     const enabled = !!this.onToggleFirstPerson?.();
     preview.setAttribute('aria-checked', String(enabled));
     this.element.querySelectorAll<HTMLElement>('[data-quick]').forEach(pill => {
-      if (enabled) {
+      if (enabled || pill.dataset.quick === 'level') {
         pill.setAttribute('role', 'button');
         pill.tabIndex = 0;
       } else {
@@ -502,7 +510,7 @@ export class TopBar {
           <span class="stat-icon">🎮</span>
           <span id="gamers-value" class="stat-val">0 Gamers</span>
         </div>
-        <div class="stat-pill level-pill" title="Experience toward your next level">${coachPortrait}<span class="gzt-level"><span id="level-value" class="stat-val"></span><span class="gzt-xp"><span id="xp-fill"></span></span></span></div>
+        <div class="stat-pill level-pill" title="Profile and Tycoon Journey">${coachPortrait}<span class="gzt-level"><span id="level-value" class="stat-val"></span><span class="gzt-xp"><span id="xp-fill"></span></span></span></div>
         <div class="stat-pill time-pill">
           <span class="stat-icon">🕒</span>
           <span id="time-value" class="stat-val">${this.economy.getFormattedTime()}</span>
@@ -511,9 +519,6 @@ export class TopBar {
       <div class="topbar-actions">
         <button id="btn-stats-modal" class="topbar-btn" title="Business Financials & Management">
           <span>📊 Management</span>
-        </button>
-        <button id="btn-sound-toggle" class="topbar-btn icon-btn" title="Toggle Sound">
-          <span id="sound-icon">🔇</span>
         </button>
       </div>
     `;
@@ -525,7 +530,7 @@ export class TopBar {
       pill.tabIndex = 0;
       pill.setAttribute('role', 'button');
       pill.dataset.quick = id;
-      pill.onclick = () => this.onQuickTip?.(id);
+      pill.onclick = () => id === 'level' ? this.onProfile?.() : this.onQuickTip?.(id);
       pill.onkeydown = event => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
@@ -534,29 +539,12 @@ export class TopBar {
     }
     this.gamersDisplay = this.element.querySelector('#gamers-value')!;
     this.timeDisplay = this.element.querySelector('#time-value')!;
-    this.soundBtn = this.element.querySelector('#btn-sound-toggle')!;
 
     const statsBtn = this.element.querySelector('#btn-stats-modal');
     statsBtn?.addEventListener('click', () => {
       if (this.onOpenStats) this.onOpenStats();
     });
 
-    this.soundBtn.setAttribute('title', 'Toggle sound');
-    this.soundBtn.setAttribute('aria-label', 'Toggle sound');
-    const initialMuted = SoundManager.getInstance().isMuted;
-    const initialIcon = this.element.querySelector('#sound-icon');
-    if (initialIcon) initialIcon.textContent = initialMuted ? '🔇' : '🔊';
-    const initialRailIcon = document.querySelector('[data-hud="sound"] .hud-icon');
-    if (initialRailIcon) initialRailIcon.textContent = initialMuted ? '🔇' : '🔊';
-    this.soundBtn.addEventListener('click', () => {
-      const isMuted = SoundManager.getInstance().toggleMute();
-      const railIcon = document.querySelector<HTMLElement>('[data-hud="sound"] .hud-icon');
-      if (railIcon) railIcon.textContent = isMuted ? '\u{1F507}' : '\u{1F50A}';
-      const icon = this.element.querySelector('#sound-icon');
-      if (icon) {
-        icon.textContent = isMuted ? '🔇' : '🔊';
-      }
-    });
   }
 
   public updateValues(gamersCount: number = 0) {

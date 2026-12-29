@@ -1,10 +1,14 @@
+import { exchangeCash, upgradeDiamonds, type DiamondPayment } from '../data/DiamondEconomy.ts';
 import { AD_OFFERS, CASH_AD_REWARDS, grantChest, newLedger, TEST_PRODUCTS, type Product } from '../data/PremiumStore.ts';
 import { COUPONS, DAY_MS, LOGIN, grantItem, newStore, openChest, rentalPart, replayReward, spendDiamonds, validateStore,
   type ChestKind, type StoreCoupon, type StoreState } from '../data/PremiumStore.ts';
 import type { PassCoupon, PassTrack } from '../data/GameLabPass.ts';
 import { chestItems, type RewardGrant } from '../data/RewardGrant.ts';
+import { getCookingLevel, COOKING_LEVELS, COOKING_RECIPES } from '../gamelab/cooking/catalog.ts';
 import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS } from '../data/GameLabPass.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
+import { milestone } from '../data/TycoonJourney.ts';
+import type { GrantItem } from '../data/RewardGrant.ts';
+import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
 import { getPart, HARDWARE_PARTS, PART_SLOTS } from '../data/parts.ts';
 import type { PartSlot } from '../data/parts.ts';
 import { getLevel } from '../puzzle/catalog.ts';
@@ -35,6 +39,13 @@ export interface PuzzleSession {
   status: 'playing' | 'won' | 'lost';
 }
 export interface MiniGameProgress {
+  cooking?: {
+    version: 2;
+    runs: number;
+    stars: Record<string, number>;
+    scores: Record<string, number>;
+    tutorials: string[];
+  };
   currentLevel: number;
   completedLevels: number[];
   bestScore: number;
@@ -51,7 +62,24 @@ export interface LivesState {
 export interface LivesSnapshot extends LivesState {
   msUntilNext: number;
 }
+type LabGame = 'game_01' | 'game_02' | 'game_03' | 'game_04';
+export const DAILY_LAB_PLAYS = 5;
+export const DAILY_LAB_DIAMONDS = 5;
+
+export function firstClearCash(game: LabGame, level: number): number {
+  if (!integer(level, 1, game === 'game_03' ? 7 : 100)) throw new Error('Invalid reward level.');
+  return 100 + (level - 1) * (game === 'game_03' ? 150 : 10);
+}
+
 export interface WorkshopState {
+  journeyClaims?: number[];
+  labRewards?: {
+    day: number;
+    plays: number;
+    oddClears: LabGame[];
+    lastSnake?: string;
+    lastCity?: string;
+  };
   offlineBonus?: number;
   store?: StoreState;
   hardwareDropClears?: string[];
@@ -157,8 +185,10 @@ export class WorkshopSystem {
   private value: WorkshopState;
   private listeners = new Set<() => void>();
   public persist: (state: WorkshopState, cashChange?: number) => boolean = () => false;
+  public getBusinessLevel = () => 1;
   public getCash: () => number = () => 0;
   public onGrant?: (grant: RewardGrant) => void;
+  public onLabBreak?: (ad: boolean, grant?: RewardGrant) => void;
   public getStationIds: () => string[] = () => [];
   public stationExists: (id: string) => boolean = () => false;
 
@@ -228,7 +258,7 @@ export class WorkshopSystem {
   playableGames(stationId: string, now = Date.now()): string[] {
     const build = this.stationBuild(stationId);
     return this.gameLicenses(now).filter((copy) => copy.stationId === stationId &&
-      STORE_GAMES.some((game) => game.id === copy.gameId && game.tier <= build)).map((copy) => copy.gameId);
+      LIBRARY_GAMES.some((game) => game.id === copy.gameId && game.tier <= build)).map((copy) => copy.gameId);
   }
 
   reservedCopy = (_id: string) => false;
@@ -242,7 +272,7 @@ export class WorkshopSystem {
       const copies = draft.gameLicenses ?? [];
       const copy = copies.find((entry) => entry.id === copyId && entry.stationId === null);
       if (!copy) throw new Error('That copy is no longer available.');
-      const game = STORE_GAMES.find((entry) => entry.id === copy.gameId)!;
+      const game = LIBRARY_GAMES.find((entry) => entry.id === copy.gameId)!;
       if (build < game.tier) throw new Error(`This title requires Build ${game.tier}.`);
       if (copies.some((entry) => entry.gameId === copy.gameId && entry.stationId === stationId)) {
         throw new Error('This PC already has a copy of that title.');
@@ -450,17 +480,49 @@ export class WorkshopSystem {
     return PASS_COUPONS.includes(key as PassCoupon) ? this.couponCount(key as PassCoupon) : this.value.store?.coupons[key] ?? 0;
   }
 
+  claimJourney(level?: number): void {
+    const limit = this.getBusinessLevel();
+    const claimed = new Set(this.value.journeyClaims);
+    const levels = level === undefined ? Array.from({ length: limit }, (_, i) => i + 1).filter(n => !claimed.has(n)) : [level];
+    if (!levels.length || levels.some(n => !Number.isSafeInteger(n) || n < 1 || n > limit || claimed.has(n))) {
+      throw new Error('No available reward for this level.');
+    }
+    let cash = 0, gems = 0;
+    const items: GrantItem[] = [];
+    for (const reward of levels.flatMap(milestone)) {
+      if (reward.type === 'cash') cash += reward.amount;
+      else if (reward.type === 'diamonds') gems += reward.amount;
+      else items.push(reward);
+    }
+    this.transact(draft => {
+      draft.journeyClaims = [...claimed, ...levels];
+      draft.diamonds += gems;
+      for (const item of items) {
+        if (item.type === 'ticket') this.grantTicket(draft, item.coupon);
+        if (item.type === 'game') (draft.gameLicenses ??= []).push({ id: crypto.randomUUID(), gameId: item.id, stationId: null });
+        if (item.type === 'part') draft.parts.push({ id: crypto.randomUUID(), partId: item.id, stationId: null });
+      }
+    }, cash);
+    if (gems) items.unshift({ type: 'diamonds', amount: gems });
+    if (cash) items.unshift({ type: 'cash', amount: cash });
+    this.onGrant?.({ title: 'Tycoon Journey rewards', items });
+  }
+
+  private grantTicket(draft: WorkshopState, key: StoreCoupon): void {
+    if (PASS_COUPONS.includes(key as PassCoupon)) {
+      const bag = this.passAccess(draft).coupons, id = key as PassCoupon;
+      bag[id] = (bag[id] ?? 0) + 1;
+    } else {
+      const bag = (draft.store ??= newStore()).coupons;
+      bag[key] = (bag[key] ?? 0) + 1;
+    }
+  }
+
   buyCoupon(key: StoreCoupon): void {
     if (!Object.hasOwn(COUPONS, key)) throw new Error('Unknown coupon.');
     this.transact(draft => {
       spendDiamonds(draft, COUPONS[key][1]);
-      if (PASS_COUPONS.includes(key as PassCoupon)) {
-        const bag = this.passAccess(draft).coupons, id = key as PassCoupon;
-        bag[id] = (bag[id] ?? 0) + 1;
-      } else {
-        const bag = (draft.store ??= newStore()).coupons;
-        bag[key] = (bag[key] ?? 0) + 1;
-      }
+      this.grantTicket(draft, key);
     });
     this.onGrant?.({ title: 'Coupon purchased', items: [{ type: 'ticket', coupon: key }] });
   }
@@ -496,6 +558,28 @@ export class WorkshopSystem {
       draft.store!.spare = { id, station, until: Date.now() + PASS_DURATION_MS };
     });
     this.onGrant?.({ title: 'Spare rental', items: [{ type: 'active', name: part.name, detail: 'Installed for 30 minutes', icon: 'upgrades' }] });
+  }
+
+  exchangeDiamonds(quantity: number): void {
+    const amount = exchangeCash(quantity);
+    this.transact(draft => spendDiamonds(draft, quantity), amount);
+    this.onGrant?.({ title: 'Currency exchanged', items: [{ type: 'cash', amount }] });
+  }
+
+  // A confirmed quote can only pay once, at the original price.
+  upgradePayment(quotedPrice: number): DiamondPayment {
+    const diamonds = upgradeDiamonds(quotedPrice);
+    let used = false;
+    return (price, save) => {
+      if (used || price !== quotedPrice) return false;
+      used = true;
+      try {
+        this.purchaseUpgrade(diamonds, save);
+        return true;
+      } catch {
+        return false;
+      }
+    };
   }
 
   purchaseUpgrade(price: number, persist: (draft: WorkshopState) => boolean): void {
@@ -665,6 +749,16 @@ export class WorkshopSystem {
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
   static validate(state: WorkshopState): void {
+    const claims = state?.journeyClaims;
+    if (claims !== undefined && (!Array.isArray(claims) || claims.some(n => !Number.isSafeInteger(n) || n < 1) ||
+      new Set(claims).size !== claims.length)) throw new Error('Invalid Journey progress.');
+    const lab = state?.labRewards;
+    if (lab !== undefined && (!lab || !integer(lab.day) || !integer(lab.plays, 0, DAILY_LAB_PLAYS) ||
+      !Array.isArray(lab.oddClears) || new Set(lab.oddClears).size !== lab.oddClears.length ||
+      lab.oddClears.some(id => !['game_01', 'game_02', 'game_03', 'game_04'].includes(id)) ||
+      [lab.lastSnake, lab.lastCity].some(key => key !== undefined && (typeof key !== 'string' || !key)))) {
+      throw new Error('Invalid Game Lab reward progress.');
+    }
     if (state?.store !== undefined) validateStore(state.store);
     if (!state || !integer(state.diamonds) || !integer(state.highestUnlocked, 1, 100) ||
       !integer(state.wins) || !integer(state.charge, 0, 5) ||
@@ -692,7 +786,7 @@ export class WorkshopSystem {
       if (!Array.isArray(state.gameLicenses) || state.gameLicenses.length > 100000 ||
         (state.ownedGames?.length ?? 0) > 0 || state.gameLicenses.some((copy) => {
           if (!copy || typeof copy.id !== 'string' || !copy.id || ids.has(copy.id) ||
-            !STORE_GAMES.some((game) => game.id === copy.gameId) ||
+            !LIBRARY_GAMES.some((game) => game.id === copy.gameId) ||
             (copy.stationId !== null && (typeof copy.stationId !== 'string' || !copy.stationId)) ||
             (copy.expiresAt !== undefined && !integer(copy.expiresAt))) return true;
           ids.add(copy.id);
@@ -770,6 +864,16 @@ export class WorkshopSystem {
           new Set(progress.completedLevels).size !== progress.completedLevels.length) {
           throw new Error('The saved Game Lab progress entry is invalid.');
         }
+        const cooking = progress.cooking;
+        if (cooking !== undefined && (gameId !== 'game_04' || !cooking || cooking.version !== 2 ||
+          !integer(cooking.runs) || !Array.isArray(cooking.tutorials) ||
+          cooking.tutorials.some(id => !COOKING_RECIPES.some(recipe => recipe.id === id)) ||
+          !cooking.stars || !cooking.scores || [cooking.stars, cooking.scores].some(map =>
+            typeof map !== 'object' || Array.isArray(map) || Object.entries(map).some(([key, value]) =>
+              !COOKING_LEVELS.some(level => level.id === key) || !integer(value))) ||
+          Object.values(cooking.stars).some(value => !integer(value, 1, 3)))) {
+          throw new Error('The saved Cooking Rush progress is invalid.');
+        }
       }
     }
     if (state.lives !== undefined) {
@@ -797,6 +901,42 @@ export class WorkshopSystem {
     if (!persist(draft, cashChange)) throw new Error('Could not save. Check browser storage and try again.');
     this.value = draft;
     for (const listener of this.listeners) listener();
+  }
+
+  get dailyLabPlays(): number {
+    const lab = this.value.labRewards;
+    return lab && lab.day >= Math.floor(Date.now() / DAY_MS) ? lab.plays : 0;
+  }
+
+  // A move without a terminal outcome saves normally and never counts as a play.
+  private playTransaction(game: LabGame, change: (draft: WorkshopState) =>
+    { cleared: boolean; firstLevel?: number } | undefined, attemptId?: string): void {
+    const draft = this.state;
+    const key = game === 'game_02' ? 'lastSnake' : 'lastCity';
+    if (attemptId && draft.labRewards?.[key] === attemptId) return;
+    const result = change(draft);
+    if (!result) {
+      this.commitWorkshop(draft);
+      return;
+    }
+    const day = Math.floor(Date.now() / DAY_MS);
+    const lab: NonNullable<WorkshopState['labRewards']> = draft.labRewards ??= { day, plays: 0, oddClears: [] };
+    if (attemptId) lab[key] = attemptId;
+    if (day > lab.day) { lab.day = day; lab.plays = 0; }
+    const daily = day === lab.day && lab.plays < DAILY_LAB_PLAYS && ++lab.plays === DAILY_LAB_PLAYS;
+    if (daily) draft.diamonds += DAILY_LAB_DIAMONDS;
+    const cash = result.firstLevel === undefined ? 0 : firstClearCash(game, result.firstLevel);
+    const showAd = result.cleared && lab.oddClears.includes(game);
+    if (showAd) lab.oddClears.splice(lab.oddClears.indexOf(game), 1);
+    else if (result.cleared) lab.oddClears.push(game);
+    this.commitWorkshop(draft, cash);
+
+    const items: RewardGrant['items'] = [];
+    if (cash) items.push({ type: 'cash', amount: cash });
+    if (daily) items.push({ type: 'diamonds', amount: DAILY_LAB_DIAMONDS });
+    const title = daily ? (cash ? 'First clear + daily bonus' : 'Daily bonus · 5 games played') : 'First clear bonus';
+    const ad = showAd && this.automaticAdsEnabled;
+    if (ad || items.length) this.onLabBreak?.(ad, items.length ? { title, items } : undefined);
   }
 
   start(levelNumber = this.value.highestUnlocked): void {
@@ -838,7 +978,7 @@ export class WorkshopSystem {
 
   private perform(action: (board: MatchBoard) => MoveResult, booster?: BoosterKind): MoveResult {
     let result: MoveResult | undefined;
-    this.transact((draft) => {
+    this.playTransaction('game_01', (draft) => {
       const session = draft.session;
       if (!session || session.status !== 'playing') throw new Error('This puzzle is no longer in progress.');
       if (booster && draft.boosters[booster] <= 0) throw new Error('No charges of this lifeline remain.');
@@ -876,6 +1016,7 @@ export class WorkshopSystem {
         }
         this.awardPassProgress(draft, firstClear);
         draft.highestUnlocked = Math.max(draft.highestUnlocked, Math.min(100, session.level + 1));
+        return { cleared: true, firstLevel: firstClear ? session.level : undefined };
       } else if (!session.movesLeft) {
         session.status = 'lost';
         const now = Date.now();
@@ -887,7 +1028,9 @@ export class WorkshopSystem {
           if (lives.nextRecoveryAt === null) lives.nextRecoveryAt = now + lives.recoveryIntervalMs;
         }
         draft.lives = lives;
+        return { cleared: false };
       }
+      return undefined;
     });
     return result!;
   }
@@ -941,21 +1084,19 @@ export class WorkshopSystem {
     if (this.hasUnlimitedHealth(now)) return false;
     let consumed = false;
     this.transact((draft) => {
-      const { state } = syncLivesState(draft.lives, now);
-      const dedupeKey = attemptKey ?? `${gameId}:${reason}:${now}`;
-      if (state.lastConsumedKey === dedupeKey) {
-        draft.lives = state;
-        return;
-      }
-      if (state.current > 0) {
-        state.current--;
-        state.lastConsumedKey = dedupeKey;
-        if (state.nextRecoveryAt === null) state.nextRecoveryAt = now + state.recoveryIntervalMs;
-        consumed = true;
-      }
-      draft.lives = state;
+      consumed = this.deductLife(draft, attemptKey ?? `${gameId}:${reason}:${now}`, now);
     });
     return consumed;
+  }
+
+  private deductLife(draft: WorkshopState, key: string, now: number): boolean {
+    const { state } = syncLivesState(draft.lives, now);
+    draft.lives = state;
+    if (state.lastConsumedKey === key || !state.current) return false;
+    state.current--;
+    state.lastConsumedKey = key;
+    if (state.nextRecoveryAt === null) state.nextRecoveryAt = now + state.recoveryIntervalMs;
+    return true;
   }
 
   beginCityRush(): boolean {
@@ -964,9 +1105,51 @@ export class WorkshopSystem {
     return true;
   }
 
+  finishCooking(number: number, run: number, score: number, stars: number, tutorials: string[]) {
+    const level = getCookingLevel(number);
+    const previous = this.value.miniGames?.game_04;
+    const runs = previous?.cooking?.runs ?? 0;
+    if (run <= runs) return;
+    if (run !== runs + 1 || number > (previous?.currentLevel ?? 1) || !integer(stars, 0, 3)) {
+      throw new Error('Invalid Cooking Rush result.');
+    }
+    const firstClear = !previous?.completedLevels.includes(number);
+    const now = Date.now();
+    let diamonds = 0;
+    let lifeUsed = false;
+    const partCount = this.value.parts.length;
+    this.playTransaction('game_04', draft => {
+      const games = draft.miniGames ??= {};
+      const progress = games.game_04 ??= { currentLevel: 1, completedLevels: [], bestScore: 0, bestDistance: 0, sessionsCompleted: 0 };
+      const cooking = progress.cooking ??= { version: 2, stars: {}, scores: {}, runs: 0, tutorials: [] };
+      cooking.runs = run;
+      cooking.tutorials = [...new Set([...cooking.tutorials, ...tutorials])];
+      cooking.scores[level.id] = Math.max(cooking.scores[level.id] ?? 0, score);
+      progress.bestScore = Math.max(progress.bestScore, score);
+      if (!stars) {
+        if (!this.hasUnlimitedHealth(now)) lifeUsed = this.deductLife(draft, level.id + ':' + run, now);
+        return { cleared: false };
+      }
+      cooking.stars[level.id] = Math.max(cooking.stars[level.id] ?? 0, stars);
+      if (firstClear) {
+        progress.completedLevels.push(number);
+        progress.currentLevel = Math.max(progress.currentLevel, Math.min(COOKING_LEVELS.length, number + 1));
+      }
+      progress.sessionsCompleted++;
+      this.awardHardwareDrop(draft, 'game_04:' + progress.sessionsCompleted);
+      this.awardPassProgress(draft, firstClear);
+      diamonds = firstClear ? level.firstClearDiamonds : replayReward(draft, Math.floor(now / DAY_MS));
+      draft.diamonds += diamonds;
+      return { cleared: true, firstLevel: firstClear ? number : undefined };
+    });
+    return { firstClear, diamonds, lifeUsed, xp: stars ? firstClear ? PASS_FIRST_CLEAR : PASS_REPLAY : 0,
+      part: this.value.parts.length > partCount ? getPart(this.value.parts.at(-1)!.partId).name : undefined };
+  }
+
   recordMiniGameResult(
-    gameId: string,
+    gameId: Exclude<LabGame, 'game_01'>,
     result: {
+      attemptId?: string;
       level?: number;
       completedLevel?: number;
       score?: number;
@@ -975,7 +1158,10 @@ export class WorkshopSystem {
       sessionWon?: boolean;
     }
   ): void {
-    this.transact((draft) => {
+    this.playTransaction(gameId, (draft) => {
+      if (result.attemptId && (gameId === 'game_03' || (gameId === 'game_02' && !result.sessionWon)) &&
+        !this.hasUnlimitedHealth()) this.deductLife(draft, result.attemptId, Date.now());
+      if (gameId === 'game_02' && !result.sessionWon) return { cleared: false };
       if (!draft.miniGames) draft.miniGames = {};
       const entry: MiniGameProgress = draft.miniGames[gameId] ?? {
         currentLevel: 1,
@@ -1005,6 +1191,10 @@ export class WorkshopSystem {
       if (result.diamonds && result.diamonds > 0) {
         draft.diamonds += result.diamonds;
       }
-    });
+      return {
+        cleared: !!result.sessionWon && (result.completedLevel !== undefined || (gameId === 'game_03' && (result.distance ?? 0) >= 150)),
+        firstLevel: firstClear && result.sessionWon ? result.completedLevel : undefined
+      };
+    }, result.attemptId);
   }
 }

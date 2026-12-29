@@ -1,3 +1,5 @@
+import { DiamondPayments } from '../ui/DiamondPayments.ts';
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
 /// <reference types="vite/client" />
 import { adInProgress, MONETIZATION_CONFIG, watchTestAd } from '../services/Monetization.ts';
 import { internet } from '../services/InternetConnection.ts';
@@ -55,7 +57,11 @@ import { generatorSlot } from '../entities/GeneratorModels.ts';
 import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRASTRUCTURE_DEMAND, serverUnitsFor } from '../data/infrastructure.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
+import { arenaValue } from '../data/TycoonJourney.ts';
+import { playerDialogOpen } from '../ui/PlayerDialog.ts';
+import { openSettings } from '../ui/SettingsDialog.ts';
+import { openProfile, levelUp } from '../ui/ProfileDialog.ts';
+import { LIBRARY_GAMES } from '../data/GameStore.ts';
 import { employeeRoomAnchor, serviceWing, PLAZA_ENTRY, PLAZA_RETURN, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, WAITING_SOFA, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
 import type { ReceptionDesk } from '../entities/ReceptionDesk.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
@@ -169,6 +175,7 @@ export class Game {
   private trainingAt = 0;
   private trainingStars = 0;
   private trainingDay = 0;
+  private journeyLevel = 0;
   private trainingLevel = 0;
   private inspectedId?: string;
   private ready = false;
@@ -280,8 +287,8 @@ export class Game {
     // Setup UI components
     this.topBar = new TopBar(uiContainer, this.economySystem);
     this.utilityPanel = new UtilityPanel(uiContainer);
-    this.utilityPanel.onAction = (action, id) => {
-      if (!action.startsWith('buy') && action !== 'move-ac') this.changeUtility(action, id);
+    this.utilityPanel.onAction = (action, id, payment) => {
+      if (!action.startsWith('buy') && action !== 'move-ac') this.changeUtility(action, id, false, payment);
     };
     this.utilityPanel.actualPower = id => this.actualPowerKw.get(id) ?? 0;
     this.utilityPanel.lightingLevel = () => this.neighborhood.state.loungeDesign?.lighting ?? 1;
@@ -375,6 +382,7 @@ export class Game {
       }
       return true;
     };
+    this.workshop.getBusinessLevel = () => this.economySystem.level;
     this.workshop.getCash = () => this.economySystem.cash;
     this.workshop.getStationIds = () => [...this.placementSystem.stations.keys()];
     this.workshopUI = new WorkshopUI(uiContainer, this.workshop, this.economySystem);
@@ -398,9 +406,13 @@ export class Game {
     this.workshopUI.onCampaign = index => this.neighborhood.advertise(index, true);
     this.workshopUI.onRentHall = () => this.neighborhood.buildArena(false, true);
     this.workshopUI.getOffers = () => this.premiumOffers();
-    this.neighborhood.persist = (draft, cash, reputation, settlement, usePass, coupon) => {
+    this.neighborhood.persist = (draft, cash, reputation, settlement, usePass, coupon, payment) => {
+      const price = -cash;
+      if (payment) cash = 0;
       const business = this.businessSnapshot(cash, settlement);
-      if (coupon) {
+      if (payment) {
+        if (!payment(price, w => this.save(w, draft, 0, reputation, business))) return false;
+      } else if (coupon) {
         this.workshop.redeemStore([coupon], w => this.save(w, draft, cash, reputation, business));
       } else if (usePass) {
         this.workshop.useCoupon('tournament', undefined, (workshop) => this.save(workshop, draft, cash, reputation, business));
@@ -420,6 +432,19 @@ export class Game {
       return true;
     };
     this.neighborhoodUI = new NeighborhoodUI(uiContainer, this.neighborhood);
+    const payments = new DiamondPayments(this.workshop, () => {
+      this.utilityPanel.close();
+      this.officePanel.dialog.close();
+      this.workshopUI.open('store', 'gem');
+    });
+    for (const panel of [this.workshopUI, this.stationInspector, this.statsModal, this.utilityPanel,
+      this.officePanel, this.neighborhoodUI]) panel.payments = payments;
+    let lastCash = this.economySystem.cash;
+    this.economySystem.subscribe(() => {
+      if (lastCash === this.economySystem.cash) return;
+      lastCash = this.economySystem.cash;
+      payments.refresh();
+    });
     this.community = new CommunityTournament(uiContainer, () => this.openOffice(true));
     this.neighborhoodUI.onPlanMatch = game => this.openOffice(true, game);
     this.neighborhood.officeAccess = {
@@ -535,7 +560,7 @@ export class Game {
       }
     };
     this.stationInspector.setWorkshop(this.workshop);
-    this.stationInspector.onUpgradeComplete = () => this.save();
+    this.stationInspector.onUpgradeComplete = draft => this.save(draft);
     this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
     this.stationInspector.getVRWing = () => this.getVRWingStatus();
     this.stationInspector.onViewVRWing = () => this.viewVRWing();
@@ -548,7 +573,7 @@ export class Game {
       this.economySystem.addReputation(bonus);
       return true;
     };
-    this.statsModal.onSave = () => this.save();
+    this.statsModal.onSave = draft => this.save(draft);
     this.expansionSystem.onSave = () => { this.save(); };
     window.addEventListener('pagehide', () => this.markAway());
     window.addEventListener('pageshow', () => this.returnFromAway());
@@ -585,6 +610,8 @@ export class Game {
       this.neighborhoodUI.refresh();
     };
 
+    this.topBar.onProfile = () => this.showProfile();
+    this.topBar.onSettings = () => openSettings(() => this.save());
     this.topBar.onOpenStats = () => {
       this.statsModal.open();
     };
@@ -603,7 +630,7 @@ export class Game {
     this.customerSystem.selectStationGame = (stationId) => {
       const titles = this.workshop.playableGames(stationId);
       const title = titles[Math.floor(Math.random() * titles.length)];
-      const game = STORE_GAMES.find(entry => entry.id === title);
+      const game = LIBRARY_GAMES.find(entry => entry.id === title);
       if (!game) return;
       const variety = Math.min(1, Math.log2(1 + titles.length) / 4);
       return { ...game, libraryBonus: 1 + variety * .25 + (game.tier - 1) * .025,
@@ -818,6 +845,7 @@ export class Game {
       if (!pad.fixedUtility && pad.id !== 'arena' && !pad.id.startsWith('expand_')) this.training?.progress.action('built');
     };
     await internet.wait();
+    this.journeyLevel = this.economySystem.level;
     this.ready = true;
     if (this.restored?.loungeOpen) {
       this.away = { at: this.restored.timestamp, rate: this.restored.offlineHourlyRate ?? this.awayRate() };
@@ -1300,6 +1328,12 @@ export class Game {
     else this.save();
   }
 
+  private showProfile(journey = false): void {
+    const economy = this.economySystem;
+    openProfile(economy, this.neighborhood, this.workshop,
+      arenaValue(economy.cash, this.placementSystem.stations.size, economy.reputation), journey);
+  }
+
   private animate = () => {
     requestAnimationFrame(this.animate);
 
@@ -1308,6 +1342,18 @@ export class Game {
     const frameMs = now - this.lastFrame;
     this.lastFrame = now;
     if (!internet.online || document.hidden || adInProgress() || this.workshopUI.rewardOpen) return;
+    if (playerDialogOpen()) return;
+    const level = this.economySystem.level;
+    if (this.ready && level > this.journeyLevel && !this.loadingHall && !this.workshopUI.isOpen &&
+      !this.neighborhoodUI.isOpen && !this.statsModal.isModalOpen() && !this.placementSystem.busy &&
+      !this.placementSystem.activeItem && !document.querySelector('dialog[open], .startup-active, .alex-unlock:not([hidden])')) {
+      const previous = this.journeyLevel;
+      this.journeyLevel = level;
+      if (!this.workshop.state.journeyClaims?.includes(level)) {
+        levelUp(previous, level, this.workshop, () => this.showProfile(true));
+        return;
+      }
+    }
     if (this.adRewards) {
       const playing = this.ready && !this.loadingHall && !this.workshopUI.isOpen && !this.neighborhoodUI.isOpen &&
         !this.statsModal.isModalOpen() && !this.training?.isOpen && !this.placementSystem.busy &&
@@ -1949,7 +1995,7 @@ export class Game {
     return true;
   };
 
-  private changeUtility(action: UtilityAction, id?: string, prepaid = false): void {
+  private changeUtility(action: UtilityAction, id?: string, prepaid = false, payment?: DiamondPayment): void {
     const state = this.infrastructure.snapshot();
     let popularity = 0;
     if (!NETWORK_ENABLED && (action === 'upgrade-isp' || action === 'buy-router' || action === 'buy-server' ||
@@ -2019,10 +2065,11 @@ export class Game {
       }
     }
     if (prepaid) cost = 0;
-    if (cost && !this.economySystem.canAfford(cost)) throw new Error('Not enough cash.');
-    if (!this.infrastructure.commit(state, draft => this.save(undefined, undefined, -cost, popularity,
-      undefined, undefined, undefined, undefined, draft))) throw new Error('Could not save the utility change.');
-    if (cost) this.economySystem.spend(cost);
+    if (!payment && cost && !this.economySystem.canAfford(cost)) throw new Error('Not enough cash.');
+    const commit = (workshop?: WorkshopState) => this.infrastructure.commit(state, draft =>
+      this.save(workshop, undefined, payment ? 0 : -cost, popularity, undefined, undefined, undefined, undefined, draft));
+    if (!(payment ? payment(cost, commit) : commit())) throw new Error('Could not save the utility change.');
+    if (!payment && cost) this.economySystem.spend(cost);
     if (popularity) this.economySystem.addReputation(popularity);
     if (annexChanged) this.placeUtilitySuite(this.expansionSystem.currentBounds);
     this.utilityPanel.renderUnits(state.providers, state.ispTier);
@@ -2062,15 +2109,16 @@ export class Game {
   private openOffice(host = false, game?: string): void {
     if (!this.ready || this.officePanel.dialog.open || this.workshopUI.isOpen || this.placementSystem.busy) return;
     this.stationInspector.closeAll();
-    this.officePanel.open(this.office, this.neighborhood, index => this.office.upgrade(index, this.economySystem.cash, cost => {
-      const bonus = upgradePopularity(this.office.levels[index]);
-      if (!this.save(undefined, undefined, -cost, bonus)) return false;
-      this.economySystem.addReputation(bonus);
-      this.economySystem.spend(cost);
-      return true;
-    }), kind => {
-      const error = this.office.upgradePowerup(kind, this.economySystem.cash,
-        cost => this.economySystem.purchaseAndSave(cost, () => this.save()));
+    this.officePanel.open(this.office, this.neighborhood, (index, payment) => this.office.upgrade(index,
+      payment ? this.office.price(index) : this.economySystem.cash, cost => {
+        const bonus = upgradePopularity(this.office.levels[index]);
+        if (payment ? !payment(cost, w => this.save(w, undefined, 0, bonus)) : !this.save(undefined, undefined, -cost, bonus)) return false;
+        this.economySystem.addReputation(bonus);
+        if (!payment) this.economySystem.spend(cost);
+        return true;
+      }), (kind, payment) => {
+      const error = this.office.upgradePowerup(kind, payment ? this.office.powerupPrice(kind) : this.economySystem.cash,
+        cost => payment ? payment(cost, w => this.save(w)) : this.economySystem.purchaseAndSave(cost, () => this.save()));
       if (!error) this.applyPlayerPowerups();
       return error;
     }, host, game, () => {
@@ -2378,7 +2426,9 @@ export class Game {
 
   private updateNeighborhood(): void {
     const state = this.neighborhood.state;
-    this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {});
+    this.topBar.setAvatar(state.avatar);
+    this.workshopUI.avatar = state.avatar;
+    this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {}, state.shopName);
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
     this.arenaFacade.visible = !!state.arena;
     this.exteriorEnvironmentSystem.updatePoster(state);

@@ -140,6 +140,25 @@ html.hide-progress-bars .pass-details-model .pass-summary progress { display: bl
 .pass-details-model .pass-membership > .gzt-icon { width: clamp(24px, 6dvh, 36px); height: auto; }
 .pass-details-model .pass-membership > button { margin: 0; min-height: 42px; padding: 5px 8px; white-space: normal; }
 
+/* Premium checkout */
+.workshop-dialog.pass-details-model .pass-membership .premium-pass-buy {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid #ffe788;
+  border-radius: 10px;
+  background: linear-gradient(#fff3a2, #ffd417 38%, #ffad05);
+  color: #351803;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.workshop-dialog.pass-details-model .pass-membership .premium-pass-buy:disabled {
+  cursor: default;
+  background: #25385c;
+  color: #d4dff3;
+  border-color: #657da5;
+}
+
 /* Reward tracks — fixed headers and actions with a scrollable timeline */
 .pass-details-model .pass-main {
   display: grid;

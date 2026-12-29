@@ -1,4 +1,5 @@
 import { STORE_GAMES } from './GameStore.ts';
+import { PREMIUM_PASS_PRICE } from './GameLabPass.ts';
 import { HARDWARE_PARTS, getPart } from './parts.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 
@@ -39,7 +40,7 @@ export const AD_OFFERS = [
 ] as const;
 export const TEST_PRODUCTS = {
   diamonds_100: [49, 100], diamonds_250: [99, 250], diamonds_600: [199, 600], diamonds_1800: [499, 1800],
-  premium_pass: [249, 0], starter_bundle: [99, 200], monthly_membership: [149, 15], no_ads: [199, 0]
+  premium_pass: [PREMIUM_PASS_PRICE, 0], starter_bundle: [99, 200], monthly_membership: [149, 15], no_ads: [199, 0]
 } as const;
 export type Product = keyof typeof TEST_PRODUCTS;
 export interface TestLedger {

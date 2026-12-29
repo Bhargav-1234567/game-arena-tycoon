@@ -1,5 +1,5 @@
 export type SnakeDirection = 'up' | 'down' | 'left' | 'right';
-export type SnakeDifficulty = 'easy' | 'medium' | 'hard' | 'expert';
+export type SnakeDifficulty = 'easy' | 'medium' | 'hard' | 'expert' | 'master' | 'extreme';
 export type SnakeColor = 'emerald' | 'cyan' | 'amber' | 'violet' | 'rose' | 'sky';
 export type SnakeCell = [number, number];
 

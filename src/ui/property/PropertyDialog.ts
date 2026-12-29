@@ -84,7 +84,7 @@ export function renderPropertyDialog(
       details: `Unlock up to ${MAX_LOUNGE_EXPANSIONS} wings on your reserved lot. New wings add floor space and a larger roof. Existing PCs and attached parts stay in place.`,
     }) + `<section class="utility-unit-card property-rename">
       <label for="lounge-name">Lounge name</label>
-      <input id="lounge-name" maxlength="28" value="${escapeHtml(state.shopName)}" autocomplete="off">
+      <input id="lounge-name" maxlength="20" value="${escapeHtml(state.shopName)}" autocomplete="off">
       ${action('rename', 'Save lounge name')}
     </section>`;
   }

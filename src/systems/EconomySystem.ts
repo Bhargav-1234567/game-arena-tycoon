@@ -1,3 +1,5 @@
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
+import type { WorkshopState } from './WorkshopSystem.ts';
 import { DAWN_MINUTE, EVENING_MINUTE, NIGHT_MINUTE } from '../data/world-layout.ts';
 import { GAME_MINUTES_PER_SECOND } from '../data/simulation.ts';
 export interface BusinessDay {
@@ -198,12 +200,13 @@ export class EconomySystem {
     return this.cash >= amount;
   }
 
-  public purchaseUpgrade(price: number, popularity: number, persist: () => boolean): boolean {
+  public purchaseUpgrade(price: number, popularity: number, persist: (draft?: WorkshopState) => boolean, payment?: DiamondPayment): boolean {
     const previous = this.reputation;
-    const saved = this.purchaseAndSave(price, () => {
+    const commit = (draft?: WorkshopState) => {
       this.reputation = Math.min(100, previous + popularity);
-      return persist();
-    });
+      return persist(draft);
+    };
+    const saved = payment ? payment(price, commit) : this.purchaseAndSave(price, commit);
     if (!saved) this.reputation = previous;
     return saved;
   }

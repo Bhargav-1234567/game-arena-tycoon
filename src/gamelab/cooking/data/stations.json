@@ -1,0 +1,227 @@
+{
+  "prep_board": {
+    "id": "prep_board",
+    "mode": "assemble",
+    "asset": "prep_board",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      1,
+      1
+    ]
+  },
+  "griddle": {
+    "id": "griddle",
+    "mode": "pan",
+    "asset": "griddle",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "fryer": {
+    "id": "fryer",
+    "mode": "deep_fry",
+    "asset": "fryer",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "grill": {
+    "id": "grill",
+    "mode": "grill",
+    "asset": "grill",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "oven": {
+    "id": "oven",
+    "mode": "bake",
+    "asset": "oven",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "stove": {
+    "id": "stove",
+    "mode": "simmer",
+    "asset": "stove",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "wok": {
+    "id": "wok",
+    "mode": "stir_fry",
+    "asset": "wok",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "coffee_machine": {
+    "id": "coffee_machine",
+    "mode": "brew",
+    "asset": "coffee_machine",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "soda_dispenser": {
+    "id": "soda_dispenser",
+    "mode": "dispense",
+    "asset": "soda_dispenser",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "juice_machine": {
+    "id": "juice_machine",
+    "mode": "extract",
+    "asset": "juice_machine",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "blender": {
+    "id": "blender",
+    "mode": "blend",
+    "asset": "blender",
+    "capacityByLevel": [
+      1,
+      1,
+      2
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.9,
+      0.85
+    ]
+  },
+  "ice_dispenser": {
+    "id": "ice_dispenser",
+    "mode": "ice",
+    "asset": "ice_dispenser",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      1,
+      1
+    ]
+  },
+  "mocktail_station": {
+    "id": "mocktail_station",
+    "mode": "mix",
+    "asset": "mocktail_station",
+    "capacityByLevel": [
+      1,
+      2,
+      3
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      0.95,
+      0.9
+    ]
+  },
+  "warmer": {
+    "id": "warmer",
+    "mode": "hold",
+    "asset": "warmer",
+    "capacityByLevel": [
+      1,
+      2,
+      4
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      1,
+      1
+    ]
+  },
+  "serving_counter": {
+    "id": "serving_counter",
+    "mode": "serve",
+    "asset": "serving_counter",
+    "capacityByLevel": [
+      2,
+      4,
+      6
+    ],
+    "durationMultiplierByLevel": [
+      1,
+      1,
+      1
+    ]
+  }
+}

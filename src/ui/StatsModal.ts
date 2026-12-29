@@ -1,6 +1,7 @@
+import type { DiamondPayments } from './DiamondPayments.ts';
 import { STAFF_ART, upgradeIcon, type UpgradeIcon } from './UpgradeIcons.ts';
 import { arcadeIcon } from './ArcadeArt.ts';
-import { mobileSettings } from './MobileSettings.ts';
+import { arenaValue } from '../data/TycoonJourney.ts';
 import { dismissOnBackdrop } from './BackdropDismissal.ts';
 import { EMPLOYEE_ROOM_LEVEL } from '../data/world-layout.ts';
 import type { Workforce } from '../systems/Workforce.ts';
@@ -11,16 +12,16 @@ import type { LoungeOperations, ShiftResult } from '../systems/LoungeOperations.
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { StaffSystem } from '../systems/StaffSystem.ts';
 import { PlacementSystem } from '../systems/PlacementSystem.ts';
-import { SaveManager } from '../services/SaveManager.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import '../styles/ManagementDashboard.css';
 
 export class StatsModal {
+  payments?: DiamondPayments;
   public operations?: LoungeOperations;
   public workforce?: Workforce;
   public onLocate?: (id: string) => void;
   private refreshTime = 0;
-  private activeTab: 'overview' | 'finances' | 'staff' | 'settings' = 'overview';
+  private activeTab: 'overview' | 'finances' | 'staff' = 'overview';
   private staffTab: 'roster' | 'hiring' = 'roster';
 
   public update(dt: number) {
@@ -152,7 +153,7 @@ export class StatsModal {
       <p class="employee-status-line" data-staff-status="${e.id}">${escapeHtml(this.employeeStatus(e))}</p>
       </div><div class="management-rank-track" role="img" aria-label="Skill rank ${e.raises + 1} of ${MAX_RAISES + 1}"><span class="employee-stars">${stars}</span></div>
       <div class="employee-controls"><div class="staff-actions-row">
-      ${e.raises < MAX_RAISES ? `<button class="staff-action-btn promote-btn" data-raise="${e.id}" ${promotionCost && !this.economy.canAfford(promotionCost) ? 'disabled' : ''}>Promote${promotionCost ? ` · $${promotionCost}` : ''}</button>` : '<span class="max-rank-pill">MAX RANK</span>'}
+      ${e.raises < MAX_RAISES ? `<button class="staff-action-btn promote-btn" data-raise="${e.id}">Promote${promotionCost ? ` · $${promotionCost}` : ''}</button>` : '<span class="max-rank-pill">MAX RANK</span>'}
       <button class="staff-action-btn fire-btn" data-dismiss="${e.id}">Dismiss</button></div></div><details class="management-details employee-details"><summary>Details</summary><p>${canPromote ? `Pay after promotion $${wage(next)}/hr` : 'Max rank'}</p>${speedPreview}${e.role === 'receptionist' ? '<p>Counter assigned automatically</p>' : e.role === 'collector' ? '<p>Collects the nearest reachable cash pile first.</p>' : `<label class="employee-select-label"><span>Priority</span> <select data-priority="${e.id}">${options.map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === e.priority ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>`}
       </details></article>`;
   }
@@ -213,7 +214,7 @@ export class StatsModal {
       </details>
     </section>`;
   }
-  public onSave?: () => boolean;
+  public onSave?: (draft?: import('../systems/WorkshopSystem.ts').WorkshopState) => boolean;
   private element: HTMLElement;
   private economy: EconomySystem;
   private staff: StaffSystem;
@@ -292,7 +293,7 @@ export class StatsModal {
 
     const wages = this.staff.getTotalHourlyWages();
     const netHourly = totalStationRev - wages;
-    const valuation = Math.round(this.economy.cash + this.placement.stations.size * 1200 + this.economy.reputation * 30);
+    const valuation = arenaValue(this.economy.cash, this.placement.stations.size, this.economy.reputation);
 
     const locked = this.economy.level < EMPLOYEE_ROOM_LEVEL;
     const previousShift = this.operations?.previous;
@@ -317,7 +318,7 @@ export class StatsModal {
 
         <nav class="management-rail" aria-label="Management sections">${([
           ['overview', 'Overview', upgradeIcon('tab_overview')], ['finances', 'Finances', arcadeIcon('cash')],
-          ['staff', 'Staff', upgradeIcon('tab_staff')], ['settings', 'Settings', upgradeIcon('tab_system')],
+          ['staff', 'Staff', upgradeIcon('tab_staff')],
         ] as const).map(([id, label, icon]) => `<button type="button" data-management-tab="${id}" aria-pressed="${this.activeTab === id}">${icon}<span>${label}</span></button>`).join('')}
           <div class="management-rail-art" aria-hidden="true">${arcadeIcon('games')}</div>
         </nav>
@@ -405,21 +406,10 @@ export class StatsModal {
         .join('')}
         </div></section>
 
-        </div><div class="management-section" data-section="settings"><p class="icon-credits">Icons by Delapouite and Lorc, <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>, licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Colors and backgrounds modified.</p><p id="save-toast" class="save-toast" role="status" hidden></p>
-        <div class="manage-actions-row">
-          <div class="management-settings-art" aria-hidden="true">${arcadeIcon('games')}</div>
-          <button id="save-game-btn" class="modal-action-btn primary-action-btn">
-            ${upgradeIcon('action_confirm')} Save Progress
-          </button>
-          <button id="reset-game-btn" class="modal-action-btn danger-btn">
-            ${upgradeIcon('action_cancel')} Reset Lounge
-          </button>
-        </div>
         </div>
       </div></div>
     `;
 
-    this.element.querySelector('[data-section="settings"]')!.prepend(mobileSettings('segmented'));
     this.element.querySelectorAll<HTMLElement>('[data-section]').forEach(section => {
       if (locked && section.dataset.section === 'staff' && !section.classList.contains('finance-report')) section.remove();
       else section.hidden = section.dataset.section !== this.activeTab;
@@ -480,7 +470,14 @@ export class StatsModal {
     for (const e of this.staff.employees) {
       const button = (attr: string) => this.element.querySelector<HTMLButtonElement>(`[data-${attr}="${e.id}"]`);
       button('locate')?.addEventListener('click', () => { this.close(); this.onLocate?.(e.id); });
-      button('raise')?.addEventListener('click', () => { if (this.staff.raise(e.id, this.onSave)) this.render(); });
+      const promote = button('raise');
+      if (promote) {
+        this.payments?.offer(promote, this.staff.promotionCost(e), 'Promote ' + e.name);
+        promote.addEventListener('click', async () => {
+          const payment = await this.payments?.authorize(promote);
+          if (payment !== false && this.staff.raise(e.id, this.onSave, payment)) this.render();
+        });
+      }
       button('dismiss')?.addEventListener('click', () => { if (this.staff.fire(e.role, e.id)) this.render(); });
       const priority = this.element.querySelector<HTMLSelectElement>(`[data-priority="${e.id}"]`);
       priority?.addEventListener('change', () => {
@@ -489,30 +486,6 @@ export class StatsModal {
       });
     }
 
-    // Save Game Progress
-    this.element.querySelector('#save-game-btn')?.addEventListener('click', () => {
-      const toast = this.element.querySelector<HTMLElement>('#save-toast');
-      if (this.onSave?.()) {
-        SoundManager.getInstance().playUpgrade();
-        if (toast) {
-          toast.textContent = '✅ Lounge, parts, diamonds and Game Lab progress saved!';
-          toast.className = 'save-toast success';
-          toast.hidden = false;
-        }
-      } else if (toast) {
-        toast.textContent = '⚠️ Could not save. Finish placing or moving your item and try again.';
-        toast.className = 'save-toast error';
-        toast.hidden = false;
-      }
-    });
-
-    // Reset Game Progress
-    this.element.querySelector('#reset-game-btn')?.addEventListener('click', () => {
-      if (confirm('Are you sure you want to reset your gaming lounge? All progress will be wiped.')) {
-        SaveManager.getInstance().clear();
-        window.location.reload();
-      }
-    });
   }
 
   private setupListeners() {

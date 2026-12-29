@@ -307,8 +307,9 @@ export class ExpansionSystem {
     this.setCutaway(this.cutaway);
   }
 
-  public setLoungeDesign(design: LoungeDesign): void {
-    if (JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+  public setLoungeDesign(design: LoungeDesign, name = this.fixtures.shopName): void {
+    if (name === this.fixtures.shopName && JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+    this.fixtures.shopName = name;
     this.loungeDesign = { ...design };
     if (!this.wallsReady) return;
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);

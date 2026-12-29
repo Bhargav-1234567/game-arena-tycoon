@@ -1,3 +1,5 @@
+import type { DiamondPayments } from './DiamondPayments.ts';
+import type { DiamondPayment } from './../data/DiamondEconomy.ts';
 import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
 import { upgradeIcon, UTILITY_ART } from './UpgradeIcons.ts';
 import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
@@ -39,6 +41,7 @@ interface UnitCardOptions {
 }
 
 export class UtilityPanel {
+  payments?: DiamondPayments;
   private readonly dialog = document.createElement('dialog');
   private readonly status = document.createElement('output');
   private readonly waterStatus = document.createElement('output');
@@ -64,7 +67,7 @@ export class UtilityPanel {
   private issueKey = '';
   private readonly units = document.createElement('div');
   private readonly error = document.createElement('p');
-  onAction?: (action: UtilityAction, id?: string) => void;
+  onAction?: (action: UtilityAction, id?: string, payment?: DiamondPayment) => void;
   onLocate?: (issue: Activity) => void;
   onSection?: (key: ResourceKey) => void;
   actualPower = (_id: string) => 0;
@@ -241,7 +244,7 @@ export class UtilityPanel {
     }
   }
 
-  private createButton(label: string, action: UtilityAction, id?: string, variant: 'upgrade' | 'repair' | 'secondary' = 'secondary'): HTMLButtonElement {
+  private createButton(label: string, action: UtilityAction, id?: string, variant: 'upgrade' | 'repair' | 'secondary' = 'secondary', price?: number): HTMLButtonElement {
     const element = document.createElement('button');
     element.type = 'button';
     element.className = `staff-action-btn utility-btn-${variant}`;
@@ -252,9 +255,12 @@ export class UtilityPanel {
         action === 'request-water-refill' ? 'action_refill' : 'action_upgrade'));
     }
     if (action === 'move-ac') { element.textContent = '↔'; element.setAttribute('aria-label', 'Move AC'); }
-    element.onclick = () => {
+    if (price) this.payments?.offer(element, price);
+    element.onclick = async () => {
       this.error.textContent = '';
-      try { this.onAction?.(action, id); }
+      const payment = price ? await this.payments?.authorize(element) : undefined;
+      if (payment === false) return;
+      try { this.onAction?.(action, id, payment); }
       catch (error) { this.error.textContent = error instanceof Error ? error.message : 'Utility action failed.'; }
     };
     return element;
@@ -457,7 +463,7 @@ export class UtilityPanel {
         grid.className = 'utility-grid';
         if (this.selected !== 'server') {
           const planActions: HTMLButtonElement[] = [];
-          if (ispTier < 5) planActions.push(this.createButton(`Upgrade plan · $${ISP_UPGRADE_PRICES[ispTier].toLocaleString()}`, 'upgrade-isp', undefined, 'upgrade'));
+          if (ispTier < 5) planActions.push(this.createButton(`Upgrade plan · $${ISP_UPGRADE_PRICES[ispTier].toLocaleString()}`, 'upgrade-isp', undefined, 'upgrade', ISP_UPGRADE_PRICES[ispTier]));
           grid.append(this.createUnitCard({
             icon: 'network', art: 'plan',
             title: 'Internet Plan',
@@ -494,7 +500,7 @@ export class UtilityPanel {
             }
           }
           const actions: HTMLButtonElement[] = [];
-          if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${NETWORK_PRICES[kind][unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade'));
+          if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${NETWORK_PRICES[kind][unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade', NETWORK_PRICES[kind][unit.tier]));
           if (unit.condition < 100) actions.push(this.createButton('Repair', 'repair', unit.id, 'repair'));
 
           grid.append(this.createUnitCard({
@@ -540,7 +546,7 @@ export class UtilityPanel {
             });
           }
           const actions: HTMLButtonElement[] = [];
-          if (provider.tier < 5) actions.push(this.createButton(`Upgrade · $${GENERATOR_PRICES[provider.tier].toLocaleString()}`, 'upgrade', provider.id, 'upgrade'));
+          if (provider.tier < 5) actions.push(this.createButton(`Upgrade · $${GENERATOR_PRICES[provider.tier].toLocaleString()}`, 'upgrade', provider.id, 'upgrade', GENERATOR_PRICES[provider.tier]));
           if (provider.condition < 100) actions.push(this.createButton('Repair', 'repair', provider.id, 'repair'));
 
           powerGrid.append(this.createUnitCard({
@@ -598,7 +604,7 @@ export class UtilityPanel {
             });
           }
           const actions: HTMLButtonElement[] = [];
-          if (tank.tier < 5) actions.push(this.createButton(`Upgrade · $${WATER_TANK_PRICES[tank.tier].toLocaleString()}`, 'upgrade', tank.id, 'upgrade'));
+          if (tank.tier < 5) actions.push(this.createButton(`Upgrade · $${WATER_TANK_PRICES[tank.tier].toLocaleString()}`, 'upgrade', tank.id, 'upgrade', WATER_TANK_PRICES[tank.tier]));
           waterGrid.append(this.createUnitCard({
             icon: 'water-bottle', art: 'tank',
             title: `Tank ${index + 1}`,
@@ -622,7 +628,7 @@ export class UtilityPanel {
       acGrid.className = 'utility-grid';
       for (const [index, unit] of ac.entries()) {
         const actions: HTMLButtonElement[] = [];
-        if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade'));
+        if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade', AC_PRICES[unit.tier]));
         if (unit.condition < 100) actions.push(this.createButton('Repair', 'repair', unit.id, 'repair'));
 
         acGrid.append(this.createUnitCard({

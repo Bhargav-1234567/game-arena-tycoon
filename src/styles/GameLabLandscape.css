@@ -11,6 +11,28 @@
 }
 .game-lab-workspace .arcade-pass-shortcut small { display: block; color: var(--lab-heading); }
 .game-lab-workspace .arcade-pass-shortcut b { margin-inline-start: 8px; color: #ffdd78; }
+
+/* Shared daily Game Lab reward */
+.game-lab-workspace .arcade-launch-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lab-gap);
+  flex-wrap: wrap;
+}
+.game-lab-workspace .lab-daily-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  padding: .4em .65em;
+  background: #10254b;
+  border: 1px solid #549adb;
+  border-radius: 10px;
+  color: var(--lab-heading);
+  font-size: clamp(11px, 1.5vw, 18px);
+  font-weight: 800;
+}
+.game-lab-workspace .lab-daily-progress .gzt-icon { width: 1.4em; height: 1.4em; }
 .game-lab-workspace .snake-board-viewport { display: grid; width: 100%; place-items: center; }
 
 @media (orientation: landscape) {
@@ -166,7 +188,14 @@
     justify-items: center;
     min-height: 0;
   }
-  .game-lab-workspace.snake-details-model .snake-board-viewport { container-type: size; min-height: 0; }
+  /* Size containment ignores the board's intrinsic height. Stretch the viewport
+     into the play row so the SVG and hit grid share a nonzero reference size. */
+  .game-lab-workspace.snake-details-model .snake-board-viewport {
+    container-type: size;
+    align-self: stretch;
+    min-height: 0;
+    min-width: 0;
+  }
   .game-lab-workspace.snake-details-model .snake-board-wrap {
     --snake-frame: 6px;
     box-sizing: border-box;
@@ -185,7 +214,8 @@
     position: static;
     display: block;
     width: auto;
-    height: min(calc(100cqh - 14px), 560px);
+    height: auto;
+    max-height: min(calc(100cqh - 14px), 560px);
     max-width: calc(100cqw - 14px);
   }
   .game-lab-workspace.snake-details-model .snake-feedback { max-height: 2.5em; overflow: auto; }
@@ -285,4 +315,63 @@
   .game-lab-workspace.hub-details-model .arcade-icon-footer { gap: 4px; padding: 4px; }
   .game-lab-workspace.cooking-details-model .cook-pass-station .cook-pass-plate { max-height: 12px; }
   .game-lab-workspace.cooking-details-model .cook-order-bubble button { font-size: 10px; }
+}
+
+/* Snake Escape – pan the SVG and its aligned touch grid as one surface. */
+.game-lab-workspace.snake-details-model .snake-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  column-gap: var(--lab-gap);
+}
+.game-lab-workspace.snake-details-model .snake-stage .snake-board-viewport {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.game-lab-workspace.snake-details-model .snake-stage .snake-board-wrap {
+  flex: none;
+  margin: auto;
+  width: max-content;
+  max-width: none;
+}
+.game-lab-workspace.snake-details-model .snake-stage .snake-svg-layer {
+  max-width: none;
+  max-height: none;
+}
+.game-lab-workspace.snake-details-model .snake-feedback { grid-column: 1 / -1; }
+.snake-details-model .snake-zoom {
+  display: grid;
+  align-self: center;
+  gap: 5px;
+}
+.snake-details-model .snake-zoom button {
+  width: clamp(54px, 6vw, 76px);
+  height: clamp(36px, 10dvh, 48px);
+  padding: 0;
+  border: 1px solid var(--lab-violet);
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(#333674, #151d49);
+  font: 800 22px/1 system-ui, sans-serif;
+  touch-action: manipulation;
+}
+.snake-details-model .snake-zoom [data-zoom=fit] { font-size: 12px; background: #5727a1; }
+.snake-details-model .snake-zoom button:disabled { opacity: .5; }
+.snake-details-model .snake-zoom button:active:enabled { background: #8231ce; }
+.snake-details-model .diff-master { color: #ffd8fc; background: #611266; }
+.snake-details-model .diff-extreme { color: #fff3c2; background: #952335; }
+@media (orientation: portrait) {
+  .game-lab-workspace.snake-details-model .snake-stage { height: 60dvh; }
+  .game-lab-workspace.snake-details-model .snake-stage .snake-board-viewport { align-self: stretch; }
+  .game-lab-workspace.snake-details-model .snake-stage .snake-board-wrap { padding: 6px; }
+  .game-lab-workspace.snake-details-model .snake-stage .snake-svg-layer { position: static; display: block; width: auto; height: auto; }
+  .game-lab-workspace.snake-details-model .snake-stage .snake-board { position: absolute; inset: 6px; width: auto; grid-auto-rows: minmax(0,1fr); }
+  .game-lab-workspace.snake-details-model .snake-stage .snake-cell { aspect-ratio: auto; }
 }

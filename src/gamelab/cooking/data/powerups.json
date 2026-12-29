@@ -1,0 +1,38 @@
+[
+  {
+    "id": "quick-cook",
+    "duration": 8,
+    "effect": "cooking_rate",
+    "multiplier": 2,
+    "unlock": 12
+  },
+  {
+    "id": "patience-freeze",
+    "duration": 8,
+    "effect": "freeze_patience",
+    "unlock": 16
+  },
+  {
+    "id": "rescue-ticket",
+    "effect": "restore_selected_patience_to_initial",
+    "unlock": 25
+  },
+  {
+    "id": "double-points",
+    "duration": 15,
+    "effect": "served_score_multiplier",
+    "multiplier": 2,
+    "unlock": 35
+  },
+  {
+    "id": "burn-protection",
+    "duration": 15,
+    "effect": "pause_ready_grace_only",
+    "unlock": 42
+  },
+  {
+    "id": "instant-cook",
+    "effect": "complete_selected_active_heat_step",
+    "unlock": 55
+  }
+]

@@ -66,6 +66,81 @@
 .wallet-panel button:disabled { background: #25385c; color: #c7d7f2; border-color: #475d84; }
 .wallet-panel .wallet-store { color: #f5f8ff; background: linear-gradient(#1d366a, #0c1b3c); border-color: #365b99; }
 .wallet-panel button:focus-visible { outline: 3px solid #35d8ff; outline-offset: -3px; }
+
+/* Inventory wallet — navigation, balance and benefit cards */
+.stockroom > .wallet-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-gap);
+  padding: var(--stock-gap);
+  font: inherit;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--stock-accent) transparent;
+}
+.stockroom .wallet-heading, .stockroom .wallet-heading h3, .stockroom .wallet-effects {
+  display: flex;
+  align-items: center;
+  gap: var(--stock-gap);
+  flex-wrap: wrap;
+  margin: 0;
+}
+.stockroom .wallet-heading {
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: var(--stock-panel);
+}
+.stockroom .wallet-heading h3 { font-style: italic; font-size: 1.25em; }
+.stockroom .wallet-heading .wallet-store { background: var(--stock-active); border-color: var(--stock-accent); }
+.stockroom .wallet-effects .wallet-active { margin: 0; font-weight: 700; }
+.stockroom .wallet-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(210px, 25vw, 340px)), 1fr));
+  gap: var(--stock-gap);
+}
+.stockroom .wallet-items .wallet-card {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: .6em;
+  padding: .8em;
+  text-align: center;
+  margin: 0;
+  background: var(--stock-card);
+}
+.stockroom .wallet-card .wallet-art {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: clamp(55px, 16dvh, 125px);
+}
+.stockroom .wallet-art :is(img,svg) { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.stockroom .wallet-copy h3 { color: var(--stock-gold); overflow-wrap: anywhere; }
+.stockroom .wallet-card > b { align-self: center; padding: .65em; }
+.stockroom .wallet-card > button:enabled {
+  background: var(--stock-action);
+  color: #351803;
+  border-color: var(--stock-gold);
+}
+.stockroom .wallet-empty {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  color: var(--stock-title);
+  gap: .5em;
+}
+.stockroom .wallet-empty .gzt-icon { width: 4em; height: 4em; }
+/* A single reward spans the shelf on short landscape screens. */
+.stockroom .wallet-card:only-child {
+  grid-column: 1 / -1;
+  grid-template-columns: clamp(64px, 11vw, 160px) minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+  text-align: left;
+}
 @media (max-width: 780px) {
   .inventory-details-model .catalog-view-toolbar .store-inventory-tabs button[data-action=inventory-wallet]::before { display: none !important; }
 }

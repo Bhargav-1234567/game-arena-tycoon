@@ -1,0 +1,7689 @@
+[
+  {
+    "id": "cr2_shift_001",
+    "number": 1,
+    "seed": 20481229,
+    "type": "morning",
+    "orders": 4,
+    "maxMisses": 2,
+    "scoreTarget": 340,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 4,
+        "recipes": [
+          "butter_toast",
+          "veg_sandwich"
+        ],
+        "stations": [
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204810,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "butter_toast",
+          "veg_sandwich"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_002",
+    "number": 2,
+    "seed": 20481230,
+    "type": "morning",
+    "orders": 4,
+    "maxMisses": 2,
+    "scoreTarget": 340,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 4,
+        "recipes": [
+          "coffee",
+          "tea",
+          "veg_sandwich",
+          "butter_toast"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204820,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "coffee",
+          "tea"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_003",
+    "number": 3,
+    "seed": 20481231,
+    "type": "morning",
+    "orders": 5,
+    "maxMisses": 2,
+    "scoreTarget": 425,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 5,
+        "recipes": [
+          "special_sandwich",
+          "tea",
+          "veg_sandwich",
+          "butter_toast"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204830,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "special_sandwich"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_004",
+    "number": 4,
+    "seed": 20481232,
+    "type": "morning",
+    "orders": 5,
+    "maxMisses": 2,
+    "scoreTarget": 425,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 5,
+        "recipes": [
+          "pancakes",
+          "special_sandwich",
+          "veg_sandwich",
+          "butter_toast"
+        ],
+        "stations": [
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204840,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "pancakes"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_005",
+    "number": 5,
+    "seed": 20481233,
+    "type": "morning",
+    "orders": 6,
+    "maxMisses": 2,
+    "scoreTarget": 510,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "fruit_salad",
+          "orange_juice",
+          "apple_juice",
+          "coffee"
+        ],
+        "stations": [
+          "coffee_machine",
+          "juice_machine",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204850,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "fruit_salad",
+          "orange_juice",
+          "apple_juice"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_006",
+    "number": 6,
+    "seed": 20481234,
+    "type": "morning",
+    "orders": 6,
+    "maxMisses": 2,
+    "scoreTarget": 510,
+    "star3Objective": {
+      "type": "none"
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "chocolate_pancakes",
+          "coffee",
+          "pancakes",
+          "fruit_salad"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204860,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "chocolate_pancakes"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_007",
+    "number": 7,
+    "seed": 20481235,
+    "type": "morning",
+    "orders": 7,
+    "maxMisses": 2,
+    "scoreTarget": 595,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "waffles",
+          "butter_toast",
+          "fruit_salad",
+          "chocolate_pancakes"
+        ],
+        "stations": [
+          "griddle",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204870,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "waffles"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_008",
+    "number": 8,
+    "seed": 20481236,
+    "type": "morning",
+    "orders": 7,
+    "maxMisses": 2,
+    "scoreTarget": 595,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "croissant",
+          "garlic_bread",
+          "hot_chocolate",
+          "coffee"
+        ],
+        "stations": [
+          "coffee_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204880,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "croissant",
+          "garlic_bread",
+          "hot_chocolate"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_009",
+    "number": 9,
+    "seed": 20481237,
+    "type": "morning",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "samosa",
+          "hash_browns",
+          "chocolate_pancakes",
+          "croissant"
+        ],
+        "stations": [
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204890,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "samosa",
+          "hash_browns"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_010",
+    "number": 10,
+    "seed": 20481238,
+    "type": "morning",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "muffin",
+          "croissant",
+          "tea",
+          "chocolate_pancakes",
+          "special_sandwich",
+          "pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204900,
+        "arrivalSeconds": 10.0,
+        "patienceSeconds": 42,
+        "maxConcurrent": 1,
+        "mandatoryTutorials": [
+          "muffin"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_011",
+    "number": 11,
+    "seed": 20481239,
+    "type": "morning",
+    "orders": 6,
+    "maxMisses": 2,
+    "scoreTarget": 510,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "coffee",
+          "croissant",
+          "chocolate_pancakes",
+          "tea",
+          "butter_toast",
+          "garlic_bread"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204910,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_012",
+    "number": 12,
+    "seed": 20481240,
+    "type": "morning",
+    "orders": 6,
+    "maxMisses": 2,
+    "scoreTarget": 510,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "orange_juice",
+          "hash_browns",
+          "tea",
+          "samosa",
+          "waffles",
+          "hot_chocolate"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204920,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_013",
+    "number": 13,
+    "seed": 20481241,
+    "type": "morning",
+    "orders": 7,
+    "maxMisses": 2,
+    "scoreTarget": 595,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "coffee",
+          "orange_juice",
+          "hot_chocolate",
+          "veg_sandwich",
+          "chocolate_pancakes",
+          "garlic_bread"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204930,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_014",
+    "number": 14,
+    "seed": 20481242,
+    "type": "morning",
+    "orders": 7,
+    "maxMisses": 2,
+    "scoreTarget": 595,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "pancakes",
+          "hot_chocolate",
+          "chocolate_pancakes",
+          "samosa",
+          "hash_browns",
+          "muffin"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204940,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_015",
+    "number": 15,
+    "seed": 20481243,
+    "type": "morning",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "muffin",
+          "waffles",
+          "hash_browns",
+          "coffee",
+          "hot_chocolate",
+          "chocolate_pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 204950,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": false,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_016",
+    "number": 16,
+    "seed": 20481244,
+    "type": "afternoon",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "veg_wrap",
+          "cold_coffee",
+          "veg_burger",
+          "loaded_fries",
+          "cola",
+          "onion_rings"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 204960,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "veg_wrap",
+          "cold_coffee"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_017",
+    "number": 17,
+    "seed": 20481245,
+    "type": "afternoon",
+    "orders": 9,
+    "maxMisses": 2,
+    "scoreTarget": 765,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "veg_hot_dog",
+          "cold_coffee",
+          "onion_rings",
+          "cola",
+          "fries",
+          "loaded_fries"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 204970,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "veg_hot_dog"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_018",
+    "number": 18,
+    "seed": 20481246,
+    "type": "afternoon",
+    "orders": 9,
+    "maxMisses": 2,
+    "scoreTarget": 765,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "veg_nuggets",
+          "chocolate_shake",
+          "fries",
+          "lemon_soda",
+          "veg_burger",
+          "loaded_fries"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 204980,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "veg_nuggets",
+          "chocolate_shake"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_019",
+    "number": 19,
+    "seed": 20481247,
+    "type": "afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "cheese_sticks",
+          "strawberry_shake",
+          "veg_wrap",
+          "onion_rings",
+          "veg_nuggets",
+          "lemon_soda"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 204990,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "cheese_sticks",
+          "strawberry_shake"
+        ]
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_020",
+    "number": 20,
+    "seed": 20481248,
+    "type": "afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "veg_hot_dog",
+          "cola",
+          "loaded_fries",
+          "veg_nuggets",
+          "cold_coffee",
+          "onion_rings"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205000,
+        "arrivalSeconds": 9.5,
+        "patienceSeconds": 43,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 1,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": false,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 3,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_021",
+    "number": 21,
+    "seed": 20481249,
+    "type": "afternoon",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "lemon_soda",
+          "veg_burger",
+          "cheese_burger",
+          "cola",
+          "strawberry_shake",
+          "chocolate_shake"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205010,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_022",
+    "number": 22,
+    "seed": 20481250,
+    "type": "afternoon",
+    "orders": 8,
+    "maxMisses": 2,
+    "scoreTarget": 680,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 2
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "double_burger",
+          "cheese_pizza",
+          "veg_burger",
+          "cold_coffee",
+          "loaded_fries",
+          "cheese_burger"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205020,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "double_burger",
+          "cheese_pizza"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_023",
+    "number": 23,
+    "seed": 20481251,
+    "type": "afternoon",
+    "orders": 9,
+    "maxMisses": 2,
+    "scoreTarget": 765,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "paneer_wrap",
+          "chocolate_shake",
+          "veg_wrap",
+          "double_burger",
+          "veg_nuggets",
+          "cola"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205030,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "paneer_wrap"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_024",
+    "number": 24,
+    "seed": 20481252,
+    "type": "afternoon",
+    "orders": 9,
+    "maxMisses": 2,
+    "scoreTarget": 765,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "veg_pizza",
+          "cheese_sticks",
+          "paneer_wrap",
+          "cheese_burger",
+          "veg_wrap",
+          "veg_nuggets"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205040,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "veg_pizza"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_025",
+    "number": 25,
+    "seed": 20481253,
+    "type": "afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "spring_rolls",
+          "cheese_burger",
+          "fries",
+          "lemon_soda",
+          "onion_rings",
+          "strawberry_shake"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205050,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "spring_rolls"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_026",
+    "number": 26,
+    "seed": 20481254,
+    "type": "afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "paneer_pizza",
+          "veg_pizza",
+          "onion_rings",
+          "paneer_wrap",
+          "chocolate_shake",
+          "veg_wrap"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205060,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "paneer_pizza"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_027",
+    "number": 27,
+    "seed": 20481255,
+    "type": "afternoon",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 11,
+        "recipes": [
+          "spring_rolls",
+          "strawberry_shake",
+          "cheese_burger",
+          "loaded_fries",
+          "cheese_pizza",
+          "cola"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205070,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_028",
+    "number": 28,
+    "seed": 20481256,
+    "type": "afternoon",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 11,
+        "recipes": [
+          "nachos",
+          "veg_burger",
+          "cheese_pizza",
+          "lemon_soda",
+          "cheese_burger",
+          "spring_rolls"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205080,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": [
+          "nachos"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_029",
+    "number": 29,
+    "seed": 20481257,
+    "type": "afternoon",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 12,
+        "recipes": [
+          "loaded_fries",
+          "cold_coffee",
+          "cheese_burger",
+          "cheese_pizza",
+          "cheese_sticks",
+          "veg_pizza"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205090,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_030",
+    "number": 30,
+    "seed": 20481258,
+    "type": "afternoon",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 12,
+        "recipes": [
+          "cheese_pizza",
+          "veg_wrap",
+          "lemon_soda",
+          "paneer_wrap",
+          "double_burger",
+          "cheese_sticks"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205100,
+        "arrivalSeconds": 9.0,
+        "patienceSeconds": 44,
+        "maxConcurrent": 2,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": false
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_031",
+    "number": 31,
+    "seed": 20481259,
+    "type": "morning-afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 5,
+        "recipes": [
+          "muffin",
+          "fruit_salad",
+          "garlic_bread",
+          "orange_juice",
+          "hot_chocolate",
+          "waffles",
+          "pancakes",
+          "veg_sandwich"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205110,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 5,
+        "recipes": [
+          "burger_combo",
+          "onion_rings",
+          "cheese_sticks",
+          "veg_wrap",
+          "veg_burger",
+          "lemon_soda",
+          "loaded_fries",
+          "fries"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205111,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "burger_combo"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_032",
+    "number": 32,
+    "seed": 20481260,
+    "type": "morning-afternoon",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 5,
+        "recipes": [
+          "muffin",
+          "chocolate_pancakes",
+          "veg_sandwich",
+          "special_sandwich",
+          "garlic_bread",
+          "pancakes",
+          "coffee",
+          "butter_toast"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205120,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 5,
+        "recipes": [
+          "paneer_wrap",
+          "veg_nuggets",
+          "cheese_burger",
+          "lemon_soda",
+          "paneer_pizza",
+          "double_burger",
+          "fries",
+          "cola"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205121,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_033",
+    "number": 33,
+    "seed": 20481261,
+    "type": "morning-afternoon",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "veg_sandwich",
+          "pancakes",
+          "coffee",
+          "croissant",
+          "apple_juice",
+          "hash_browns",
+          "butter_toast",
+          "hot_chocolate"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205130,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 5,
+        "recipes": [
+          "veg_pizza",
+          "veg_wrap",
+          "veg_hot_dog",
+          "paneer_pizza",
+          "nachos",
+          "double_burger",
+          "veg_nuggets",
+          "cold_coffee"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205131,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_034",
+    "number": 34,
+    "seed": 20481262,
+    "type": "morning-afternoon",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "special_sandwich",
+          "butter_toast",
+          "hot_chocolate",
+          "veg_sandwich",
+          "garlic_bread",
+          "muffin",
+          "apple_juice",
+          "hash_browns"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205140,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 5,
+        "recipes": [
+          "pizza_combo",
+          "paneer_pizza",
+          "veg_pizza",
+          "cheese_sticks",
+          "veg_burger",
+          "chocolate_shake",
+          "onion_rings",
+          "paneer_wrap"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205141,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "pizza_combo"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_035",
+    "number": 35,
+    "seed": 20481263,
+    "type": "morning-afternoon",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "garlic_bread",
+          "samosa",
+          "chocolate_pancakes",
+          "veg_sandwich",
+          "tea",
+          "butter_toast",
+          "muffin",
+          "hash_browns"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205150,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "paneer_wrap",
+          "pizza_combo",
+          "double_burger",
+          "cheese_sticks",
+          "onion_rings",
+          "spring_rolls",
+          "cola",
+          "lemon_soda"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205151,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_036",
+    "number": 36,
+    "seed": 20481264,
+    "type": "morning-afternoon",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 6,
+        "recipes": [
+          "special_sandwich",
+          "pancakes",
+          "chocolate_pancakes",
+          "veg_sandwich",
+          "hot_chocolate",
+          "orange_juice",
+          "hash_browns",
+          "muffin"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205160,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "paneer_pizza",
+          "cold_coffee",
+          "veg_pizza",
+          "cheese_sticks",
+          "loaded_fries",
+          "nachos",
+          "burger_combo",
+          "cola"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205161,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_037",
+    "number": 37,
+    "seed": 20481265,
+    "type": "morning-afternoon",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "butter_toast",
+          "apple_juice",
+          "fruit_salad",
+          "pancakes",
+          "croissant",
+          "veg_sandwich",
+          "hash_browns",
+          "waffles"
+        ],
+        "stations": [
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205170,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "cheese_pizza",
+          "veg_pizza",
+          "fries",
+          "spring_rolls",
+          "loaded_fries",
+          "paneer_pizza",
+          "veg_wrap",
+          "veg_nuggets"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205171,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_038",
+    "number": 38,
+    "seed": 20481266,
+    "type": "morning-afternoon",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "muffin",
+          "orange_juice",
+          "garlic_bread",
+          "special_sandwich",
+          "chocolate_pancakes",
+          "hot_chocolate",
+          "apple_juice",
+          "croissant"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205180,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "strawberry_shake",
+          "veg_burger",
+          "lemon_soda",
+          "veg_hot_dog",
+          "cola",
+          "burger_combo",
+          "chocolate_shake",
+          "spring_rolls"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205181,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_039",
+    "number": 39,
+    "seed": 20481267,
+    "type": "morning-afternoon",
+    "orders": 14,
+    "maxMisses": 2,
+    "scoreTarget": 1190,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "hot_chocolate",
+          "croissant",
+          "veg_sandwich",
+          "special_sandwich",
+          "tea",
+          "waffles",
+          "orange_juice",
+          "garlic_bread"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205190,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "chocolate_shake",
+          "veg_pizza",
+          "cheese_pizza",
+          "veg_hot_dog",
+          "paneer_wrap",
+          "burger_combo",
+          "nachos",
+          "veg_nuggets"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205191,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_040",
+    "number": 40,
+    "seed": 20481268,
+    "type": "morning-afternoon",
+    "orders": 14,
+    "maxMisses": 2,
+    "scoreTarget": 1190,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "samosa",
+          "veg_sandwich",
+          "hash_browns",
+          "muffin",
+          "butter_toast",
+          "waffles",
+          "coffee",
+          "pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205200,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "burger_combo",
+          "onion_rings",
+          "cold_coffee",
+          "chocolate_shake",
+          "loaded_fries",
+          "pizza_combo",
+          "lemon_soda",
+          "cheese_sticks"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205201,
+        "arrivalSeconds": 8.5,
+        "patienceSeconds": 47,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_041",
+    "number": 41,
+    "seed": 20481269,
+    "type": "evening",
+    "orders": 10,
+    "maxMisses": 2,
+    "scoreTarget": 850,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "red_pasta",
+          "tomato_soup",
+          "lime_water"
+        ],
+        "stations": [
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove"
+        ],
+        "seed": 205210,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "red_pasta",
+          "tomato_soup",
+          "lime_water"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_042",
+    "number": 42,
+    "seed": 20481270,
+    "type": "evening",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "white_pasta",
+          "mango_juice",
+          "lime_water",
+          "red_pasta",
+          "tomato_soup"
+        ],
+        "stations": [
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove"
+        ],
+        "seed": 205220,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "white_pasta",
+          "mango_juice"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_043",
+    "number": 43,
+    "seed": 20481271,
+    "type": "evening",
+    "orders": 11,
+    "maxMisses": 2,
+    "scoreTarget": 935,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 3
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "fried_rice",
+          "veg_soup",
+          "lassi",
+          "tomato_soup",
+          "mango_juice",
+          "lime_water",
+          "red_pasta",
+          "white_pasta"
+        ],
+        "stations": [
+          "blender",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205230,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "fried_rice",
+          "veg_soup",
+          "lassi"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_044",
+    "number": 44,
+    "seed": 20481272,
+    "type": "evening",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 12,
+        "recipes": [
+          "hakka_noodles",
+          "veg_soup",
+          "mango_juice",
+          "lime_water",
+          "tomato_soup",
+          "white_pasta",
+          "lassi",
+          "fried_rice"
+        ],
+        "stations": [
+          "blender",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205240,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "hakka_noodles"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_045",
+    "number": 45,
+    "seed": 20481273,
+    "type": "evening",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 13,
+        "recipes": [
+          "spicy_noodles",
+          "tomato_soup",
+          "red_pasta",
+          "lime_water",
+          "veg_soup",
+          "fried_rice",
+          "lassi",
+          "white_pasta"
+        ],
+        "stations": [
+          "blender",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205250,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "spicy_noodles"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_046",
+    "number": 46,
+    "seed": 20481274,
+    "type": "evening",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 13,
+        "recipes": [
+          "paneer_tikka",
+          "grilled_veg",
+          "lassi",
+          "lime_water",
+          "tomato_soup",
+          "mango_juice",
+          "hakka_noodles",
+          "red_pasta"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205260,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "paneer_tikka",
+          "grilled_veg"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_047",
+    "number": 47,
+    "seed": 20481275,
+    "type": "evening",
+    "orders": 14,
+    "maxMisses": 2,
+    "scoreTarget": 1190,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 14,
+        "recipes": [
+          "paneer_curry",
+          "veg_curry",
+          "fruit_mocktail",
+          "mango_juice",
+          "fried_rice",
+          "veg_soup",
+          "white_pasta",
+          "lassi"
+        ],
+        "stations": [
+          "blender",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205270,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "paneer_curry",
+          "veg_curry",
+          "fruit_mocktail"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_048",
+    "number": 48,
+    "seed": 20481276,
+    "type": "evening",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 15,
+        "recipes": [
+          "naan",
+          "grilled_veg",
+          "lime_water",
+          "fruit_mocktail",
+          "tomato_soup",
+          "lassi",
+          "fried_rice",
+          "paneer_curry"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205280,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "naan"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_049",
+    "number": 49,
+    "seed": 20481277,
+    "type": "evening",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 15,
+        "recipes": [
+          "biryani",
+          "mojito",
+          "hakka_noodles",
+          "paneer_tikka",
+          "paneer_curry",
+          "veg_curry",
+          "spicy_noodles",
+          "white_pasta"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205290,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "biryani",
+          "mojito"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_050",
+    "number": 50,
+    "seed": 20481278,
+    "type": "evening",
+    "orders": 16,
+    "maxMisses": 2,
+    "scoreTarget": 1360,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 16,
+        "recipes": [
+          "brownie_sundae",
+          "hakka_noodles",
+          "fried_rice",
+          "mojito",
+          "red_pasta",
+          "fruit_mocktail",
+          "veg_curry",
+          "white_pasta"
+        ],
+        "stations": [
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205300,
+        "arrivalSeconds": 8.0,
+        "patienceSeconds": 50,
+        "maxConcurrent": 3,
+        "mandatoryTutorials": [
+          "brownie_sundae"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": false,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 4,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_051",
+    "number": 51,
+    "seed": 20481279,
+    "type": "evening",
+    "orders": 12,
+    "maxMisses": 2,
+    "scoreTarget": 1020,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 12,
+        "recipes": [
+          "dinner_combo",
+          "red_pasta",
+          "tomato_soup",
+          "lassi",
+          "naan",
+          "mango_juice",
+          "paneer_tikka",
+          "biryani"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205310,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": [
+          "dinner_combo"
+        ]
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_052",
+    "number": 52,
+    "seed": 20481280,
+    "type": "evening",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 13,
+        "recipes": [
+          "brownie_sundae",
+          "tomato_soup",
+          "red_pasta",
+          "fruit_mocktail",
+          "dinner_combo",
+          "paneer_tikka",
+          "veg_curry",
+          "white_pasta"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205320,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_053",
+    "number": 53,
+    "seed": 20481281,
+    "type": "evening",
+    "orders": 13,
+    "maxMisses": 2,
+    "scoreTarget": 1105,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 13,
+        "recipes": [
+          "mojito",
+          "paneer_tikka",
+          "white_pasta",
+          "fruit_mocktail",
+          "red_pasta",
+          "naan",
+          "fried_rice",
+          "mango_juice"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205330,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_054",
+    "number": 54,
+    "seed": 20481282,
+    "type": "evening",
+    "orders": 14,
+    "maxMisses": 2,
+    "scoreTarget": 1190,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 14,
+        "recipes": [
+          "grilled_veg",
+          "fried_rice",
+          "veg_curry",
+          "dinner_combo",
+          "fruit_mocktail",
+          "mango_juice",
+          "spicy_noodles",
+          "lime_water"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205340,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_055",
+    "number": 55,
+    "seed": 20481283,
+    "type": "evening",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "evening",
+        "orders": 15,
+        "recipes": [
+          "fried_rice",
+          "lime_water",
+          "biryani",
+          "paneer_curry",
+          "fruit_mocktail",
+          "spicy_noodles",
+          "hakka_noodles",
+          "tomato_soup"
+        ],
+        "stations": [
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205350,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_056",
+    "number": 56,
+    "seed": 20481284,
+    "type": "morning-afternoon",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "apple_juice",
+          "fruit_salad",
+          "garlic_bread",
+          "special_sandwich",
+          "samosa",
+          "muffin",
+          "waffles",
+          "hot_chocolate"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205360,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "cheese_pizza",
+          "veg_nuggets",
+          "onion_rings",
+          "veg_pizza",
+          "lemon_soda",
+          "veg_hot_dog",
+          "fries",
+          "chocolate_shake"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205361,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_057",
+    "number": 57,
+    "seed": 20481285,
+    "type": "morning-afternoon",
+    "orders": 16,
+    "maxMisses": 2,
+    "scoreTarget": 1360,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "hash_browns",
+          "hot_chocolate",
+          "coffee",
+          "garlic_bread",
+          "fruit_salad",
+          "samosa",
+          "orange_juice",
+          "waffles"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205370,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "loaded_fries",
+          "veg_nuggets",
+          "nachos",
+          "lemon_soda",
+          "paneer_pizza",
+          "double_burger",
+          "cheese_burger",
+          "veg_pizza"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205371,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_058",
+    "number": 58,
+    "seed": 20481286,
+    "type": "morning-afternoon",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "apple_juice",
+          "special_sandwich",
+          "fruit_salad",
+          "croissant",
+          "samosa",
+          "pancakes",
+          "hot_chocolate",
+          "coffee"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205380,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "veg_burger",
+          "veg_hot_dog",
+          "paneer_pizza",
+          "cheese_pizza",
+          "veg_wrap",
+          "onion_rings",
+          "cola",
+          "loaded_fries"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205381,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_059",
+    "number": 59,
+    "seed": 20481287,
+    "type": "morning-afternoon",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "chocolate_pancakes",
+          "butter_toast",
+          "fruit_salad",
+          "tea",
+          "samosa",
+          "orange_juice",
+          "veg_sandwich",
+          "special_sandwich"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205390,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 8,
+        "recipes": [
+          "veg_nuggets",
+          "cheese_burger",
+          "spring_rolls",
+          "lemon_soda",
+          "pizza_combo",
+          "loaded_fries",
+          "nachos",
+          "veg_pizza"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205391,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_060",
+    "number": 60,
+    "seed": 20481288,
+    "type": "morning-afternoon",
+    "orders": 18,
+    "maxMisses": 2,
+    "scoreTarget": 1530,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "samosa",
+          "chocolate_pancakes",
+          "garlic_bread",
+          "hash_browns",
+          "croissant",
+          "coffee",
+          "waffles",
+          "apple_juice"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205400,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "strawberry_shake",
+          "chocolate_shake",
+          "cheese_pizza",
+          "veg_hot_dog",
+          "double_burger",
+          "veg_burger",
+          "paneer_wrap",
+          "lemon_soda"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205401,
+        "arrivalSeconds": 7.5,
+        "patienceSeconds": 51,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 2,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": false,
+      "group": false,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_061",
+    "number": 61,
+    "seed": 20481289,
+    "type": "morning-evening",
+    "orders": 14,
+    "maxMisses": 2,
+    "scoreTarget": 1190,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 4
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "chocolate_pancakes",
+          "garlic_bread",
+          "hash_browns",
+          "veg_sandwich",
+          "hot_chocolate",
+          "orange_juice",
+          "butter_toast",
+          "apple_juice",
+          "croissant",
+          "fruit_salad"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205410,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "red_pasta",
+          "veg_curry",
+          "veg_soup",
+          "hakka_noodles",
+          "biryani",
+          "tomato_soup",
+          "lassi",
+          "grilled_veg",
+          "mango_juice",
+          "white_pasta"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205411,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_062",
+    "number": 62,
+    "seed": 20481290,
+    "type": "morning-evening",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "fruit_salad",
+          "coffee",
+          "hot_chocolate",
+          "special_sandwich",
+          "garlic_bread",
+          "samosa",
+          "chocolate_pancakes",
+          "veg_sandwich",
+          "croissant",
+          "butter_toast"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205420,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "hakka_noodles",
+          "tomato_soup",
+          "fruit_mocktail",
+          "mango_juice",
+          "veg_curry",
+          "fried_rice",
+          "white_pasta",
+          "lassi",
+          "red_pasta",
+          "lime_water"
+        ],
+        "stations": [
+          "blender",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205421,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_063",
+    "number": 63,
+    "seed": 20481291,
+    "type": "morning-evening",
+    "orders": 15,
+    "maxMisses": 2,
+    "scoreTarget": 1275,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "veg_sandwich",
+          "coffee",
+          "muffin",
+          "tea",
+          "chocolate_pancakes",
+          "pancakes",
+          "apple_juice",
+          "hash_browns",
+          "hot_chocolate",
+          "croissant"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205430,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "lime_water",
+          "brownie_sundae",
+          "dinner_combo",
+          "hakka_noodles",
+          "paneer_curry",
+          "mojito",
+          "lassi",
+          "white_pasta",
+          "veg_soup",
+          "fruit_mocktail"
+        ],
+        "stations": [
+          "blender",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205431,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_064",
+    "number": 64,
+    "seed": 20481292,
+    "type": "morning-evening",
+    "orders": 16,
+    "maxMisses": 2,
+    "scoreTarget": 1360,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "croissant",
+          "hot_chocolate",
+          "coffee",
+          "garlic_bread",
+          "pancakes",
+          "hash_browns",
+          "fruit_salad",
+          "orange_juice",
+          "chocolate_pancakes",
+          "samosa"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205440,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "naan",
+          "fried_rice",
+          "red_pasta",
+          "mojito",
+          "veg_soup",
+          "lime_water",
+          "white_pasta",
+          "brownie_sundae",
+          "veg_curry",
+          "dinner_combo"
+        ],
+        "stations": [
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205441,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_065",
+    "number": 65,
+    "seed": 20481293,
+    "type": "morning-evening",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "special_sandwich",
+          "waffles",
+          "apple_juice",
+          "croissant",
+          "hot_chocolate",
+          "hash_browns",
+          "butter_toast",
+          "orange_juice",
+          "fruit_salad",
+          "chocolate_pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205450,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "biryani",
+          "veg_curry",
+          "tomato_soup",
+          "paneer_tikka",
+          "mango_juice",
+          "red_pasta",
+          "spicy_noodles",
+          "grilled_veg",
+          "hakka_noodles",
+          "lime_water"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205451,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_066",
+    "number": 66,
+    "seed": 20481294,
+    "type": "afternoon-evening",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "cold_coffee",
+          "veg_pizza",
+          "paneer_wrap",
+          "paneer_pizza",
+          "double_burger",
+          "cheese_pizza",
+          "pizza_combo",
+          "loaded_fries",
+          "cola",
+          "spring_rolls"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205460,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "grilled_veg",
+          "naan",
+          "fruit_mocktail",
+          "dinner_combo",
+          "lassi",
+          "red_pasta",
+          "tomato_soup",
+          "fried_rice",
+          "hakka_noodles",
+          "biryani"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205461,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_067",
+    "number": 67,
+    "seed": 20481295,
+    "type": "afternoon-evening",
+    "orders": 18,
+    "maxMisses": 2,
+    "scoreTarget": 1530,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "cola",
+          "chocolate_shake",
+          "paneer_wrap",
+          "veg_burger",
+          "lemon_soda",
+          "cold_coffee",
+          "spring_rolls",
+          "pizza_combo",
+          "veg_wrap",
+          "cheese_pizza"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205470,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "paneer_curry",
+          "mojito",
+          "brownie_sundae",
+          "fruit_mocktail",
+          "hakka_noodles",
+          "veg_soup",
+          "dinner_combo",
+          "mango_juice",
+          "veg_curry",
+          "biryani"
+        ],
+        "stations": [
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205471,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_068",
+    "number": 68,
+    "seed": 20481296,
+    "type": "afternoon-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "strawberry_shake",
+          "lemon_soda",
+          "nachos",
+          "fries",
+          "paneer_pizza",
+          "chocolate_shake",
+          "pizza_combo",
+          "paneer_wrap",
+          "cheese_burger",
+          "cold_coffee"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205480,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "paneer_curry",
+          "veg_soup",
+          "red_pasta",
+          "mango_juice",
+          "biryani",
+          "hakka_noodles",
+          "brownie_sundae",
+          "fried_rice",
+          "naan",
+          "tomato_soup"
+        ],
+        "stations": [
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205481,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_069",
+    "number": 69,
+    "seed": 20481297,
+    "type": "afternoon-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "cheese_burger",
+          "burger_combo",
+          "cold_coffee",
+          "veg_wrap",
+          "paneer_wrap",
+          "onion_rings",
+          "veg_nuggets",
+          "strawberry_shake",
+          "cheese_sticks",
+          "spring_rolls"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205490,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "biryani",
+          "lassi",
+          "white_pasta",
+          "paneer_curry",
+          "brownie_sundae",
+          "hakka_noodles",
+          "veg_curry",
+          "fruit_mocktail",
+          "veg_soup",
+          "mojito"
+        ],
+        "stations": [
+          "blender",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205491,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_070",
+    "number": 70,
+    "seed": 20481298,
+    "type": "morning-afternoon-evening",
+    "orders": 20,
+    "maxMisses": 2,
+    "scoreTarget": 1700,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "special_sandwich",
+          "pancakes",
+          "croissant",
+          "chocolate_pancakes",
+          "samosa",
+          "garlic_bread",
+          "tea",
+          "veg_sandwich",
+          "apple_juice",
+          "hash_browns"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205500,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "burger_combo",
+          "cheese_sticks",
+          "cheese_pizza",
+          "loaded_fries",
+          "veg_burger",
+          "veg_hot_dog",
+          "onion_rings",
+          "lemon_soda",
+          "nachos",
+          "veg_nuggets"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205501,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 6,
+        "recipes": [
+          "lime_water",
+          "naan",
+          "white_pasta",
+          "lassi",
+          "veg_curry",
+          "paneer_curry",
+          "fruit_mocktail",
+          "brownie_sundae",
+          "mango_juice",
+          "dinner_combo"
+        ],
+        "stations": [
+          "blender",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205502,
+        "arrivalSeconds": 7.0,
+        "patienceSeconds": 53,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": false,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_071",
+    "number": 71,
+    "seed": 20481299,
+    "type": "morning-evening",
+    "orders": 16,
+    "maxMisses": 2,
+    "scoreTarget": 1360,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "special_sandwich",
+          "samosa",
+          "apple_juice",
+          "pancakes",
+          "hot_chocolate",
+          "waffles",
+          "fruit_salad",
+          "orange_juice",
+          "tea",
+          "chocolate_pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205510,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "lime_water",
+          "veg_soup",
+          "dinner_combo",
+          "biryani",
+          "fried_rice",
+          "mojito",
+          "red_pasta",
+          "mango_juice",
+          "paneer_tikka",
+          "spicy_noodles"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205511,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_072",
+    "number": 72,
+    "seed": 20481300,
+    "type": "afternoon-evening",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "cola",
+          "spring_rolls",
+          "nachos",
+          "veg_wrap",
+          "fries",
+          "veg_pizza",
+          "pizza_combo",
+          "cheese_burger",
+          "cold_coffee",
+          "paneer_pizza"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205520,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "biryani",
+          "mango_juice",
+          "naan",
+          "tomato_soup",
+          "veg_soup",
+          "spicy_noodles",
+          "brownie_sundae",
+          "veg_curry",
+          "grilled_veg",
+          "fruit_mocktail"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205521,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_073",
+    "number": 73,
+    "seed": 20481301,
+    "type": "morning-evening",
+    "orders": 17,
+    "maxMisses": 2,
+    "scoreTarget": 1445,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 5
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "fruit_salad",
+          "apple_juice",
+          "hash_browns",
+          "butter_toast",
+          "veg_sandwich",
+          "chocolate_pancakes",
+          "tea",
+          "croissant",
+          "hot_chocolate",
+          "muffin"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205530,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "fried_rice",
+          "mango_juice",
+          "veg_curry",
+          "spicy_noodles",
+          "paneer_tikka",
+          "lime_water",
+          "grilled_veg",
+          "brownie_sundae",
+          "biryani",
+          "hakka_noodles"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205531,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_074",
+    "number": 74,
+    "seed": 20481302,
+    "type": "afternoon-evening",
+    "orders": 18,
+    "maxMisses": 2,
+    "scoreTarget": 1530,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "spring_rolls",
+          "nachos",
+          "veg_nuggets",
+          "burger_combo",
+          "fries",
+          "veg_pizza",
+          "paneer_wrap",
+          "pizza_combo",
+          "lemon_soda",
+          "cheese_pizza"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205540,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "veg_curry",
+          "white_pasta",
+          "naan",
+          "hakka_noodles",
+          "lassi",
+          "fruit_mocktail",
+          "tomato_soup",
+          "brownie_sundae",
+          "lime_water",
+          "paneer_curry"
+        ],
+        "stations": [
+          "blender",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205541,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_075",
+    "number": 75,
+    "seed": 20481303,
+    "type": "morning-afternoon-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "special_sandwich",
+          "tea",
+          "chocolate_pancakes",
+          "croissant",
+          "pancakes",
+          "orange_juice",
+          "hash_browns",
+          "fruit_salad",
+          "veg_sandwich",
+          "coffee"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205550,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "fries",
+          "veg_nuggets",
+          "veg_wrap",
+          "lemon_soda",
+          "cold_coffee",
+          "loaded_fries",
+          "cheese_sticks",
+          "cheese_burger",
+          "chocolate_shake",
+          "burger_combo"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205551,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 6,
+        "recipes": [
+          "brownie_sundae",
+          "grilled_veg",
+          "dinner_combo",
+          "biryani",
+          "fried_rice",
+          "lime_water",
+          "white_pasta",
+          "mojito",
+          "veg_soup",
+          "hakka_noodles"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205552,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_076",
+    "number": 76,
+    "seed": 20481304,
+    "type": "afternoon-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "loaded_fries",
+          "cold_coffee",
+          "cheese_pizza",
+          "pizza_combo",
+          "fries",
+          "strawberry_shake",
+          "cheese_sticks",
+          "double_burger",
+          "burger_combo",
+          "veg_pizza"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205560,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "grilled_veg",
+          "brownie_sundae",
+          "spicy_noodles",
+          "hakka_noodles",
+          "mango_juice",
+          "white_pasta",
+          "biryani",
+          "fruit_mocktail",
+          "veg_curry",
+          "lassi"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205561,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_077",
+    "number": 77,
+    "seed": 20481305,
+    "type": "morning-afternoon-evening",
+    "orders": 20,
+    "maxMisses": 2,
+    "scoreTarget": 1700,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "pancakes",
+          "apple_juice",
+          "fruit_salad",
+          "croissant",
+          "orange_juice",
+          "samosa",
+          "special_sandwich",
+          "muffin",
+          "waffles",
+          "butter_toast"
+        ],
+        "stations": [
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205570,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "veg_burger",
+          "paneer_wrap",
+          "cheese_sticks",
+          "cheese_burger",
+          "loaded_fries",
+          "onion_rings",
+          "pizza_combo",
+          "fries",
+          "double_burger",
+          "spring_rolls"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205571,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 6,
+        "recipes": [
+          "lassi",
+          "paneer_tikka",
+          "veg_curry",
+          "paneer_curry",
+          "tomato_soup",
+          "mango_juice",
+          "white_pasta",
+          "grilled_veg",
+          "biryani",
+          "naan"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove"
+        ],
+        "seed": 205572,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_078",
+    "number": 78,
+    "seed": 20481306,
+    "type": "afternoon-evening",
+    "orders": 21,
+    "maxMisses": 2,
+    "scoreTarget": 1785,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 11,
+        "recipes": [
+          "paneer_wrap",
+          "paneer_pizza",
+          "burger_combo",
+          "cola",
+          "veg_hot_dog",
+          "cheese_burger",
+          "double_burger",
+          "lemon_soda",
+          "cheese_sticks",
+          "veg_burger"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205580,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "paneer_tikka",
+          "veg_soup",
+          "spicy_noodles",
+          "naan",
+          "dinner_combo",
+          "hakka_noodles",
+          "white_pasta",
+          "mojito",
+          "brownie_sundae",
+          "grilled_veg"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205581,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_079",
+    "number": 79,
+    "seed": 20481307,
+    "type": "morning-afternoon-evening",
+    "orders": 21,
+    "maxMisses": 2,
+    "scoreTarget": 1785,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "hot_chocolate",
+          "apple_juice",
+          "hash_browns",
+          "pancakes",
+          "chocolate_pancakes",
+          "garlic_bread",
+          "croissant",
+          "orange_juice",
+          "waffles",
+          "coffee"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205590,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "veg_burger",
+          "spring_rolls",
+          "cold_coffee",
+          "onion_rings",
+          "paneer_pizza",
+          "cheese_pizza",
+          "veg_wrap",
+          "loaded_fries",
+          "veg_nuggets",
+          "paneer_wrap"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205591,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "red_pasta",
+          "grilled_veg",
+          "naan",
+          "veg_soup",
+          "spicy_noodles",
+          "lime_water",
+          "veg_curry",
+          "paneer_tikka",
+          "fruit_mocktail",
+          "tomato_soup"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205592,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_080",
+    "number": 80,
+    "seed": 20481308,
+    "type": "morning-evening",
+    "orders": 22,
+    "maxMisses": 2,
+    "scoreTarget": 1870,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 11,
+        "recipes": [
+          "fruit_salad",
+          "orange_juice",
+          "tea",
+          "butter_toast",
+          "garlic_bread",
+          "waffles",
+          "apple_juice",
+          "pancakes",
+          "special_sandwich",
+          "croissant"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205600,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "red_pasta",
+          "dinner_combo",
+          "tomato_soup",
+          "paneer_tikka",
+          "lime_water",
+          "fried_rice",
+          "paneer_curry",
+          "mango_juice",
+          "white_pasta",
+          "biryani"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205601,
+        "arrivalSeconds": 6.5,
+        "patienceSeconds": 52,
+        "maxConcurrent": 4,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": false,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 5,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_081",
+    "number": 81,
+    "seed": 20481309,
+    "type": "afternoon-evening",
+    "orders": 18,
+    "maxMisses": 2,
+    "scoreTarget": 1530,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "pizza_combo",
+          "burger_combo",
+          "veg_pizza",
+          "nachos",
+          "cheese_burger",
+          "cheese_pizza",
+          "cheese_sticks",
+          "veg_hot_dog",
+          "loaded_fries",
+          "double_burger"
+        ],
+        "stations": [
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205610,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "spicy_noodles",
+          "fruit_mocktail",
+          "paneer_curry",
+          "red_pasta",
+          "white_pasta",
+          "grilled_veg",
+          "tomato_soup",
+          "hakka_noodles",
+          "brownie_sundae",
+          "veg_curry"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205611,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_082",
+    "number": 82,
+    "seed": 20481310,
+    "type": "morning-afternoon-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "garlic_bread",
+          "chocolate_pancakes",
+          "hash_browns",
+          "veg_sandwich",
+          "muffin",
+          "waffles",
+          "orange_juice",
+          "butter_toast",
+          "pancakes",
+          "special_sandwich"
+        ],
+        "stations": [
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205620,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 6,
+        "recipes": [
+          "strawberry_shake",
+          "veg_nuggets",
+          "veg_pizza",
+          "spring_rolls",
+          "veg_hot_dog",
+          "veg_burger",
+          "paneer_wrap",
+          "chocolate_shake",
+          "nachos",
+          "loaded_fries"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205621,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 6,
+        "recipes": [
+          "veg_soup",
+          "spicy_noodles",
+          "fruit_mocktail",
+          "mojito",
+          "paneer_tikka",
+          "fried_rice",
+          "hakka_noodles",
+          "red_pasta",
+          "lime_water",
+          "mango_juice"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205622,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_083",
+    "number": 83,
+    "seed": 20481311,
+    "type": "morning-evening",
+    "orders": 19,
+    "maxMisses": 2,
+    "scoreTarget": 1615,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 10,
+        "recipes": [
+          "croissant",
+          "apple_juice",
+          "special_sandwich",
+          "orange_juice",
+          "muffin",
+          "tea",
+          "samosa",
+          "hash_browns",
+          "chocolate_pancakes",
+          "hot_chocolate"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205630,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "paneer_tikka",
+          "mojito",
+          "brownie_sundae",
+          "dinner_combo",
+          "fried_rice",
+          "lassi",
+          "spicy_noodles",
+          "naan",
+          "veg_soup",
+          "grilled_veg"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205631,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_084",
+    "number": 84,
+    "seed": 20481312,
+    "type": "morning-afternoon-evening",
+    "orders": 20,
+    "maxMisses": 2,
+    "scoreTarget": 1700,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 7,
+        "recipes": [
+          "tea",
+          "butter_toast",
+          "fruit_salad",
+          "hot_chocolate",
+          "apple_juice",
+          "muffin",
+          "coffee",
+          "waffles",
+          "orange_juice",
+          "hash_browns"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205640,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "chocolate_shake",
+          "onion_rings",
+          "paneer_pizza",
+          "cheese_burger",
+          "loaded_fries",
+          "veg_hot_dog",
+          "pizza_combo",
+          "nachos",
+          "veg_burger",
+          "cola"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205641,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 6,
+        "recipes": [
+          "dinner_combo",
+          "white_pasta",
+          "paneer_curry",
+          "paneer_tikka",
+          "spicy_noodles",
+          "red_pasta",
+          "fried_rice",
+          "biryani",
+          "lassi",
+          "grilled_veg"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205642,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_085",
+    "number": 85,
+    "seed": 20481313,
+    "type": "afternoon-evening",
+    "orders": 21,
+    "maxMisses": 2,
+    "scoreTarget": 1785,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 11,
+        "recipes": [
+          "fries",
+          "loaded_fries",
+          "cola",
+          "veg_pizza",
+          "veg_burger",
+          "double_burger",
+          "chocolate_shake",
+          "strawberry_shake",
+          "onion_rings",
+          "nachos"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205650,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "veg_soup",
+          "paneer_curry",
+          "red_pasta",
+          "white_pasta",
+          "grilled_veg",
+          "tomato_soup",
+          "naan",
+          "veg_curry",
+          "biryani",
+          "dinner_combo"
+        ],
+        "stations": [
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205651,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_086",
+    "number": 86,
+    "seed": 20481314,
+    "type": "morning-evening",
+    "orders": 21,
+    "maxMisses": 2,
+    "scoreTarget": 1785,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 11,
+        "recipes": [
+          "pancakes",
+          "butter_toast",
+          "samosa",
+          "croissant",
+          "tea",
+          "fruit_salad",
+          "hash_browns",
+          "coffee",
+          "apple_juice",
+          "waffles"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205660,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "tomato_soup",
+          "mango_juice",
+          "white_pasta",
+          "veg_curry",
+          "biryani",
+          "lassi",
+          "fruit_mocktail",
+          "mojito",
+          "red_pasta",
+          "paneer_tikka"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove"
+        ],
+        "seed": 205661,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_087",
+    "number": 87,
+    "seed": 20481315,
+    "type": "morning-afternoon-evening",
+    "orders": 22,
+    "maxMisses": 2,
+    "scoreTarget": 1870,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "tea",
+          "fruit_salad",
+          "coffee",
+          "veg_sandwich",
+          "orange_juice",
+          "apple_juice",
+          "hot_chocolate",
+          "croissant",
+          "pancakes",
+          "waffles"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205670,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "nachos",
+          "veg_burger",
+          "paneer_pizza",
+          "strawberry_shake",
+          "double_burger",
+          "paneer_wrap",
+          "loaded_fries",
+          "cola",
+          "chocolate_shake",
+          "fries"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205671,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "grilled_veg",
+          "veg_soup",
+          "red_pasta",
+          "brownie_sundae",
+          "mojito",
+          "mango_juice",
+          "lassi",
+          "veg_curry",
+          "biryani",
+          "paneer_tikka"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove"
+        ],
+        "seed": 205672,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_088",
+    "number": 88,
+    "seed": 20481316,
+    "type": "afternoon-evening",
+    "orders": 23,
+    "maxMisses": 2,
+    "scoreTarget": 1955,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 12,
+        "recipes": [
+          "burger_combo",
+          "double_burger",
+          "fries",
+          "pizza_combo",
+          "veg_pizza",
+          "veg_hot_dog",
+          "paneer_wrap",
+          "cheese_sticks",
+          "chocolate_shake",
+          "cold_coffee"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205680,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "lassi",
+          "biryani",
+          "hakka_noodles",
+          "fried_rice",
+          "lime_water",
+          "dinner_combo",
+          "red_pasta",
+          "tomato_soup",
+          "grilled_veg",
+          "paneer_curry"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205681,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_089",
+    "number": 89,
+    "seed": 20481317,
+    "type": "morning-evening",
+    "orders": 23,
+    "maxMisses": 2,
+    "scoreTarget": 1955,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 12,
+        "recipes": [
+          "samosa",
+          "hash_browns",
+          "tea",
+          "coffee",
+          "garlic_bread",
+          "muffin",
+          "apple_juice",
+          "pancakes",
+          "special_sandwich",
+          "croissant"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205690,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "dinner_combo",
+          "tomato_soup",
+          "grilled_veg",
+          "mojito",
+          "spicy_noodles",
+          "white_pasta",
+          "brownie_sundae",
+          "fried_rice",
+          "veg_soup",
+          "lime_water"
+        ],
+        "stations": [
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205691,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_090",
+    "number": 90,
+    "seed": 20481318,
+    "type": "morning-evening",
+    "orders": 24,
+    "maxMisses": 2,
+    "scoreTarget": 2040,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 8
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 12,
+        "recipes": [
+          "croissant",
+          "fruit_salad",
+          "butter_toast",
+          "pancakes",
+          "waffles",
+          "garlic_bread",
+          "chocolate_pancakes",
+          "veg_sandwich",
+          "orange_juice",
+          "hot_chocolate"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205700,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 12,
+        "recipes": [
+          "paneer_curry",
+          "lassi",
+          "mango_juice",
+          "fried_rice",
+          "naan",
+          "tomato_soup",
+          "lime_water",
+          "brownie_sundae",
+          "spicy_noodles",
+          "paneer_tikka"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205701,
+        "arrivalSeconds": 6.0,
+        "patienceSeconds": 51,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_091",
+    "number": 91,
+    "seed": 20481319,
+    "type": "morning-evening",
+    "orders": 20,
+    "maxMisses": 2,
+    "scoreTarget": 1700,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 6
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 10,
+        "recipes": [
+          "orange_juice",
+          "tea",
+          "special_sandwich",
+          "croissant",
+          "coffee",
+          "muffin",
+          "fruit_salad",
+          "veg_sandwich",
+          "butter_toast",
+          "pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205710,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "paneer_curry",
+          "lassi",
+          "red_pasta",
+          "veg_curry",
+          "biryani",
+          "naan",
+          "white_pasta",
+          "dinner_combo",
+          "paneer_tikka",
+          "fried_rice"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205711,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_092",
+    "number": 92,
+    "seed": 20481320,
+    "type": "afternoon-evening",
+    "orders": 21,
+    "maxMisses": 2,
+    "scoreTarget": 1785,
+    "star3Objective": {
+      "type": "no_wrong_ingredients",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 11,
+        "recipes": [
+          "burger_combo",
+          "nachos",
+          "veg_pizza",
+          "cheese_sticks",
+          "cola",
+          "lemon_soda",
+          "veg_wrap",
+          "paneer_pizza",
+          "cold_coffee",
+          "loaded_fries"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205720,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 10,
+        "recipes": [
+          "fruit_mocktail",
+          "naan",
+          "spicy_noodles",
+          "mango_juice",
+          "lassi",
+          "paneer_tikka",
+          "biryani",
+          "fried_rice",
+          "brownie_sundae",
+          "paneer_curry"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205721,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_093",
+    "number": 93,
+    "seed": 20481321,
+    "type": "morning-afternoon-evening",
+    "orders": 22,
+    "maxMisses": 2,
+    "scoreTarget": 1870,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 8,
+        "recipes": [
+          "waffles",
+          "muffin",
+          "apple_juice",
+          "hash_browns",
+          "samosa",
+          "special_sandwich",
+          "garlic_bread",
+          "hot_chocolate",
+          "croissant",
+          "butter_toast"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205730,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 7,
+        "recipes": [
+          "nachos",
+          "burger_combo",
+          "veg_pizza",
+          "spring_rolls",
+          "double_burger",
+          "veg_hot_dog",
+          "loaded_fries",
+          "cold_coffee",
+          "onion_rings",
+          "veg_burger"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205731,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 7,
+        "recipes": [
+          "fried_rice",
+          "white_pasta",
+          "biryani",
+          "paneer_curry",
+          "lassi",
+          "spicy_noodles",
+          "red_pasta",
+          "tomato_soup",
+          "hakka_noodles",
+          "lime_water"
+        ],
+        "stations": [
+          "blender",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205732,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_094",
+    "number": 94,
+    "seed": 20481322,
+    "type": "afternoon-evening",
+    "orders": 23,
+    "maxMisses": 2,
+    "scoreTarget": 1955,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 7
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 12,
+        "recipes": [
+          "pizza_combo",
+          "fries",
+          "nachos",
+          "veg_pizza",
+          "lemon_soda",
+          "veg_nuggets",
+          "cold_coffee",
+          "chocolate_shake",
+          "cheese_sticks",
+          "veg_hot_dog"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205740,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 11,
+        "recipes": [
+          "tomato_soup",
+          "spicy_noodles",
+          "veg_soup",
+          "grilled_veg",
+          "white_pasta",
+          "brownie_sundae",
+          "lassi",
+          "fruit_mocktail",
+          "lime_water",
+          "veg_curry"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205741,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_095",
+    "number": 95,
+    "seed": 20481323,
+    "type": "morning-evening",
+    "orders": 24,
+    "maxMisses": 2,
+    "scoreTarget": 2040,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 8
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 12,
+        "recipes": [
+          "muffin",
+          "apple_juice",
+          "butter_toast",
+          "tea",
+          "special_sandwich",
+          "veg_sandwich",
+          "hash_browns",
+          "chocolate_pancakes",
+          "hot_chocolate",
+          "waffles"
+        ],
+        "stations": [
+          "coffee_machine",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205750,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 12,
+        "recipes": [
+          "mango_juice",
+          "fruit_mocktail",
+          "veg_soup",
+          "paneer_tikka",
+          "fried_rice",
+          "lime_water",
+          "mojito",
+          "red_pasta",
+          "grilled_veg",
+          "tomato_soup"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205751,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_096",
+    "number": 96,
+    "seed": 20481324,
+    "type": "morning-afternoon-evening",
+    "orders": 26,
+    "maxMisses": 2,
+    "scoreTarget": 2210,
+    "star3Objective": {
+      "type": "no_burnt_food",
+      "target": 8
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 9,
+        "recipes": [
+          "tea",
+          "chocolate_pancakes",
+          "muffin",
+          "samosa",
+          "garlic_bread",
+          "special_sandwich",
+          "pancakes",
+          "waffles",
+          "butter_toast",
+          "veg_sandwich"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205760,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 9,
+        "recipes": [
+          "veg_hot_dog",
+          "veg_wrap",
+          "nachos",
+          "cold_coffee",
+          "strawberry_shake",
+          "spring_rolls",
+          "cheese_burger",
+          "veg_nuggets",
+          "cheese_pizza",
+          "cola"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205761,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 8,
+        "recipes": [
+          "lime_water",
+          "fried_rice",
+          "mojito",
+          "white_pasta",
+          "mango_juice",
+          "red_pasta",
+          "paneer_tikka",
+          "brownie_sundae",
+          "lassi",
+          "paneer_curry"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205762,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_097",
+    "number": 97,
+    "seed": 20481325,
+    "type": "morning-evening",
+    "orders": 27,
+    "maxMisses": 2,
+    "scoreTarget": 2295,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 9
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 14,
+        "recipes": [
+          "garlic_bread",
+          "muffin",
+          "orange_juice",
+          "croissant",
+          "hash_browns",
+          "samosa",
+          "tea",
+          "butter_toast",
+          "pancakes",
+          "chocolate_pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205770,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 13,
+        "recipes": [
+          "dinner_combo",
+          "tomato_soup",
+          "brownie_sundae",
+          "red_pasta",
+          "grilled_veg",
+          "white_pasta",
+          "veg_curry",
+          "naan",
+          "lime_water",
+          "lassi"
+        ],
+        "stations": [
+          "blender",
+          "grill",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205771,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_098",
+    "number": 98,
+    "seed": 20481326,
+    "type": "afternoon-evening",
+    "orders": 28,
+    "maxMisses": 2,
+    "scoreTarget": 2380,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 9
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 14,
+        "recipes": [
+          "veg_pizza",
+          "cheese_sticks",
+          "cola",
+          "chocolate_shake",
+          "nachos",
+          "pizza_combo",
+          "spring_rolls",
+          "veg_hot_dog",
+          "double_burger",
+          "lemon_soda"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205780,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 14,
+        "recipes": [
+          "paneer_tikka",
+          "veg_curry",
+          "mojito",
+          "tomato_soup",
+          "hakka_noodles",
+          "mango_juice",
+          "white_pasta",
+          "fried_rice",
+          "biryani",
+          "naan"
+        ],
+        "stations": [
+          "grill",
+          "juice_machine",
+          "mocktail_station",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205781,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_099",
+    "number": 99,
+    "seed": 20481327,
+    "type": "morning-afternoon-evening",
+    "orders": 29,
+    "maxMisses": 2,
+    "scoreTarget": 2465,
+    "star3Objective": {
+      "type": "fast_serves",
+      "target": 9
+    },
+    "sessions": [
+      {
+        "period": "morning",
+        "orders": 10,
+        "recipes": [
+          "special_sandwich",
+          "garlic_bread",
+          "orange_juice",
+          "veg_sandwich",
+          "apple_juice",
+          "samosa",
+          "muffin",
+          "coffee",
+          "hot_chocolate",
+          "pancakes"
+        ],
+        "stations": [
+          "coffee_machine",
+          "fryer",
+          "griddle",
+          "juice_machine",
+          "oven",
+          "prep_board",
+          "serving_counter"
+        ],
+        "seed": 205790,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "afternoon",
+        "orders": 10,
+        "recipes": [
+          "onion_rings",
+          "burger_combo",
+          "veg_hot_dog",
+          "cold_coffee",
+          "veg_nuggets",
+          "nachos",
+          "paneer_pizza",
+          "veg_burger",
+          "fries",
+          "pizza_combo"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205791,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 9,
+        "recipes": [
+          "spicy_noodles",
+          "red_pasta",
+          "paneer_curry",
+          "dinner_combo",
+          "biryani",
+          "naan",
+          "lassi",
+          "hakka_noodles",
+          "white_pasta",
+          "tomato_soup"
+        ],
+        "stations": [
+          "blender",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205792,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  },
+  {
+    "id": "cr2_shift_100",
+    "number": 100,
+    "seed": 20481328,
+    "type": "afternoon-evening",
+    "orders": 30,
+    "maxMisses": 2,
+    "scoreTarget": 2550,
+    "star3Objective": {
+      "type": "zero_misses",
+      "target": 0
+    },
+    "sessions": [
+      {
+        "period": "afternoon",
+        "orders": 15,
+        "recipes": [
+          "spring_rolls",
+          "double_burger",
+          "burger_combo",
+          "fries",
+          "nachos",
+          "loaded_fries",
+          "cold_coffee",
+          "veg_nuggets",
+          "veg_wrap",
+          "chocolate_shake"
+        ],
+        "stations": [
+          "blender",
+          "fryer",
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "soda_dispenser"
+        ],
+        "seed": 205800,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      },
+      {
+        "period": "evening",
+        "orders": 15,
+        "recipes": [
+          "hakka_noodles",
+          "paneer_tikka",
+          "white_pasta",
+          "tomato_soup",
+          "naan",
+          "grilled_veg",
+          "dinner_combo",
+          "biryani",
+          "fried_rice",
+          "veg_curry"
+        ],
+        "stations": [
+          "grill",
+          "oven",
+          "prep_board",
+          "serving_counter",
+          "stove",
+          "wok"
+        ],
+        "seed": 205801,
+        "arrivalSeconds": 5.5,
+        "patienceSeconds": 50,
+        "maxConcurrent": 5,
+        "mandatoryTutorials": []
+      }
+    ],
+    "stationLevel": 3,
+    "features": {
+      "flipStirRequired": true,
+      "overcook": true,
+      "freshness": true,
+      "vip": true,
+      "group": true,
+      "customOrders": true,
+      "rushHour": true,
+      "advancePrep": true
+    },
+    "firstClearDiamonds": 6,
+    "firstClearPassXP": 10,
+    "replayDiamonds": 1,
+    "replayPassXP": 1
+  }
+]

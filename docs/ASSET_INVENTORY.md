@@ -84,7 +84,7 @@ The Tournament Arena uses original procedural architecture, seating, stations, a
 - Resource HUD icons — public/assets/icons/game-icons/electricity.svg and network.svg (original SVGs).
 - Repair warning icon — public/assets/icons/game-icons/repair-light.svg (original SVG).
 
-- Cooking Rush food sprites — `public/assets/cooking/food-atlas.webp` (15 ingredient and dish sprites in a 768 px transparent atlas).
+- Cooking Rush 2 — `public/assets/cooking/` contains 299 individual WebP assets mapped by 303 keys in `src/gamelab/cooking/data/art.json`. The pack includes 71 ingredient sprites, 114 dish states, 38 drinks and vessels, 16 equipment pieces, 48 icons and 12 theme illustrations. The original 15-sprite `food-atlas.webp` remains available. Procedural appliance models live in `src/gamelab/cooking/KitchenModels.ts`.
 - City Rush — `public/assets/city-rush/` contains 18 PNG icons and nine PNG illustrations for the launcher, seven districts and results. Road props and new hazards use procedural geometry in `CityRushRenderer.ts`.
 - City Rush runner — `src/gamelab/cityrush/CityRunner.ts` builds 13 articulated meshes with 1,092 triangles and procedural running, jumping and sliding poses.
 
@@ -116,3 +116,7 @@ Cordless vacuum cleaner: original procedural low-poly geometry in src/entities/S
 The Cash Collector portrait uses a 192 px transparent PNG at `public/assets/icons/upgrades/employee_cash_collector.png`. Its original is archived in `source-assets/generated-icons/`.
 
 The 171 PNG originals in `source-assets/upgrade-icons/` produce 24 lossless tab icons up to 96 px and 147 item, action and metric icons up to 192 px in `public/assets/icons/upgrades/` (1,722,910 bytes). Run `python scripts/prepare_upgrade_icons.py` with Pillow installed to regenerate the WebPs. The UI mappings live in `src/ui/UpgradeIcons.ts`. Internet and server assets remain available for their hidden features.
+
+## Cooking Rush counter sprites
+
+The service view uses two transparent 1536 × 1024 PNG sheets with 512 px square cells. `public/assets/cooking/art/guests.png` contains Alex, Maya, Leo, Zoe, Sam and Kai in row order. `public/assets/cooking/art/kitchen.png` contains the espresso machine, griddle, oven, juicer, plate and chopping board. CSS selects the cells and positions live food separately.
