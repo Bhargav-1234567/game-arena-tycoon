@@ -22,6 +22,7 @@ export function clearOfPads(x: number, z: number, pads: readonly PurchasePad[], 
 
 // One pass per venue. Reserve work locations before optional purchase approach points.
 export class ActionCircles {
+  positionFor(id: string) { return this.spots.get(id)?.anchor.position; }
   private readonly spots = new Map<string, Spot>();
   private frame = 0;
   private batch?: InstancedMesh;

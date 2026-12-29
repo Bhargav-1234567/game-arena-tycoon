@@ -88,7 +88,10 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
       box(mat, x, y, z, w + (alongX ? 0 : extra), height, d + (alongX ? extra : 0));
     band(frame, CEILING - .16, .26, .055);
     band(strip, CEILING - .29, .032, .06);
-    if (bottom < HIGH) band(frame, bottom + .045, .09, .025);
+    if (bottom === LOW) {
+      // Match the corner returns on the low service walls below the FPS shell.
+      box(frame, x, bottom + .045, z, w + .025, .09, alongX ? d + .025 : d - .025);
+    } else if (bottom < HIGH) band(frame, bottom + .045, .09, .025);
   }
 
   function partition(x: number, z: number, length: number, alongX: boolean) {

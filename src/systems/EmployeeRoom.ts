@@ -52,8 +52,8 @@ export class EmployeeRoom {
     const neon = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
     const partition = (x: number, z: number, length: number, alongX: boolean, height: number) => {
       box(wall, x, z, alongX ? length : .16, alongX ? .16 : length, height, height / 2, 'wall');
-      box(cladding, x, z, alongX ? length : .18, alongX ? .18 : length, height * .29, height * .49);
-      box(neon, x, z, alongX ? length : .18, alongX ? .18 : length, .024, height - .10);
+      box(cladding, x, z, alongX ? length - .024 : .18, alongX ? .18 : length - .024, height * .29, height * .49);
+      box(neon, x, z, alongX ? length - .024 : .18, alongX ? .18 : length - .024, .024, height - .10);
     };
     const depth = 8 - EMPLOYEE_ENTRY_WALL_Z;
     // Keep floor clicks available without drawing over the lounge floor.

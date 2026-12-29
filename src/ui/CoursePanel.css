@@ -1,0 +1,57 @@
+/* Alex · in-menu instructions, docked opposite the active control */
+/* Paused beginner course — leave the reward rail and movement controls free. */
+button.alex-chip.alex-resume {
+  top: calc(env(safe-area-inset-top, 0px) + clamp(68px, 10vh, 92px));
+  left: calc(env(safe-area-inset-left, 0px) + 62px);
+  width: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  background: linear-gradient(#303e80, #11193c);
+  border-color: #bd90ff;
+}
+
+body aside.course-panel {
+  position: fixed;
+  inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) auto;
+  z-index: 2147483646;
+  margin: 0;
+  width: min(380px, 51vw);
+  max-height: 40dvh;
+  overflow: auto;
+  border: 2px solid #bc91ff;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #213b76, #090e29);
+  color: white;
+  padding: 8px;
+  text-align: left;
+  font: 700 clamp(12px, 2.6dvh, 16px)/1.25 var(--font-family,system-ui);
+}
+body aside.course-panel.course-top { top: max(8px, env(safe-area-inset-top)); bottom: auto; }
+body aside.course-panel.course-left { right: auto; left: max(8px, env(safe-area-inset-left)); }
+body aside.course-panel b { color: #ffd650; }
+body aside.course-panel p { margin: 4px 0; color: white; font: inherit; }
+body aside.course-panel button { min-height: 32px; width: auto; padding: 3px 9px; margin-right: 6px; background: #263f78; border: 1px solid #709edf; border-radius: 8px; color: white; font: inherit; }
+body aside.course-panel button:last-child { background: linear-gradient(#fff597,#ffac05); color: #351803; }
+body aside.course-panel button[hidden] { display: none; }
+
+body aside.course-panel > div > img {
+  float: left;
+  width: clamp(40px, 14dvh, 76px);
+  height: clamp(40px, 14dvh, 76px);
+  object-fit: contain;
+  margin: 0 6px 0 0;
+}
+.alex-card .alex-track:has(progress)::before { display: none; }
+.alex-card .alex-track progress { width: 44%; height: 7px; accent-color: #4ee9ae; }
+.alex-center .course-chapters { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; overflow: auto; align-content: start; }
+.alex-center .course-chapters section { padding: 8px 12px; background: linear-gradient(#1d366a,#0c1b3c); border: 1px solid #6381c0; border-radius: 10px; }
+.alex-center .course-chapters section[aria-current=true] { background: linear-gradient(#802ae4,#481193); border-color: #aeffff; }
+.alex-center .course-chapters p { color: #d7e6ff; font-size: .9em; margin: 4px 0; }
+.alex-center footer button[data-do=course] { background: linear-gradient(#fff390,#ffae04); color: #351803; }
+
+/* Preserve each control's layout while drawing attention to it. */
+body .course-focus { outline: 3px solid #ffdb38 !important; outline-offset: -3px; box-shadow: inset 0 0 12px #ffbd21, 0 0 10px #ffbf35 !important; }
+@media (prefers-reduced-motion: no-preference) {
+  body .course-focus { animation: course-focus-pulse .85s ease-in-out infinite alternate; }
+}
+@keyframes course-focus-pulse { to { outline-color: #fff9be; outline-offset: -5px; } }

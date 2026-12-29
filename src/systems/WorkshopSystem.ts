@@ -6,6 +6,7 @@ import type { PassCoupon, PassTrack } from '../data/GameLabPass.ts';
 import { chestItems, type RewardGrant } from '../data/RewardGrant.ts';
 import { getCookingLevel, COOKING_LEVELS, COOKING_RECIPES } from '../gamelab/cooking/catalog.ts';
 import { PASS_FIRST_CLEAR, PASS_REPLAY, PASS_COUPONS, PASS_DURATION_MS, PASS_LEVELS } from '../data/GameLabPass.ts';
+import { grants, type TrainingGrant } from '../data/BeginnerTraining.ts';
 import { milestone } from '../data/TycoonJourney.ts';
 import type { GrantItem } from '../data/RewardGrant.ts';
 import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
@@ -72,6 +73,7 @@ export function firstClearCash(game: LabGame, level: number): number {
 }
 
 export interface WorkshopState {
+  trainingAwards?: TrainingGrant[];
   journeyClaims?: number[];
   labRewards?: {
     day: number;
@@ -178,6 +180,12 @@ export function newWorkshopState(): WorkshopState {
     boosters: { gpu: 2, cpu: 2, mouse: 2, cooling: 2 }, charge: 0, lifelinesEarned: 0, session: null,
     lives: newLivesState()
   };
+}
+
+export function starterWorkshop(): WorkshopState {
+  return { ...newWorkshopState(), trainingAwards: [],
+    parts: PART_SLOTS.map(slot => ({ id: crypto.randomUUID(), partId: slot + '_t1', stationId: null })),
+    gameLicenses: [{ id: crypto.randomUUID(), gameId: 'minecrafters', stationId: null }] };
 }
 
 /** One owner per part; every money/reward/equipment operation is persisted before publication. */
@@ -480,6 +488,20 @@ export class WorkshopSystem {
     return PASS_COUPONS.includes(key as PassCoupon) ? this.couponCount(key as PassCoupon) : this.value.store?.coupons[key] ?? 0;
   }
 
+  grantTraining(key: TrainingGrant) {
+    const paid = this.value.trainingAwards;
+    if (!paid || paid.includes(key)) return;
+    this.transact(draft => {
+      draft.trainingAwards!.push(key);
+      if (key === 'pcResult') draft.parts.push({ id: crypto.randomUUID(), partId: 'cpu_t2', stationId: null });
+      if (key === 'graduate') draft.diamonds += 5;
+    }, grants[key]);
+    if (key === 'graduate') this.onGrant?.({
+      title: 'Training complete!',
+      items: [{ type: 'cash', amount: grants.graduate }, { type: 'diamonds', amount: 5 }]
+    });
+  }
+
   claimJourney(level?: number): void {
     const limit = this.getBusinessLevel();
     const claimed = new Set(this.value.journeyClaims);
@@ -749,6 +771,9 @@ export class WorkshopSystem {
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
   static validate(state: WorkshopState): void {
+    const awards = state?.trainingAwards;
+    if (awards !== undefined && (!Array.isArray(awards) || awards.some(key => !Object.hasOwn(grants, key)) ||
+      new Set(awards).size !== awards.length)) throw new Error('Invalid training awards.');
     const claims = state?.journeyClaims;
     if (claims !== undefined && (!Array.isArray(claims) || claims.some(n => !Number.isSafeInteger(n) || n < 1) ||
       new Set(claims).size !== claims.length)) throw new Error('Invalid Journey progress.');

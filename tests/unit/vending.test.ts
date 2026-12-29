@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Mesh, PlaneGeometry } from 'three';
+import { buildFacilityModel } from '../../src/entities/FacilityModels.ts';
 import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
 import { vendingStockOnLoad } from '../../src/data/vending.ts';
+
+test('snack signs clear the cabinet header at every tier', () => {
+  for (let tier = 1; tier <= 5; tier++) {
+    const meshes = buildFacilityModel('builtin:facility-food-' + tier).children.filter(m => m instanceof Mesh);
+    const sign = meshes.find(m => m.geometry instanceof PlaneGeometry);
+    assert.ok(sign);
+    const header = meshes.find(m => m !== sign && m.position.x === 0 && Math.abs(m.position.y - sign.position.y) < .08);
+    assert.ok(header);
+    header.geometry.computeBoundingBox();
+    assert.ok(sign.position.z > header.position.z + header.geometry.boundingBox.max.z + .003);
+  }
+});
 
 test('legacy stock migrates without adding units and saved empty machines stay empty', () => {
   assert.equal(vendingStockOnLoad(1, 0), 4);

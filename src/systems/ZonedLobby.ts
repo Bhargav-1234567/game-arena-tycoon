@@ -40,12 +40,12 @@ export class ZonedLobby {
       const joinsEmployeeEntry = sharesEmployeeWall && isWaitingRear;
       const x = alongX ? center : panel.fixed;
       const z = alongX ? panel.fixed : center;
-      const horizontal = (material: THREE.Material, h: number, thickness: number, y: number) =>
-        box(material, alongX ? length : thickness, h, alongX ? thickness : length, x, y, z);
+      const horizontal = (material: THREE.Material, h: number, thickness: number, y: number, inset = 0) =>
+        box(material, alongX ? length - inset : thickness, h, alongX ? thickness : length - inset, x, y, z);
       if (isWaitingRear) {
         horizontal(waitingRear, SERVICE_ROOM_ENTRY_WALL_HEIGHT, joinsEmployeeEntry ? .16 : .12, SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2);
-        horizontal(cladding, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .29, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .49);
-        horizontal(neon, .024, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT - .1);
+        horizontal(cladding, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .29, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT * .49, .03);
+        horizontal(neon, .024, joinsEmployeeEntry ? .18 : .145, SERVICE_ROOM_ENTRY_WALL_HEIGHT - .1, .03);
       } else if (!(sharesEmployeeWall && index < LOBBY_PARTITIONS.length && panel.axis === 'x' && panel.fixed === 8)) {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);

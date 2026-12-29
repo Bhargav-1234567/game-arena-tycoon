@@ -7,6 +7,7 @@ import type { Workforce } from './Workforce.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
+import type { GuestActivity } from './GuestDemand.ts';
 
 export interface ShiftResult {
   wages?: number;
@@ -53,6 +54,8 @@ export interface Activity {
   patience?: number;
   employee?: boolean;
   waiting?: boolean;
+  requested?: GuestActivity | 'food' | 'drink';
+  playingGameId?: string;
   icon?: string;
   detail?: string;
   customer?: { name: string; mood: string; satisfaction: number; hunger: number; thirst: number };
@@ -97,6 +100,8 @@ export class LoungeOperations {
   shift = newShift(1);
   previous?: ShiftResult;
   manualTarget?: string;
+  practice?: { id: string; pose: 'Restock' | 'Repair' };
+  onManualComplete?: (id: string, pose: WorkerPose) => void;
   get waterPanelProgress(): number | undefined {
     return this.manualTarget === 'water-refill' ? (this.elapsed.get('water-refill') ?? 0) / JOB_SECONDS.refill : undefined;
   }
@@ -150,7 +155,9 @@ export class LoungeOperations {
       if (machine.serviceOwner === PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
       const facility = 'type' in machine ? machine : undefined;
       const refill = facility?.type === 'vending' && !facility.needsService && facility.needsRestock && this.restockCash() >= facility.supplyPrice;
-      if ((!refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
+      // Practice uses the same circle, duration and hands without draining stock or breaking a PC.
+      const practice = this.practice?.id === machine.id && !machine.needsService && !refill ? this.practice : undefined;
+      if ((!practice && !refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
       if (machine.needsService || (refill && facility.servingsAvailable === 0)) this.shift.downtime = (this.shift.downtime ?? 0) + delta;
       const occupied = 'isOccupied' in machine ? machine.isOccupied : !!machine.reservedBy;
 
@@ -159,10 +166,11 @@ export class LoungeOperations {
       if (!point) continue;
       const alternate = 'getTechnicianPosition' in machine ? machine.getTechnicianPosition() : undefined;
       sites.push({
-        id: machine.id, point, alternate, facing: machine.group.position, pose: refill ? 'Restock' : 'Repair',
-        duration: refill ? JOB_SECONDS.refill : JOB_SECONDS.repair,
+        id: machine.id, point, alternate, facing: machine.group.position, pose: practice?.pose ?? (refill ? 'Restock' : 'Repair'),
+        duration: refill || practice?.pose === 'Restock' ? JOB_SECONDS.refill : JOB_SECONDS.repair,
         radius: MANUAL_RADIUS, occupied, facility, machine,
         complete: () => {
+          if (practice) return;
           if ('sessionsSinceService' in machine) machine.sessionsSinceService = 0;
           else if (refill) machine.restock(this.restockCash(), this.payForRestock);
           else machine.playsSinceService = 0;
@@ -208,6 +216,7 @@ export class LoungeOperations {
 
     // Keep paused progress while an employee is handling the same target; clear it if the job is gone.
     const outstanding = new Set([
+      ...(this.practice ? [this.practice.id] : []),
       ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.needsRestock)).map(machine => machine.id),
       ...(workforce?.litter.map(dirt => dirt.id) ?? []),
       ...this.utilityRepairs.map(job => job.id),
@@ -224,6 +233,7 @@ export class LoungeOperations {
         (workforce?.serviceProgress(site.id) ?? 0) * site.duration) + delta * operationSpeed;
       if (elapsed >= site.duration) {
         site.complete();
+        this.onManualComplete?.(site.id, site.pose);
         this.shift.jobs = (this.shift.jobs ?? 0) + 1;
         this.elapsed.delete(site.id);
         this.circles.mark(site.id, true);

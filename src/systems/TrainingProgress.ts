@@ -1,8 +1,11 @@
+import type { ResourceKey } from '../ui/ResourceMeters.ts';
+import { chapterOf, completedLessons, steps, validCourse, type Course } from '../data/BeginnerTraining.ts';
 import { actionLabels, checkpoints, lessons, lessonIds, type LessonId, type TrainingAction } from '../data/Training.ts';
 
 type Status = 'done' | 'later' | 'skipped';
 export interface Progress {
   version: 1;
+  course?: Course;
   enabled: boolean;
   status: Partial<Record<LessonId, Status>>;
   page: Partial<Record<LessonId, number>>;
@@ -16,7 +19,7 @@ export function initialTraining(fresh: boolean): Progress {
 
 export function readTraining(raw: string): Progress {
   const p: Progress = JSON.parse(raw);
-  if (p?.version !== 1 || typeof p.enabled !== 'boolean' || !Array.isArray(p.queue) ||
+  if (p?.version !== 1 || (p.course !== undefined && !validCourse(p.course)) || typeof p.enabled !== 'boolean' || !Array.isArray(p.queue) ||
       !p.queue.every(id => lessonIds.includes(id)) || !Array.isArray(p.seen) ||
       !p.seen.every(key => typeof key === 'string') || !Array.isArray(p.actions) ||
       !p.actions.every(action => Object.hasOwn(actionLabels, action)) ||
@@ -37,6 +40,53 @@ export class TrainingProgress {
     this.persist = persist;
   }
 
+  get course() { return this.state.enabled && !this.state.course?.paused ? this.state.course : undefined; }
+
+  startCourse(replay = false) {
+    this.state.course = { step: 'walk', replay };
+    this.state.queue = [];
+    this.state.enabled = true;
+    this.save();
+  }
+
+  remember(fields: Partial<Course>) {
+    const course = this.course;
+    if (!course || !Object.entries(fields).some(([k, v]) => course[k as keyof Course] !== v)) return;
+    Object.assign(course, fields);
+    this.save();
+  }
+
+  resumeCourse() {
+    if (!this.state.course) return;
+    this.state.course.paused = false;
+    this.enable(true);
+  }
+
+  reviewUtility(key: ResourceKey) {
+    // A fast close can arrive before the coach polls the Power indicator.
+    if (key === 'power' && this.course?.step === 'indicators') this.advance();
+    if (this.course?.step === key) this.advance();
+  }
+
+  advance(skip = false) {
+    const c = this.course;
+    if (!c) return;
+    const chapter = chapterOf(c.step);
+    const next = steps[steps.indexOf(c.step) + 1];
+    if (skip) {
+      c.skipped = true;
+      c.incomplete = true;
+    }
+    if (!next || chapterOf(next) !== chapter) {
+      for (const id of completedLessons[chapter]) this.state.status[id] = c.skipped ? 'skipped' : 'done';
+      delete c.skipped;
+      delete c.target;
+    }
+    if (next) c.step = next;
+    else delete this.state.course;
+    this.save();
+  }
+
   get current() { return this.state.enabled ? this.state.queue[0] : undefined; }
   get page() { return this.current ? this.state.page[this.current] ?? 0 : 0; }
   get waiting() { return this.current && checkpoints[this.current]?.[this.page]; }
@@ -44,6 +94,7 @@ export class TrainingProgress {
   private save() { this.persist(this.state); }
 
   restart() {
+    delete this.state.course;
     Object.assign(this.state, initialTraining(true));
     this.save();
   }
@@ -55,6 +106,7 @@ export class TrainingProgress {
 
   offer(id: LessonId, priority = false, key = id as string, page = 0) {
     const p = this.state;
+    if (p.course) return;
     if (!Number.isInteger(page) || page < 0 || page >= lessons[id].pages.length || !p.enabled || p.status[id] === 'skipped' || p.status[id] === 'later' || p.seen.includes(key) ||
         p.queue.includes(id) || (p.status[id] === 'done' && key === id)) return;
     p.seen.push(key);
@@ -80,7 +132,7 @@ export class TrainingProgress {
   }
 
   action(action: TrainingAction) {
-    if (!this.state.enabled || this.state.actions.includes(action)) return;
+    if (this.state.course || !this.state.enabled || this.state.actions.includes(action)) return;
     this.state.actions.push(action);
     this.sync();
   }

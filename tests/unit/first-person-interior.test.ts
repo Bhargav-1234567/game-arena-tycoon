@@ -19,6 +19,17 @@ test('first-person shell covers the lounge and wing without blocking doors at an
     const lobby = new ZonedLobby(true, true, bounds);
     const rooms = annexRooms(bounds, 5);
     annex.move(rooms.server, rooms.power, bounds, maxX === 13, 5);
+    annex.group.updateMatrixWorld(true);
+    // Sample the exposed end of the cross wall and both sides of its outside corner.
+    const xEdge = maxX - .16, zEdge = annex.entrance!.minZ;
+    for (const [y, color] of [[.82, 0xe6a2ff], [.45, 0x665b64]]) {
+      for (const offset of [-.005, .004, .08, .158, .17]) {
+        const ray = new Raycaster(new Vector3(xEdge - .2, y, zEdge + offset), new Vector3(1, 0, 0), 0, .3);
+        if (offset < .17) assert.equal(ray.intersectObject(annex.group)[0]?.object.material.color.getHex(), color);
+        const face = new Raycaster(new Vector3(xEdge + offset, y, zEdge + .4), new Vector3(0, 0, -1), 0, .3);
+        assert.equal(face.intersectObject(annex.group)[0]?.object.material.color.getHex(), color);
+      }
+    }
     preview.render(scene, bounds, EMPLOYEE_ROOM_X, lobby, annex, [], () => {
       const shell = scene.getObjectByName('First-person interior')!;
       shell.updateMatrixWorld(true);

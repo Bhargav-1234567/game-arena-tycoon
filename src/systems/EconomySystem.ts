@@ -26,6 +26,7 @@ export interface BusinessDay {
 }
 export interface BusinessState {
   xp: number;
+  trainingXp?: number;
   devUseEarnedLevel?: true;
   lifetimeRevenue: number;
   priceMultiplier: number;
@@ -39,6 +40,8 @@ export function businessDay(day: number): BusinessDay {
 }
 export function validateBusiness(value: BusinessState): void {
   if (!value || !Number.isSafeInteger(value.xp) || value.xp < 0 ||
+    (value.trainingXp !== undefined && (!Number.isSafeInteger(value.trainingXp) || value.trainingXp < 0 ||
+      !Number.isSafeInteger(value.xp + value.trainingXp))) ||
     (value.devUseEarnedLevel !== undefined && value.devUseEarnedLevel !== true) ||
     !Number.isFinite(value.lifetimeRevenue) || value.lifetimeRevenue < 0 ||
     ![.8, 1, 1.2].includes(value.priceMultiplier) ||
@@ -129,6 +132,24 @@ export class EconomySystem {
     this.notify();
     return true;
   }
+  // Keep the first two levels together during guided play. Never discard earned XP.
+  private trainingActive = false;
+
+  setTrainingActive(active: boolean) {
+    this.trainingActive = active && this.level < 3;
+    if (!this.trainingActive && this.business.trainingXp !== undefined) {
+      this.business.xp += this.business.trainingXp;
+      delete this.business.trainingXp;
+      this.notify();
+    }
+  }
+
+  private addXp(amount: number) {
+    const bank = this.trainingActive ? Math.max(0, this.business.xp + amount - 399) : 0;
+    this.business.xp += amount - bank;
+    if (bank) this.business.trainingXp = (this.business.trainingXp ?? 0) + bank;
+  }
+
   public sessionBoost = () => false;
 
   public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number,
@@ -146,7 +167,7 @@ export class EconomySystem {
     this.business.today[source] = (this.business.today[source] ?? 0) + paid;
     this.business.lifetimeRevenue += paid;
     this.business.today.served++;
-    this.business.xp += source === 'pc' ? 20 : 8;
+    this.addXp(source === 'pc' ? 20 : 8);
     if (settleReputation) this.applyVisitSatisfaction(satisfaction);
     if (source === 'vending' && !prepaidStock) this.charge(Math.round(paid * .3), 'supplies');
     return paid;
@@ -272,7 +293,7 @@ export class EconomySystem {
 
         this.business.electricityDue += this.business.today.electricity;
         this.business.previous = structuredClone(this.business.today);
-        if (this.business.today.served > 0) this.business.xp += 50;
+        if (this.business.today.served > 0) this.addXp(50);
         this.day++;
         this.timeMinutes = 0;
         this.business.today = businessDay(this.day);

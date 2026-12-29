@@ -44,6 +44,7 @@ export class ResourceMeters {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'resource-meter';
+      if (compact) button.dataset.trainingMeter = key;
       button.innerHTML = `<span class="resource-meter-label">${upgradeIcon(RESOURCE_ART[key])}${name}</span>
         <strong>—</strong><span class="resource-meter-track" aria-hidden="true"><i></i></span><small></small>`;
       button.onclick = () => onSelect(key);

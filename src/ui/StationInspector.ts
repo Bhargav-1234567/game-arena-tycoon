@@ -9,9 +9,9 @@ import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import { premiumCost, premiumNames, premiumParts } from '../data/PremiumStation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
-import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/vending.ts';
 import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
+import { drinkWaterPerSale, equipmentWater, facilityWaterKind } from '../systems/GameZoneWater.ts';
 import { partArtwork } from './WorkshopCatalogUI.ts';
 import { LIBRARY_GAMES } from '../data/GameStore.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
@@ -68,9 +68,23 @@ export class StationInspector {
   private isUpgrading: boolean = false;
 
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
+  get trainingId() { return this.element.open ? this.currentStation?.id ?? this.currentFacility?.id : undefined; }
   public onEquipmentUpgraded?: () => void;
   public onUpgradeComplete?: (draft?: import('../systems/WorkshopSystem.ts').WorkshopState) => boolean | void;
   public getReceptionCount = () => 1;
+  waterWarning = (_extra: number) => '';
+
+  private warnWater(scope: HTMLElement, extra: number) {
+    const text = this.waterWarning(extra);
+    if (!text) return;
+    for (const card of scope.querySelectorAll('.um-card')) {
+      if (!card.querySelector('.um-actions button')) continue;
+      const warning = document.createElement('p');
+      warning.className = 'water-caution';
+      warning.textContent = text;
+      card.querySelector('.um-benefit-title')?.after(warning);
+    }
+  }
   public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
   public onViewVRWing?: () => void;
   public onMoveRequested?: (target:
@@ -437,6 +451,7 @@ export class StationInspector {
     upgradeShell(this.element, 'reception');
     this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['reception_counter', 'employee_receptionist']);
     upgradeBoard(this.element, sections[0], 'Counter Upgrades');
+    if (nextTier) this.warnWater(sections[0], equipmentWater('reception', 1, true) * .15);
     upgradeBoard(this.element, sections[2], 'VR Wing', '.reception-vr-card');
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
@@ -634,6 +649,14 @@ export class StationInspector {
     upgradeShell(this.element, vending ? 'vending' : vr ? 'vr' : icon.replaceAll('_','-'));
     upgradeBoard(this.element, sections[0], upgradeTitle, '.inspector-upgrade-card', icon);
     if (vr) upgradeBoard(this.element, sections[1], 'VR Equipment');
+    const kind = facilityWaterKind(facility);
+    if (kind === 'drink') {
+      if (nextTier) this.warnWater(sections[0], drinkWaterPerSale(nextTier.level) - drinkWaterPerSale(tier.level));
+    } else if (kind) {
+      const extra = equipmentWater(kind, 1, true) * .15 / (vr ? 1 + facility.vrEquipment.length : 1);
+      if (nextTier) this.warnWater(sections[0], extra);
+      if (vr) this.warnWater(sections[1], extra);
+    }
     const components = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-component]');
     const cards = this.element.querySelectorAll<HTMLElement>('[data-vr-card]');
     for (const button of components) button.onclick = () => {
@@ -861,6 +884,7 @@ export class StationInspector {
       this.layoutUpgradeCards('.upgrade-row', STATION_ART[premium?.kind ?? 'pc']);
       upgradeBoard(this.element, this.element.querySelector<HTMLElement>('.pc-tab-content')!,
         premium ? title + ' Upgrades' : 'Station Upgrades', '.upgrade-row', s.id);
+      this.warnWater(this.element, equipmentWater(premium?.kind ?? 'pc', 1, true) * .15 / s.componentLevels().length);
     }
     this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = tabScroll;
     this.element.querySelectorAll<HTMLButtonElement>('[data-pc-tab]').forEach((button) => {
@@ -1187,7 +1211,7 @@ export class StationInspector {
         ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">${upgradeIcon('action_remove')}Uninstall</button>`
           : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>${upgradeIcon(game.tier > build ? 'action_locked' : 'action_install')}Install</button>`}</article>`;
     return `<section class="pc-game-list"><header><h4>${upgradeIcon('tab_games')}Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
-      <p>Compatible games increase session income and popularity. Library bonuses have diminishing returns, up to 25%. Completed sessions build publisher interest for the game played.</p>
+      <p>Each session plays one compatible game. Tiers 1–5 add 5%, 10%, 20%, 35% or 50% to earnings. Library variety adds up to 25%. Completed sessions build publisher interest.</p>
       ${installed.map((copy) => row(LIBRARY_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
       <h4 class="pc-library-subheading">Available in Inventory</h4>
       ${LIBRARY_GAMES.map((game) => {

@@ -21,6 +21,7 @@ export type GuestActivity = 'pc' | 'vr' | 'arcade' | 'sofa' | 'console' | 'strea
 export interface GuestOffering {
   activity: GuestActivity;
   capacity: number;
+  free?: number;
   seconds: number;
   price: number;
 }
@@ -75,13 +76,29 @@ export function repeatChance(score: number): number {
 export class GuestDemand {
   private credits = 6;
   private budgetLimit = 12;
-  private offerings?: GuestOffering[];
-  private firstPc = false;
+  private readonly choices = new Map<GuestActivity, { capacity: number; free: number; budget: number; weight: number }>();
+  private totalWeight = 0;
   private readonly returning: GuestProfile[] = [];
 
-  configure(offerings: GuestOffering[], busSize: number): void {
-    this.offerings = offerings;
+  configure(offerings: GuestOffering[], busSize: number, waiting?: ReadonlyMap<GuestActivity, number>): void {
     this.budgetLimit = Math.max(12, busSize * 2);
+    // Only the destination mix changes. Arrival credits and throughput use full capacity.
+    this.choices.clear();
+    this.totalWeight = 0;
+    for (const offer of offerings) {
+      const row = this.choices.get(offer.activity) ?? { capacity: 0, free: 0, budget: 0, weight: 0 };
+      row.capacity += offer.capacity;
+      row.free += offer.free ?? offer.capacity;
+      row.budget = Math.max(row.budget, offer.price * 1.25);
+      this.choices.set(offer.activity, row);
+    }
+    for (const [activity, row] of this.choices) {
+      const queue = waiting?.get(activity) ?? 0;
+      const open = Math.max(0, row.free - queue);
+      // Busy seats still attract guests, but a backlog reduces their share.
+      row.weight = (open + .25 * (row.capacity - open)) / (1 + Math.max(0, queue - row.free) / row.capacity);
+      this.totalWeight += row.weight;
+    }
   }
 
   tick(seconds: number, interval: number): void {
@@ -99,25 +116,19 @@ export class GuestDemand {
   }
 
   arriveVisit(reputation: number, random = Math.random): { profile: GuestProfile; returning: boolean } {
-    if (this.offerings?.length) {
+    if (this.totalWeight > 0) {
       const returning = !!this.returning.length && random() < .3;
       const remembered = returning ? this.returning.shift() : undefined;
-      const pc = this.offerings.filter(o => o.activity === 'pc');
-      const other = this.offerings.filter(o => o.activity !== 'pc');
-      this.firstPc = !this.firstPc;
-      const choices = pc.length && other.length ? this.firstPc ? pc : other : this.offerings;
-      const pick = (rows: GuestOffering[]) => {
-        let target = random() * rows.reduce((s, o) => s + o.capacity / o.seconds, 0);
-        return rows.find(o => (target -= o.capacity / o.seconds) < 0) ?? rows[rows.length - 1];
-      };
-      const first = choices.find(o => o.activity === remembered?.activity) ?? pick(choices);
-      let budget = remembered?.budget ?? 0;
-      for (const offer of choices) {
-        if (offer.activity === first.activity) budget = Math.max(budget, offer.price * 1.25);
+      let target = random() * this.totalWeight;
+      let activity: GuestActivity = 'pc';
+      for (const [key, row] of this.choices) {
+        activity = key;
+        if ((target -= row.weight) < 0) break;
       }
+      const budget = Math.max(remembered?.budget ?? 0, this.choices.get(activity)!.budget);
       return { returning, profile: {
-        name: remembered?.name ?? (first.activity === 'pc' ? 'Gamer' : first.activity + ' visitor'),
-        activity: first.activity, activities: [first.activity], patience: remembered?.patience ?? 65,
+        name: remembered?.name ?? (activity === 'pc' ? 'Gamer' : activity + ' visitor'),
+        activity, activities: [activity], patience: remembered?.patience ?? 65,
         sessionSeconds: remembered?.sessionSeconds ?? 20, quality: remembered?.quality ?? 55,
         budget,
       } };

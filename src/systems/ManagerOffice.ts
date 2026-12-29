@@ -132,8 +132,8 @@ export class ManagerOffice {
     for (const side of [-1, 1]) {
       const x = mid + side * (mid - span / 2);
       box(0x3b3e50, x, height / 2, front, span, height, .16);
-      box(0x665b64, x, height * .49, front, span, height * .29, .18);
-      box(0xe6a2ff, x, height - .1, front, span, .024, .18);
+      box(0x665b64, x, height * .49, front, span - .024, height * .29, .18);
+      box(0xe6a2ff, x, height - .1, front, span - .024, .024, .18);
       block(x, front, span, .16, 'wall');
       const leaf = box(ink, mid + side * .45, .96, front - .11, .89, 1.88, .035);
       leaf.material = new THREE.MeshStandardMaterial({ color: 0x8ecfcf, transparent: true, opacity: .32, depthWrite: false });

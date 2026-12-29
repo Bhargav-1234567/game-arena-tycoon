@@ -5,6 +5,7 @@ import { PhysicalCash } from '../../src/systems/PhysicalCash.ts';
 import { SoundManager } from '../../src/services/SoundManager.ts';
 import { ActionCircles, clearOfPads } from '../../src/systems/ActionCircles.ts';
 import { FirstPersonHands } from '../../src/entities/FirstPersonHands.ts';
+import { ReceptionDesk } from '../../src/entities/ReceptionDesk.ts';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
@@ -101,6 +102,57 @@ test('hand models follow the perspective camera and disappear in isometric or id
   hands.update(scene, camera, 'Repair', colors, .1);
   hands.update(scene, camera, undefined, colors, .1);
   assert.equal(scene.children.length, 0);
+});
+
+test('reception fingertip projects onto both buttons on rotated and upgraded desks', () => {
+  const hands = new FirstPersonHands(), scene = new Scene();
+  const colors = { skin: 0xc38762, shirt: 0x111122, trim: 0x22aaff };
+  for (let i = 0; i < 4; i++) {
+    const desk = new ReceptionDesk('desk', 0, 0, i, i + 1);
+    desk.build();
+    const screen = desk.checkInScreen!;
+    const camera = new PerspectiveCamera(60, 2, .045, 300);
+    camera.position.copy(desk.getStaffPosition()).setY(1.58);
+    camera.lookAt(0, 1.38, 0);
+    camera.updateMatrixWorld();
+    for (const [p, x, y] of [[.28,.13,.05], [.72,0,-.055]]) {
+      hands.update(scene, camera, 'Assist', colors, .35, p, undefined, screen);
+      assert.equal(screen.visible, true);
+      const hand = scene.children[0].children[1];
+      assert.ok(hand.visible);
+      const tip = hand.localToWorld(new Vector3(-.042,.05,-.295)).project(camera);
+      const target = screen.localToWorld(new Vector3(x,y,.005)).project(camera);
+      assert.ok(Math.hypot(tip.x - target.x, tip.y - target.y) < 1e-6);
+    }
+    hands.hide();
+    assert.equal(screen.visible, false);
+  }
+});
+
+test('FPS tools stay planted, cartons stay level and cash uses one steady hand', () => {
+  const hands = new FirstPersonHands(), scene = new Scene();
+  const camera = new PerspectiveCamera(54, 2, .045, 300);
+  const colors = { skin: 0xc38762, shirt: 0x111122, trim: 0x22aaff };
+  for (const action of ['Repair', 'FillWater', 'Restock', 'Collect', 'Spend'] as const) {
+    hands.update(scene, camera, action, colors, .35, .13, .2);
+    const [left, right] = scene.children[0].children;
+    const contact = () => new Vector3(0, action === 'Repair' ? .39 : .27, 0)
+      .applyQuaternion(right.quaternion).add(right.position);
+    const tip = contact(), start = right.position.clone();
+    hands.update(scene, camera, action, colors, .12, .44, .2);
+    if (action === 'Restock') {
+      assert.equal(left.visible, true);
+      assert.equal(left.position.y, right.position.y);
+      assert.equal(left.position.z, right.position.z);
+      assert.ok(right.position.y > start.y);
+    } else if (action === 'Collect' || action === 'Spend') {
+      assert.equal(left.visible, false);
+      assert.ok(right.position.equals(start));
+    } else {
+      assert.ok(!right.position.equals(start));
+      assert.ok(tip.distanceTo(contact()) < 1e-6);
+    }
+  }
 });
 
 test('arena purchases use a ring and cash stays collectible without one', t => {

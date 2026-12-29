@@ -53,3 +53,30 @@ export const STORE_GAMES: StoreGame[] = GROUPS.flatMap(([tier, group, ...names])
   }))
 );
 export const LIBRARY_GAMES = [...STORE_GAMES, ...JOURNEY_GAMES];
+export const GAMES_BY_ID = new Map(LIBRARY_GAMES.map(game => [game.id, game]));
+export const GAME_BONUS_PERCENT = [0, 5, 10, 20, 35, 50] as const;
+const TIER_WEIGHTS = [0, 35, 27, 20, 12, 6];
+
+/** Roll once per dispatch. Each installed tier shares its weight equally among its titles. */
+export function selectSessionGame(titles: readonly string[], random = Math.random) {
+  const groups: StoreGame[][] = TIER_WEIGHTS.map(() => []);
+  let total = 0, count = 0;
+  for (const id of new Set(titles)) {
+    const game = GAMES_BY_ID.get(id);
+    if (!game) continue;
+    if (!groups[game.tier].length) total += TIER_WEIGHTS[game.tier];
+    groups[game.tier].push(game);
+    count++;
+  }
+  if (!total) return;
+  let roll = random() * total;
+  for (const group of groups) {
+    if (!group.length) continue;
+    const weight = TIER_WEIGHTS[group[0].tier];
+    if (roll >= weight) { roll -= weight; continue; }
+    const game = group[Math.floor(roll / weight * group.length)];
+    const variety = Math.min(1, Math.log2(1 + count) / 4);
+    return { ...game, libraryBonus: 1 + variety * .25 + GAME_BONUS_PERCENT[game.tier] / 100,
+      popularity: .02 + variety * .06 + (game.tier - 1) * .01 };
+  }
+}

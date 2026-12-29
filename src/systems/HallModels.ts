@@ -213,12 +213,12 @@ export function hallModels(root: T.Group, shell: T.Group, arena: ArenaState, sco
   slider(entrances.common,false,2.7,2.245,'AUDIENCE');
   for (const {x,z,width,depth,solid} of hallWalls(arena.level)) {
     const alongX=width>depth, top=SERVICE_ROOM_ENTRY_WALL_HEIGHT;
-    const rail=(color:number,y:number,h:number,d:number,lit=false) =>
-      box(color,x,y,z,alongX?width:d,h,alongX?d:depth,lit);
+    const rail=(color:number,y:number,h:number,d:number,lit=false,inset=0) =>
+      box(color,x,y,z,alongX?width-inset:d,h,alongX?d:depth-inset,lit);
     if (solid) {
       rail(0x272432,top/2,top,.14);
-      rail(0x544852,top*.49,top*.29,.154);
-      rail(0xe6a2ff,top-.1,.024,.156,true);
+      rail(0x544852,top*.49,top*.29,.154,false,.024);
+      rail(0xe6a2ff,top-.1,.024,.156,true,.024);
       continue;
     }
     rail(0x665b64,.235,.47,.12);

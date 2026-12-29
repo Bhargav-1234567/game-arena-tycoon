@@ -293,13 +293,19 @@ export class ExpansionSystem {
     };
     const solid = (x: number, z: number, width: number, depth: number) => {
       const alongX = width > depth;
-      const skinWidth = width + (alongX ? 0 : .02), skinDepth = depth + (alongX ? .02 : 0);
+      // Wrap the back band around the outside corner. Butt the side band
+      // against it and stop inside the front jamb, clear of the wall end.
+      const skinWidth = alongX ? width : width + .02;
+      const skinDepth = alongX ? depth + .02 : depth - .02;
+      const skinX = alongX ? x - .01 : x;
       add(this.wallBody, width, height, depth, x, height / 2, z);
-      add(this.wallBand, skinWidth, height * .29, skinDepth, x, height * .49, z);
-      add(this.wallTrim, skinWidth, .024, skinDepth, x, height - .1, z);
+      add(this.wallBand, skinWidth, height * .29, skinDepth, skinX, height * .49, z);
+      add(this.wallTrim, skinWidth, .024, skinDepth, skinX, height - .1, z);
     };
     solid((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16);
     solid(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16);
+
+    add(this.wallBody, .20, height + .01, .20, minX + .08, height / 2, maxZ - .015);
 
     this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
     this.lighting.rebuild(this.currentBounds, this.zonedLights);

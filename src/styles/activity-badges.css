@@ -195,6 +195,22 @@
 .activity-customer-stats img { width: 13px; height: 13px; }
 .activity-customer-stats dd { margin: 0; font-weight: 700; }
 
+/* Customer requests and the game currently earning session revenue */
+.activity-icon .waiting-outline { stroke: #fff; stroke-linejoin: round; }
+.activity-icon img[hidden] { display: none; }
+.activity-customer .activity-request:not([hidden]) {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid #435c82;
+  color: #abecff;
+  overflow-wrap: anywhere;
+}
+.activity-request img { width: 32px; height: 36px; object-fit: contain; flex: none; }
+.activity-request span { display: block; color: #9afb86; font-weight: 700; }
+
 @media (max-width: 580px) {
   .activity-customer { grid-template-columns: 1fr; }
   .activity-customer-stats { border-left: 0; border-top: 1px solid #435c82; padding: 5px 0 0; }

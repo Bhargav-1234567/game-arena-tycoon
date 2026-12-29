@@ -14,6 +14,7 @@ export interface PurchasePad {
   z: number;
   size: number;
   fixedUtility?: boolean;
+  waterLoad?: number;
   complete: () => Promise<void> | void;
 }
 
@@ -110,14 +111,16 @@ export class PhysicalCash {
   private readonly back = new THREE.Vector3();
   private dirty = true;
   private readonly flights: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
-  onCollected?: () => void;
+  onCollected?: (id: string) => void;
   onBuilt?: (pad: PurchasePad) => void;
+  onApproachPad?: (pad: PurchasePad) => void;
   get trainingPads(): readonly PurchasePad[] { return this.pads; }
   private pads: PurchasePad[] = [];
   private readonly approaches = new Map<string, THREE.Vector3>();
   private gestureTime = 0;
   private gesture?: 'Collect' | 'Spend';
   get handAction() { return this.gestureTime > 0 ? this.gesture : undefined; }
+  get handSecondsLeft() { return Math.max(0, this.gestureTime); }
   private active = '';
   private spentPad?: PurchasePad;
   private time = 0;
@@ -284,7 +287,7 @@ export class PhysicalCash {
         if (collected) {
           this.gesture = 'Collect';
           this.gestureTime = .33;
-          this.onCollected?.();
+          this.onCollected?.(id);
         } else report('Cash collection could not be saved.');
         this.cooldown = .25;
       }
@@ -333,6 +336,7 @@ export class PhysicalCash {
     const pad = enabled && !moving && !this.busy && this.handAction !== 'Collect' && this.pads.find(p => onApproach(p.id) ||
       Math.abs(player.position.x - p.x) < p.size * .46 && Math.abs(player.position.z - p.z) < p.size * .46);
     if (!pad || this.active !== pad.id) {
+      if (pad) this.onApproachPad?.(pad);
       this.active = pad ? pad.id : '';
       this.time = 0;
       return;

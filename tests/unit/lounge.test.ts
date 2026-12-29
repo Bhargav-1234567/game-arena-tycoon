@@ -685,6 +685,8 @@ test('waiting VR guests do not block PC admission or switch to PC', () => {
   internal.admitArrivals(false);
   assert.equal(waiting.targetDesk, undefined);
   assert.equal(internal.visits.get(waiting).profile.activity, 'vr');
+  internal.customers.set(waiting.id, waiting);
+  assert.equal(system.activities().find(row => row.id === waiting.id)?.requested, 'vr');
 });
 
 test('capacity and preferred equipment include premium stations and specific recreation types', () => {
@@ -695,7 +697,7 @@ test('capacity and preferred equipment include premium stations and specific rec
   consoleBay.premium = { kind: 'console', levels: Array(10).fill(1) };
   system.demand = new GuestDemand();
   system.refreshDemandCapacity();
-  assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['pc']);
+  assert.deepEqual(system.demand.arrive(100, () => .25).activities, ['pc']);
   pc.powerAvailable = false;
   system.refreshDemandCapacity();
   assert.deepEqual(system.demand.arrive(100, () => .99).activities, ['console']);

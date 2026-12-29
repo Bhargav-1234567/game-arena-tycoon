@@ -71,6 +71,8 @@ export class ReceptionDesk {
   public isSelected: boolean = false;
   public isUpgrading = false;
 
+  get checkInScreen() { return this.mesh?.getObjectByName('Check-in touchscreen'); }
+
   constructor(
     id: string,
     gridX: number,
@@ -160,6 +162,29 @@ export class ReceptionDesk {
       box(neon, .12, .035, .015, -.75, 1.23, .48, true);
     }
     batchFixtures(counter);
+    // Local coordinates face the operator, including on rotated counters.
+    const screen = new THREE.Group();
+    screen.name = 'Check-in touchscreen';
+    screen.position.set(-.42, 1.32, -.105);
+    screen.rotation.y = Math.PI;
+    screen.scale.x = .39 + level * .045;
+    screen.visible = false;
+    counter.add(screen);
+    const tile = (color: number, w: number, h: number, x: number, y: number, z: number) => {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, .001), new THREE.MeshBasicMaterial({ color }));
+      part.position.set(x, y, z);
+      screen.add(part);
+      return part;
+    };
+    tile(0x101c38, 1, .23, 0, 0, 0);
+    tile(0x304977, .9, .09, 0, .05, .002).name = 'guest';
+    tile(0x58eaff, .14, .026, -.28, .066, .004);
+    tile(0x58eaff, .24, .023, -.28, .032, .004);
+    tile(0xffffff, .43, .01, .13, .062, .004);
+    tile(0xbadfff, .31, .008, .07, .036, .004);
+    tile(0x304977, .9, .072, 0, -.055, .002).name = 'confirm';
+    tile(0xffffff, .045, .027, -.043, -.062, .004).rotation.z = .68;
+    tile(0xffffff, .045, .049, .031, -.054, .004).rotation.z = -.68;
     return counter;
   }
 

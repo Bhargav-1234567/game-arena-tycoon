@@ -9,7 +9,8 @@ import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
 import type { PowerForecast } from '../systems/GameZonePower.ts';
 import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
-import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import './WaterSupply.css';
+import { waterForecast, type WaterDemand, serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { AC_NAMES, AC_PRICES, acCapacity } from '../systems/GameZoneCooling.ts';
@@ -69,7 +70,9 @@ export class UtilityPanel {
   private readonly error = document.createElement('p');
   onAction?: (action: UtilityAction, id?: string, payment?: DiamondPayment) => void;
   onLocate?: (issue: Activity) => void;
+  onLeaveResource?: (key: ResourceKey) => void;
   onSection?: (key: ResourceKey) => void;
+  waterWarning = (_extra: number) => '';
   actualPower = (_id: string) => 0;
   lightingLevel = () => 1;
 
@@ -85,6 +88,9 @@ export class UtilityPanel {
       </div>
       <button type="button" class="close-btn game-close-btn" aria-label="Close utilities">✕</button>
     </header>`;
+    this.dialog.addEventListener('close', () => {
+      if (!this.dialog.open && this.selected) this.onLeaveResource?.(this.selected);
+    });
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
     dismissOnBackdrop(this.dialog, () => this.close(), event => isOutsideDialog(event, this.dialog));
     this.error.className = 'utility-error';
@@ -138,6 +144,7 @@ export class UtilityPanel {
 
   open(providers: InfrastructureProvider[], ispTier = 1, network = false, selected?: ResourceKey): void {
     const next = selected && utilityEnabled(selected) ? selected : NETWORK_ENABLED && network ? 'internet' : 'power';
+    if (this.dialog.open && this.selected && next !== this.selected) this.onLeaveResource?.(this.selected);
     if (next !== this.selected) { this.activeEquipment = 0; this.equipmentKey = ''; }
     this.selected = next;
     this.meters.setSelected(this.selected);
@@ -185,17 +192,57 @@ export class UtilityPanel {
   }
 
   updateWater(providers: InfrastructureProvider[], powered: boolean, refilling: boolean,
-    loungeDemand: number, serverDemand: number, drinkDemand: number, pumpRate: number): void {
+    use: WaterDemand | undefined, serverDemand: number, drinkDemand: number, pumpRate: number): void {
     if (!this.isOpen) return;
     const { litres, capacity, level } = waterStock(providers);
-    const state = !powered ? 'Pump offline' : refilling ? 'Refill in progress' : level;
+    const demand = (use?.total ?? 0) + serverDemand + drinkDemand;
+    const flow = powered ? pumpRate * SECONDS_PER_GAME_HOUR : 0;
+    const state = !powered ? 'Pump offline' : refilling ? 'Refilling' : level;
     const request = this.units.querySelector<HTMLButtonElement>('[data-request-water]');
-    if (request) request.disabled = capacity - litres < 1;
-    const stock = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L`;
-    if (this.selected === 'water') this.setSummary(stock, state, powered && litres > 0);
-    const demand = loungeDemand + serverDemand + drinkDemand;
-    this.waterStatus.textContent = `${stock} stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${demand.toFixed(1)} L/game hr demand` +
-      ` (${loungeDemand.toFixed(1)} lounge + ${drinkDemand.toFixed(1)} drinks${NETWORK_ENABLED ? ` + ${serverDemand.toFixed(1)} server` : ''}) · ${powered ? pumpRate : 0} L/s pump`;
+    const stock = litres.toFixed(1) + ' / ' + capacity.toLocaleString() + ' L';
+    const { remaining, delivery, recommended, overloaded } = waterForecast(litres, demand, flow);
+    if (this.selected === 'water') this.setSummary(stock, state + ' · ' + remaining, powered && level === 'normal');
+    this.waterStatus.textContent = stock + ' · ' + state + ' · ' + demand.toFixed(1) + ' L/game hr · ' + remaining;
+    if (!request) return;
+    request.disabled = capacity - litres < 1 || refilling;
+    const cost = ((capacity - litres) * WATER_PRICE_PER_LITRE).toFixed(2);
+    const caption = refilling ? 'Refilling' : capacity - litres < 1 ? 'Full' : 'Refill · $' + cost;
+    if (request.lastChild?.nodeType === Node.TEXT_NODE) request.lastChild.textContent = caption;
+    const pane = request.closest('.um-card')?.querySelector('.um-benefits');
+    if (!pane) return;
+    let stats = pane.querySelector<HTMLDListElement>('.water-breakdown');
+    if (!stats) {
+      stats = document.createElement('dl');
+      stats.className = 'water-breakdown';
+      pane.querySelector('.um-benefit-title')?.after(stats);
+    }
+    const rate = (value = 0) => value.toFixed(1) + ' L/h';
+    const rows = [
+      ['Water supply', stock], ['Demand', rate(demand)], ['Supply remaining', remaining],
+      ['Guests & staff', rate(use?.people)], ['Gaming stations', rate(use?.stations)],
+      ['Arcade, sports & VR', rate(use?.recreation)], ['AC cooling', rate(use?.cooling)],
+      ['Snack vending', rate(use?.snacks)], ['Drink sales (last game hour)', rate(drinkDemand)],
+      ['Lounge & reception', rate(use?.operations)], ['Server cooling', rate(serverDemand)],
+      ['Pump capacity', rate(flow)], ['Recommended for 24h', recommended.toLocaleString() + ' L']
+    ];
+    const message = level === 'empty' ? 'Empty · Drinks stopped, cooling −25%, comfort −15'
+      : level === 'critical' ? 'Critical · Comfort −5. Refill now.'
+      : level === 'warning' ? 'Low · Refill available at the blue circle.' : '';
+    if (message) rows.unshift([message, '']);
+    if (overloaded) rows.unshift(['Pump limited to ' + rate(delivery) + ' · Add or upgrade a tank.', '']);
+    else if (recommended > capacity) rows.splice(3, 0, ['Upgrade or add a tank for 24h of supply.', '']);
+    const signature = JSON.stringify(rows);
+    if (stats.dataset.reading !== signature) {
+      stats.dataset.reading = signature;
+      stats.replaceChildren();
+      for (const [label, value] of rows) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = label;
+        dd.textContent = value;
+        if (!value) dt.className = 'water-caution';
+        stats.append(dt, dd);
+      }
+    }
   }
 
   private setSummary(value: string, status: string, good: boolean): void {
@@ -248,6 +295,7 @@ export class UtilityPanel {
     const element = document.createElement('button');
     element.type = 'button';
     element.className = `staff-action-btn utility-btn-${variant}`;
+    if (action === 'upgrade' && id) element.dataset.providerUpgrade = id;
     element.textContent = label.replace('Upgrade · ', 'Upgrade ').replace('Upgrade plan · ', 'Upgrade ');
     if (action === 'repair') { element.innerHTML = '<span class="utility-desktop-repair">Repair</span><span class="utility-mobile-repair">Restore</span>'; }
     if (variant !== 'secondary') {
@@ -413,6 +461,8 @@ export class UtilityPanel {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'utility-equipment-slot';
+      const upgrade = card.querySelector<HTMLElement>('[data-provider-upgrade]');
+      if (upgrade) button.dataset.providerSlot = upgrade.dataset.providerUpgrade;
       const icon = card.querySelector('.utility-card-icon img')?.cloneNode(true);
       if (icon) button.append(icon);
       const name = document.createElement('strong');
@@ -584,7 +634,7 @@ export class UtilityPanel {
           waterGrid.append(this.createUnitCard({
             icon: 'water-bottle', art: 'pump',
             title: 'Water Supply',
-            subtitle: 'Stand on the refill marker or let a stock refiller complete the job.',
+            subtitle: 'Refill at the blue circle. Vending attendants refill at 30%. Cost is based on litres delivered.',
             badge: '$0.05 / L',
             specs: this.powerSpecs('water-pump', 'pump', 1, false),
             actions: [request],
@@ -656,6 +706,15 @@ export class UtilityPanel {
       upgradeShell(this.dialog, 'utility-' + (this.selected ?? 'power'));
       const label = this.tabs.querySelector('[aria-pressed=true] span')?.textContent ?? 'Utility';
       upgradeBoard(this.dialog, this.units, label + ' Upgrades');
+      if (this.selected === 'cooling') {
+        const warning = this.waterWarning(.75);
+        if (warning) for (const button of this.units.querySelectorAll('[data-provider-upgrade]')) {
+          const message = document.createElement('p');
+          message.className = 'water-caution';
+          message.textContent = warning;
+          button.closest('.um-card')?.querySelector('.um-benefit-title')?.after(message);
+        }
+      }
       if (!this.units.querySelector('.um-board')) this.units.prepend(this.telemetry);
     }
   }

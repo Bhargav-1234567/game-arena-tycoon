@@ -1,3 +1,5 @@
+import type { BeginnerCoach } from './BeginnerCoach.ts';
+import { chapters, chapterOf, objectives, steps } from '../data/BeginnerTraining.ts';
 import { dockCoach, fpsArrow, fpsCompass } from './FpsCoachLayout.ts';
 import { sideChanges } from '../services/TouchControls.ts';
 import { actionLabels, setupActions, lessonIds, lessons, type LessonId } from '../data/Training.ts';
@@ -8,6 +10,8 @@ import { frameTarget, placeCoach, type Box } from './TrainingLayout.ts';
 import '../styles/training.css';
 
 export interface TrainingTip {
+  title?: string;
+  next?: boolean;
   compact?: boolean;
   instruction?: string;
   values?: Record<string, string>;
@@ -21,6 +25,7 @@ export interface TrainingTip {
 }
 
 export class TrainingGuide {
+  beginner?: BeginnerCoach;
   readonly progress: TrainingProgress;
   private readonly card = document.createElement('aside');
   private readonly pin = document.createElement('div');
@@ -38,6 +43,7 @@ export class TrainingGuide {
   private screen?: Box;
   private stick?: Box;
   private readonly landscape = matchMedia('(orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-height: 540px)');
+  private readonly resume = document.createElement('button');
   private readonly chip = document.createElement('button');
   private obstacles: Box[] = [];
   private dock?: Box;
@@ -53,6 +59,7 @@ export class TrainingGuide {
   private last = '';
   private warning = '';
   private review?: LessonId;
+  private showLibrary = false;
   private reviewPage = 0;
   private refreshAt = 0;
 
@@ -75,7 +82,8 @@ export class TrainingGuide {
       try { localStorage.setItem(key, JSON.stringify(p)); this.warning = ''; }
       catch { this.warning = 'Could not save training progress. Your game save is separate.'; }
     });
-    if (fresh) this.progress.enable(true);
+    if (fresh) this.progress.startCourse();
+    else if (state.enabled && !state.course && state.queue.includes('move')) this.progress.startCourse(true);
     this.card.className = 'alex-card';
     this.card.hidden = this.pin.hidden = true;
     this.pin.className = 'alex-pin';
@@ -87,6 +95,17 @@ export class TrainingGuide {
       <button data-do="options" aria-label="Training options" aria-expanded="false">&hellip;</button><button data-do="help">Help</button><button data-do="later">Later</button>
       <button data-do="skip">Skip</button><button data-do="locate">Show me</button>
       <button data-do="next"></button></div></div>`;
+    this.resume.className = 'alex-chip alex-resume';
+    this.resume.type = 'button';
+    this.resume.hidden = true;
+    this.resume.textContent = 'Resume training';
+    this.resume.onpointerdown = e => e.stopPropagation();
+    this.resume.onclick = e => {
+      e.stopPropagation();
+      this.resume.hidden = true;
+      this.minimized = false;
+      this.progress.resumeCourse();
+    };
     this.chip.className = 'alex-chip';
     this.chip.type = 'button';
     this.chip.hidden = true;
@@ -111,7 +130,7 @@ export class TrainingGuide {
     this.spot.setAttribute('aria-hidden', 'true');
     this.pin.innerHTML = '<i></i>';
     this.unlock.innerHTML = '<img alt=""><div><b>Feature unlocked!</b><strong></strong></div>';
-    document.body.append(this.safe, this.spot, this.pin, this.card, this.chip, this.unlock, this.center);
+    document.body.append(this.safe, this.spot, this.pin, this.card, this.chip, this.resume, this.unlock, this.center);
     const resize = () => { this.measure = true; this.refreshAt = 0; };
     new ResizeObserver(resize).observe(this.card);
     this.landscape.addEventListener('change', resize);
@@ -140,19 +159,34 @@ export class TrainingGuide {
             return;
           case 'next':
             if (this.quick) this.quick = undefined;
+            else if (this.progress.course) this.beginner?.next();
             else this.progress.next();
             break;
-          case 'later': this.progress.finish('later'); break;
-          case 'skip': this.progress.finish('skipped'); break;
+          case 'later': if (this.progress.course) this.beginner?.pause(); else this.progress.finish('later'); break;
+          case 'skip': if (this.progress.course) this.beginner?.skip(); else this.progress.finish('skipped'); break;
           case 'help': this.open(this.progress.current); break;
           case 'locate': this.tip?.locate?.(); break;
           case 'close': this.center.close(); break;
+          case 'all-lessons': this.showLibrary = true; this.library(); break;
           case 'list': this.review = undefined; this.library(); break;
           case 'prev': this.reviewPage--; this.library(); break;
           case 'read': this.reviewPage++; this.library(); break;
           case 'resume':
-            if (this.review) this.progress.resume(this.review);
+            if (this.progress.state.course) {
+              this.progress.resumeCourse();
+            } else if (this.review) this.progress.resume(this.review);
             this.center.close();
+            break;
+          case 'course':
+            if (this.progress.state.course) {
+              this.progress.resumeCourse();
+            } else this.progress.startCourse(true);
+            this.center.close();
+            break;
+          case 'end-course':
+            delete this.progress.state.course;
+            this.progress.enable(false);
+            this.library();
             break;
           case 'toggle':
             this.progress.enable(!this.progress.state.enabled);
@@ -180,6 +214,7 @@ export class TrainingGuide {
   get isOpen() { return this.center.open; }
 
   suspend() {
+    this.beginner?.hide();
     this.quick = undefined;
     this.announcement = '';
     this.unlock.hidden = true;
@@ -195,7 +230,9 @@ export class TrainingGuide {
     this.until = 0;
     this.unlock.hidden = true;
     this.hide();
+    this.beginner?.hide();
     this.progress.restart();
+    this.progress.startCourse(true);
   }
 
   get showingTip() { return !!this.quick; }
@@ -208,6 +245,7 @@ export class TrainingGuide {
   open(id?: LessonId) {
     this.quick = undefined;
     this.hide();
+    this.showLibrary = false;
     this.review = id;
     this.reviewPage = id ? this.progress.page : 0;
     this.library();
@@ -223,7 +261,19 @@ export class TrainingGuide {
       <h2>Training Center</h2></div>${controls}</header><section></section><footer></footer>`;
     const body = this.center.querySelector('section')!;
     const footer = this.center.querySelector('footer')!;
-    if (id) {
+    if (p.course && !this.showLibrary && !id) {
+      const current = chapterOf(p.course.step);
+      this.center.querySelector('header small')!.textContent = 'ALEX · BEGINNER COURSE · ' + (current + 1) + ' / 7';
+      body.className = 'course-chapters';
+      body.innerHTML = chapters.map((title, i) => `<section aria-current="${i === current}">
+        <small>${i + 1} · ${i === current ? 'CURRENT' : i < current ? 'REVIEW' : 'UP NEXT'}</small>
+        <h3>${title}</h3><p>${objectives[i]}</p></section>`).join('');
+      const xpNote = p.course.replay ? 'Replay gives no extra grants.' : 'XP above level 2 is saved until you finish or pause.';
+      footer.innerHTML = '<button data-do="course">Resume</button><button data-do="all-lessons">All lessons</button>' +
+        '<button data-do="end-course">End training</button><span></span>';
+      footer.querySelector('span')!.textContent = this.warning || xpNote;
+      requestAnimationFrame(() => body.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }));
+    } else if (id) {
       const page = this.reviewPage;
       const lesson = lessons[id];
       const [portrait, line] = lesson.pages[page];
@@ -242,8 +292,11 @@ export class TrainingGuide {
         const status = p.queue.includes(key) ? 'In progress' : p.status[key] ?? 'View';
         return `<button data-lesson="${key}"><small>${String(i+1).padStart(2,'0')} · ${status}</small>${lessons[key].title}</button>`;
       }).join('');
-      footer.innerHTML = `<button data-do="toggle">${p.enabled ? 'Turn off tips' : 'Enable tips'}</button>
-        <span>${this.warning || 'Review any lesson without spending cash.'}</span>`;
+
+      const course = p.course;
+      footer.innerHTML = `<button data-do="course">${course ? 'Resume · ' + chapters[chapterOf(course.step)] : 'Replay beginner course'}</button>` +
+        (course ? '<button data-do="end-course">End training</button>' : '') +
+        `<button data-do="toggle">${p.enabled ? 'Turn off tips' : 'Enable tips'}</button><span>${this.warning}</span>`;
     }
     if (this.center.open) this.center.querySelector('button')?.focus({preventScroll:true});
   }
@@ -254,7 +307,7 @@ export class TrainingGuide {
   }
 
   private hide() {
-    this.card.hidden = this.pin.hidden = this.spot.hidden = this.chip.hidden = true;
+    this.card.hidden = this.pin.hidden = this.spot.hidden = this.chip.hidden = this.resume.hidden = true;
     this.dock = undefined;
     this.tip = this.control = undefined;
     this.last = this.lastFrame = '';
@@ -278,8 +331,29 @@ export class TrainingGuide {
   }
 
   update(now: number, camera: Camera, blocked: boolean, arena: boolean) {
+    const state = this.progress.state;
+    if (state.enabled && state.course?.paused && !this.quick) {
+      if (!this.card.hidden || !this.chip.hidden) this.hide();
+      this.unlock.hidden = true;
+      this.resume.hidden = arena || this.center.open || document.body.classList.contains('startup-active') ||
+        !!document.querySelector('dialog[open], .floating-mode-popover:not([hidden]), .workshop-backdrop:not([hidden]), .management-backdrop:not([hidden])');
+      return;
+    }
+    this.resume.hidden = true;
     const quick = this.quick;
-    const id = quick === 'cash' ? 'collect' : quick === 'level' ? 'expansion' : quick ?? this.progress.current;
+    const course = !quick ? this.progress.course : undefined;
+    let lessonTip: TrainingTip | undefined;
+    if (course && this.beginner) {
+      if (this.center.open || arena || document.body.classList.contains('startup-active')) {
+        this.beginner.hide();
+        this.hide();
+        return;
+      }
+      lessonTip = this.beginner.update(now, camera);
+      if (!lessonTip) { this.hide(); return; }
+      blocked = false;
+    } else this.beginner?.hide();
+    const id: LessonId | undefined = course ? 'move' : quick === 'cash' ? 'collect' : quick === 'level' ? 'expansion' : quick ?? this.progress.current;
     if (blocked || this.center.open || (!quick && arena && id !== 'tournament' && id !== 'move') || (!id && !this.announcement)) {
       if (!this.card.hidden) this.hide();
       this.unlock.hidden = true;
@@ -301,14 +375,15 @@ export class TrainingGuide {
     if (!id) return;
     if (now >= this.refreshAt) {
       this.refreshAt = now + 400;
-      if (document.body.classList.contains('startup-active') || document.querySelector('dialog[open], .floating-mode-popover:not([hidden]), .systems-pill[aria-expanded=true]')) {
+      if (document.body.classList.contains('startup-active') || document.querySelector('dialog[open], .floating-mode-popover:not([hidden])') ||
+          (course?.step !== 'indicators' && document.querySelector('.systems-pill[aria-expanded=true]'))) {
         if (!this.card.hidden) this.hide();
         return;
       }
       const page = quick ? (quick === 'cash' ? 1 : 0) : this.progress.page;
       const lesson = lessons[id];
       const [portrait, line] = lesson.pages[page];
-      const sampled = this.sample(id, page);
+      const sampled = lessonTip ?? this.sample(id, page);
       const returnFirst = arena && id === 'move';
       if (returnFirst) {
         sampled.point = undefined;
@@ -322,7 +397,7 @@ export class TrainingGuide {
         if (!this.card.hidden) this.hide();
         return;
       }
-      const step = [quick, id, page, returnFirst].join('/');
+      const step = [quick, id, page, returnFirst, course && course.step].join('/');
       if (step !== this.currentStep) {
         this.card.classList.remove('alex-options');
         this.card.querySelector('[data-do=options]')!.setAttribute('aria-expanded', 'false');
@@ -336,17 +411,26 @@ export class TrainingGuide {
         this.last = key;
         this.card.hidden = false;
         this.card.classList.toggle('alex-compact', !!tip.compact);
-        this.card.classList.toggle('alex-intro', id === 'move' && page === 0);
-        this.card.querySelector('strong')!.textContent = lesson.title;
+        this.card.classList.toggle('alex-intro', course ? course.step === 'walk' : id === 'move' && page === 0);
+        this.card.querySelector('strong')!.textContent = tip.title ?? lesson.title;
         this.card.classList.toggle('alex-quick', !!quick);
         if (quick) this.card.querySelector('.alex-kicker span')!.textContent = 'Quick tip';
-        else this.progressLine(id, page);
+        else if (course) {
+          this.card.querySelector('.alex-kicker span')!.textContent = tip.title ?? 'Training';
+          const track = this.card.querySelector('.alex-track')!;
+          const done = steps.indexOf(course.step);
+          track.textContent = 'Step ' + (done + 1) + ' / ' + steps.length;
+          const meter = document.createElement('progress');
+          meter.max = steps.length;
+          meter.value = done;
+          track.prepend(meter);
+        } else this.progressLine(id, page);
         this.heading = this.card.querySelector('.alex-kicker span')!.textContent ?? '';
         this.direction = '';
         this.card.querySelector('p')!.textContent = text;
         this.image(this.card, tip.portrait ?? portrait);
         const next = this.card.querySelector<HTMLButtonElement>('[data-do=next]')!;
-        next.hidden = returnFirst || (!quick && !!this.progress.waiting);
+        next.hidden = course ? !tip.next : returnFirst || (!quick && !!this.progress.waiting);
         next.textContent = quick || page + 1 === lesson.pages.length ? 'Got it' : 'Next';
         this.card.querySelector<HTMLButtonElement>('[data-do=locate]')!.hidden = !tip.locate;
         this.card.scrollTop = 0;
@@ -488,7 +572,7 @@ export class TrainingGuide {
     this.pin.hidden = !frame;
     if (!frame) return;
     const { focus: f, off } = frame;
-    this.spot.classList.toggle('alex-required', !this.quick && !!this.progress.waiting && !this.tip?.equipment);
+    this.spot.classList.toggle('alex-required', !this.quick && (!!this.progress.course || !!this.progress.waiting) && !this.tip?.equipment);
     this.spot.classList.toggle('alex-dim', !this.quick && (!!this.progress.waiting || !!this.tip?.size));
     this.spot.style.width = f.w + 'px';
     this.spot.style.height = f.h + 'px';

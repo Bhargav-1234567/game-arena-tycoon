@@ -88,7 +88,11 @@ export class UtilityAnnex {
     };
     const wall = (x: number, z: number, w: number, d: number, height: number) => {
       box(sideWall, w, height, d, x, height / 2, z);
-      const faceWidth = w > d ? w : w + .02, faceDepth = w > d ? d + .02 : d;
+      // The cross wall owns both outside corners. Its bands cover the exposed
+      // wall ends and the side bands stop at its inner face.
+      const wrap = row && height === SERVICE_ROOM_LOW_WALL_HEIGHT;
+      const faceWidth = wrap || w <= d ? w + .02 : w - .024;
+      const faceDepth = d > w ? d - (wrap ? .02 : .024) : d + .02;
       box(cladding, faceWidth, height * .29, faceDepth, x, height * .49, z);
       box(trim, faceWidth, .024, faceDepth, x, height - .10, z);
       this.obstacles.push({ id: 'annex-wall-' + this.obstacles.length, type: 'wall', opaqueHeight: height,

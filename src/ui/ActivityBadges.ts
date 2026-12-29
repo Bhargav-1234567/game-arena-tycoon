@@ -1,6 +1,7 @@
 import { Vector3, type Camera } from 'three';
 import type { FirstPersonRooms } from '../systems/FirstPersonRooms.ts';
 import type { Activity } from '../systems/LoungeOperations.ts';
+import { customerActivity } from './CustomerActivity.ts';
 
 interface Badge {
   x?: number;
@@ -10,15 +11,36 @@ interface Badge {
   element: HTMLElement;
   button: HTMLButtonElement;
   icon: HTMLImageElement;
+  outline: SVGPathElement;
   fill: SVGCircleElement;
   summary: HTMLElement;
   title: HTMLElement;
   customer: HTMLElement;
+  request: HTMLElement;
+  artwork: HTMLImageElement;
   patience: HTMLProgressElement;
   customerFields: Map<string, HTMLElement>;
   meter: HTMLProgressElement;
   percentage: HTMLElement;
 }
+
+// White line symbols inside the patience ring. Keep the existing PC glyph.
+const waitingIcons: Record<Exclude<NonNullable<Activity['requested']>, 'pc'>, string> = {
+  console: 'M7 6H17Q21 6 22 17Q22 22 16 16H8Q2 22 2 17Q3 6 7 6ZM6 11H10M8 9V13M15 12h.1M18 10h.1',
+  stream: 'M2 5H15V19H2ZM15 10L22 6V18L15 14',
+  arcade: 'M3 15H21V21H3ZM10 15V9M10 9a3 3 0 1 0 0-6 3 3 0 1 0 0 6M17 12h2',
+  vr: 'M5 6H19Q22 6 22 10V16Q22 19 16 18L12 14L8 18Q2 19 2 16V10Q2 6 5 6ZM7 11h1M16 11h1',
+  sofa: 'M5 10V5H19V10M2 10H7V14H17V10H22V19H2ZM5 19v2M19 19v2',
+  food: 'M3 10Q4 3 12 3T21 10ZM2 14H22M4 18Q4 21 7 21H17Q20 21 20 18Z',
+  drink: 'M4 8H20L18 22H6ZM12 8L14 2H19M3 8H21',
+  racing: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 10H22M12 22V14L4 10M12 14L20 10',
+  pool: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
+  hockey: 'M3 14Q12 10 21 14V19Q12 23 3 19ZM3 14Q12 18 21 14M8 9V5Q12 1 16 5V9',
+  hoops: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12H22M12 2V22M5 5Q11 12 5 19M19 5Q13 12 19 19',
+  dance: 'M9 17V6L20 3V14M9 17a3.5 3 0 1 0-7 0 3.5 3 0 1 0 7 0M20 14a3.5 3 0 1 0-7 0 3.5 3 0 1 0 7 0',
+  claw: 'M12 2V8L3 14L6 21M12 8L21 14L18 21M12 8V17',
+  boxing: 'M7 21V17Q3 13 3 9Q3 2 11 2Q19 2 18 10Q23 8 21 14L17 17V21ZM7 17H17'
+};
 
 function activityIcon(label: string, fallback?: string): string {
   if (/paused/.test(label)) return 'clock';
@@ -41,6 +63,7 @@ function activityIcon(label: string, fallback?: string): string {
 
 interface Marker {
   row: Activity;
+  request?: ReturnType<typeof customerActivity>;
   label: string;
   action: string;
   blocked: boolean;
@@ -93,6 +116,7 @@ export class ActivityBadges {
         <circle cx="18" cy="18" r="14"/>
         <circle class="activity-ring-fill" cx="18" cy="18" r="14" pathLength="1"
           stroke-dasharray="1 1" stroke-dashoffset="1" transform="rotate(-90 18 18)"/>
+        <path class="waiting-outline" transform="translate(6 6)"/>
       </svg><img alt="">
       </button><div class="activity-details">
         <div class="activity-summary"><strong class="activity-title"></strong><div class="activity-meter">
@@ -113,12 +137,17 @@ export class ActivityBadges {
               `<div><dt><img src="/assets/icons/game-icons/${icon}.svg" alt="">${label}</dt>
                 <dd data-field="${label.toLowerCase()}"></dd></div>`).join('')}
           </dl>
+          <div class="activity-request" hidden><img alt=""><div><strong data-field="request"></strong>
+            <span data-field="bonus"></span></div></div>
         </section>
       </div>`;
     const badge: Badge = {
       element, button: element.querySelector('button')!, icon: element.querySelector('img')!,
+      outline: element.querySelector('.waiting-outline')!,
       fill: element.querySelector('.activity-ring-fill')!, summary: element.querySelector('.activity-summary')!, title: element.querySelector('.activity-title')!,
       customer: element.querySelector('.activity-customer')!,
+      request: element.querySelector('.activity-request')!,
+      artwork: element.querySelector('.activity-request img')!,
       patience: element.querySelector('.activity-patience progress')!,
       customerFields: new Map([...element.querySelectorAll<HTMLElement>('[data-field]')].map(field => [field.dataset.field!, field])),
       meter: element.querySelector('.activity-meter progress')!,
@@ -148,9 +177,13 @@ export class ActivityBadges {
     if (badge.customer.hidden !== (!customer)) badge.customer.hidden = !customer;
     if (badge.summary.hidden !== (!!customer)) badge.summary.hidden = !!customer;
     if (!customer) return;
+    const detail = customerActivity(row);
+    badge.request.hidden = !detail;
+    if (detail && badge.artwork.getAttribute('src') !== detail.image) badge.artwork.src = detail.image;
     const value = row.waiting ? patience : row.progress;
     const meterLabel = row.waiting ? 'Patience' : activity;
     const fields = {
+      request: detail?.title ?? '', bonus: detail?.subtitle ?? '',
       name: customer.name, initial: customer.name.charAt(0), mood: customer.mood,
       satisfaction: Math.round(customer.satisfaction) + '%', hunger: Math.round(customer.hunger) + '%',
       thirst: Math.round(customer.thirst) + '%', meterLabel, patience: Math.round((value ?? 0) * 100) + '%',
@@ -193,7 +226,8 @@ export class ActivityBadges {
       const height = action.startsWith('vr session') ? 2.13 : /^(gaming|sofa|console gaming|streaming)/.test(action) ? 1.45 : 1.85;
       const urgent = blocked || (waiting && (row.patience ?? 1) <= .2);
       const rank = (urgent ? -100000 : 0) + camera.position.distanceToSquared(row.position);
-      this.markers.push({ row, label, action, blocked, waiting, height, rank });
+      const request = row.requested ? customerActivity(row) : undefined;
+      this.markers.push({ row, label, action, blocked, waiting, height, rank, request });
     }
     if (this.mobile.matches) this.markers.sort((a, b) => a.rank - b.rank);
   }
@@ -215,7 +249,7 @@ export class ActivityBadges {
       const index = this.markers.findIndex(marker => this.badges.get(marker.row.id) === this.pinned);
       if (index > 0) this.markers.unshift(this.markers.splice(index, 1)[0]);
     }
-    for (const { row, action, label, height, waiting, blocked } of this.markers) {
+    for (const { row, action, label, height, waiting, blocked, request } of this.markers) {
       if (mobile && visible.size >= MOBILE_BADGE_LIMIT) break;
       if (rearCut !== undefined && row.position.z < rearCut) continue;
       this.point.copy(row.position);
@@ -250,10 +284,16 @@ export class ActivityBadges {
       const fraction = Math.max(0, Math.min(1, measured ?? 1));
       const tone = blocked || (waiting && fraction <= .2) ? 'critical'
         : waiting && fraction <= .55 ? 'waiting' : 'active';
-      const icon = activityIcon(action, row.icon);
+      const icon = row.requested ? 'waiting-' + row.requested : activityIcon(action, row.icon);
       if (badge.icon.dataset.icon !== icon) {
         badge.icon.dataset.icon = icon;
-        badge.icon.src = '/assets/icons/game-icons/' + icon + '.svg';
+        const path = row.requested && row.requested !== 'pc' ? waitingIcons[row.requested] : undefined;
+        badge.icon.hidden = !!path;
+        if (path) badge.outline.setAttribute('d', path);
+        else {
+          badge.outline.removeAttribute('d');
+          badge.icon.src = '/assets/icons/game-icons/' + (row.requested === 'pc' ? 'computer' : icon) + '.svg';
+        }
       }
       if (badge.element.dataset.tone !== tone) badge.element.dataset.tone = tone;
       const offset = (1 - fraction).toFixed(2);
@@ -261,9 +301,10 @@ export class ActivityBadges {
         badge.fill.setAttribute('stroke-dashoffset', offset);
       }
       badge.fill.classList.toggle('empty', fraction === 0);
-      if (badge.title.textContent !== label) {
-        badge.title.textContent = label;
-        badge.button.setAttribute('aria-label', label);
+      const description = request?.title ?? label;
+      if (badge.title.textContent !== description) {
+        badge.title.textContent = description;
+        badge.button.setAttribute('aria-label', description);
       }
       if (!badge.hovering && this.pinned !== badge && document.activeElement !== badge.button) continue;
       this.updateCustomer(badge, row, label);
