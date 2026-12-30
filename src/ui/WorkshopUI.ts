@@ -237,7 +237,7 @@ export class WorkshopUI {
     });
     // Capture before the tycoon's window shortcuts. Modal input never rotates or moves furniture.
     window.addEventListener('keydown', (event) => {
-      if (document.querySelector('.choice-dialog[open]')) return;
+      if (document.querySelector('.choice-dialog[open], .game-prompt[open]')) return;
       if (this.payments?.isOpen || document.querySelector('.reward-dialog[open]')) {
         event.stopImmediatePropagation();
         return;

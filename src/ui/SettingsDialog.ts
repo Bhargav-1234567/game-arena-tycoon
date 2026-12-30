@@ -2,6 +2,7 @@ import { SoundManager } from '../services/SoundManager.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { mobileSettings } from './MobileSettings.ts';
 import { playerDialog } from './PlayerDialog.ts';
+import { gamePrompt } from './GamePrompt.ts';
 import './SettingsDialog.css';
 
 const key = 'gzt-tournament-display-v1';
@@ -53,12 +54,16 @@ export function openSettings(save?: () => boolean): void {
     body.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => attempt(() => {
       body.querySelector('[role=status]')!.textContent = save() ? 'Progress saved.' : 'Could not save. Finish placement and retry.';
     });
-    body.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => attempt(() => {
-      if (confirm('Reset your lounge? All progress will be wiped.')) {
+    body.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = async () => {
+      if (!await gamePrompt({
+        title: 'Reset lounge?', message: 'This permanently deletes all your lounge progress.',
+        action: 'Reset lounge', cancel: 'Cancel', danger: true,
+      })) return;
+      attempt(() => {
         SaveManager.getInstance().clear();
         window.location.reload();
-      }
-    });
+      });
+    };
   }
   select(0);
   dialog.showModal();

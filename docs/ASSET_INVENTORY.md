@@ -64,7 +64,11 @@ The Tournament Arena uses original procedural architecture, seating, stations, a
 ## Playful Arcade startup
 The main menu uses `public/assets/startup/branding/alex-main-menu.png`, a 480 × 720 transparent full-body Alex pose based on the existing training character.
 
-public/assets/startup/backgrounds: SVG originals and WebP runtime splash, home and loading backgrounds. public/assets/startup/branding: logo, app and adaptive icon variants. public/assets/startup/icons: startup control icons. Source: user-supplied Gaming_Zone_Tycoon_Playful_Arcade_Kit. Startup UI uses HTML/CSS, without an additional WebGL scene.
+The Playful Arcade kit provides the backgrounds and control icons. The current neon branding uses separate user-supplied masters in `source-assets/branding/`.
+
+- `game-icon.png` supplies the 16, 32 and 48 px favicons, 180 px Apple touch icon, 192 and 512 px web app icons, 512 px maskable icon and five Android launcher densities (standard, round and adaptive).
+- `game-logo.png` supplies the transparent 960 × 640 web logo and 480 × 320 Android launch logo.
+- Run `./scripts/export-branding.ps1` on Windows after replacing either master. Outputs go to `public/assets/startup/branding/` and `android/app/src/main/res/`.
 
 ## Character expression textures
 public/assets/characters/faces: neutral, happy, excited, angry, sad, sleeping, surprised (PNG). Shared cached skin/expression textures on the existing cylindrical head UVs; no additional face mesh. Character Studio exposes all seven expressions. Original character generator removes raised nose, eyes, lids, brows and lips while retaining head, ears, wardrobe, joints and clips.

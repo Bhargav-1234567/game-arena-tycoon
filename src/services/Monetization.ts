@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { internet } from './InternetConnection.ts';
+import { gamePrompt } from '../ui/GamePrompt.ts';
 
 // The native plugin exists only in the Android debug source set.
 export const MONETIZATION_CONFIG = {
@@ -18,7 +19,10 @@ export async function showAutomaticTestAd(): Promise<void> {
   watching = true;
   try {
     if (MONETIZATION_CONFIG.sandbox === 'android') await ads.interstitial();
-    else window.alert('Test interstitial · Close to continue playing.');
+    else await gamePrompt({
+      title: 'Test advertisement', message: 'This is a simulated ad. Close it to resume your game.',
+      action: 'Continue',
+    });
   } finally {
     watching = false;
   }
@@ -34,7 +38,14 @@ export async function watchTestAd(): Promise<boolean> {
       if (result.earned) await internet.wait();
       return result.earned === true;
     }
-    if (MONETIZATION_CONFIG.sandbox === 'browser') return window.confirm('Browser simulation · Complete this test ad? Cancel to skip.');
+    if (MONETIZATION_CONFIG.sandbox === 'browser') {
+      const earned = await gamePrompt({
+        title: 'Rewarded test ad', message: 'Complete this simulated ad to earn the reward. Skipping gives no reward.',
+        action: 'Complete ad', cancel: 'Skip',
+      });
+      if (earned) await internet.wait();
+      return earned;
+    }
     throw new Error('Test ads disabled.');
   } finally {
     watching = false;

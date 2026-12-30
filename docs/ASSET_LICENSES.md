@@ -55,7 +55,7 @@ The VR wing, neon treadmill rigs, training display, and tracking hardware are al
 original procedural geometry and Canvas artwork in `src/data/VRRoom.ts` and
 `src/systems/VRWing.ts`.
 
-The interface favicon at `public/favicon.svg` is original SVG artwork created for this repository. It uses no third-party images, fonts, or asset packs.
+The project owner supplied `Neon Gaming Zone Tycoon Icon-2.png` and `Neon Gaming Zone Tycoon Logo-1.png`. Originals are preserved in `source-assets/branding/`. Web, PWA and Android branding assets are resized exports of those files.
 
 Puzzle component silhouettes and hazard styling in `src/puzzle/presentation.ts` and `src/puzzle.css` are adapted from the user-provided local Build & Boot project's `Home.razor.cs` and `wwwroot/css/app.css`. Level/build descriptions and tips are synchronized from its `GameCatalog.cs`. These are local project sources; no external image, font or asset pack was downloaded for the puzzle artwork.
 

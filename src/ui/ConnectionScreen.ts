@@ -1,4 +1,5 @@
 import { internet } from '../services/InternetConnection.ts';
+import { GAME_LOGO } from './Branding.ts';
 
 export function installConnectionScreen(): void {
   const screen = document.createElement('dialog');
@@ -6,7 +7,7 @@ export function installConnectionScreen(): void {
   screen.setAttribute('aria-labelledby', 'connection-title');
   screen.setAttribute('aria-describedby', 'connection-status');
   screen.innerHTML = `<section>
-    <img src="/assets/startup/branding/game-logo.svg" alt="Gaming Zone Tycoon">
+    <img src="${GAME_LOGO}" alt="Gaming Zone Tycoon">
     <h1 id="connection-title"></h1>
     <p id="connection-status" role="status"></p>
     <button type="button">Retry connection</button>

@@ -79,5 +79,17 @@ game-icons.net.svg
 !/android/app/src/main/
 /android/app/src/main/*
 !/android/app/src/main/java/
+!/android/app/src/main/res/
+/android/app/src/main/res/**
+!/android/app/src/main/res/mipmap-*/
+!/android/app/src/main/res/mipmap-*/ic_launcher*.png
+!/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml
+!/android/app/src/main/res/values/
+!/android/app/src/main/res/values/ic_launcher_background.xml
+!/android/app/src/main/res/values/styles.xml
+!/android/app/src/main/res/drawable/
+!/android/app/src/main/res/drawable/game_launch.xml
+!/android/app/src/main/res/drawable-xhdpi/
+!/android/app/src/main/res/drawable-xhdpi/game_logo.png
 temp
 /artifacts/upgrade-dom/

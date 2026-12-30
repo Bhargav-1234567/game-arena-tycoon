@@ -1,14 +1,15 @@
 // Cache the connection screen only. Normal game files and saves stay outside this cache.
-const cacheName = 'gzt-connection-v1';
+const cacheName = 'gzt-connection-v2';
 const screen = '/connection-offline.html';
-const files = [screen, '/ConnectionScreen.css', '/connection-retry.js', '/assets/startup/branding/game-logo.svg'];
+const files = [screen, '/ConnectionScreen.css', '/connection-retry.js',
+  '/assets/startup/branding/game-logo.png', '/assets/startup/branding/app-icon-32.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)));
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(Promise.all([caches.delete('gzt-connection-v1'), self.clients.claim()]));
 });
 
 self.addEventListener('fetch', event => {

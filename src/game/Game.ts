@@ -61,6 +61,7 @@ import { arenaElectricalDemand, electricalDemand, INFRASTRUCTURE_CATALOG, INFRAS
 import type { WorldBounds } from '../data/world-layout.ts';
 import { arenaValue } from '../data/TycoonJourney.ts';
 import { playerDialogOpen } from '../ui/PlayerDialog.ts';
+import { gamePrompt, gamePromptOpen } from '../ui/GamePrompt.ts';
 import { openSettings } from '../ui/SettingsDialog.ts';
 import { StartupUI } from '../ui/StartupUI.ts';
 import { openProfile, levelUp } from '../ui/ProfileDialog.ts';
@@ -617,7 +618,10 @@ export class Game {
     this.topBar.onSettings = () => openSettings(() => this.save());
     this.topBar.onHome = () => {
       if (this.markAway()) StartupUI.returnHome();
-      else window.alert('Could not save your lounge. Finish any active placement and try again.');
+      else void gamePrompt({
+        title: 'Could not save your lounge', message: 'Finish placing your equipment, then try going home again.',
+        action: 'Got it',
+      });
     };
     this.topBar.onOpenStats = () => {
       this.statsModal.open();
@@ -1347,7 +1351,7 @@ export class Game {
     const frameMs = now - this.lastFrame;
     this.lastFrame = now;
     if (!internet.online || document.hidden || adInProgress() || this.workshopUI.rewardOpen) return;
-    if (playerDialogOpen()) return;
+    if (playerDialogOpen() || gamePromptOpen()) return;
     const course = this.training?.progress.course;
     if (this.ready) this.economySystem.setTrainingActive(!!course && !course.replay);
     const level = this.economySystem.level;

@@ -18,6 +18,7 @@ import './styles/GameLabWorkspace.css';
 import './styles/GameLabLandscape.css';
 import './styles/CityRushScreen.css';
 import './styles/GameChoice.css';
+import './styles/GamePrompt.css';
 import { installGameChoices } from './ui/GameChoice.ts';
 import { installGameIcons } from './ui/GameIcons.ts';
 import { StartupUI } from './ui/StartupUI.ts';

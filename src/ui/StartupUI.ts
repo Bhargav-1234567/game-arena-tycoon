@@ -1,4 +1,6 @@
 import { openSettings } from './SettingsDialog.ts';
+import { GAME_LOGO } from './Branding.ts';
+import { gamePrompt } from './GamePrompt.ts';
 import { internet } from '../services/InternetConnection.ts';
 import { SaveManager } from '../services/SaveManager.ts';
 import { arcadeIcon, playerPortrait } from './ArcadeArt.ts';
@@ -48,7 +50,7 @@ export class StartupUI {
     const content = document.createElement('section');
     content.className = 'startup-content';
     const logo = document.createElement('img');
-    logo.className = 'startup-logo'; logo.src = `${ART}branding/game-logo.svg`; logo.alt = 'Gaming Zone Tycoon';
+    logo.className = 'startup-logo'; logo.src = GAME_LOGO; logo.alt = 'Gaming Zone Tycoon';
     content.append(logo);
     if (heading) { const title = document.createElement('h1'); title.textContent = heading; content.append(title); }
     this.root.append(content);
@@ -102,8 +104,8 @@ export class StartupUI {
     status.textContent = 'Preparing your startup game empire';
     try {
       let completed = 0;
-      const artwork = await Promise.allSettled(['backgrounds/home-background.webp', 'backgrounds/loading-background.webp', 'branding/game-logo.svg'].map(async path => {
-        const image = new Image(); image.src = `${ART}${path}`;
+      const artwork = await Promise.allSettled([ART + 'backgrounds/home-background.webp', ART + 'backgrounds/loading-background.webp', GAME_LOGO].map(async path => {
+        const image = new Image(); image.src = path;
         await image.decode();
         completed++;
         progress.value = completed;
@@ -145,8 +147,12 @@ export class StartupUI {
       resume.classList.add('startup-menu-continue');
       resume.insertAdjacentHTML('afterbegin', `<img src="${ART}icons/continue.svg" alt="">`);
     }
-    const newGame = this.button(content, valid || invalid ? 'New Game' : 'Play', () => {
-      if ((valid || invalid) && !confirm('Start a new lounge? This permanently replaces your saved lounge, inventory, diamonds and progress.')) return;
+    const newGame = this.button(content, valid || invalid ? 'New Game' : 'Play', async () => {
+      if ((valid || invalid) && !await gamePrompt({
+        title: 'Start a new lounge?',
+        message: 'This permanently replaces your saved lounge, inventory, diamonds and progress.',
+        action: 'Start new game', cancel: 'Cancel', danger: true,
+      })) return;
       void this.enter(valid || invalid);
     }, !valid);
     newGame.classList.add('startup-menu-new');

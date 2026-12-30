@@ -1,4 +1,5 @@
 import '../styles/StartupLoadingScreen.css';
+import { GAME_LOGO } from './Branding.ts';
 
 /** Mount the shared loading card inside the startup screen or a venue overlay. */
 export function mountLoadingScreen(root: HTMLElement, message: string, hint: string, card?: HTMLElement) {
@@ -8,7 +9,7 @@ export function mountLoadingScreen(root: HTMLElement, message: string, hint: str
   if (!card) {
     const logo = document.createElement('img');
     logo.className = 'startup-logo';
-    logo.src = '/assets/startup/branding/game-logo.svg';
+    logo.src = GAME_LOGO;
     logo.alt = 'Gaming Zone Tycoon';
     content.append(logo);
     root.append(content);
