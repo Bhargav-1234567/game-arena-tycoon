@@ -1,6 +1,7 @@
 import { avatarUrl } from '../data/TycoonJourney.ts';
 // Small vector controls stay sharp at Android WebView display densities.
 const glyphs = {
+  home: '<path fill="#80dfff" stroke="#e2fbff" stroke-width="1.5" d="M5 14v14h8v-9h6v9h8V14L16 5Z"/><path stroke="#ffcf38" stroke-linecap="round" stroke-width="4" fill="none" d="M2.5 15 16 3l13.5 12"/>',
   gem: '<path fill="#04baff" stroke="#a1fbff" d="M2 11 8 4h16l6 7-14 17Z"/><path fill="#2278ed" d="m3 12 13 16 13-16Z"/><path fill="#82ffff" d="M8 4h16l-3 7H11Z"/><path fill="#00e8ff" d="M11 11h10l-5 17Z"/><path fill="none" stroke="#efffff" d="M2 11h28M8 4l8 24 8-24M11 11l5-7 5 7"/>',
   cash: '<path fill="#36b922" stroke="#a9ff72" d="m2 13 17-10 11 6v10L13 29 2 23Z"/><path fill="#93f820" d="m2 13 17-10 11 6-17 10Z"/><path fill="#138232" d="M13 19 30 9v10L13 29Z"/><path fill="#fff9a2" d="m9 9 4-2 11 6v10l-4 2V15Z"/>',
   bell: '<circle cx="16" cy="26" r="4" fill="#ff9520"/><path fill="#ffcb23" stroke="#fff39b" stroke-width="1.5" d="M4 25c0-4 4-3 4-13a8 8 0 0 1 16 0c0 10 4 9 4 13Z"/><path stroke="white" stroke-width="2" d="m11 12 2-4"/><circle cx="16" cy="4" r="3" fill="#ffe049"/>',

@@ -62,6 +62,7 @@ import type { WorldBounds } from '../data/world-layout.ts';
 import { arenaValue } from '../data/TycoonJourney.ts';
 import { playerDialogOpen } from '../ui/PlayerDialog.ts';
 import { openSettings } from '../ui/SettingsDialog.ts';
+import { StartupUI } from '../ui/StartupUI.ts';
 import { openProfile, levelUp } from '../ui/ProfileDialog.ts';
 import { selectSessionGame } from '../data/GameStore.ts';
 import { employeeRoomAnchor, serviceWing, PLAZA_ENTRY, PLAZA_RETURN, MAX_RECEPTION_COUNTERS, RECEPTION_COUNTER_SPACING, EMPLOYEE_ENTRY_WALL_Z, EMPLOYEE_ROOM_LEVEL, EMPLOYEE_ROOM_WIDTH, EMPLOYEE_ROOM_X, RESERVED_PROPERTY, STARTER_PC_ROW, WAITING_SOFA, ZONED_STARTER_RECEPTION, lightPeriod } from '../data/world-layout.ts';
@@ -587,8 +588,6 @@ export class Game {
     this.stationInspector.setWorkshop(this.workshop);
     this.stationInspector.onUpgradeComplete = draft => this.save(draft);
     this.stationInspector.getReceptionCount = () => this.placementSystem.receptionDesks.size;
-    this.stationInspector.getVRWing = () => this.getVRWingStatus();
-    this.stationInspector.onViewVRWing = () => this.viewVRWing();
     this.stationInspector.useVRRoomCoupon = (facilityId, componentIndex) => {
       const facility = this.placementSystem.facilities.get(facilityId);
       if (!facility) return false;
@@ -637,6 +636,10 @@ export class Game {
 
     this.topBar.onProfile = () => this.showProfile();
     this.topBar.onSettings = () => openSettings(() => this.save());
+    this.topBar.onHome = () => {
+      if (this.markAway()) StartupUI.returnHome();
+      else window.alert('Could not save your lounge. Finish any active placement and try again.');
+    };
     this.topBar.onOpenStats = () => {
       this.statsModal.open();
     };
@@ -1335,10 +1338,12 @@ export class Game {
     return this.customerSystem.isOpen ? offlineHourlyRate(this.placementSystem, this.economySystem.business.priceMultiplier) : 0;
   }
 
-  private markAway(): void {
-    if (!this.ready || this.away || adInProgress()) return;
+  private markAway(): boolean {
+    if (!this.ready || this.away || adInProgress()) return false;
     const rate = this.awayRate();
-    if (this.save()) this.away = { at: Date.now(), rate };
+    if (!this.save()) return false;
+    this.away = { at: Date.now(), rate };
+    return true;
   }
 
   private returnFromAway(): void {

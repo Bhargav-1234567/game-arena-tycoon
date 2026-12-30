@@ -14,8 +14,7 @@ import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
 import { drinkWaterPerSale, equipmentWater, facilityWaterKind } from '../systems/GameZoneWater.ts';
 import { partArtwork } from './WorkshopCatalogUI.ts';
 import { LIBRARY_GAMES } from '../data/GameStore.ts';
-import { VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
-  VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
+import { VR_EQUIPMENT } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../entities/ReceptionDesk.ts';
@@ -53,7 +52,7 @@ export class StationInspector {
   }
   private readonly element = document.createElement('dialog');
   private selectedUpgrade = 0;
-  private receptionTab: 'counter' | 'staff' | 'vr' = 'counter';
+  private receptionTab: 'counter' | 'staff' = 'counter';
   private facilityDialogTab: 'system' | 'equipment' = 'system';
   private selectedVRComponent = 0;
   private currentStation: GamingStation | null = null;
@@ -85,8 +84,6 @@ export class StationInspector {
       card.querySelector('.um-benefit-title')?.after(warning);
     }
   }
-  public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
-  public onViewVRWing?: () => void;
   public onMoveRequested?: (target:
     { type: 'station'; entity: GamingStation } |
     { type: 'facility'; entity: FacilityEntity } | { type: 'object'; entity: THREE.Object3D }
@@ -348,8 +345,6 @@ export class StationInspector {
     const r = this.currentReception;
     const nextTier = RECEPTION_TIERS.find((t) => t.level === r.currentTier.level + 1);
     const counterCount = this.getReceptionCount();
-    const vr = this.getVRWing();
-    const vrReady = vrWingUnlocked(vr);
 
     const scroll = this.element.querySelector('.utility-body')?.scrollTop ?? 0;
     const detailsOpen = this.element.querySelector<HTMLDetailsElement>('#reception-details')?.open;
@@ -363,7 +358,7 @@ export class StationInspector {
         <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close Reception Counter">✕</button>
       </header>
       <nav class="utility-tabs" aria-label="Reception details">
-        ${([['counter', 'Counter', 'tab_counter'], ['staff', 'Staff', 'tab_staff'], ['vr', 'VR Wing', 'tab_vr_wing']] as const)
+        ${([['counter', 'Counter', 'tab_counter'], ['staff', 'Staff', 'tab_staff']] as const)
           .map(([id, label, icon]) => `<button type="button" data-reception-tab="${id}" aria-pressed="${this.receptionTab === id}">
             ${upgradeIcon(icon)}<span>${label}</span></button>`).join('')}
       </nav>
@@ -410,26 +405,6 @@ export class StationInspector {
             ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
           </article>
         </section>
-        <section class="utility-units" data-reception-section="vr" ${this.receptionTab === 'vr' ? '' : 'hidden'}>
-          <article class="utility-unit-card reception-vr-card">
-            <div class="reception-vr-header">
-              <span class="reception-vr-icon">${upgradeIcon('vr_system')}</span>
-              <div class="utility-card-titles"><strong>VR Wing</strong><span>System capacity</span></div>
-              <span class="reception-vr-count">${vr.count} / ${VR_MAX_SYSTEMS}</span>
-            </div>
-            ${this.renderTierPips(vr.count, VR_MAX_SYSTEMS)}
-            ${!vrReady ? `<dl class="utility-specs">
-              <dt>Expansion</dt><dd>${Math.min(vr.expansion, VR_UNLOCK_WING)} / ${VR_UNLOCK_WING}</dd>
-              <dt>Experience</dt><dd>Lv ${vr.experience} / ${VR_UNLOCK_LEVEL}</dd>
-              <dt>Reputation</dt><dd>${vr.reputation.toFixed(1)}% / ${VR_UNLOCK_REPUTATION}%</dd>
-            </dl>` : vr.count < VR_MAX_SYSTEMS ? `<p>${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</p>`
-              : '<span class="max-badge">ALL BAYS BUILT</span>'}
-            <div class="utility-card-actions">
-              ${vrReady && vr.count < VR_MAX_SYSTEMS ? '<span>Use the VR floor pad</span>' : ''}
-              ${vr.count ? '<button id="view-vr-wing" class="staff-action-btn utility-btn-repair">View VR Wing</button>' : ''}
-            </div>
-          </article>
-        </section>
       </div>
     `;
 
@@ -452,13 +427,8 @@ export class StationInspector {
     this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['reception_counter', 'employee_receptionist']);
     upgradeBoard(this.element, sections[0], 'Counter Upgrades');
     if (nextTier) this.warnWater(sections[0], equipmentWater('reception', 1, true) * .15);
-    upgradeBoard(this.element, sections[2], 'VR Wing', '.reception-vr-card');
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
-    });
-    this.element.querySelector('#view-vr-wing')?.addEventListener('click', () => {
-      this.closeAll();
-      this.onViewVRWing?.();
     });
     if (nextTier) this.bindUpgrade('#upgrade-reception-btn', nextTier, async payment => {
       await r.upgrade(nextTier, () => this.commitTier(r, 'currentTier', nextTier, payment));

@@ -1,4 +1,5 @@
 import { arcadeIcon, coachPortrait } from './ArcadeArt.ts';
+import '../styles/ResourceAlerts.css';
 import { lightPeriod } from '../data/world-layout.ts';
 import type { FrameMonitor } from './FrameMonitor.ts';
 import { characterStyle, type CharacterStyle } from '../characters/CharacterStyle.ts';
@@ -8,7 +9,6 @@ import { LOUNGE_STATUS_CONTENT } from './lounge-status/LoungeStatusDialog.ts';
 import { sideChanges, touchControls } from '../services/TouchControls.ts';
 import { EconomySystem } from '../systems/EconomySystem.ts';
 import { avatarUrl } from '../data/TycoonJourney.ts';
-import { upgradeIcon } from './UpgradeIcons.ts';
 import { meterState, VISIBLE_RESOURCES, RESOURCE_METERS, ResourceMeters, type ResourceKey, type ResourceReadings } from './ResourceMeters.ts';
 
 export class TopBar {
@@ -21,6 +21,7 @@ export class TopBar {
   private readonly statusDialog = document.createElement('dialog');
   public onProfile?: () => void;
   public onSettings?: () => void;
+  public onHome?: () => void;
 
   setAvatar(id?: string): void {
     const image = this.element.querySelector<HTMLImageElement>('.level-pill img');
@@ -36,7 +37,17 @@ export class TopBar {
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
   public onOpenUtilities?: (resource?: ResourceKey) => void;
-  private readonly resources = new ResourceMeters(key => this.onOpenUtilities?.(key), true);
+  private readonly resources = new ResourceMeters(key => {
+    this.setAlerts(false);
+    this.onOpenUtilities?.(key);
+  }, true);
+  private readonly alertSummary = document.createElement('span');
+
+  private setAlerts(open: boolean): void {
+    this.resources.element.hidden = !open;
+    this.systemsPill.setAttribute('aria-expanded', String(open));
+    if (open) this.resources.element.scrollTop = 0;
+  }
   private readonly systemsPill = document.createElement('button');
   private readonly loungeButton = document.createElement('button');
   public onCharacterStyle?: (style: CharacterStyle) => void;
@@ -52,17 +63,29 @@ export class TopBar {
     this.loungeButton.className = 'lounge-hours-button';
     this.loungeButton.hidden = true;
     this.loungeButton.onclick = () => this.onToggleLounge?.();
-    this.resources.element.hidden = true;
+    const alerts = this.resources.element;
+    alerts.id = 'resource-alerts';
+    alerts.setAttribute('role', 'region');
+    const heading = document.createElement('div');
+    heading.className = 'resource-alerts-heading';
+    heading.innerHTML = `<strong>${arcadeIcon('bell')}System Alerts</strong>
+      <button type="button" class="game-close-btn" aria-label="Close system alerts">✕</button>`;
+    this.alertSummary.className = 'resource-alerts-summary';
+    const closeAlerts = () => {
+      this.setAlerts(false);
+      this.systemsPill.focus({ preventScroll: true });
+    };
+    const closeButton = heading.querySelector('button')!;
+    closeButton.before(this.alertSummary);
+    closeButton.onclick = closeAlerts;
+    alerts.prepend(heading);
+    this.setAlerts(false);
     this.systemsPill.type = 'button';
     this.systemsPill.className = 'systems-pill';
     this.systemsPill.dataset.state = 'good';
-    this.systemsPill.setAttribute('aria-expanded', 'false');
+    this.systemsPill.setAttribute('aria-controls', alerts.id);
     this.systemsPill.innerHTML = arcadeIcon('bell') + '<span class="systems-text">All Systems OK</span><b hidden></b>';
-    this.systemsPill.onclick = () => {
-      const next = this.resources.element.hidden;
-      this.resources.element.hidden = !next;
-      this.systemsPill.setAttribute('aria-expanded', String(next));
-    };
+    this.systemsPill.onclick = () => this.setAlerts(alerts.hidden);
     const resourceHud = document.createElement('div');
     resourceHud.className = 'resource-hud';
     const resourceControls = document.createElement('div');
@@ -81,8 +104,7 @@ export class TopBar {
     parent.appendChild(this.element);
     document.addEventListener('pointerdown', (event) => {
       if (!this.resources.element.hidden && !resourceHud.contains(event.target as Node) && !this.systemsPill.contains(event.target as Node)) {
-        this.resources.element.hidden = true;
-        this.systemsPill.setAttribute('aria-expanded', 'false');
+        this.setAlerts(false);
       }
     });
     const actions = document.createElement('nav');
@@ -101,12 +123,16 @@ export class TopBar {
       <button type="button" data-hud="vip" aria-label="VIP invitations">${arcadeIcon('premium')}VIP</button>
       <button type="button" data-hud="training">${coachPortrait}Training Center</button>
       <button type="button" data-hud="purchases" aria-pressed="false">${arcadeIcon('upgrades')}<span>Show optional purchases</span></button>
-      <button type="button" data-hud="settings">${upgradeIcon('tab_system')}Settings</button>`;
+      <button type="button" data-hud="settings"><img class="hud-icon" src="/assets/startup/icons/settings.svg" alt="">Settings</button>
+      <button type="button" data-hud="home" title="Save and return to the main menu">${arcadeIcon('home')}Home</button>`;
     this.element.append(actions);
     const setMenu = (open: boolean) => {
       actions.hidden = !open;
       menu.setAttribute('aria-expanded', String(open));
-      if (open) actions.scrollTop = 0;
+      if (open) {
+        this.setAlerts(false);
+        actions.scrollTop = 0;
+      }
     };
     menu.onclick = () => setMenu(actions.hidden);
     document.addEventListener('pointerdown', event => {
@@ -114,6 +140,12 @@ export class TopBar {
       if (!actions.hidden && !actions.contains(target) && !menu.contains(target)) setMenu(false);
     });
     document.addEventListener('keydown', event => {
+      if (!alerts.hidden && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeAlerts();
+        return;
+      }
       if (actions.hidden || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
@@ -150,6 +182,7 @@ export class TopBar {
         button.setAttribute('aria-expanded', 'true');
       }
       if (action === 'settings') this.onSettings?.();
+      if (action === 'home') this.onHome?.();
       const selectors: Record<string, string> = {
         gamelab: '[data-open="gamelab"]', store: '[data-open="store"]', inventory: '[data-open="inventory"]',
         pass: '[data-open="pass"]',
@@ -483,6 +516,10 @@ export class TopBar {
     this.systemsPill.dataset.state = status;
     const badge = this.systemsPill.querySelector('b')!;
     const count = shortages.length + warnings.length;
+    const summary = count ? [shortages.length && `${shortages.length} critical`,
+      warnings.length && `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') : text;
+    if (this.alertSummary.textContent !== summary) this.alertSummary.textContent = summary;
+    this.alertSummary.dataset.state = status;
     badge.hidden = !count;
     if (badge.textContent !== String(count)) badge.textContent = String(count);
     this.systemsPill.title = text;

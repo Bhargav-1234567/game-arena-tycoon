@@ -9,11 +9,18 @@ import '../styles/StartupSplash.css';
 import '../styles/StartupMainMenu.css';
 
 const ART = '/assets/startup/';
+const RETURN_HOME = 'gzt.returnHome';
 export type StartupDestination = 'lounge' | 'manage' | 'hub' | 'store' | 'pass';
 type StartupProgress = (message: string, completed?: number, total?: number) => void;
 
 /** Separate startup DOM; no game scene or simulation exists until entry. */
 export class StartupUI {
+  static returnHome(): void {
+    // Reload to dispose the scene, listeners and simulation together.
+    try { sessionStorage.setItem(RETURN_HOME, '1'); } catch { /* Use normal startup. */ }
+    location.reload();
+  }
+
   private root = document.createElement('main');
   private busy = false;
   private splashTimer?: number;
@@ -25,7 +32,13 @@ export class StartupUI {
     document.body.append(this.root);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.onVisibility();
-    this.splash();
+    let returning = false;
+    try {
+      returning = sessionStorage.getItem(RETURN_HOME) === '1';
+      if (returning) sessionStorage.removeItem(RETURN_HOME);
+    } catch { /* Session storage is optional. */ }
+    if (returning) this.home();
+    else this.splash();
   }
 
   private screen(background: 'splash' | 'home' | 'loading', heading?: string): HTMLElement {
@@ -61,7 +74,7 @@ export class StartupUI {
     content.append(tagline);
     const status = document.createElement('p');
     status.className = 'startup-intro-status'; status.setAttribute('role', 'status');
-    status.textContent = 'Preparing the main menu';
+    status.textContent = 'Preparing your startup game empire';
     const progress = document.createElement('progress');
     progress.className = 'startup-intro-progress'; progress.max = 3; progress.value = 0;
     progress.setAttribute('aria-label', 'Main menu artwork loading');
@@ -86,7 +99,7 @@ export class StartupUI {
     content: HTMLElement, status: HTMLElement, progress: HTMLProgressElement, splashDelay?: Promise<void>
   ): Promise<void> {
     progress.value = 0;
-    status.textContent = 'Preparing the main menu';
+    status.textContent = 'Preparing your startup game empire';
     try {
       let completed = 0;
       const artwork = await Promise.allSettled(['backgrounds/home-background.webp', 'backgrounds/loading-background.webp', 'branding/game-logo.svg'].map(async path => {
@@ -94,7 +107,7 @@ export class StartupUI {
         await image.decode();
         completed++;
         progress.value = completed;
-        status.textContent = `Preparing the main menu · ${Math.round(completed / progress.max * 100)}%`;
+        status.textContent = `Preparing your startup game empire · ${Math.round(completed / progress.max * 100)}%`;
       }));
       await splashDelay;
       await internet.wait();

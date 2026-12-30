@@ -146,3 +146,5 @@ OpenAI ImageGen generated the Cash Collector portrait for this project using the
 ## Cooking Rush kitchen and guest art
 
 OpenAI ImageGen generated the original transparent six-portrait sheet and the six-cell equipment sheet for this project. They are used directly from `public/assets/cooking/art/`. The supplied kitchen screenshots guided composition only.
+The Home glyph in `src/ui/ArcadeArt.ts` and the revised Continue, Settings and Credits SVGs in `public/assets/startup/icons/` are original project vector artwork.
+

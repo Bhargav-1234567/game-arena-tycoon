@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import excluded from '../../scripts/production-asset-exclusions.json' with { type: 'json' };
 import { STATIONS, COOKING_ART, COOKING_LEVELS, COOKING_RECIPES, getCookingLevel, getIngredient, getRecipe, serviceStations } from '../../src/gamelab/cooking/catalog.ts';
 import { CookingEngine } from '../../src/gamelab/cooking/CookingEngine.ts';
 import { WorkshopSystem } from '../../src/systems/WorkshopSystem.ts';
@@ -43,10 +44,20 @@ test('catalog and art are complete and every individual meal, drink and combo is
   assert.equal(COOKING_RECIPES.length, 60);
   assert.equal(COOKING_RECIPES.filter(r => r.kind === 'drink').length, 15);
   assert.equal(COOKING_RECIPES.filter(r => r.kind === 'combo').length, 3);
-  assert.equal(new Set(Object.values(COOKING_ART)).size, 299);
-  for (const file of Object.values(COOKING_ART)) assert.ok(existsSync('public' + file), file);
+  for (const file of new Set(Object.values(COOKING_ART))) {
+    assert.ok(existsSync('public' + file), file);
+    assert.ok(!excluded.includes(file.slice(1)), file);
+  }
+  for (const station of Object.values(STATIONS)) assert.ok(COOKING_ART[station.asset], station.asset);
   assert.equal(getRecipe('french_fries').id, 'fries');
   for (const recipe of COOKING_RECIPES) {
+    assert.ok(COOKING_ART[recipe.readyAsset], recipe.id);
+    if (recipe.legacyReadyAsset) assert.ok(COOKING_ART[recipe.legacyReadyAsset], recipe.id);
+    for (const step of recipe.steps) {
+      for (const key of [step.preparedAsset, step.readyAsset, step.intermediateReadyAsset, step.burntAsset, step.interaction]) {
+        if (key) assert.ok(COOKING_ART[key], recipe.id + ' missing ' + key);
+      }
+    }
     for (const id of recipe.ingredients) assert.ok(COOKING_ART[getIngredient(id).asset]);
     const game = single(recipe.id);
     play(game);

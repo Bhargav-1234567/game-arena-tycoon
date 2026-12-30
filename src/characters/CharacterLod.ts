@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 
 type Levels = [Uint32Array, Uint32Array];
 const reductions = new WeakMap<THREE.BufferGeometry, Levels>();

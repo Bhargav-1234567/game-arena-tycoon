@@ -45,7 +45,8 @@ export class ResourceMeters {
       button.type = 'button';
       button.className = 'resource-meter';
       if (compact) button.dataset.trainingMeter = key;
-      button.innerHTML = `<span class="resource-meter-label">${upgradeIcon(RESOURCE_ART[key])}${name}</span>
+      const icon = upgradeIcon(RESOURCE_ART[key]);
+      button.innerHTML = `${compact ? icon : ''}<span class="resource-meter-label">${compact ? '' : icon}${name}</span>
         <strong>—</strong><span class="resource-meter-track" aria-hidden="true"><i></i></span><small></small>`;
       button.onclick = () => onSelect(key);
       this.element.append(button);
@@ -74,7 +75,7 @@ export class ResourceMeters {
       if (card.value.textContent !== value) card.value.textContent = value;
       if (card.detail.textContent !== label) card.detail.textContent = label;
       card.button.title = `${name} · ${value} · ${label}`;
-      card.button.setAttribute('aria-label', card.button.title);
+      card.button.setAttribute('aria-label', state + ' · ' + card.button.title);
       if (SHOW_PROGRESS_BARS) card.fill.style.width = `${reading.capacity > 0 ? Math.min(100, reading.value / reading.capacity * 100) : state === 'shortage' ? 100 : 0}%`;
     }
   }

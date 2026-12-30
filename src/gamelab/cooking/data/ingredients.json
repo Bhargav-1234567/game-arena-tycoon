@@ -180,12 +180,6 @@
     "source": "new"
   },
   {
-    "id": "corn",
-    "name": "Corn",
-    "asset": "corn",
-    "source": "new"
-  },
-  {
     "id": "cabbage",
     "name": "Cabbage",
     "asset": "cabbage",
@@ -282,12 +276,6 @@
     "source": "new"
   },
   {
-    "id": "strawberry_syrup",
-    "name": "Strawberry Syrup",
-    "asset": "strawberry_syrup",
-    "source": "new"
-  },
-  {
     "id": "soda_syrup",
     "name": "Soda Syrup",
     "asset": "soda_syrup",
@@ -315,18 +303,6 @@
     "id": "patty_raw",
     "name": "Patty Raw",
     "asset": "patty_raw",
-    "source": "new"
-  },
-  {
-    "id": "potato_sticks",
-    "name": "Potato Sticks",
-    "asset": "potato_sticks",
-    "source": "new"
-  },
-  {
-    "id": "onion_battered",
-    "name": "Onion Battered",
-    "asset": "onion_battered",
     "source": "new"
   },
   {

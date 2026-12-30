@@ -6,14 +6,16 @@ import { ARENA_EQUIPMENT } from '../../src/data/TournamentArena.ts';
 import { ARENA_ART, STATION_ART, UPGRADE_ICONS, VIP_ART, VR_ART, upgradeUrl } from '../../src/ui/UpgradeIcons.ts';
 import { upgradeCards } from '../../src/ui/tournament/TournamentUpgrades.ts';
 
-test('every supplied icon has a unique runtime WebP', () => {
+test('the supplied icon kit has WebPs and the additional cash collector has a PNG', () => {
   const sources = readdirSync('source-assets/upgrade-icons', { recursive: true })
     .filter(path => path.endsWith('.png')).map(path => basename(path, '.png'));
-  assert.equal(new Set(UPGRADE_ICONS).size, 171);
-  assert.deepEqual([...UPGRADE_ICONS].sort(), sources.sort());
+  assert.equal(sources.length, 171);
+  assert.equal(new Set(UPGRADE_ICONS).size, sources.length + 1);
+  assert.deepEqual([...UPGRADE_ICONS].sort(), [...sources, 'employee_cash_collector'].sort());
   for (const icon of UPGRADE_ICONS) {
     const bytes = readFileSync('public' + upgradeUrl(icon));
-    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', icon);
+    if (icon === 'employee_cash_collector') assert.equal(bytes.toString('hex', 0, 8), '89504e470d0a1a0a');
+    else assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', icon);
   }
 });
 

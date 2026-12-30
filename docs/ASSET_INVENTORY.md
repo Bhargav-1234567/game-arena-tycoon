@@ -1,5 +1,12 @@
 # Asset Inventory & Progression Tracker
 
+The main menu uses `continue.svg`, `settings.svg` and `credits.svg` under `public/assets/startup/icons/`.
+The lounge menu shares the Settings gear and uses the Home glyph in `src/ui/ArcadeArt.ts`.
+
+Production packaging excludes [407 audited files](../scripts/production-asset-exclusions.json).
+Development and asset processing still use the full public directory. Remove an
+entry from that list when reactivating an asset. See the [build audit](BUILD_ASSET_AUDIT.md).
+
 ## Audio status
 
 User-supplied audio is installed under `public/assets/audio/`: 16 MP3 recordings,
