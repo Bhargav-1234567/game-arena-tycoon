@@ -1,3 +1,4 @@
+import { choice, pcChoice } from './GameChoice.ts';
 import type { PassReward, PassTrack } from '../data/GameLabPass.ts';
 import { COUPON_LABELS, PASS_FIRST_CLEAR, PASS_LEVELS, PASS_REPLAY } from '../data/GameLabPass.ts';
 import { premiumPassButton } from './ArcadeStore.ts';
@@ -127,11 +128,12 @@ export function renderGameStore(system: WorkshopSystem, stations: { id: string; 
   return `<div class="workshop-catalog">
     <div class="workshop-store-controls">
       <div class="gzt-library"><button data-action="inventory-games" aria-label="Game Inventory">Inventory</button></div>
-      <select id="store-group" aria-label="Game category"><option value="">All categories</option>${groups.map(group =>
-        `<option ${group === category ? 'selected' : ''}>${escapeHtml(group)}</option>`).join('')}</select>
-      <select aria-label="Build tier" id="store-tier"><option value="0">All builds</option>${[1, 2, 3, 4, 5].map((tier) => `<option value="${tier}" ${tierFilter === tier ? 'selected' : ''}>Build ${tier}</option>`).join('')}</select>
-      ${selected ? `<select aria-label="Check a PC" id="store-station">${stations.map(({ id, name }, index) =>
-        `<option value="${escapeHtml(id)}" ${selected.id === id ? 'selected' : ''}>${escapeHtml(name)} · Build ${builds[index]}</option>`).join('')}</select>` : '<p>Build a PC to unlock the store catalog.</p>'}
+      ${choice('chips', 'Game category', 'id="store-group"', [{ value: '', label: 'All categories' },
+        ...groups.map(group => ({ value: group, label: group }))], category)}
+      ${choice('chips', 'Build tier', 'id="store-tier"', [0, 1, 2, 3, 4, 5].map(tier =>
+        ({ value: String(tier), label: tier ? 'Build ' + tier : 'All builds' })), tierFilter)}
+      ${selected ? pcChoice('Check a PC', 'id="store-station"', stations.map(({ id, name }, i) =>
+        ({ id, name: name + ' · Build ' + builds[i] })), selected.id) : '<p>Build a PC to unlock the store catalog.</p>'}
     </div>
     <div class="store-game-grid">${titles.map((game) => {
         const compatible = builds.filter((tier) => tier >= game.tier).length;

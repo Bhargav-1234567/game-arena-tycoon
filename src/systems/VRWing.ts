@@ -1,3 +1,4 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
 import * as THREE from 'three';
 import { VR_BAY_SIZE, vrBaySlot, type VRLayout } from '../data/VRRoom.ts';
 import { drawFittedText, loungeArtwork } from '../services/LoungeArtwork.ts';
@@ -56,7 +57,7 @@ export class VRWing {
     this.count = count;
     if (!count) return;
     const frame = new THREE.MeshStandardMaterial({ color: 0x272b42, roughness: .72 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
+    const glass = wallGlass();
     const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
     const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
     const glow = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
@@ -73,7 +74,7 @@ export class VRWing {
       const horizontal = w > d;
       box(cladding, w, .47, d, x, .235, z);
       box(timber, horizontal ? w : .145, .045, horizontal ? .145 : d, x, .478, z);
-      box(glass, horizontal ? w : .035, .87, horizontal ? .035 : d, x, .93, z);
+      this.group.add(glassPanel(glass, horizontal ? w : .035, .87, horizontal ? .035 : d, x, .93, z));
       box(glow, horizontal ? w : .128, .019, horizontal ? .128 : d, x, .12, z);
     }
     const first = vrBaySlot(0, layout), doorX = first.gridX + (legacy ? 2 : 4), doorZ = first.gridZ + (legacy ? 4 : 3.1);

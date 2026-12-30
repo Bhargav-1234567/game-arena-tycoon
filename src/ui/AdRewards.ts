@@ -1,3 +1,4 @@
+import { chestChoice, type ChoiceControl } from './GameChoice.ts';
 import { AD_OFFERS, DAY_MS } from '../data/PremiumStore.ts';
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import { adInProgress, showAutomaticTestAd, watchTestAd } from '../services/Monetization.ts';
@@ -19,7 +20,7 @@ export class AdRewards {
   private readonly feedback = document.createElement('p');
   private readonly watch = document.createElement('button');
   private readonly repair = document.createElement('button');
-  private readonly type = document.createElement('select');
+  private readonly type = document.createElement('div');
   private readonly title = document.createElement('h2');
   private readonly detail = document.createElement('p');
   private readonly buttons: HTMLButtonElement[] = [];
@@ -37,8 +38,7 @@ export class AdRewards {
     this.dialog.setAttribute('aria-label', 'Daily ad reward');
     this.dialog.innerHTML = '<header><strong>Daily rewards</strong><button class="game-close-btn" aria-label="Close reward">✕</button></header>';
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
-    this.type.setAttribute('aria-label', 'Rare chest type');
-    this.type.innerHTML = '<option value="game">Game chest</option><option value="spare">Spare chest</option>';
+    this.type.innerHTML = chestChoice();
     this.feedback.setAttribute('role', 'status');
     this.watch.className = 'ad-watch';
     this.watch.onclick = () => void this.claim();
@@ -97,7 +97,8 @@ export class AdRewards {
     this.refresh();
     try {
       const earned = await watchTestAd();
-      this.feedback.textContent = this.workshop.rewardTestAd(this.index, crypto.randomUUID(), earned, this.type.value === 'spare');
+      const spare = this.type.querySelector<ChoiceControl>('game-choice')?.value === 'spare';
+      this.feedback.textContent = this.workshop.rewardTestAd(this.index, crypto.randomUUID(), earned, spare);
       if (earned) this.dialog.close();
     } catch (error) {
       this.feedback.textContent = error instanceof Error ? error.message : 'Ad unavailable.';

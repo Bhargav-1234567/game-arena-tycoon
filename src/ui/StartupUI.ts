@@ -188,11 +188,15 @@ export class StartupUI {
 
   private credits(): void {
     const content = this.screen('splash', 'CREDITS'); content.classList.add('startup-panel');
-    const text = document.createElement('p');
-    text.textContent = 'Gaming Zone Tycoon · Built with Three.js and Vite. Startup mascot, logo and illustrations: project-supplied Playful Arcade Kit.';
-    content.append(text);
+    const title = document.createElement('strong');
+    title.textContent = 'Gaming Zone Tycoon';
+    const studio = document.createElement('p');
+    studio.textContent = 'A game by Quantiva Softwares';
+    const thanks = document.createElement('p');
+    thanks.textContent = 'Thank you for playing and building your own Gaming Zone!';
+    content.append(title, studio, thanks);
     const link = document.createElement('a'); link.href = '/credits.txt'; link.target = '_blank'; link.rel = 'noopener';
-    link.textContent = 'Asset credits and provenance'; content.append(link);
+    link.textContent = 'Icon credits and license'; content.append(link);
     this.button(content, 'Back', () => this.home());
   }
 

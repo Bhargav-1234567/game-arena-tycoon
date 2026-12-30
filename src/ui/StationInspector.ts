@@ -1,3 +1,4 @@
+import { choice, type ChoiceControl } from './GameChoice.ts';
 import type { DiamondPayments } from './DiamondPayments.ts';
 import type { DiamondPayment } from './../data/DiamondEconomy.ts';
 import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
@@ -885,7 +886,7 @@ export class StationInspector {
           if (button.dataset.hardwareDetach) this.workshop?.detach(button.dataset.hardwareDetach, s.id);
           else {
             const slot = button.dataset.hardwareAttach as PartSlot;
-            const select = this.element.querySelector<HTMLSelectElement>(`[data-hardware-select="${slot}"]`);
+            const select = this.element.querySelector<ChoiceControl>(`[data-hardware-select="${slot}"]`);
             if (select?.value) this.workshop?.attach(select.value, s.id, slot);
           }
           SoundManager.getInstance().playEvent('install');
@@ -1158,7 +1159,10 @@ export class StationInspector {
             <small class="slot-avail-pill ${free.length ? 'has-free' : ''}">${free.length} free</small>
           </div>
           ${installed || free.length ? `<div class="hardware-slot-actions">
-            ${free.length ? `<select data-hardware-select="${slot}" aria-label="${SLOT_LABELS[slot]} part">${free.map((part) => `<option value="${escapeHtml(part.id)}">${getPart(part.partId).name} · ${this.partPreview(slot, getPart(part.partId).tier)}</option>`).join('')}</select>
+            ${free.length ? `${choice('items', SLOT_LABELS[slot] + ' part', `data-hardware-select="${slot}"`, free.map(part => {
+              const def = getPart(part.partId);
+              return { value: part.id, label: def.name + ' · T' + def.tier, detail: this.partPreview(slot, def.tier), image: def.image };
+            }))}
             <button class="slot-attach-btn" data-hardware-attach="${slot}">${upgradeIcon('action_install')}${installed ? 'Replace' : 'Equip'}</button>` : ''}
             ${installed ? `<button class="slot-detach-btn" data-hardware-detach="${escapeHtml(installed.id)}">${upgradeIcon('action_remove')}Detach</button>` : ''}
           </div>` : ''}</div>`;

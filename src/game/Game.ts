@@ -99,6 +99,7 @@ import { ManagerOffice } from '../systems/ManagerOffice.ts';
 import { ManagerOfficeDialog } from '../ui/manager-office/ManagerOfficeDialog.ts';
 import { EmployeeRoom } from '../systems/EmployeeRoom.ts';
 import { LoungeEntranceSign } from '../systems/LoungeEntranceSign.ts';
+import { PropertyTerminal } from '../entities/PropertyTerminal.ts';
 import { ZonedLobby } from '../systems/ZonedLobby.ts';
 import { ExteriorEnvironmentSystem } from '../systems/ExteriorEnvironmentSystem.ts';
 import { setCharacterStyle } from '../characters/CharacterStyle.ts';
@@ -179,6 +180,7 @@ export class Game {
   private readonly officePanel = new ManagerOfficeDialog();
   private employeeRoom: EmployeeRoom;
   private readonly entranceSign = new LoungeEntranceSign();
+  private readonly propertyTerminal = new PropertyTerminal(this.lobbyLayout === 'zoned');
   private guide?: TrainingGuide;
   // Route every event through the same gate, including check-ins while the player is away.
   private get training() { return this.cameraController.firstPerson ? this.guide : undefined; }
@@ -488,7 +490,6 @@ export class Game {
     this.workshop.reservedCopy = id => !!this.neighborhood.office.booking?.copies.includes(id);
     this.workshop.reservedPC = id => !!this.neighborhood.office.booking?.stations.includes(id);
     this.customerSystem.onArrival = () => this.neighborhood.recordArrival();
-    this.neighborhoodUI.onOpenCooling = () => this.openUtilities('cooling');
     this.neighborhoodUI.hasTournamentPass = () => this.workshop.couponCount('tournament') > 0;
     this.neighborhoodUI.canOpen = () => this.ready && !this.workshopUI.isOpen && !this.placementSystem.busy && !this.placementSystem.isMovingItem;
     this.neighborhoodUI.canReachArena = () => this.prepareArenaRoute();
@@ -502,29 +503,7 @@ export class Game {
       this.padRevision = '';
       return this.showOptionalPurchases;
     };
-    this.topBar.onExpand = () => {
-      const marker = this.physicalCash.expansionPoint();
-      if (marker) this.cameraController.setCenter(marker);
-    };
-    this.neighborhoodUI.onExpand = async () => {
-      this.topBar.onExpand?.();
-      return true;
-    };
     this.neighborhoodUI.getLocationPoint = (id) => this.exteriorEnvironmentSystem.getLocationPoint(id);
-    this.neighborhoodUI.getVRWing = () => ({
-      count: this.placementSystem.vrSystemCount,
-      unlocked: this.canOpenVRWing()
-    });
-    this.neighborhoodUI.onOpenVRReception = () => {
-      this.switchView('lounge');
-      const desk = this.placementSystem.receptionDesk;
-      if (!desk) return;
-      this.cameraController.setCenter(desk.group.position.clone());
-      this.stationInspector.inspectReception(desk);
-    };
-    this.neighborhoodUI.onViewVRWing = () => this.viewVRWing();
-    this.neighborhoodUI.getExpansion = () => ({ stage: this.expansionSystem.currentStage,
-      price: this.expansionSystem.getCurrentPrice(), name: this.expansionSystem.getCurrentStageDef()?.name ?? 'District flagship complete' });
     this.neighborhoodUI.onModalChange = (open) => { this.cameraController.enabled = !open && !this.workshopUI.isOpen; this.statsModal.close(); };
     this.neighborhood.subscribe(() => this.updateNeighborhood());
     this.neighborhood.getMinutes = () => this.economySystem.timeMinutes;
@@ -735,7 +714,7 @@ export class Game {
       { kind: 'office', group: this.office.group },
       { kind: 'tournament', group: this.arenaFacade },
     ]);
-    this.sceneManager.scene.add(this.entranceSign.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
+    this.sceneManager.scene.add(this.entranceSign.group, this.propertyTerminal.group, this.utilitySuite.group, this.serverRoom.group, this.utilityAnnex.group, this.cooling.group);
     this.placementSystem.collisionSystem.fixedObstacles = [
       ...(this.zonedLobby?.obstacles ?? []), ...this.employeeRoom.obstacles, ...this.office.obstacles,
     ];
@@ -948,7 +927,7 @@ export class Game {
 
       this.raycaster.setFromCamera(this.mousePos, this.cameraController.viewCamera);
       const sign = this.raycaster.intersectObject(this.entranceSign.group, true).length > 0;
-      canvas.style.cursor = sign ? 'pointer' : 'default';
+      canvas.style.cursor = sign || this.propertyTerminal.hit(this.raycaster, this.cameraController.firstPerson) ? 'pointer' : 'default';
     });
 
     canvas.addEventListener('pointerup', (e) => {
@@ -989,6 +968,14 @@ export class Game {
         return;
       }
       const pickTargets = this.placementSystem.getPickTargets();
+      const terminal = !this.placementSystem.activeItem && this.propertyTerminal.hit(this.raycaster, this.cameraController.firstPerson);
+      if (terminal) {
+        const nearest = this.raycaster.intersectObjects(pickTargets, true)[0];
+        if (!nearest || nearest.distance > terminal.distance) {
+          this.neighborhoodUI.open('expansion');
+          return;
+        }
+      }
       const touchedObject = e.pointerType === 'touch'
         ? this.raycaster.intersectObjects(pickTargets, true)[0]?.object : undefined;
       // Counter and station meshes take precedence over a room's floor hit area.
@@ -2472,7 +2459,8 @@ export class Game {
     const state = this.neighborhood.state;
     this.topBar.setAvatar(state.avatar);
     this.workshopUI.avatar = state.avatar;
-    this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {}, state.shopName);
+    this.expansionSystem.setLoungeDesign(state.loungeDesign ?? {}, state.shopName, state.frontageLevel);
+    this.firstPersonInterior.setDesign(state.loungeDesign ?? {});
     this.exteriorEnvironmentSystem.setProperty(this.expansionSystem.currentBounds, state);
     this.arenaFacade.visible = !!state.arena;
     this.exteriorEnvironmentSystem.updatePoster(state);
@@ -2627,16 +2615,6 @@ export class Game {
     return { count: this.placementSystem.vrSystemCount, expansion: this.expansionSystem.currentStage,
       experience: this.economySystem.level, reputation: this.economySystem.reputation };
   }
-
-  private viewVRWing(): void {
-    this.switchView('lounge');
-    const system = [...this.placementSystem.facilities.values()].find((entry) => entry.vrWing);
-    if (system) {
-      this.cameraController.setCenter(system.group.position.clone());
-      this.cameraController.zoomBy(.74);
-    }
-  }
-
 
   private vipEstimate(recovery = false) {
     let hourly = 0;

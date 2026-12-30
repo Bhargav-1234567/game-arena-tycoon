@@ -1,24 +1,17 @@
 import { setTouchControls, touchControls } from '../services/TouchControls.ts';
 
-export function mobileSettings(sideControl: 'select' | 'segmented' = 'select'): HTMLElement {
+export function mobileSettings(): HTMLElement {
   const panel = document.createElement('fieldset');
   panel.className = 'touch-preferences';
-  panel.innerHTML = `<legend>Mobile controls</legend>${sideControl === 'segmented' ? `
+  panel.innerHTML = `<legend>Mobile controls</legend>
     <div class="touch-side-control">
       <span id="management-joystick-label">Move with</span>
       <div class="touch-side-choices" role="group" aria-labelledby="management-joystick-label">
         <button type="button" data-touch-side="left" aria-pressed="false">Left Joystick</button>
         <button type="button" data-touch-side="right" aria-pressed="false">Right Joystick</button>
       </div>
-    </div>` : `<label>Move with
-      <select aria-label="Movement joystick side">
-        <option value="left">Left joystick</option>
-        <option value="right">Right joystick</option>
-      </select>
-    </label>`}
+    </div>
     <p></p>`;
-  const side = panel.querySelector('select');
-  if (side) side.value = touchControls.side;
   const choices = panel.querySelectorAll<HTMLButtonElement>('[data-touch-side]');
   const hint = panel.querySelector('p')!;
   const explain = () => {
@@ -28,10 +21,6 @@ export function mobileSettings(sideControl: 'select' | 'segmented' = 'select'): 
     });
   };
   explain();
-  if (side) side.onchange = () => {
-    setTouchControls({ side: side.value === 'left' ? 'left' : 'right' });
-    explain();
-  };
   choices.forEach(button => {
     button.onclick = () => {
       setTouchControls({ side: button.dataset.touchSide === 'left' ? 'left' : 'right' });

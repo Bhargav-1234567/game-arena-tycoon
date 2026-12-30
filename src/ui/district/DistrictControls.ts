@@ -1,3 +1,4 @@
+import { choice } from '../GameChoice.ts';
 import type { WorldView } from '../../systems/NeighborhoodSystem.ts';
 import { escapeHtml } from '../html.ts';
 
@@ -27,8 +28,11 @@ export function renderDistrictControls(shopName: string, view: WorldView): strin
         <section class="utility-unit-card district-controls-settings">
           <h4>Camera &amp; district</h4>
           <div class="district-camera-settings">
-            <label for="district-lighting">Lighting</label>
-            <select id="district-lighting"><option value="evening">Evening</option><option value="day">Day</option><option value="night">Night</option><option value="auto">Day / night cycle</option></select>
+            <span>Lighting</span>
+            ${choice('step', 'Lighting', 'id="district-lighting"', [
+              { value: 'evening', label: 'Evening' }, { value: 'day', label: 'Day' },
+              { value: 'night', label: 'Night' }, { value: 'auto', label: 'Day / night cycle' },
+            ])}
             <div class="utility-card-actions">
               <button type="button" class="staff-action-btn utility-btn-repair" data-zoom="0.8" aria-label="Zoom in">+</button>
               <button type="button" class="staff-action-btn utility-btn-repair" data-zoom="1.25" aria-label="Zoom out">−</button>

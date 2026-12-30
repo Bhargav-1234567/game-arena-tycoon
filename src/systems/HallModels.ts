@@ -1,3 +1,4 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildStationModel } from '../entities/StationModels.ts';
@@ -211,6 +212,7 @@ export function hallModels(root: T.Group, shell: T.Group, arena: ArenaState, sco
   slider(entrances.vip,true,1.8,2.245,'VIP LOUNGE');
   slider(entrances.crew,true,1.8,2.245,'PLAYERS & ANCHORS');
   slider(entrances.common,false,2.7,2.245,'AUDIENCE');
+  const glazing = wallGlass();
   for (const {x,z,width,depth,solid} of hallWalls(arena.level)) {
     const alongX=width>depth, top=SERVICE_ROOM_ENTRY_WALL_HEIGHT;
     const rail=(color:number,y:number,h:number,d:number,lit=false,inset=0) =>
@@ -223,7 +225,7 @@ export function hallModels(root: T.Group, shell: T.Group, arena: ArenaState, sco
     }
     rail(0x665b64,.235,.47,.12);
     rail(0xb47542,.478,.045,.145);
-    glass(root,x,(top+.495)/2,z,alongX?width:.035,top-.495,alongX?.035:depth);
+    root.add(glassPanel(glazing, alongX ? width : .035, top - .495, alongX ? .035 : depth, x, (top + .495) / 2, z));
     rail(0xb47542,top,.04,.07);
     rail(0xe6a2ff,.12,.019,.128,true);
   }

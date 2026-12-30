@@ -1,3 +1,4 @@
+import { choice, type ChoiceControl } from './GameChoice.ts';
 import type { DiamondPayments } from './DiamondPayments.ts';
 import { STAFF_ART, upgradeIcon, type UpgradeIcon } from './UpgradeIcons.ts';
 import { arcadeIcon } from './ArcadeArt.ts';
@@ -154,7 +155,7 @@ export class StatsModal {
       </div><div class="management-rank-track" role="img" aria-label="Skill rank ${e.raises + 1} of ${MAX_RAISES + 1}"><span class="employee-stars">${stars}</span></div>
       <div class="employee-controls"><div class="staff-actions-row">
       ${e.raises < MAX_RAISES ? `<button class="staff-action-btn promote-btn" data-raise="${e.id}">Promote${promotionCost ? ` · $${promotionCost}` : ''}</button>` : '<span class="max-rank-pill">MAX RANK</span>'}
-      <button class="staff-action-btn fire-btn" data-dismiss="${e.id}">Dismiss</button></div></div><details class="management-details employee-details"><summary>Details</summary><p>${canPromote ? `Pay after promotion $${wage(next)}/hr` : 'Max rank'}</p>${speedPreview}${e.role === 'receptionist' ? '<p>Counter assigned automatically</p>' : e.role === 'collector' ? '<p>Collects the nearest reachable cash pile first.</p>' : `<label class="employee-select-label"><span>Priority</span> <select data-priority="${e.id}">${options.map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === e.priority ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>`}
+      <button class="staff-action-btn fire-btn" data-dismiss="${e.id}">Dismiss</button></div></div><details class="management-details employee-details"><summary>Details</summary><p>${canPromote ? `Pay after promotion $${wage(next)}/hr` : 'Max rank'}</p>${speedPreview}${e.role === 'receptionist' ? '<p>Counter assigned automatically</p>' : e.role === 'collector' ? '<p>Collects the nearest reachable cash pile first.</p>' : `<label class="employee-select-label"><span>Priority</span> ${choice('step', 'Priority', `data-priority="${e.id}"`, options.map(([id, name]) => ({ value: id, label: name })), e.priority)}</label>`}
       </details></article>`;
   }
   private notice?: HTMLButtonElement;
@@ -333,9 +334,10 @@ export class StatsModal {
         </div><section class="management-section" data-section="finances" aria-label="Business finances">
           <div data-finances>${this.finances()}</div>
           ${completedShift}
-          <label class="pricing-control"><span><strong>Session pricing</strong><small>Adjust customer prices</small></span><select id="business-pricing">
-            ${[.8, 1, 1.2].map(rate => '<option value="' + rate + '" ' + (rate === this.economy.business.priceMultiplier ? 'selected' : '') + (rate > 1 && this.economy.level < 2 ? ' disabled' : '') + '>' + Math.round(rate * 100) + '%' + (rate > 1 ? ' - Level 2' : '') + '</option>').join('')}
-          </select></label>
+          <div class="pricing-control"><span><strong>Session pricing</strong><small>Adjust customer prices</small></span>
+            ${choice('step', 'Session pricing', 'id="business-pricing"', [.8, 1, 1.2].map(rate => ({
+              value: String(rate), label: Math.round(rate * 100) + '%', disabled: rate > 1 && this.economy.level < 2,
+            })), this.economy.business.priceMultiplier)}</div>
         </section>
         <div class="management-section" data-section="overview"><div class="dashboard-grid">
           <div class="dash-card dash-accent-teal">
@@ -443,7 +445,7 @@ export class StatsModal {
 
     this.element.querySelector('#business-pricing')?.addEventListener('change', (event) => {
       const previous = this.economy.business.priceMultiplier;
-      if (this.economy.setPricing(Number((event.target as HTMLSelectElement).value)) && !this.onSave?.()) {
+      if (this.economy.setPricing(Number((event.target as ChoiceControl).value)) && !this.onSave?.()) {
         this.economy.setPricing(previous);
       }
       this.render();
@@ -459,7 +461,7 @@ export class StatsModal {
           this.render();
           if (roleId === 'receptionist') {
             const employee = this.staff.employees[this.staff.employees.length - 1];
-            const select = this.element.querySelector<HTMLSelectElement>(`[data-priority="${employee.id}"]`);
+            const select = this.element.querySelector<ChoiceControl>(`[data-priority="${employee.id}"]`);
             select?.scrollIntoView({ block: 'center' });
             select?.focus({ preventScroll: true });
           }
@@ -479,7 +481,7 @@ export class StatsModal {
         });
       }
       button('dismiss')?.addEventListener('click', () => { if (this.staff.fire(e.role, e.id)) this.render(); });
-      const priority = this.element.querySelector<HTMLSelectElement>(`[data-priority="${e.id}"]`);
+      const priority = this.element.querySelector<ChoiceControl>(`[data-priority="${e.id}"]`);
       priority?.addEventListener('change', () => {
         this.workforce?.setPriority(e, priority.value);
         if (e.role === 'receptionist') this.render();

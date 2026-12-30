@@ -1,0 +1,160 @@
+/* Shared choice buttons for Store, Management, station and Game Lab screens. */
+game-choice[data-mode] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+  color: #f5f8ff;
+  font: 700 clamp(12px, 1.45vw, 16px)/1.2 var(--font-family, system-ui);
+}
+game-choice[hidden] { display: none; }
+body game-choice[data-mode] > button,
+dialog.choice-dialog .choice-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid #549adb;
+  border-radius: 9px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  color: #f5f8ff;
+  font: inherit;
+  text-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body game-choice[data-mode] > button[aria-pressed=true],
+dialog.choice-dialog .choice-options button[aria-pressed=true] {
+  background: linear-gradient(145deg, #9c45ff, #5314cc 64%, #361182);
+  border-color: #99f6ff;
+  box-shadow: inset 0 0 7px #e29bff80;
+}
+body game-choice[data-mode] > button:disabled,
+dialog.choice-dialog .choice-options button:disabled {
+  color: #c7d7f2;
+  background: #25385c;
+  border-color: #475d84;
+  cursor: default;
+}
+game-choice button:focus-visible, dialog.choice-dialog button:focus-visible {
+  outline: 2px solid #35d8ff;
+  outline-offset: -3px;
+}
+
+/* Step arrows, chest segments and swipeable category filters. */
+body game-choice[data-mode=step] > button { flex: 0 0 44px; font-size: 24px; }
+game-choice[data-mode=step] output {
+  flex: 1;
+  min-width: 4ch;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+body .stats-modal-card game-choice#business-pricing { padding: 0; border: 0; background: none; }
+.employee-select-label game-choice { flex: 1; }
+.office-options game-choice { width: 100%; }
+body game-choice[data-mode=segments] > button { flex: 1; }
+.gzt-store .workshop-store-controls:has(game-choice) {
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+game-choice[data-mode=chips] {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ac7aff #06132d;
+}
+body game-choice[data-mode=chips] > button { flex: none; white-space: nowrap; }
+.hardware-slot-actions game-choice, .gzt-filter game-choice { flex: 1 1 150px; }
+body game-choice[data-mode] > button[aria-haspopup] {
+  width: 100%;
+  justify-content: space-between;
+  background: #10254b;
+}
+game-choice button[aria-haspopup] b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+game-choice button[aria-haspopup] i { color: #abecff; font: 900 21px/1 system-ui; }
+
+/* Item and level pickers use the top layer so scrollable menus cannot clip them. */
+dialog.choice-dialog {
+  width: min(780px, 94vw);
+  max-width: 94vw;
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(8px, 1.5vw, 16px);
+  color: #f5f8ff;
+  border: 2px solid #ac7aff;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #1e245d, #081a3a 55%, #060d23);
+  font: 700 clamp(13px, 1.6vw, 17px)/1.25 var(--font-family, system-ui);
+  overflow: hidden;
+}
+dialog.choice-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+dialog.choice-dialog::backdrop { background: #070e25dc; }
+.choice-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.choice-dialog h2 {
+  margin: 0;
+  border: 1px solid #ac7aff;
+  border-radius: 10px;
+  background: linear-gradient(#7926de, #351075);
+  padding: 6px 12px;
+  font: italic 900 1.2em/1.2 var(--font-family, system-ui);
+}
+.choice-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 7px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #ac7aff #06132d;
+}
+.choice-dialog[data-mode=levels] .choice-options {
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+}
+dialog.choice-dialog .choice-options button {
+  text-align: left;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  gap: 10px;
+  overflow: hidden;
+}
+/* Reserve the full image height before lazy-loaded covers arrive. */
+dialog.choice-dialog[data-mode=items] .choice-options {
+  --choice-art: clamp(42px, 11dvh, 62px);
+}
+dialog.choice-dialog[data-mode=items] .choice-options button {
+  min-height: calc(var(--choice-art) + 16px);
+  height: auto;
+  max-height: none;
+}
+dialog.choice-dialog .choice-options img {
+  display: block;
+  flex: none;
+  width: var(--choice-art);
+  height: var(--choice-art);
+  margin: 0;
+  object-fit: contain;
+  border-radius: 5px;
+}
+.choice-options span { flex: 1; min-width: 0; }
+.choice-options small { display: block; font-size: .86em; margin-top: 3px; color: #deebff; }
+.choice-options b { color: #5af4cf; }
+.choice-dialog[data-mode=levels] .choice-options button { flex-direction: column; text-align: center; }
+@media (max-width: 740px) {
+  .gzt-store .workshop-store-controls:has(game-choice) { grid-template-columns: auto minmax(0, 1fr); }
+  .stats-modal-card .pricing-control:has(game-choice) { flex-wrap: wrap; }
+  body game-choice[data-mode] > button { padding-inline: 6px; }
+}

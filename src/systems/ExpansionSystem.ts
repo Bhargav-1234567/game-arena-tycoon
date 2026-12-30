@@ -101,6 +101,7 @@ export class ExpansionSystem {
   private readonly zonedLights: boolean;
   private readonly frontageEnd?: number;
   private loungeDesign: LoungeDesign = {};
+  private frontageLevel = 0;
 
   // Scene Groups
   public wallsGroup: THREE.Group = new THREE.Group();
@@ -307,18 +308,20 @@ export class ExpansionSystem {
 
     add(this.wallBody, .20, height + .01, .20, minX + .08, height / 2, maxZ - .015);
 
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd, this.frontageLevel);
     this.lighting.rebuild(this.currentBounds, this.zonedLights);
 
     this.setCutaway(this.cutaway);
   }
 
-  public setLoungeDesign(design: LoungeDesign, name = this.fixtures.shopName): void {
-    if (name === this.fixtures.shopName && JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+  public setLoungeDesign(design: LoungeDesign, name = this.fixtures.shopName, frontageLevel = this.frontageLevel): void {
+    if (frontageLevel === this.frontageLevel && name === this.fixtures.shopName &&
+        JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+    this.frontageLevel = frontageLevel;
     this.fixtures.shopName = name;
     this.loungeDesign = { ...design };
     if (!this.wallsReady) return;
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd, this.frontageLevel);
   }
 
   public updateEntrance(dt: number, occupied: boolean): void {

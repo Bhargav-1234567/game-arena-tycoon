@@ -1,5 +1,6 @@
+import { choice, chestChoice } from './GameChoice.ts';
 import { EXCHANGE_PACKS, EXCHANGE_BONUS, exchangeCash } from '../data/DiamondEconomy.ts';
-import { upgradeIcon, type UpgradeIcon } from './UpgradeIcons.ts';
+import { upgradeIcon, upgradeUrl, type UpgradeIcon } from './UpgradeIcons.ts';
 import { TEST_PRODUCTS, type Product, AD_OFFERS, CHESTS, COUPONS, LOGIN, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
 export interface UpgradeOffer { id: string; name: string; price: number; buy: () => void | Promise<void> }
 interface Context { stations: { id: string; name: string }[]; offers: UpgradeOffer[]; notice: string }
@@ -66,8 +67,6 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
   const store = system.store;
   const kind = spare ? 'spare' : 'game';
   const claimed = store.loginDay >= Math.floor(Date.now() / DAY_MS);
-  const options = (items: readonly { id: string; name: string }[]) =>
-    items.map(i => '<option value="' + escapeHtml(i.id) + '">' + escapeHtml(i.name) + '</option>').join('');
   const ledger = store.sandbox;
   const day = Math.floor(Date.now() / DAY_MS);
   const test = system.sandbox;
@@ -131,8 +130,8 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
     case 'upgrades':
       return `<div class="gzt-filter"><h2>Max-level upgrades</h2></div>
         <p>Prices reflect the remaining cash cost. Full station includes all eight station components, excluding Game Lab parts.</p>
-        ${context.offers.length ? `<div class="gzt-filter"><select aria-label="Owned equipment" data-max-target>
-        ${options(context.offers.map(o => ({ id: o.id, name: o.name + ' · ' + o.price + ' 💎' })))}</select>
+        ${context.offers.length ? `<div class="gzt-filter">${choice('items', 'Owned equipment', 'data-max-target',
+          context.offers.map(o => ({ value: o.id, label: o.name + ' · ' + o.price + ' 💎', price: o.price, image: upgradeUrl('tab_upgrades') })))}
         <button data-max-item>Upgrade to max</button></div>` : '<p>No eligible equipment available.</p>'}
         <div class="gzt-grid gzt-pair">
           <article class="gzt-card" data-tone="rare"><h3>PC inventory</h3>
@@ -158,7 +157,7 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
         if (test && system.adRemaining(i) === 0 && !(i === 5 && ledger?.repairs)) return '';
         const reason = system.adBlock(i);
         return `<article class="gzt-card"><h3>${label}</h3>
-          ${test && i === 1 ? '<select aria-label="Rare chest type"><option value="game">Game</option><option value="spare">Spare</option></select><p>Tier 1–5 odds · 35 / 35 / 22 / 7 / 1%</p>' : ''}
+          ${test && i === 1 ? chestChoice() + '<p>Tier 1–5 odds · 35 / 35 / 22 / 7 / 1%</p>' : ''}
           ${test && i === 3 && system.offlineBonus ? '<p>Already received $' + system.offlineBonus.toLocaleString('en-US') + ' · Watch for the same amount again.</p>' : ''}
           ${test && i === 5 && ledger?.repairs ? '<button data-test-repair>Use repair · ' + ledger.repairs + '</button>' : ''}
           ${test && i === 6 && system.doubleSessions ? '<p>Active until ' + until(ledger!.boostUntil) + '</p>' : ''}

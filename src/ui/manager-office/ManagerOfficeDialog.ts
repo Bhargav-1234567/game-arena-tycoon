@@ -1,3 +1,4 @@
+import { choice, type ChoiceControl } from '../GameChoice.ts';
 import type { DiamondPayments } from '../DiamondPayments.ts';
 import type { DiamondPayment } from '../../data/DiamondEconomy.ts';
 import { upgradeBoard, upgradeShell } from '../UpgradeModel.ts';
@@ -127,10 +128,12 @@ export class ManagerOfficeDialog {
           ? card('Next tournament', o.cooldown ? 'Cooldown · ' + Math.ceil(o.cooldown) + 's' : 'Wait for players to exit.')
           : card(venue, system.arena ? 'Dedicated equipment · Collect winnings at the arena' :
             'Sessions finish first. Cancel during preparation for a full refund. Collect earnings inside this office.') +
-          `<div class="office-options"><label>League<select data-rank>${LEAGUES.map(([name], i) =>
-            `<option value="${i}" ${i === rank ? 'selected' : ''} ${i && o.completed[i - 1] < 10 && !(i === 4 && system.hasCoupon('international')) ? 'disabled' : ''}>${name} · ${o.completed[i]} hosted${i === 4 && o.completed[3] < 10 && system.hasCoupon('international') ? ' · Uses coupon' : ''}</option>`).join('')}</select></label>
-          <label>Game<select data-game><option value="">Open cup</option>${STORE_GAMES.map(g =>
-            `<option value="${g.id}" ${game === g.id ? 'selected' : ''}>${escapeHtml(g.name)} · ${trend(g.id, day).name}</option>`).join('')}</select></label>
+          `<div class="office-options"><label>League${choice('step', 'League', 'data-rank', LEAGUES.map(([name], i) => ({
+            value: String(i), disabled: i > 0 && o.completed[i - 1] < 10 && !(i === 4 && system.hasCoupon('international')),
+            label: name + ' · ' + o.completed[i] + ' hosted' + (i === 4 && o.completed[3] < 10 && system.hasCoupon('international') ? ' · Uses coupon' : ''),
+          })), rank)}</label>
+          <label>Game${choice('items', 'Tournament game', 'data-game', [{ value: '', label: 'Open cup' },
+            ...STORE_GAMES.map(g => ({ value: g.id, label: g.name, detail: trend(g.id, day).name, image: g.poster }))], game)}</label>
           <label>Prize fund · ${money(min)} – ${money(max)}<input type="range" min="${min}" max="${max}" step="50" value="${prize}"></label></div>
           <div data-quote>${estimate()}</div>`);
       }
@@ -161,9 +164,9 @@ export class ManagerOfficeDialog {
     this.dialog.oninput = e => {
       const el = e.target;
       if (el instanceof HTMLInputElement) prize = Number(el.value);
-      else if (el instanceof HTMLSelectElement && el.hasAttribute('data-rank')) {
-        rank = Number(el.value); prize = LEAGUES[rank][1]; render(); return;
-      } else if (el instanceof HTMLSelectElement) game = el.value;
+      else if (el instanceof HTMLElement && el.matches('game-choice[data-rank]')) {
+        rank = Number((el as ChoiceControl).value); prize = LEAGUES[rank][1]; render(); return;
+      } else if (el instanceof HTMLElement && el.matches('game-choice[data-game]')) game = (el as ChoiceControl).value;
       body.querySelector('[data-quote]')!.innerHTML = estimate();
     };
     this.dialog.onclick = async e => {

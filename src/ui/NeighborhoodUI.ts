@@ -15,7 +15,6 @@ import type { NeighborhoodSystem, WorldView } from '../systems/NeighborhoodSyste
 import { escapeHtml } from './html.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { renderPropertyDialog } from './property/PropertyDialog.ts';
-import type { PropertyTab } from './property/PropertyDialog.ts';
 import { arenaPowerStatus, renderTournamentDialog } from './tournament/TournamentDialog.ts';
 import type { TournamentTab } from './tournament/TournamentDialog.ts';
 import { renderCafeDialog } from './cafe/CafeDialog.ts';
@@ -27,10 +26,8 @@ export class NeighborhoodUI {
   private labels: HTMLDivElement;
   private dialog: HTMLDivElement;
   private facilityDialog = document.createElement('dialog');
-  private propertyTab: PropertyTab = 'property';
   private arenaItem?: number;
   private tournamentTab: TournamentTab = 'arena';
-  private expanding = false;
   private get activeDialog(): HTMLElement {
     return this.usesFacilityDialog ? this.facilityDialog : this.dialog;
   }
@@ -51,16 +48,10 @@ export class NeighborhoodUI {
   public onExitArena?: () => void;
   public onView?: (view: WorldView) => void;
   public onPuzzle?: () => void;
-  public onExpand?: () => Promise<boolean>;
-  public onOpenVRReception?: () => void;
-  public onOpenCooling?: () => void;
-  public onViewVRWing?: () => void;
-  public getVRWing = () => ({ count: 0, unlocked: false });
   public onZoom?: (factor: number) => void;
   public onModalChange?: (open: boolean) => void;
   public canOpen: () => boolean = () => true;
   public getLocationPoint?: (id: WorldLocation) => THREE.Vector3 | null;
-  public getExpansion: () => { stage: number; price: number; name: string } = () => ({ stage: 0, price: 500, name: 'North VIP Wing' });
 
   constructor(parent: HTMLElement, system: NeighborhoodSystem) {
     this.system = system;
@@ -81,13 +72,6 @@ export class NeighborhoodUI {
       if (!button || button.disabled) return;
       if (this.usesFacilityDialog && button.dataset.worldAction === 'close') { this.close(); return; }
       if (!this.canOpen()) return;
-      const tab = button.dataset.propertyTab;
-      if (tab === 'property' || tab === 'design' || tab === 'vr') {
-        this.propertyTab = tab;
-        this.renderDialog();
-        this.facilityDialog.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-        return;
-      }
       const tournamentTab = button.dataset.tournamentTab;
       if (tournamentTab === 'arena' || tournamentTab === 'upgrades' || tournamentTab === 'cup') {
         this.tournamentTab = tournamentTab;
@@ -98,9 +82,9 @@ export class NeighborhoodUI {
       if (button.dataset.place) this.open(button.dataset.place as WorldLocation);
       else if (button.dataset.view) { this.close(); this.onView?.(button.dataset.view as WorldView); }
       else if (button.dataset.zoom) this.onZoom?.(Number(button.dataset.zoom));
-      else {
+      else if (button.dataset.worldAction) {
         const payment = await this.payments?.authorize(button);
-        if (payment !== false) void this.action(button.dataset.worldAction ?? '', payment);
+        if (payment !== false) this.action(button.dataset.worldAction, payment);
       }
     });
     window.addEventListener('keydown', (event) => {
@@ -139,7 +123,6 @@ export class NeighborhoodUI {
     this.selected = place;
     this.error = '';
     this.dialog.hidden = this.usesFacilityDialog;
-    if (place === 'expansion') this.propertyTab = 'property';
     if (place === 'plaza') { this.tournamentTab = 'arena'; this.arenaItem = undefined; }
     if (!this.usesFacilityDialog) this.facilityDialog.close();
     this.onModalChange?.(true);
@@ -233,7 +216,7 @@ export class NeighborhoodUI {
       const action = button.dataset.worldAction!;
       const key = LOUNGE_FINISH_KEYS.find(key => action === 'finish-' + key);
       if (key) this.payments?.offer(button, LOUNGE_FINISHES[key].price * (state.loungeDesign?.[key] ?? 1));
-      if (action === 'frontage') this.payments?.offer(button, FRONTAGE_PRICES[state.frontageLevel], 'Frontage');
+      if (action === 'frontage') this.payments?.offer(button, FRONTAGE_PRICES[state.frontageLevel], 'Storefront');
       const arena = state.arena;
       if (!arena) continue;
       if (action === 'arena-upgrade') this.payments?.offer(button, ARENA_PRICES[arena.level], 'Arena expansion');
@@ -253,10 +236,9 @@ export class NeighborhoodUI {
       this.facilityDialog.setAttribute('aria-labelledby', `${variant}-dialog-title`);
     }
     if (this.selected === 'expansion') {
-      this.facilityDialog.innerHTML = renderPropertyDialog(this.propertyTab, state, this.getExpansion(), this.getVRWing(), this.error, this.expanding);
-      upgradeShell(this.facilityDialog, 'property-' + this.propertyTab);
-      upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!,
-        this.propertyTab === 'design' ? 'Design Upgrades' : this.propertyTab === 'vr' ? 'VR Wing' : 'Property Upgrades');
+      this.facilityDialog.innerHTML = renderPropertyDialog(state, this.error);
+      upgradeShell(this.facilityDialog, 'property');
+      upgradeBoard(this.facilityDialog, this.facilityDialog.querySelector<HTMLElement>('.utility-units')!, 'Lounge Design');
       this.offerUpgrades();
       return;
     }
@@ -348,9 +330,8 @@ export class NeighborhoodUI {
     this.updateSummary(); if (this.isOpen) this.renderDialog();
   }
 
-  private async action(action: string, payment?: DiamondPayment): Promise<void> {
+  private action(action: string, payment?: DiamondPayment): void {
     if (action === 'close') { this.close(); return; }
-    if (action === 'cooling') { this.close(); this.onOpenCooling?.(); return; }
     if (this.onPlanMatch && (action === 'arena-start' || action.startsWith('publisher-'))) {
       this.close();
       this.onPlanMatch(action.startsWith('publisher-') ? action.slice(10) : undefined);
@@ -360,29 +341,8 @@ export class NeighborhoodUI {
     if (action === 'arena-exit') { this.onExitArena?.(); return; }
     if (action === 'arena-manage') { this.open('plaza'); return; }
     if (action === 'guide') { this.open('guide'); return; }
-    if (action === 'vr-view' || action === 'vr-reception') {
-      this.close();
-        const toggle = this.root.parentElement?.querySelector<HTMLElement>('[data-hud="district"]');
-      toggle?.setAttribute('aria-expanded', 'false');
-      toggle?.focus();
-      if (action === 'vr-view') this.onViewVRWing?.();
-      else this.onOpenVRReception?.();
-      return;
-    }
-    if (action === 'expand') {
-      if (this.expanding) return;
-      this.expanding = true;
-      this.error = '';
-      this.renderDialog();
-      try { if (!await this.onExpand?.()) this.error = 'This wing requires level 3 and enough cash.'; }
-      catch (error) { this.error = error instanceof Error ? error.message : 'Please try again.'; }
-      finally { this.expanding = false; }
-      if (this.selected === 'expansion') this.renderDialog();
-      return;
-    }
     this.run(() => {
-      if (action === 'rename') this.system.rename(this.facilityDialog.querySelector<HTMLInputElement>('#lounge-name')!.value);
-      else if (action === 'frontage') this.system.upgradeFrontage(payment);
+      if (action === 'frontage') this.system.upgradeFrontage(payment);
       else if (action.startsWith('finish-')) {
         const key = LOUNGE_FINISH_KEYS.find((finish) => action === `finish-${finish}`);
         if (key) this.system.upgradeLoungeFinish(key, payment);

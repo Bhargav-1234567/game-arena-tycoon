@@ -61,6 +61,10 @@ Puzzle component silhouettes and hazard styling in `src/puzzle/presentation.ts` 
 
 The Pixel District storefronts, roofs, signs, streets, trees, plaza, lighting fixtures and map controls are original procedural geometry, Canvas text and CSS. The neighborhood, City Rush props, sofas, planter and neon sign use original Three.js geometry authored for this project in `src/entities/SceneryModels.ts`. Building pieces use original geometry in `src/entities/BuildWallModel.ts`. No external model or texture pack is required for these assets.
 
+The lounge storefront upgrades in `src/entities/Storefront.ts` are original procedural Three.js geometry and materials created for this project.
+
+The reception property touchscreen and first-person wall finishes use original Three.js geometry, Canvas lettering and the project's existing procedural poster designs.
+
 The historical imported-asset records below identify assets sourced from **Kenney**
 and **Quaternius**. They do not describe the new original character family.
 

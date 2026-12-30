@@ -1,3 +1,4 @@
+import { type ChoiceControl } from './GameChoice.ts';
 import type { Camera } from 'three';
 import { chapters, chapterOf, grants, type Step, type TrainingGrant } from '../data/BeginnerTraining.ts';
 import { stationStats } from '../data/EquipmentBalance.ts';
@@ -225,7 +226,7 @@ export class BeginnerCoach {
       if (step === 'processor') {
         const part = lab.state.parts.find(p => !p.stationId && p.partId === 'cpu_t2');
         if (!part) return done();
-        const select = modal.querySelector<HTMLSelectElement>('[data-hardware-select=cpu]');
+        const select = modal.querySelector<ChoiceControl>('[data-hardware-select=cpu]');
         if (select?.value !== part.id) return ask('Select the Tier 2 processor you just earned.', '[data-hardware-select=cpu]');
         const upgraded = stationStats(pc.componentLevels(), { ...pc.installedParts, cpu: 2 });
         return ask('Replace the CPU. Revenue changes from $' + pc.balance.hourly + ' to $' +

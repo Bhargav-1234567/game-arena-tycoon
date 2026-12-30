@@ -1,3 +1,4 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
 import * as THREE from 'three';
 import type { BuildableItem } from '../data/assets.ts';
 import { SERVICE_ROOM_ENTRY_WALL_HEIGHT, SERVICE_ROOM_LOW_WALL_HEIGHT } from '../data/world-layout.ts';
@@ -41,7 +42,7 @@ export function buildWallModel(item: BuildableItem): THREE.Group | undefined {
   } else if (item.id.startsWith('wall_win')) {
     box(band, .12, .47, length, .235);
     box(timber, .145, .045, length, .478);
-    box(glass, .035, .87, length, .93);
+    group.add(glassPanel(wallGlass(), .035, .87, length, 0, .93, 0));
     box(trim, .128, .019, length, .12);
   } else {
     box(body, .16, height, length, height / 2);

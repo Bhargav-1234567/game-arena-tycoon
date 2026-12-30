@@ -1,3 +1,4 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
 import { batchFixtures } from '../services/StaticBatch.ts';
 import { ARCADE_FRONT, CARPETS, loungeWalkways, patternedFloor } from './LoungeWalkways.ts';
 import * as THREE from 'three';
@@ -16,6 +17,7 @@ export class ZonedLobby {
   constructor(sharesEmployeeWall = false, chillPartition = false, bounds = ZONED_ROOM_FOOTPRINTS[0], separateVR = true, employeeX?: number) {
     this.recreate = () => new ZonedLobby(sharesEmployeeWall, chillPartition, bounds, separateVR, employeeX);
     this.group.name = 'Reception and waiting lounge';
+    const glazing = wallGlass();
     const frame = new THREE.MeshStandardMaterial({ color: 0x272432, roughness: .62 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x96a9cf, transparent: true, opacity: .12, depthWrite: false });
     const neon = new THREE.MeshBasicMaterial({ color: 0xe6a2ff });
@@ -50,7 +52,8 @@ export class ZonedLobby {
         horizontal(cladding, .47, .12, .235);
         horizontal(timber, .045, .145, .478);
         const top = index >= LOBBY_PARTITIONS.length || (panel.axis === 'x' && panel.fixed >= 2.55) ? SERVICE_ROOM_ENTRY_WALL_HEIGHT : 1.365;
-        horizontal(glass, top - .495, .035, (top + .495) / 2);
+        this.group.add(glassPanel(glazing, alongX ? length : .035, top - .495,
+          alongX ? .035 : length, x, (top + .495) / 2, z));
         if (index >= LOBBY_PARTITIONS.length) horizontal(timber, .04, .07, top);
         horizontal(neon, .019, .128, .12);
       }

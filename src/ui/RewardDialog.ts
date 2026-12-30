@@ -1,3 +1,4 @@
+import { pcChoice, type ChoiceControl } from './GameChoice.ts';
 import { CHESTS, COUPONS, type StoreCoupon } from '../data/PremiumStore.ts';
 import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
 import { HARDWARE_PARTS } from '../data/parts.ts';
@@ -7,7 +8,7 @@ import { arcadeIcon } from './ArcadeArt.ts';
 import { playChestOpening } from './ChestPreview.ts';
 import { ticketArtwork } from './ArcadeStore.ts';
 import { passRewardCard } from './WorkshopCatalogUI.ts';
-import { upgradeIcon } from './UpgradeIcons.ts';
+import { upgradeIcon, upgradeUrl } from './UpgradeIcons.ts';
 import { isSelector } from './RewardWallet.ts';
 import { escapeHtml } from './html.ts';
 import './RewardDialog.css';
@@ -169,14 +170,14 @@ export class RewardDialog {
         <div class="reward-art">${art}</div><strong>${escapeHtml(title)}</strong>
         <span>${escapeHtml(rental && game ? 'Build ' + item.tier : description)}</span></button>`;
     }).join('');
-    const pcSelect = key === 'spareRent' ? '<select aria-label="Rental PC" disabled></select>' : '';
+    const pcSelect = key === 'spareRent' ? pcChoice('Rental PC', 'data-rental-pc', []) : '';
     this.show(COUPONS[key][0] + ' · Choose one',
       '<div class="reward-grid">' + (cards || '<p>Build a compatible PC to rent a game.</p>') + '</div>',
       `<p role="status">${cards ? 'Choose an item to preview it.' : 'No eligible items.'}</p>${pcSelect}
        <button data-later>Later</button><button class="reward-primary" data-confirm disabled>${rental ? 'Rent for 30 min' : 'Confirm choice'}</button>`, true);
     const status = this.dialog.querySelector<HTMLElement>('[role=status]')!;
     const confirm = this.dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
-    const pc = this.dialog.querySelector('select');
+    const pc = this.dialog.querySelector<ChoiceControl>('[data-rental-pc]');
     const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-choice]');
     let selected = '';
     this.dialog.querySelector<HTMLButtonElement>('[data-later]')!.onclick = () => this.dialog.close();
@@ -188,8 +189,7 @@ export class RewardDialog {
         if (pc) {
           const part = HARDWARE_PARTS.find(part => part.id === selected)!;
           const eligible = pcs.filter(p => !this.system.reservedPC(p.id) && this.system.stationTiers(p.id)[part.slot] < part.tier);
-          pc.replaceChildren(...eligible.map(p => new Option(p.name, p.id)));
-          pc.disabled = !eligible.length;
+          pc.setOptions(eligible.map(p => ({ value: p.id, label: p.name, image: upgradeUrl('pc_rig') })));
           if (!eligible.length) status.textContent = 'No eligible PC for this part.';
         }
         confirm.disabled = !!pc?.disabled;

@@ -21,6 +21,8 @@ The only GLBs in public are the 12 original character assets. The [model audit](
 
 - `src/entities/SceneryModels.ts` builds four sofa tiers, the planter, the double-sided GAME ON sign, three neighborhood facades, six vehicles including bicycle and bus, and City Rush street props.
 - `src/entities/BuildWallModel.ts` handles partitions and saved modular construction.
+- `src/entities/Storefront.ts` adds striped awnings, window planters and illuminated entrance trim to the lounge across three upgrade levels.
+- `src/entities/PropertyTerminal.ts` builds the reception touchscreen. `src/systems/WallFinishes.ts` generates FPS wall panels, lighting and poster frames from the current room layout.
 - `src/entities/ReceptionDesk.ts`, `StationModels.ts` and `FacilityModels.ts` supply the existing original counters, computers and machines.
 
 ## 5. Original People

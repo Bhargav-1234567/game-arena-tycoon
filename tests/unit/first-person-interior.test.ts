@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { GLASS_WALL_CONFIG, USE_LEGACY_GLASS } from '../../src/data/GlassWallConfig.ts';
 import assert from 'node:assert/strict';
 import { FirstPersonRooms } from '../../src/systems/FirstPersonRooms.ts';
 import { PerspectiveCamera, Group, Raycaster, Scene, Vector3 } from 'three';
@@ -55,12 +56,23 @@ test('first-person shell covers the lounge and wing without blocking doors at an
         for (const y of [.85, 1.58, 2.32]) {
           const ray = new Raycaster(new Vector3(x - dx * .35, y, z - dz * .35), new Vector3(dx, 0, dz), 0, .7);
           const surface = ray.intersectObject(shell)[0]?.object;
-          assert.ok(surface?.isMesh && surface.material.isMeshBasicMaterial && !surface.material.transparent);
+          assert.ok(surface?.isMesh && surface.material.isMeshBasicMaterial);
+          assert.equal(surface.material.transparent, !USE_LEGACY_GLASS && GLASS_WALL_CONFIG.transparent);
           const texture = surface.material.map;
           assert.ok(texture?.isDataTexture && texture.generateMipmaps);
           const { data, width, height } = texture.image;
           const center = Math.floor(width / 2);
-          assert.notEqual(data[4 * center + 1], data[4 * (center + width * (height - 1)) + 1]);
+          const pixel = (x: number, y: number) => Array.from(data.slice(4 * (x + width * y), 4 * (x + width * y + 1)));
+          if (USE_LEGACY_GLASS) {
+            assert.deepEqual(pixel(0, center), [11, 31, 45, 255]);
+            assert.ok(pixel(center, 110)[0] > pixel(center, 109)[0]);
+            assert.equal(surface.material.opacity, 1);
+          } else {
+            const rgba = (hex: string) => [...Buffer.from(hex.slice(1), 'hex'), 255];
+            assert.deepEqual(pixel(32, 0), rgba(GLASS_WALL_CONFIG.bottomColor));
+            assert.deepEqual(pixel(32, height - 1), rgba(GLASS_WALL_CONFIG.topColor));
+            assert.equal(surface.material.opacity, GLASS_WALL_CONFIG.opacity);
+          }
         }
       }
       const openings = [...lobby.portals, ...doors.map(x => ({ x, z: 2.1, axis: 'z' })),
@@ -75,6 +87,53 @@ test('first-person shell covers the lounge and wing without blocking doors at an
     lobby.dispose();
   }
   preview.dispose();
+});
+
+test('upgrades rebuild FPS finishes on the expanded perimeter and both sides of partitions', () => {
+  const bounds = { ...ZONED_ROOM_FOOTPRINTS.at(-1)!, maxX: 21 };
+  const lobby = new ZonedLobby(true, true, bounds);
+  const annex = new UtilityAnnex(), rooms = annexRooms(bounds, 5);
+  annex.move(rooms.server, rooms.power, bounds, false, 5);
+  const scene = new Scene(), preview = new FirstPersonInterior();
+  const walls: never[] = [];
+  const render = (check: (group: Group) => void) => preview.render(scene, bounds, EMPLOYEE_ROOM_X,
+    lobby, annex, walls, () => check(scene.getObjectByName('Game Zone wall finishes') as Group));
+  let initial = '';
+  render(group => { initial = group.uuid; });
+  const design = { walls: 5, decor: 5, lighting: 5 };
+  preview.setDesign(design);
+  render(group => {
+    assert.notEqual(group.uuid, initial);
+    initial = group.uuid;
+    group.updateMatrixWorld(true);
+    const panel = (x: number, z: number, dx: number, dz: number, y = 3.835) =>
+      new Raycaster(new Vector3(x, y, z), new Vector3(dx, 0, dz), 0, .55).intersectObject(group).length;
+    assert.ok(panel(-5, bounds.minZ + .6, 0, -1));
+    assert.ok(panel(bounds.maxX - .6, -12, 1, 0));
+    assert.ok(panel(4, 2.7, 0, -1));
+    assert.ok(panel(4, 1.5, 0, 1));
+    assert.ok(panel(1.5, -10, 1, 0));
+    assert.ok(panel(2.5, -10, -1, 0));
+    assert.equal(panel(0, 2.7, 0, -1), 0);
+    assert.ok(panel(bounds.maxX - .6, -12, 1, 0, 1.15));
+    assert.ok(panel(4, 2.7, 0, -1, 1.15));
+    assert.ok(panel(4, 1.5, 0, 1, 1.15));
+    for (const y of [1.15, 3.835]) {
+      assert.ok(panel(7.5, 4, 1, 0, y));
+      assert.equal(panel(8.6, 4, -1, 0, y), 0);
+      for (const x of [9, 14, 24]) assert.equal(panel(x, 2.7, 0, -1, y), 0);
+    }
+    for (const x of [10.5, 16, annex.doorX]) {
+      assert.equal(panel(x, 1.5, 0, 1, 1.15), 0);
+    }
+    for (let x = 8.35; x < rooms.power.maxX - .3; x += .25) {
+      assert.ok(panel(x, 1.5, 0, 1), `continuous entrance lighting at ${x}`);
+    }
+  });
+  preview.setDesign({ ...design });
+  render(group => assert.equal(group.uuid, initial));
+  preview.dispose();
+  lobby.dispose();
 });
 
 test('a failed first-person frame cannot leave a ceiling in the isometric scene', () => {

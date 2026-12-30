@@ -33,7 +33,6 @@ export class TopBar {
   public onRestartTraining?: () => void;
   public onTraining?: () => void;
   public onVip?: () => void;
-  public onExpand?: () => void;
   public onOpenStats?: () => void;
   public onToggleLounge?: () => void;
   public onOpenUtilities?: (resource?: ResourceKey) => void;
@@ -175,7 +174,6 @@ export class TopBar {
       }
       if (action === 'training') this.onTraining?.();
       if (action === 'vip') this.onVip?.();
-      if (action === 'expand') this.onExpand?.();
       if (action === 'utilities') this.onOpenUtilities?.();
       if (action === 'status' && !this.statusDialog.open) {
         this.statusDialog.showModal();

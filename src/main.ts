@@ -17,11 +17,15 @@ import './styles/DialogCloseButton.css';
 import './styles/GameLabWorkspace.css';
 import './styles/GameLabLandscape.css';
 import './styles/CityRushScreen.css';
+import './styles/GameChoice.css';
+import { installGameChoices } from './ui/GameChoice.ts';
 import { installGameIcons } from './ui/GameIcons.ts';
 import { StartupUI } from './ui/StartupUI.ts';
 import { internet } from './services/InternetConnection.ts';
 import { installConnectionScreen } from './ui/ConnectionScreen.ts';
 import { Capacitor } from '@capacitor/core';
+
+installGameChoices();
 
 document.documentElement.classList.toggle('hide-progress-bars', !SHOW_PROGRESS_BARS);
 

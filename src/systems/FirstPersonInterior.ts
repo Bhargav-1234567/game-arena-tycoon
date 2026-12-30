@@ -1,3 +1,5 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
+import { USE_LEGACY_GLASS } from '../data/GlassWallConfig.ts';
 import * as THREE from 'three';
 import {
   EMPLOYEE_ROOM_WIDTH, NAVIGATION, RECEPTION_WALL_Z, serviceWing, SERVICE_ROOM_ENTRY_WALL_HEIGHT as HIGH,
@@ -7,46 +9,16 @@ import { batchFixtures } from '../services/StaticBatch.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
 import type { UtilityAnnex } from './UtilityAnnex.ts';
 import type { ZonedLobby } from './ZonedLobby.ts';
+import type { LoungeDesign } from '../data/LoungeDesign.ts';
+import { buildWallFinishes, type WallRun } from './WallFinishes.ts';
 
 // Clear the upgraded tournament truss and scoreboard.
 export const CEILING = 4.25;
 type Lobby = Pick<ZonedLobby, 'obstacles' | 'portals'>;
 type Annex = Pick<UtilityAnnex, 'entrance' | 'obstacles' | 'doorWidth' | 'doorX' | 'doorZ'>;
 
-// One opaque, mipmapped finish for all panes. The tint, polished edges and
-// etched safety stripes are static, with no reflection or transmission pass.
-function smokedGlass(): THREE.MeshBasicMaterial {
-  const size = 256;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    const v = y / (size - 1);
-    for (let x = 0; x < size; x++) {
-      const u = x / (size - 1);
-      const edge = Math.min(u, 1 - u);
-      const tint = .18 + .52 * v + .28 * v ** 6 + .13 * Math.exp(-v * 15);
-      const bevel = .2 * Math.exp(-edge * 72);
-      const etch = y === 110 || (y >= 114 && y <= 116);
-      const light = bevel + (etch ? .21 : 0) + (x === 2 || x === size - 3 ? .38 : 0);
-      const i = (y * size + x) * 4;
-      data[i] = 7 + tint * 45 + light * 110;
-      data[i + 1] = 26 + tint * 98 + light * 128;
-      data[i + 2] = 49 + tint * 96 + light * 134;
-      if (edge < .006) data.set([11, 31, 45], i);
-      data[i + 3] = 255;
-    }
-  }
-  const map = new THREE.DataTexture(data, size, size);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = THREE.RepeatWrapping;
-  map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.magFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return new THREE.MeshBasicMaterial({ map });
-}
-
 export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lobby | undefined,
-  annex: Annex, vrWalls: readonly SolidObstacle[]): THREE.Group {
+  annex: Annex, vrWalls: readonly SolidObstacle[], design: LoungeDesign = {}): THREE.Group {
   const group = new THREE.Group();
   group.name = 'First-person interior';
   const wall = new THREE.MeshStandardMaterial({ color: 0x3b3e50, roughness: .88 });
@@ -54,8 +26,8 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   const tile = new THREE.MeshStandardMaterial({ color: 0x34394c, emissive: 0x171b2c, roughness: .9 });
   const strip = new THREE.MeshBasicMaterial({ color: 0xbcaaff });
   const diffuser = new THREE.MeshBasicMaterial({ color: 0xfff3df });
-  const glass = smokedGlass();
-  const edge = new THREE.MeshBasicMaterial({ color: 0x65cada });
+  const glass = wallGlass('fps');
+  const edge = new THREE.MeshBasicMaterial({ color: USE_LEGACY_GLASS ? 0x65cada : 0x91ebf4, toneMapped: USE_LEGACY_GLASS });
   function box(mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) {
     if (w <= 0 || d <= 0 || h <= 0) return;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -81,8 +53,13 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   }
 
   // Stop at the existing top surface. Original panels, signs and sliding doors stay in place.
-  function extend(x: number, z: number, w: number, d: number, bottom: number) {
+  const runs: WallRun[] = [];
+  function extend(x: number, z: number, w: number, d: number, bottom: number, faces: number[] = [],
+    lower?: WallRun['lower']) {
     const alongX = w > d;
+    const center = alongX ? x : z, half = (alongX ? w : d) / 2;
+    if (half > 0) runs.push({ alongX, fixed: alongX ? z : x, start: center - half,
+      end: center + half, depth: alongX ? d : w, faces, lower });
     box(wall, x, (CEILING + bottom) / 2, z, w, CEILING - bottom, d);
     const band = (mat: THREE.Material, y: number, height: number, extra: number) =>
       box(mat, x, y, z, w + (alongX ? 0 : extra), height, d + (alongX ? extra : 0));
@@ -94,21 +71,18 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
     } else if (bottom < HIGH) band(frame, bottom + .045, .09, .025);
   }
 
-  function partition(x: number, z: number, length: number, alongX: boolean) {
+  function partition(x: number, z: number, length: number, alongX: boolean, faces = [-1, 1]) {
     const cap = 2.55;
     const pane = (mat: THREE.Material, y: number, h: number, depth: number) =>
       box(mat, x, y, z, alongX ? length : depth, h, alongX ? depth : length);
     // Enclose the original thin pane above its kickboard, leaving moving doors alone.
-    const panel = pane(glass, (.49 + cap) / 2, cap - .49, .09);
-    if (!panel) return;
-    // Keep the seam spacing consistent, finishing with a full pane at each jamb.
-    const uv = panel.geometry.attributes.uv;
-    const panes = Math.max(1, Math.round(length / 1.65));
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * panes);
-    pane(edge, cap - .11, .024, .098);
+    if (length <= 0) return;
+    group.add(glassPanel(glass, alongX ? length : .09, cap - .49, alongX ? .09 : length, x, (.49 + cap) / 2, z));
+    pane(edge, cap - .11, USE_LEGACY_GLASS ? .024 : .032, .098);
+    if (!USE_LEGACY_GLASS) pane(edge, .55, .032, .098);
     pane(frame, .51, .035, .105);
     pane(frame, cap - .045, .09, .13);
-    extend(x, z, alongX ? length : .12, alongX ? .12 : length, cap);
+    extend(x, z, alongX ? length : .12, alongX ? .12 : length, cap, faces, 'glass');
   }
 
   const { minX, maxX, minZ, maxZ } = bounds;
@@ -116,11 +90,11 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   const wing = annex.entrance;
   ceiling(minX, maxX, minZ, maxZ);
   if (wing) ceiling(maxX, wing.maxX, wing.minZ, wing.maxZ);
-  extend((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16, HIGH);
-  extend(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16, HIGH);
+  extend((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16, HIGH, [1], 'existing');
+  extend(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16, HIGH, [1], 'existing');
   const door = NAVIGATION.doorX;
   for (const [a, b] of [[minX + .16, door - 1.08], [door + 1.08, employeeX]]) {
-    partition((a + b) / 2, maxZ, b - a, true);
+    partition((a + b) / 2, maxZ, b - a, true, [-1]);
   }
   // The entrance frame is taller than the internal glass doors.
   extend(door, maxZ, 2.16, .12, 2.925);
@@ -130,7 +104,7 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
       const w = panel.maxX - panel.minX, d = panel.maxZ - panel.minZ;
       const x = (panel.maxX + panel.minX) / 2, z = (panel.maxZ + panel.minZ) / 2;
       if (d > w && x === employeeX) continue;
-      if (panel.opaqueHeight === HIGH) extend(x, z, w, .16, HIGH);
+      if (panel.opaqueHeight === HIGH) extend(x, z, w, .16, HIGH, [-1, 1], 'solid');
       else partition(x, z, Math.max(w, d), w > d);
     }
     for (const gate of lobby.portals) {
@@ -143,25 +117,45 @@ export function buildInterior(bounds: WorldBounds, employeeX: number, lobby: Lob
   }
 
   const front = RECEPTION_WALL_Z, depth = maxZ - front;
-  extend(employeeX + .08, front + (depth + .08) / 2, .16, depth - .08, HIGH);
+  // Only the waiting lounge side of the shared employee wall is public.
+  extend(employeeX + .08, front + (depth + .08) / 2, .16, depth - .08, HIGH, [-1], 'solid');
   extend(end - .08, front + (depth - .16) / 2, .16, depth - .16, LOW);
   extend((employeeX + end) / 2, maxZ - .08, end - employeeX, .16, LOW);
   // The staff and office walls already have full lintels across the openings.
   const officeEnd = wing ? serviceWing(employeeX).office.maxX : end;
   extend((employeeX + officeEnd) / 2, front, officeEnd - employeeX, .16, HIGH);
+  // One public facade spans all three lintels. Only the lower panels need door clearances.
+  const [staffDoor, officeDoor] = serviceWing(employeeX).doors;
+  const openings: [number, number][] = [[staffDoor - .94, staffDoor + .94]];
+  if (wing) {
+    openings.push([officeDoor - 1.85, officeDoor + 1.85],
+      [annex.doorX - annex.doorWidth - .08, annex.doorX + annex.doorWidth + .08]);
+  }
+  runs.push({ alongX: true, fixed: front, start: employeeX, end: wing?.maxX ?? end,
+    depth: .16, faces: [-1], openings });
   for (const panel of annex.obstacles) {
     if (panel.type !== 'wall') continue;
+    const east = Math.abs(panel.maxX - maxX) < .01 && panel.minX >= maxX - .2 &&
+      panel.maxZ <= (wing?.minZ ?? front) + .01;
     extend((panel.minX + panel.maxX) / 2, (panel.minZ + panel.maxZ) / 2,
-      panel.maxX - panel.minX, panel.maxZ - panel.minZ, panel.opaqueHeight ?? HIGH);
+      panel.maxX - panel.minX, panel.maxZ - panel.minZ, panel.opaqueHeight ?? HIGH, east ? [-1] : [], 'solid');
   }
   if (wing) extend(annex.doorX, annex.doorZ, annex.doorWidth, .16, HIGH);
   batchFixtures(group);
+  group.add(buildWallFinishes(runs, design));
   return group;
 }
 
 // The shell is never part of an isometric draw or a scene hit test.
 export class FirstPersonInterior {
   private shell?: THREE.Group;
+  private design: LoungeDesign = {};
+
+  setDesign({ walls, lighting, decor }: LoungeDesign): void {
+    if (this.design.walls === walls && this.design.lighting === lighting && this.design.decor === decor) return;
+    this.design = { walls, lighting, decor };
+    this.dispose();
+  }
   private readonly view = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
   private readonly storefront = new THREE.Box3();
@@ -186,7 +180,7 @@ export class FirstPersonInterior {
     if (!this.shell || this.bounds !== bounds || this.wing !== annex.entrance ||
         this.lobby !== lobby || this.vrWalls !== vrWalls) {
       this.dispose();
-      this.shell = buildInterior(bounds, employeeX, lobby, annex, vrWalls);
+      this.shell = buildInterior(bounds, employeeX, lobby, annex, vrWalls, this.design);
       this.bounds = bounds;
       this.wing = annex.entrance;
       this.lobby = lobby;

@@ -1,3 +1,4 @@
+import { choice, pcChoice, type ChoiceControl } from './GameChoice.ts';
 import '../styles/InventoryDialog.css';
 import { upgradeIcon } from './UpgradeIcons.ts';
 import type { DiamondPayments } from './DiamondPayments.ts';
@@ -170,13 +171,13 @@ export class WorkshopUI {
       }
     });
     this.backdrop.addEventListener('change', (event) => {
-      const target = event.target as HTMLElement;
+      const target = event.target as ChoiceControl;
       if (target.id === 'snake-level-picker') {
-        if (!this.snakeAnimating && this.requireLife()) this.startSnakeLevel(Number((target as HTMLSelectElement).value));
+        if (!this.snakeAnimating && this.requireLife()) this.startSnakeLevel(Number(target.value));
         this.render();
         return;
       }
-      if (target instanceof HTMLSelectElement && ['store-tier', 'store-group', 'store-station'].includes(target.id)) {
+      if (target.matches('game-choice') && ['store-tier', 'store-group', 'store-station'].includes(target.id)) {
         if (target.id === 'store-tier') this.storeTier = Number(target.value);
         else if (target.id === 'store-group') this.storeGroup = target.value;
         else this.storeStation = target.value;
@@ -236,6 +237,7 @@ export class WorkshopUI {
     });
     // Capture before the tycoon's window shortcuts. Modal input never rotates or moves furniture.
     window.addEventListener('keydown', (event) => {
+      if (document.querySelector('.choice-dialog[open]')) return;
       if (this.payments?.isOpen || document.querySelector('.reward-dialog[open]')) {
         event.stopImmediatePropagation();
         return;
@@ -362,7 +364,7 @@ export class WorkshopUI {
     const active = this.backdrop.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const focusAction = active?.dataset.action;
     const focusBooster = active?.dataset.booster;
-    const focusId = active?.id;
+    const focusId = active?.id || active?.closest('game-choice')?.id;
     if (this.view === 'store') {
       const previous = this.backdrop.querySelector<HTMLElement>('.gzt-store');
       const sameTab = previous?.dataset.tab === this.storeTab;
@@ -1050,9 +1052,9 @@ export class WorkshopUI {
       { label: 'Collisions', value: `${board.collisions} / ${MAX_SNAKE_COLLISIONS}`, accent: board.collisions >= MAX_SNAKE_COLLISIONS ? 'purple' : 'cyan' },
       { label: 'Escaped', dataAttr: 'data-snake-escaped', value: `${board.escapedIds.length} / ${level.snakes.length}`, accent: 'green' },
     ])}
-      <label class="snake-level-select">Level <select id="snake-level-picker" aria-label="Select Snake Escape level">
-        ${SNAKE_LEVELS.filter((l) => l.number <= unlockedMax).map((l) => `<option value="${l.number}" ${l.number === level.number ? 'selected' : ''}>${l.number} · ${l.name}</option>`).join('')}
-      </select></label>
+      <div class="snake-level-select">${choice('levels', 'Snake Escape levels', 'id="snake-level-picker"',
+        SNAKE_LEVELS.map(l => ({ value: String(l.number), label: 'Level ' + l.number, detail: l.name,
+          disabled: l.number > unlockedMax, completed: progress?.completedLevels.includes(l.number) })), level.number)}</div>
     </div>
     <div class="snake-stage">
       <div class="snake-board-viewport"><div class="snake-board-wrap">
@@ -1125,7 +1127,10 @@ export class WorkshopUI {
       <p>${session.status === 'won' ? `Game Lab Pass advanced · +${session.diamondReward ?? WIN_DIAMONDS} diamonds. This reward is already saved.` : 'No Pass XP awarded. Retry this level to keep progressing.'}</p><p class="puzzle-completion-tip">${session.status === 'won' ? level.tip : ''}</p></div>
       ${session.status === 'won' ? `<div class="result-actions"><button class="workshop-primary" data-action="next">${session.level === 100 ? 'Play Again' : 'Next Puzzle →'}</button>
       <button class="workshop-secondary" data-action="inventory">Open Inventory</button>
-      <label class="replay-label">Replay level <select id="replay-level" aria-label="Replay level">${PUZZLE_LEVELS.filter((entry) => entry.number <= state.highestUnlocked).map((entry) => `<option value="${entry.number}">${entry.number}</option>`).join('')}</select></label><button class="workshop-secondary" data-action="replay">Play</button></div>`
+      <div class="replay-label">Replay ${choice('levels', 'Replay level', 'id="replay-level"', PUZZLE_LEVELS.map(entry => ({
+        value: String(entry.number), label: 'Level ' + entry.number, detail: entry.buildPartShort,
+        disabled: entry.number > state.highestUnlocked, completed: state.completed.includes(entry.number),
+      })))}</div><button class="workshop-secondary" data-action="replay">Play</button></div>`
           : '<button class="workshop-primary" data-action="retry">Retry puzzle</button>'}</div></div>` : ''}`;
   }
 
@@ -1345,8 +1350,7 @@ export class WorkshopUI {
         ${matching.filter((copy) => copy.expiresAt === undefined).length} owned</p>
         ${matching.filter((copy) => copy.expiresAt !== undefined).map((copy) =>
         `<small>Rental · <span data-rental-countdown="${copy.expiresAt}">${Math.ceil((copy.expiresAt! - Date.now()) / 60000)}</span> min left</small>`).join('')}
-        ${nextCopy && usable.length ? `<label>Install on PC<select data-copy-target="${game.id}">${usable.map((station) =>
-          `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
+        ${nextCopy && usable.length ? `<label>Install on PC${pcChoice('Install on PC', `data-copy-target="${game.id}"`, usable)}</label>
           <button class="workshop-primary" data-install-license="${escapeHtml(nextCopy.id)}" data-copy-game="${game.id}">Install copy</button>`
           : nextCopy ? '<small>No compatible PC without this title.</small>' : ''}
         ${matching.filter((copy) => copy.stationId !== null).map((copy) =>
@@ -1375,12 +1379,13 @@ export class WorkshopUI {
       return `<article class="inventory-card" data-rank="Tier ${definition.tier}" data-free="${free.length}"><div class="stock-preview">${partArtwork(definition)}
         <div><span>Tier ${definition.tier} · ${definition.detail}</span><h3>${definition.name}</h3></div></div>
         <p class="inv-stock-line"><b>${free.length}</b> available · ${copies.length - free.length} installed · ${copies.length} owned</p>
-        ${free.length && stations.length ? `<label>Attach to PC<select data-equip-station="${definition.id}">${stations.map((station) => `<option value="${escapeHtml(station.id)}">${escapeHtml(station.name)}</option>`).join('')}</select></label>
+        ${free.length && stations.length ? `<label>Attach to PC${pcChoice('Attach to PC', `data-equip-station="${definition.id}"`, stations)}</label>
         <button class="workshop-primary" data-attach="${escapeHtml(free[0].id)}" data-part="${definition.id}" data-slot="${definition.slot}">Attach part</button><small class="equip-note" data-note="${definition.id}"></small>` : `<p class="workshop-muted">${!stations.length ? 'Build a PC to install this part.' : 'All copies are installed.'}</p>`}
         ${this.system.couponCount('maxUpgrade') && definition.tier < 5 ? `<label>Max Upgrade target
-          <select data-max-target="${definition.id}">${copies.map((part, index) => `<option value="${escapeHtml(part.id)}">${part.stationId
-        ? escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'Installed PC')
-        : 'Available copy ' + (index + 1)}</option>`).join('')}</select></label>
+          ${choice('items', 'Max Upgrade target', `data-max-target="${definition.id}"`, copies.map((part, index) => ({
+            value: part.id, image: definition.image, detail: definition.name,
+            label: part.stationId ? stations.find(station => station.id === part.stationId)?.name ?? 'Installed PC' : 'Available copy ' + (index + 1),
+          })))}</label>
           <button class="workshop-secondary" data-max-model="${definition.id}">Upgrade selected copy to Tier 5</button>` : ''}
         ${copies.filter((part) => part.stationId).map((part) => `<div class="installed-copy"><span>${escapeHtml(stations.find((station) => station.id === part.stationId)?.name ?? 'PC')}</span>
         <button class="workshop-secondary" data-detach="${escapeHtml(part.id)}" data-station="${escapeHtml(part.stationId!)}">Detach</button></div>`).join('')}</article>`;
@@ -1388,7 +1393,7 @@ export class WorkshopUI {
   }
 
   private updateEquipButton(): void {
-    for (const select of this.backdrop.querySelectorAll<HTMLSelectElement>('[data-equip-station]')) {
+    for (const select of this.backdrop.querySelectorAll<ChoiceControl>('[data-equip-station]')) {
       const partId = select.dataset.equipStation!, slot = getPart(partId).slot;
       const installed = this.system.state.parts.find((part) => part.stationId === select.value && getPart(part.partId).slot === slot);
       const button = this.backdrop.querySelector<HTMLElement>(`[data-part="${partId}"]`);
@@ -1437,9 +1442,9 @@ export class WorkshopUI {
         if (await this.rewards.confirmPurchase(name + ' coupon', price + ' diamonds', ticketArtwork(key)) !== 'approved') return;
         this.system.buyCoupon(key);
       } else if (d.maxItem !== undefined) {
-        const select = this.backdrop.querySelector<HTMLSelectElement>('[data-max-target]')!;
+        const select = this.backdrop.querySelector<ChoiceControl>('[data-max-target]')!;
         const offer = this.getOffers().find(o => o.id === select.value);
-        if (!offer || !select.selectedOptions[0].text.endsWith(' · ' + offer.price + ' 💎')) throw new Error('Equipment changed. Select again.');
+        if (!offer || select.selected?.price !== offer.price) throw new Error('Equipment changed. Select again.');
         if (await this.rewards.confirmPurchase(offer.name + ' · Max level', offer.price + ' diamonds', arcadeIcon('upgrades')) !== 'approved') return;
         const current = this.getOffers().find(o => o.id === offer.id);
         if (!current || current.price !== offer.price) throw new Error('Equipment changed. Select again.');
@@ -1475,7 +1480,7 @@ export class WorkshopUI {
         const i = Number(data.watch);
         const reason = this.system.adBlock(i);
         if (reason) throw new Error(reason);
-        const spare = button.closest('article')?.querySelector('select')?.value === 'spare';
+        const spare = button.closest('article')?.querySelector<ChoiceControl>('[data-chest-type]')?.value === 'spare';
         button.disabled = true;
         button.textContent = 'Loading test ad…';
         this.message = this.system.rewardTestAd(i, receipt, await this.watchAd(), spare);
@@ -1584,7 +1589,7 @@ export class WorkshopUI {
         this.system.claimPass(button.dataset.claimTrack, Number(button.dataset.claimLevel));
       } else if (action === 'start' || action === 'next' || action === 'replay') {
         if (!this.requireLife()) return;
-        const level = action === 'replay' ? Number(this.backdrop.querySelector<HTMLSelectElement>('#replay-level')?.value)
+        const level = action === 'replay' ? Number(this.backdrop.querySelector<ChoiceControl>('#replay-level')?.value)
           : action === 'next' ? Math.min(100, (this.system.state.session?.level ?? 0) + 1) : 1;
         this.system.start(level); this.selected = null; this.booster = null; this.hint = []; this.message = '';
       } else if (action === 'close-lives-modal') {
@@ -1671,17 +1676,17 @@ export class WorkshopUI {
       }
       else if (button.dataset.exchangePart) this.system.redeemSpare(button.dataset.exchangePart);
       else if (button.dataset.installLicense) {
-        const target = this.backdrop.querySelector<HTMLSelectElement>(`[data-copy-target="${button.dataset.copyGame}"]`);
+        const target = this.backdrop.querySelector<ChoiceControl>(`[data-copy-target="${button.dataset.copyGame}"]`);
         if (target?.value) { this.system.installGame(button.dataset.installLicense, target.value); SoundManager.getInstance().playEvent('install'); }
       } else if (button.dataset.uninstallLicense) {
         this.system.uninstallGame(button.dataset.uninstallLicense, button.dataset.station!);
       }
       else if (button.dataset.maxModel) {
-        const select = this.backdrop.querySelector<HTMLSelectElement>(`[data-max-target="${button.dataset.maxModel}"]`);
+        const select = this.backdrop.querySelector<ChoiceControl>(`[data-max-target="${button.dataset.maxModel}"]`);
         if (select?.value) this.system.upgradeWithCoupon(select.value);
       }
       else if (button.dataset.attach) {
-        const station = this.backdrop.querySelector<HTMLSelectElement>(`[data-equip-station="${button.dataset.part}"]`)!.value;
+        const station = this.backdrop.querySelector<ChoiceControl>(`[data-equip-station="${button.dataset.part}"]`)!.value;
         this.system.attach(button.dataset.attach, station, button.dataset.slot as PartSlot);
         SoundManager.getInstance().playEvent('install');
       } else if (button.dataset.detach) this.system.detach(button.dataset.detach, button.dataset.station!);

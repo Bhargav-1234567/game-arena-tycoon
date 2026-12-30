@@ -1,5 +1,6 @@
 import { batchFixtures } from '../services/StaticBatch.ts';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function buildAirConditioner(tier: number, interior = false): THREE.Group {
   const model = new THREE.Group();
@@ -11,15 +12,27 @@ export function buildAirConditioner(tier: number, interior = false): THREE.Group
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     mesh.position.set(x, y, z);
     model.add(mesh);
+    return mesh;
   };
   if (tier === 3) {
-    const center = interior ? .31 : .61;
-    box(white, .92, .16, .92, 0, 2.08, center);
-    box(metal, .41, .025, .41, 0, 1.985, center);
-    for (const offset of [-.34, .34]) {
-      box(vent, .66, .025, .07, 0, 1.985, center + offset);
-      box(vent, .07, .025, .56, offset, 1.985, center);
+    // Mount the rear plate against the wall, with both outlets facing into the room.
+    const y = interior ? 2 : 1.98;
+    const depth = interior ? .15 : .11;
+    box(metal, 1.47, .26, depth, 0, y, -depth / 2);
+    const casing = new THREE.Mesh(new RoundedBoxGeometry(1.58, .32, .28, 2, .046), white);
+    casing.position.set(0, y, .047);
+    model.add(casing);
+    for (const side of [-1, 1]) {
+      const x = side * .369;
+      box(vent, .71, .106, .022, x, y - .076, .194);
+      for (const offset of [-.026, .012]) {
+        box(metal, .68, .009, .044, x, y - .076 + offset, .211).rotation.x = .32;
+      }
+      box(vent, .65, .008, .052, x, y + .16, .055);
     }
+    box(vent, .19, .066, .014, .59, y + .063, .191);
+    box(display, .074, .014, .008, .56, y + .063, .201);
+    box(display, .018, .018, .008, .65, y + .063, .201);
   } else {
     const duct = tier >= 4;
     const length = interior && duct ? 1.9 : [1.12, 1.44, 1.45, 2.7, 3.2][tier - 1];

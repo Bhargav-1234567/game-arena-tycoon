@@ -26,7 +26,7 @@ export function openSettings(save?: () => boolean): void {
       '<p>Enter your lounge to save or reset progress.</p>'}
     <p>Icons by Delapouite and Lorc, <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>,
     licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Colors and backgrounds modified.</p></div>`;
-  body.children[1].append(mobileSettings('segmented'));
+  body.children[1].append(mobileSettings());
   const mute = body.querySelector<HTMLButtonElement>('[data-mute]')!;
   const refresh = () => { mute.textContent = sound.isMuted ? 'Unmute audio' : 'Mute audio'; };
   refresh();

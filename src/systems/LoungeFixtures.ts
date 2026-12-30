@@ -1,4 +1,6 @@
+import { glassPanel, wallGlass } from '../services/WallGlass.ts';
 import { batchFixtures } from '../services/StaticBatch.ts';
+import { buildStorefront } from '../entities/Storefront.ts';
 import * as THREE from 'three';
 import { NAVIGATION, SERVICE_ROOM_ENTRY_WALL_HEIGHT } from '../data/world-layout.ts';
 import type { WorldBounds } from '../data/world-layout.ts';
@@ -11,10 +13,30 @@ const POSTERS = [
   { title: 'HIGH SCORE', color: '#bc6539', motif: 'controller' },
   { title: 'MIDNIGHT RUN', color: '#a13e61', motif: 'skyline' },
   { title: 'CO-OP NIGHT', color: '#347668', motif: 'controller' },
-  { title: 'NEXT LEVEL', color: '#5059a4', motif: 'circuit' },
 ] as const;
+export const POSTER_COUNT = POSTERS.length;
 
-function drawPoster(ctx: CanvasRenderingContext2D, aspect: number, index: number): void {
+export function wallPalette({ entrance = 1, walls = 1, lighting = 1 }: LoungeDesign) {
+  return {
+    frame: new THREE.MeshStandardMaterial({ color: entrance >= 4 ? 0x233856 : 0x272432, roughness: .62 }),
+    cool: new THREE.MeshBasicMaterial({ color: [0xa88aff, 0xdc9bff, 0x9baeff, 0xc994ff, 0xffa3e8][lighting - 1] }),
+    accent: new THREE.MeshStandardMaterial({ color: [0x3c555d, 0x35586c, 0x39445d, 0x795340, 0x53466e][walls - 1] }),
+  };
+}
+
+// Local coordinates relative to the center of one wall bay.
+export function drawWallPanel(spacing: number, walls: number, { accent, frame, cool }: ReturnType<typeof wallPalette>,
+  box: (mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => void): void {
+  const width = spacing - .22;
+  const y = SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2;
+  box(accent, width, walls >= 3 ? 1.37 : .73, .085, 0, y, .04);
+  if (walls >= 4) for (let slat = -3; slat <= 3; slat++) {
+    box(frame, .045, 1.29, .035, slat * width / 9, y, .095);
+  }
+  if (walls >= 5) box(cool, width - .06, .045, .04, 0, .45, .105);
+}
+
+export function drawPoster(ctx: CanvasRenderingContext2D, aspect: number, index: number): void {
   const { title, color, motif } = POSTERS[index];
   const background = ctx.createLinearGradient(0, 0, 0, 512);
   background.addColorStop(0, '#181329');
@@ -79,7 +101,7 @@ export class LoungeFixtures {
     this.interior.name = 'Lounge finishes';
   }
 
-  rebuild(bounds: WorldBounds, design: LoungeDesign, frontageEnd = bounds.maxX): void {
+  rebuild(bounds: WorldBounds, design: LoungeDesign, frontageEnd = bounds.maxX, frontageLevel = 0): void {
     const previousPeriod = this.lightPeriod ?? 'day';
     this.lightPeriod = undefined;
     this.lightBounds = { ...bounds };
@@ -109,17 +131,17 @@ export class LoungeFixtures {
     this.lightingLevel = lighting;
     const decor = design.decor ?? 1;
     this.entranceTier = entry;
-    const frame = new THREE.MeshStandardMaterial({ color: entry >= 4 ? 0x233856 : 0x272432, roughness: .62 });
+    const palette = wallPalette(design);
+    const { frame, cool, accent } = palette;
     const stone = new THREE.MeshStandardMaterial({ color: [0x384b60, 0x47556b, 0x343955, 0x202b46, 0x31254b][entry - 1] });
     const cladding = new THREE.MeshStandardMaterial({ color: 0x665b64, roughness: .81 });
     const timber = new THREE.MeshStandardMaterial({ color: 0xb47542, roughness: .7 });
     const glass = new THREE.MeshStandardMaterial({ color: entry === 2 ? 0x789dcf : 0x96a9cf, transparent: true,
       opacity: entry === 2 ? .24 : .12, depthWrite: false, roughness: .4, side: THREE.DoubleSide });
+    const glazing = wallGlass(glass);
     const metal = new THREE.MeshStandardMaterial({ color: 0xc3d3dc, metalness: .42, roughness: .45 });
     const neon = new THREE.MeshBasicMaterial({ color: entry >= 5 ? 0x91f3ff : 0xe6a2ff });
     const warm = new THREE.MeshBasicMaterial({ color: 0xffd29a });
-    const cool = new THREE.MeshBasicMaterial({ color: [0xa88aff, 0xdc9bff, 0x9baeff, 0xc994ff, 0xffa3e8][lighting - 1] });
-    const accent = new THREE.MeshStandardMaterial({ color: [0x3c555d, 0x35586c, 0x39445d, 0x795340, 0x53466e][walls - 1] });
     const box = (parent: THREE.Group, mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       mesh.position.set(x, y, z);
@@ -128,6 +150,11 @@ export class LoungeFixtures {
     };
     const { minX, maxX, minZ, maxZ } = bounds;
     const doorX = NAVIGATION.doorX, doorZ = NAVIGATION.doorZ;
+    if (frontageLevel > 0) {
+      const storefront = buildStorefront(frontageLevel, doorX - minX, frontageEnd - doorX);
+      storefront.position.set(doorX, 0, doorZ);
+      this.frontage.add(storefront);
+    }
     const span = maxX - minX, mid = (minX + maxX) / 2;
     const sign = loungeArtwork(2.19, .24, (ctx, aspect) => {
       ctx.fillStyle = '#172333';
@@ -149,7 +176,7 @@ export class LoungeFixtures {
       box(this.frontage, cladding, width, .47, .12, x, .235, doorZ);
       box(this.frontage, timber, width, .045, .145, x, .478, doorZ);
       box(this.frontage, neon, width, .019, .128, x, .12, doorZ);
-      box(this.panels, glass, width, .87, .035, x, .93, doorZ);
+      if (width > 0) this.panels.add(glassPanel(glazing, width, .87, .035, x, .93, doorZ));
       box(this.frontage, frame, .11, 2.8, .13, doorX + side * 1.1, 1.4, doorZ);
       const leaf = new THREE.Group();
       this.doors.push(leaf);
@@ -172,23 +199,23 @@ export class LoungeFixtures {
     const lightCount = lighting >= 3 ? 3 : 2;
     for (let i = 0; i < lightCount; i++) {
       const x = minX + 1.15 + i * (span - 2.3) / (lightCount - 1);
-      box(this.interior, frame, lighting >= 3 ? 1.48 : .57, .19, .28, x, 1.9, minZ + .23);
-      box(this.interior, i === 0 ? warm : cool, lighting >= 3 ? 1.29 : .42, .055, .28, x, 1.78, minZ + .25);
+      // Keep the light housing above the tallest wall-mounted AC units.
+      box(this.interior, frame, lighting >= 3 ? 1.48 : .57, .19, .28, x, 2.35, minZ + .23);
+      box(this.interior, i === 0 ? warm : cool, lighting >= 3 ? 1.29 : .42, .055, .28, x, 2.23, minZ + .25);
       const light = new THREE.PointLight(i === 0 ? 0xffc783 : 0x89c8ff, 7 + lighting * 2, 9);
       light.position.set(x, 2.6, minZ + .66);
       this.interior.add(light);
       this.mountedLights.push(light);
     }
-    if (lighting >= 4) box(this.interior, cool, span - .4, .025, .035, mid, 2.12, minZ + .19);
-    if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .17, 1.91, maxZ - 2.04);
+    if (lighting >= 4) box(this.interior, cool, span - .4, .025, .035, mid, 2.48, minZ + .19);
+    if (lighting >= 5) box(this.interior, warm, .08, .07, Math.min(3.6, maxZ - minZ - 1), minX + .17, 2.35, maxZ - 2.04);
 
-    const posterArt = new Map<number, THREE.Mesh>();
     const displayHeight = SERVICE_ROOM_ENTRY_WALL_HEIGHT / 2;
     const displayWalls = [
       { x: mid - .08, z: minZ + .16, width: span - .16, angle: 0 },
       { x: minX + .16, z: (minZ + maxZ + .16) / 2, width: maxZ - minZ - .16, angle: Math.PI / 2 },
     ];
-    for (const [wallIndex, wall] of displayWalls.entries()) {
+    for (const wall of displayWalls) {
       const finish = new THREE.Group();
       finish.position.set(wall.x, 0, wall.z);
       finish.rotation.y = wall.angle;
@@ -196,14 +223,10 @@ export class LoungeFixtures {
 
       const panelCount = Math.ceil(wall.width / 2);
       const panelSpacing = wall.width / panelCount;
-      const panelWidth = panelSpacing - .22;
       for (let index = 0; index < panelCount; index++) {
         const x = (index + .5) * panelSpacing - wall.width / 2;
-        box(finish, accent, panelWidth, walls >= 3 ? 1.37 : .73, .085, x, displayHeight, .04);
-        if (walls >= 4) for (let slat = -3; slat <= 3; slat++) {
-          box(finish, frame, .045, 1.29, .035, x + slat * panelWidth / 9, displayHeight, .095);
-        }
-        if (walls >= 5) box(finish, cool, panelWidth - .06, .045, .04, x, .45, .105);
+        drawWallPanel(panelSpacing, walls, palette, (mat, w, h, d, offset, y, z) =>
+          box(finish, mat, w, h, d, x + offset, y, z));
       }
 
       const wallSign = loungeArtwork(1.9, 1.18, (ctx, aspect) => {
@@ -218,27 +241,6 @@ export class LoungeFixtures {
       });
       wallSign.position.set(0, displayHeight, .13);
       finish.add(wallSign);
-
-      const edge = wall.width / 2 - .75;
-      const firstOffset = 1.47;
-      const spacing = 2.95 - decor * .23;
-      const postersPerSide = 1 + Math.floor((edge - firstOffset) / spacing);
-      for (const side of [-1, 1]) {
-        let variantSeed = 749 + wallIndex * 733 + side * 331;
-        for (let slot = 0; slot < postersPerSide; slot++) {
-          // Seed by wall and slot so a rebuild preserves the existing poster designs.
-          variantSeed = (Math.imul(variantSeed, 1664525) + 1013904223) >>> 0;
-          const variant = slot === 0 && wallIndex === 0 ? (side < 0 ? 0 : 1) : (variantSeed >>> 16) % POSTERS.length;
-          const offset = postersPerSide > 1 ? firstOffset + slot * (edge - firstOffset) / (postersPerSide - 1) : firstOffset;
-          const x = side * offset;
-          box(finish, decor >= 3 ? cool : frame, .69, 1.02, .055, x, displayHeight, .135);
-          const existing = posterArt.get(variant);
-          const poster = existing?.clone() ?? loungeArtwork(.61, .94, (ctx, aspect) => drawPoster(ctx, aspect, variant));
-          if (!existing) posterArt.set(variant, poster);
-          poster.position.set(x, displayHeight, .168);
-          finish.add(poster);
-        }
-      }
 
       if (decor >= 4) {
         box(finish, frame, 1.85, .10, .3, 0, .22, .18);
