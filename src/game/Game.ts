@@ -697,16 +697,9 @@ export class Game {
 
   public async start(onProgress?: (message: string, completed?: number, total?: number) => void) {
     onProgress?.('Loading models');
-    // 1. Preload user 3D assets for instant rendering
+    // 1. Preload core models for instant rendering
     const assetMgr = AssetManager.getInstance();
     await assetMgr.preload([
-      // Building Kit Environment
-      '/assets/models/game creation/Building Kit/Floor.glb',
-      '/assets/models/game creation/Building Kit/Wall.glb',
-      '/assets/models/game creation/Building Kit/Wall Window Square.glb',
-      '/assets/models/game creation/Building Kit/Wall Doorway Square.glb',
-      '/assets/models/game creation/Building Kit/Modern door.glb',
-      '/assets/models/game creation/Building Kit/Wall Corner Column.glb',
       // Equipment & Peripherals (Lvl 1)
       'builtin:station-desk-1',
       'builtin:station-chair-1',
@@ -717,35 +710,17 @@ export class Game {
       'builtin:station-speaker-1',
       'builtin:station-headphones-1',
       // Facilities (Lvl 1 - 4)
-      '/assets/models/furniture/counters/reception_lvl1.glb',
-      '/assets/models/furniture/counters/reception_lvl2.glb',
-      '/assets/models/furniture/counters/reception_lvl3.glb',
-      '/assets/models/furniture/counters/reception_lvl4.glb',
       'builtin:facility-arcade-1',
       'builtin:facility-vending-1',
-      '/assets/models/furniture/sofas/sofa_lvl1.glb',
-      '/assets/models/furniture/sofas/sofa_lvl2.glb',
-      '/assets/models/furniture/sofas/sofa_lvl3.glb',
-      '/assets/models/furniture/sofas/sofa_lvl4.glb',
       // Original in-house meshes, rigs, textures and animation clips.
       ...ORIGINAL_CHARACTERS.map((character) => character.gamePath),
-      // Exterior City Environment & Vehicles
-      '/assets/models/environment/city/Big Building.glb',
-      '/assets/models/environment/city/Building Green.glb',
-      '/assets/models/environment/city/Brown Building.glb',
-      '/assets/models/environment/city/Building Red.glb',
-      '/assets/models/environment/city/Pizza Corner.glb',
-      '/assets/models/environment/city/Car.glb',
-      '/assets/models/environment/city/Sports Car.glb',
-      '/assets/models/environment/city/SUV.glb',
-      '/assets/models/environment/city/Police Car.glb'
     ], (completed, total) => onProgress?.('Loading models', completed, total));
 
     // 2. Build Floor Grid
     onProgress?.('Building your lounge');
     await this.gridSystem.buildFloor(this.sceneManager.scene);
 
-    // 3. Build Perimeter Walls & Doorway from Building Kit
+    // 3. Build Perimeter Walls & Doorway
     await this.expansionSystem.setup();
     if (this.lobbyLayout === 'zoned') {
       this.zonedLobby = new ZonedLobby(this.employeeRoom.x === EMPLOYEE_ROOM_X);

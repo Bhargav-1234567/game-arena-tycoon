@@ -34,7 +34,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 300,
     width: 4,
     height: 3,
-    modelPath: '/assets/models/furniture/counters/reception_lvl1.glb',
+    modelPath: 'builtin:reception-1',
     description: 'Executive front desk equipped with guest sign-in book, nameplate & pen mug.',
     reputationBonus: 10
   },
@@ -85,7 +85,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 180,
     width: 2,
     height: 1,
-    modelPath: '/assets/models/furniture/sofas/sofa_lvl1.glb',
+    modelPath: 'builtin:lounge:sofa-1',
     description: 'Simple waiting bench for lounge visitors.',
     reputationBonus: 8
   },
@@ -102,7 +102,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 80,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/decorations/plant_indoor.glb',
+    modelPath: 'builtin:lounge:plant_indoor',
     description: 'Lush greenery to boost lounge ambiance and mood.',
     reputationBonus: 6
   },
@@ -113,7 +113,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 240,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/decorations/neon_sign_game.glb',
+    modelPath: 'builtin:lounge:neon_sign_game',
     description: 'Cyber neon sign with vibrant glow.',
     reputationBonus: 15
   },
@@ -124,7 +124,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 50,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/environment/walls/wall_straight.glb',
+    modelPath: 'builtin:building:wall_straight',
     description: 'Sound-dampening wall module to organize VIP gaming areas.',
     reputationBonus: 2
   },
@@ -137,7 +137,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 40,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Floor.glb',
+    modelPath: 'builtin:building:floor_full',
     description: 'Sturdy 2m x 2m modular floor slab.',
     reputationBonus: 1
   },
@@ -148,7 +148,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 25,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Floor Half.glb',
+    modelPath: 'builtin:building:floor_half',
     description: '1m x 2m modular interior floor tile.',
     reputationBonus: 1
   },
@@ -159,7 +159,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 15,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Floor Quarter.glb',
+    modelPath: 'builtin:building:floor_quarter',
     description: '1m x 1m compact floor tile.',
     reputationBonus: 1
   },
@@ -170,7 +170,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 35,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Floor Corner Round.glb',
+    modelPath: 'builtin:building:floor_corner_round',
     description: 'Polished 2m x 2m rounded corner floor tile.',
     reputationBonus: 1
   },
@@ -181,7 +181,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 35,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Floor Corner Diagona.glb',
+    modelPath: 'builtin:building:floor_corner_diagonal',
     description: 'Beveled 2m x 2m diagonal corner floor tile.',
     reputationBonus: 1
   },
@@ -194,7 +194,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 50,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall.glb',
+    modelPath: 'builtin:building:wall_solid',
     description: '2m full-height solid wall module for room dividing.',
     reputationBonus: 2
   },
@@ -205,7 +205,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 30,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Half.glb',
+    modelPath: 'builtin:building:wall_half',
     description: '1m wide full-height wall connector.',
     reputationBonus: 1
   },
@@ -216,7 +216,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 40,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Low.glb',
+    modelPath: 'builtin:building:wall_low',
     description: 'Half-height divider wall for organizing lounge zones.',
     reputationBonus: 2
   },
@@ -227,7 +227,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 60,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner.glb',
+    modelPath: 'builtin:building:wall_corner',
     description: '90-degree outer corner wall junction.',
     reputationBonus: 2
   },
@@ -238,7 +238,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 65,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner Round.glb',
+    modelPath: 'builtin:building:wall_corner_round',
     description: 'Curved seamless corner wall module.',
     reputationBonus: 2
   },
@@ -249,7 +249,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 65,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner Diagonal.glb',
+    modelPath: 'builtin:building:wall_corner_diag',
     description: 'Modern 45-degree diagonal wall corner.',
     reputationBonus: 2
   },
@@ -262,7 +262,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 75,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Square.glb',
+    modelPath: 'builtin:building:wall_win_square',
     description: 'Large square glass window wall.',
     reputationBonus: 3
   },
@@ -273,7 +273,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 140,
     width: 1,
     height: 4,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Wide.glb',
+    modelPath: 'builtin:building:wall_win_wide',
     description: '4m wide floor-to-ceiling panoramic glass window.',
     reputationBonus: 5
   },
@@ -284,7 +284,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 80,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Round.glb',
+    modelPath: 'builtin:building:wall_win_round',
     description: 'Contemporary circular porthole window wall.',
     reputationBonus: 3
   },
@@ -295,7 +295,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 85,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Square D.glb',
+    modelPath: 'builtin:building:wall_win_sq_double',
     description: 'Dual-pane architectural window wall.',
     reputationBonus: 3
   },
@@ -306,7 +306,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 150,
     width: 1,
     height: 4,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Wide Rou.glb',
+    modelPath: 'builtin:building:wall_win_wide_round',
     description: '4m wide architectural rounded glass window.',
     reputationBonus: 5
   },
@@ -317,7 +317,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 90,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Window Round De.glb',
+    modelPath: 'builtin:building:wall_win_round_deco',
     description: 'Decorative circular framed window.',
     reputationBonus: 4
   },
@@ -330,7 +330,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 70,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Doorway Square.glb',
+    modelPath: 'builtin:building:wall_doorway_square',
     description: '2m open doorway archway for walkthroughs.',
     reputationBonus: 2
   },
@@ -341,7 +341,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 75,
     width: 1,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Doorway Round.glb',
+    modelPath: 'builtin:building:wall_doorway_round',
     description: 'Curved archway opening for walkthroughs.',
     reputationBonus: 2
   },
@@ -352,7 +352,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 120,
     width: 1,
     height: 4,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Doorway Wide.glb',
+    modelPath: 'builtin:building:wall_doorway_wide',
     description: 'Grand 4m wide double-door archway.',
     reputationBonus: 4
   },
@@ -363,7 +363,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 60,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Red Door.glb',
+    modelPath: 'builtin:building:door_red',
     description: 'Vibrant red entrance door with chrome handle.',
     reputationBonus: 2
   },
@@ -374,7 +374,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 70,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Modern door.glb',
+    modelPath: 'builtin:building:door_modern',
     description: 'Contemporary steel and glass office door.',
     reputationBonus: 2
   },
@@ -385,7 +385,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 55,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Grey Door.glb',
+    modelPath: 'builtin:building:door_grey',
     description: 'Heavy matte grey security door.',
     reputationBonus: 2
   },
@@ -396,7 +396,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 60,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/White door.glb',
+    modelPath: 'builtin:building:door_white',
     description: 'Clean white interior panel door.',
     reputationBonus: 2
   },
@@ -407,7 +407,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 65,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Wooden Door.glb',
+    modelPath: 'builtin:building:door_wood',
     description: 'Polished natural timber door.',
     reputationBonus: 2
   },
@@ -418,7 +418,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 70,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Rounded Door.glb',
+    modelPath: 'builtin:building:door_rounded',
     description: 'Curved arch security vault door.',
     reputationBonus: 2
   },
@@ -429,7 +429,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 75,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Wooden Door Rounded.glb',
+    modelPath: 'builtin:building:door_wood_rounded',
     description: 'Carved natural wood rounded arch door.',
     reputationBonus: 2
   },
@@ -442,7 +442,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 45,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Column.glb',
+    modelPath: 'builtin:building:column_pillar',
     description: 'Square load-bearing architectural column.',
     reputationBonus: 2
   },
@@ -453,7 +453,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 35,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Column Thin.glb',
+    modelPath: 'builtin:building:column_thin',
     description: 'Slim aesthetic pillar for interior detailing.',
     reputationBonus: 1
   },
@@ -464,7 +464,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 55,
     width: 1,
     height: 1,
-    modelPath: '/assets/models/game creation/Building Kit/Column Wide.glb',
+    modelPath: 'builtin:building:column_wide',
     description: 'Heavy reinforced industrial column.',
     reputationBonus: 2
   },
@@ -475,7 +475,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 70,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner Column.glb',
+    modelPath: 'builtin:building:column_corner',
     description: 'Structural corner column connector.',
     reputationBonus: 2
   },
@@ -486,7 +486,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 75,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner Column B.glb',
+    modelPath: 'builtin:building:column_corner_b',
     description: 'Beveled corner architectural column.',
     reputationBonus: 2
   },
@@ -497,7 +497,7 @@ export const BUILDABLE_ITEMS: BuildableItem[] = [
     price: 65,
     width: 2,
     height: 2,
-    modelPath: '/assets/models/game creation/Building Kit/Wall Corner Column S.glb',
+    modelPath: 'builtin:building:column_corner_s',
     description: 'Slimline corner architectural column.',
     reputationBonus: 2
   }

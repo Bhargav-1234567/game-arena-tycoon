@@ -59,7 +59,7 @@ The interface favicon at `public/favicon.svg` is original SVG artwork created fo
 
 Puzzle component silhouettes and hazard styling in `src/puzzle/presentation.ts` and `src/puzzle.css` are adapted from the user-provided local Build & Boot project's `Home.razor.cs` and `wwwroot/css/app.css`. Level/build descriptions and tips are synchronized from its `GameCatalog.cs`. These are local project sources; no external image, font or asset pack was downloaded for the puzzle artwork.
 
-The Pixel District storefronts, roofs, signs, streets, trees, plaza, lighting fixtures and map controls are original procedural geometry, Canvas text and CSS. Imported neighborhood buildings, cars, bus and bicycle reuse the existing city GLB files under `public/assets/models/environment/city/`; no new external asset pack was downloaded for this feature. Existing source/license records still apply; the procedural additions do not independently verify the provenance of imported files.
+The Pixel District storefronts, roofs, signs, streets, trees, plaza, lighting fixtures and map controls are original procedural geometry, Canvas text and CSS. The neighborhood, City Rush props, sofas, planter and neon sign use original Three.js geometry authored for this project in `src/entities/SceneryModels.ts`. Building pieces use original geometry in `src/entities/BuildWallModel.ts`. No external model or texture pack is required for these assets.
 
 The historical imported-asset records below identify assets sourced from **Kenney**
 and **Quaternius**. They do not describe the new original character family.

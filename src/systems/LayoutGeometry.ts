@@ -85,7 +85,7 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
         box({ minX: x - .25, maxX: x + .25, minZ: halfDepth - .455, maxZ: halfDepth - .005 }, 'facility', '_table');
       }
     } else if (type === 'sofa' && facilityLevel === 4) {
-      // Local extents measured from sofa_lvl4.glb. Only the ottoman reaches
+      // Match the custom sectional footprint. Only the ottoman reaches
       // the full depth, leaving room to walk around either side.
       box({ minX: -halfWidth, maxX: halfWidth, minZ: -halfDepth, maxZ: .05 }, 'facility');
       box({ minX: -1.01, maxX: -.30, minZ: .05, maxZ: .53 }, 'facility', '_chaise');

@@ -1,3 +1,4 @@
+import { buildStreetModel, type StreetModel } from '../entities/SceneryModels.ts';
 import { batchCharacter } from '../characters/CharacterBatch.ts';
 import { StaticPalette } from '../services/StaticBatch.ts';
 import { drawFittedText } from '../services/LoungeArtwork.ts';
@@ -457,8 +458,12 @@ export class NeighborhoodScene {
     }
   }
 
-  private async fitModel(path: string, width: number, height: number, depth: number): Promise<THREE.Group> {
-    const model = await AssetManager.getInstance().loadModel(path); model.updateMatrixWorld(true);
+  private readonly streetTemplates = new Map<StreetModel, THREE.Group>();
+
+  private fitModel(name: StreetModel, width: number, height: number, depth: number): THREE.Group {
+    if (!this.streetTemplates.has(name)) this.streetTemplates.set(name, buildStreetModel(name));
+    const model = this.streetTemplates.get(name)!.clone();
+    model.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     model.scale.multiplyScalar(Math.min(width / Math.max(.001, size.x), height / Math.max(.001, size.y), depth / Math.max(.001, size.z)));
     model.updateMatrixWorld(true);
@@ -468,15 +473,15 @@ export class NeighborhoodScene {
   }
 
   private async buildNeighbors(): Promise<void> {
-    for (const name of ['Building Green', 'Brown Building', 'Building Red']) {
-      const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 7, 5.5, 5);
+    for (const name of ['Building Green', 'Brown Building', 'Building Red'] as const) {
+      const model = this.fitModel(name, 7, 5.5, 5);
       this.neighbors.push(model); this.group.add(model);
     }
     for (const [name, z] of [['Car', 1.5], ['Sports Car', 7.5]] as const) {
-      const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 2, 1.5, 3.7);
+      const model = this.fitModel(name, 2, 1.5, 3.7);
       model.position.z = z; this.parking.add(model);
     }
-    const bicycle = await this.fitModel('/assets/models/environment/city/Bicycle.glb', 2, 1.5, 3.7);
+    const bicycle = this.fitModel('Bicycle', 2, 1.5, 3.7);
     bicycle.position.set(-7.6, 0, 9.5); this.group.add(bicycle);
   }
 
@@ -493,11 +498,11 @@ export class NeighborhoodScene {
       ['SUV', -28, rear + 1.05, -1, 3.8, 110], ['Car', 57, rear - 1.05, 1, 4.4, 110],
     ] as const;
     for (const [name, x, z, direction, speed, limit] of routes) {
-      const model = await this.fitModel(`/assets/models/environment/city/${name}.glb`, 1.7, 1.5, 3.3);
+      const model = this.fitModel(name, 1.7, 1.5, 3.3);
       model.position.set(x, .06, z); model.rotation.y = direction * Math.PI / 2;
       this.group.add(model); this.vehicles.push({ mesh: model, speed, direction, limit });
     }
-    this.bus = await this.fitModel('/assets/models/environment/city/Bus.glb', 2.1, 2.3, 6);
+    this.bus = this.fitModel('Bus', 2.1, 2.3, 6);
     this.bus.rotation.y = -Math.PI / 2; this.bus.position.set(35, .06, NAVIGATION.busLaneZ); this.bus.visible = false; this.loungeTraffic.add(this.bus);
   }
 

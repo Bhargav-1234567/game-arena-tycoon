@@ -31,7 +31,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 1,
     name: 'Compact Lobby Bench',
     price: 180,
-    model: '/assets/models/furniture/sofas/sofa_lvl1.glb',
+    model: 'builtin:lounge:sofa-1',
     perkDescription: 'Simple waiting bench for lounge visitors.',
     reputationBonus: 8,
     rotationOffset: 0
@@ -40,7 +40,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 2,
     name: 'Modern 2-Seat Sofa',
     price: 380,
-    model: '/assets/models/furniture/sofas/sofa_lvl2.glb',
+    model: 'builtin:lounge:sofa-2',
     perkDescription: 'Plush cushions improve customer patience and comfort.',
     reputationBonus: 18,
     rotationOffset: 0
@@ -49,7 +49,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 3,
     name: 'Executive Leather Couch',
     price: 750,
-    model: '/assets/models/furniture/sofas/sofa_lvl3.glb',
+    model: 'builtin:lounge:sofa-3',
     perkDescription: 'Supple leather seating with deep cushions.',
     reputationBonus: 32,
     rotationOffset: 0
@@ -58,7 +58,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 4,
     name: 'VIP Sectional Lounge',
     price: 1500,
-    model: '/assets/models/furniture/sofas/sofa_lvl4.glb',
+    model: 'builtin:lounge:sofa-4',
     perkDescription: 'Spacious sectional sofa with built-in USB ports. Maximum comfort!',
     reputationBonus: 55,
     rotationOffset: 0

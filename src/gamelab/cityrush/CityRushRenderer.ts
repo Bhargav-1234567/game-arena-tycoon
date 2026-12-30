@@ -1,36 +1,11 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildStreetModel } from '../../entities/SceneryModels.ts';
 import { CityRunner } from './CityRunner.ts';
 import { DISTRICTS, LANE_X, POWER_ICONS, districtIndex } from './CityRushEngine.ts';
 import type { CityRushEngine, ObstacleKind, PickupKind } from './CityRushEngine.ts';
 
 const CHUNK_COUNT = 6;
 const CHUNK_LENGTH = 24;
-
-const MODEL_PATHS = {
-  barricade: '/assets/models/game creation/Building Kit/Barricade.glb',
-  tree: '/assets/models/environment/city/Tree.glb',
-  trafficLight: '/assets/models/environment/city/Traffic Light.glb',
-  cone: '/assets/models/environment/city/Cone.glb',
-  policeCar: '/assets/models/environment/city/Police Car.glb',
-  suv: '/assets/models/environment/city/SUV.glb',
-} as const;
-
-const gltfCache = new Map<string, Promise<GLTF>>();
-const sharedLoader = new GLTFLoader();
-
-function loadCachedGltf(path: string): Promise<GLTF> {
-  let cached = gltfCache.get(path);
-  if (!cached) {
-    cached = sharedLoader.loadAsync(encodeURI(path)).catch((error: unknown) => {
-      gltfCache.delete(path);
-      throw error;
-    });
-    gltfCache.set(path, cached);
-  }
-  return cached;
-}
 
 function fitToBox(root: THREE.Object3D, targetHeight: number, maxWidth?: number): THREE.Group {
   const wrapper = new THREE.Group();
@@ -51,13 +26,12 @@ function fitToBox(root: THREE.Object3D, targetHeight: number, maxWidth?: number)
   return wrapper;
 }
 
-/** Lightweight low-poly Three.js renderer using real GLB assets and pooled road/obstacle entities. */
+/** Lightweight low-poly Three.js renderer using custom scenery and pooled road/obstacle entities. */
 export class CityRushRenderer {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private resizeObserver: ResizeObserver;
-  private disposed = false;
 
   private chunks: THREE.Group[] = [];
   private playerGroup: THREE.Group;
@@ -83,14 +57,22 @@ export class CityRushRenderer {
   private readonly districtBlocks: THREE.InstancedMesh[] = [];
   private readonly districtWindows: THREE.InstancedMesh[] = [];
   private readonly districtIds: number[] = [];
-  private templates: Partial<Record<keyof typeof MODEL_PATHS, THREE.Object3D>> = {};
+  private readonly templates = {
+    barricade: fitToBox(buildStreetModel('Barricade'), .95, 1.75),
+    policeCar: fitToBox(buildStreetModel('Police Car'), 1.55, 1.85),
+    suv: fitToBox(buildStreetModel('SUV'), 1.6, 1.85),
+    cone: fitToBox(buildStreetModel('Cone'), .78, .9),
+    tree: fitToBox(buildStreetModel('Tree'), 5.2),
+    trafficLight: fitToBox(buildStreetModel('Traffic Light'), 4.2)
+  };
+
   private runTime = 0;
   private obstacleStyles = new Map<string, THREE.Group>();
   private obstacleResources: THREE.Group[] = [];
   public needsRender = true;
   private readonly roadMatrix = new THREE.Matrix4();
 
-  constructor(private canvas: HTMLCanvasElement, private engine: CityRushEngine) {
+  constructor(private canvas: HTMLCanvasElement, engine: CityRushEngine) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -127,50 +109,15 @@ export class CityRushRenderer {
     this.scene.add(this.playerGroup);
 
     this.initPools(engine);
-    this.loadAssets();
+    this.decorateChunksWithAsset('tree');
+    this.decorateChunksWithAsset('trafficLight');
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
   }
 
-  private loadAssets(): void {
-    // Load city/obstacle GLB templates
-    const entries: [keyof typeof MODEL_PATHS, number, number?][] = [
-      ['barricade', 0.95, 1.75],
-      ['policeCar', 1.55, 1.85],
-      ['suv', 1.6, 1.85],
-      ['cone', 0.78, 0.9],
-      ['tree', 5.2],
-      ['trafficLight', 4.2],
-    ];
-    for (const [key, height, maxW] of entries) {
-      void loadCachedGltf(MODEL_PATHS[key]).then((gltf) => {
-        if (this.disposed) return;
-        const template = fitToBox(gltf.scene.clone(), height, maxW);
-        template.userData.citySharedModel = true;
-        this.templates[key] = template;
-        this.needsRender = true;
-        if (key === 'tree' || key === 'trafficLight') {
-          this.decorateChunksWithAsset(key);
-        } else {
-          this.obstacleStyles.delete(key === 'barricade' ? 'barrier:0' : key === 'cone' ? 'cone:0' : 'car:0');
-          if (key === 'policeCar' || key === 'suv') this.obstacleStyles.delete('car:1');
-          // Refresh pooled replicas after a shared asset becomes ready.
-          for (const obs of this.engine.obstacles) {
-            const group = this.obstacleMeshes.get(obs.id);
-            if (group) {
-              group.userData.kind = undefined;
-              if (obs.active) this.ensureObstacleVisual(group, obs.kind);
-            }
-          }
-        }
-      }).catch(() => {});
-    }
-  }
-
   private decorateChunksWithAsset(key: 'tree' | 'trafficLight'): void {
     const tpl = this.templates[key];
-    if (!tpl) return;
     this.chunks.forEach((chunk, idx) => {
       if (key === 'tree') {
         for (const sx of [-4.6, 4.6]) {
@@ -398,41 +345,11 @@ export class CityRushRenderer {
 
   private buildObstacleVisual(group: THREE.Group, kind: ObstacleKind, seed: number): void {
     if (kind === 'barrier') {
-      if (this.templates.barricade) {
-        group.add(this.templates.barricade.clone());
-        return;
-      }
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 0.9, 0.45),
-        new THREE.MeshLambertMaterial({ color: 0xf97316 })
-      );
-      mesh.position.y = 0.45;
-      group.add(mesh);
+      group.add(this.templates.barricade.clone());
     } else if (kind === 'cone') {
-      if (this.templates.cone) {
-        group.add(this.templates.cone.clone());
-        return;
-      }
-      const mesh = new THREE.Mesh(
-        new THREE.ConeGeometry(0.45, 0.95, 8),
-        new THREE.MeshLambertMaterial({ color: 0xfb923c })
-      );
-      mesh.position.y = 0.47;
-      group.add(mesh);
+      group.add(this.templates.cone.clone());
     } else if (kind === 'car') {
-      const carTpl = (seed % 2 === 0 ? this.templates.policeCar : this.templates.suv) ?? this.templates.policeCar;
-      if (carTpl) {
-        const car = carTpl.clone();
-        car.rotation.y = Math.PI; // face approaching player
-        group.add(car);
-        return;
-      }
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 1.1, 3.2),
-        new THREE.MeshLambertMaterial({ color: 0xef4444 })
-      );
-      body.position.y = 0.6;
-      group.add(body);
+      group.add((seed % 2 === 0 ? this.templates.policeCar : this.templates.suv).clone());
     } else if (kind === 'overhead') {
       // High-visibility overhead sign requiring slide
       const bar = new THREE.Mesh(
@@ -580,12 +497,10 @@ export class CityRushRenderer {
   }
 
   dispose(): void {
-    this.disposed = true;
     this.resizeObserver.disconnect();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const visit = (object: THREE.Object3D) => {
-      if (object.userData.citySharedModel) return;
       if (object instanceof THREE.Mesh) {
         geometries.add(object.geometry);
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
@@ -594,6 +509,7 @@ export class CityRushRenderer {
       for (const child of object.children) visit(child);
     };
     visit(this.scene);
+    for (const template of Object.values(this.templates)) visit(template);
     for (const template of this.obstacleResources) visit(template);
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();

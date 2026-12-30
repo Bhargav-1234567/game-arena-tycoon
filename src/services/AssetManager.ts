@@ -1,3 +1,4 @@
+import { buildLoungeScenery } from '../entities/SceneryModels.ts';
 import { batchFixtures } from '../services/StaticBatch.ts';
 import { prepareCharacterLod } from '../characters/CharacterLod.ts';
 import { makeBin } from '../entities/StaffProps.ts';
@@ -107,7 +108,7 @@ export class AssetManager {
 
   releaseLoungeTemplates(): void {
     for (const url of this.cache.keys()) {
-      if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-') || url.includes('/furniture/')) {
+      if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-') || url.startsWith('builtin:lounge:')) {
         this.cache.delete(url);
         this.animationsCache.delete(url);
       }
@@ -116,6 +117,10 @@ export class AssetManager {
 
   public async loadModel(url: string): Promise<THREE.Group> {
     if (url.includes('/characters/original/')) await prepareCharacterFaces();
+    if (url.startsWith('builtin:lounge:')) {
+      if (!this.cache.has(url)) this.cache.set(url, buildLoungeScenery(url.slice('builtin:lounge:'.length)));
+      return this.cache.get(url)!.clone(true);
+    }
     if (url === 'builtin:lounge-bin') return makeBin();
     if (url.startsWith('builtin:station-') || url.startsWith('builtin:facility-')) {
       let model = this.cache.get(url);
