@@ -9,7 +9,7 @@ import { internet } from '../services/InternetConnection.ts';
 import { chestArtwork } from './ChestPreview.ts';
 import { isSelector, renderRewardWallet } from './RewardWallet.ts';
 import './RewardWallet.css';
-import { CAMPAIGN_KEYS, CHESTS, COUPONS, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
+import { CAMPAIGN_KEYS, chestOdds, CHESTS, COUPONS, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
 import type { UpgradeOffer } from './ArcadeStore.ts';
 import { premiumPassProduct, renderArcadeStore, ticketArtwork, type StoreTab } from './ArcadeStore.ts';
 import { arcadeIcon } from './ArcadeArt.ts';
@@ -32,6 +32,7 @@ import type { PuzzleCell, ResolutionStep } from '../puzzle/MatchBoard.ts';
 import { BUILD_PATHS, getLevel, PIECES, PIECE_LABELS, PUZZLE_LEVELS } from '../puzzle/catalog.ts';
 import { LIFELINES, lifelineIcon, partIcon } from '../puzzle/presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
+import { onlineAccount, checkoutEnabled } from '../services/OnlineAccount.ts';
 import { DAILY_LAB_DIAMONDS, DAILY_LAB_PLAYS, passProgress, WIN_DIAMONDS } from '../systems/WorkshopSystem.ts';
 import { showAutomaticTestAd } from '../services/Monetization.ts';
 import type { RewardGrant } from '../data/RewardGrant.ts';
@@ -305,6 +306,13 @@ export class WorkshopUI {
     if (!this.canOpen()) return;
     this.storeTab = tab;
     this.lastFocus = document.activeElement as HTMLElement;
+    if ((view === 'store' || view === 'pass') && (this.system.store.pendingOrder || this.system.store.paidRevision || onlineAccount.hasHistory)) {
+      void onlineAccount.recover(this.system).then(() => {
+        if (this.view === view) this.render();
+      }).catch(() => {
+        if (this.view === view) { this.error = 'Wallet unavailable. Reopen Store to retry.'; this.render(); }
+      });
+    }
     this.view = view; this.error = ''; this.message = ''; this.selected = null; this.booster = null;
     this.resetAnimation(); this.showGuide = false; this.showMap = false; this.infoGameId = null; this.showOutOfLives = false;
     this.snakePaused = false; this.snakeBlockedId = null; this.snakeAnimating = false;
@@ -1420,9 +1428,12 @@ export class WorkshopUI {
         const article = button.closest('article')!;
         const name = id === 'premium_pass' ? premiumPassProduct.name : article.querySelector('h3')!.textContent! +
           (id.startsWith('diamonds_') ? ' · ' + TEST_PRODUCTS[id][1].toLocaleString() + ' diamonds' : '');
-        const result = await this.rewards.confirmPurchase(name, '₹' + TEST_PRODUCTS[id][0],
-          id === 'premium_pass' ? premiumPassProduct.art : article.querySelector('img')!.outerHTML, true);
-        if (result !== 'cancelled') this.message = this.system.simulatePurchase(id, crypto.randomUUID(), result);
+        const amount = checkoutEnabled ? await onlineAccount.quote(id) : '₹' + TEST_PRODUCTS[id][0];
+        const result = await this.rewards.confirmPurchase(name + (id === 'starter_bundle' ? ' · ' + chestOdds(1) : ''), amount,
+          id === 'premium_pass' ? premiumPassProduct.art : article.querySelector('img')!.outerHTML, !checkoutEnabled);
+        if (result === 'approved') {
+          await onlineAccount.purchase(this.system, { kind: 'product', id });
+        } else if (result !== 'cancelled') this.message = 'Test payment ' + result + '. Nothing granted.';
         if (this.view === 'pass' && (result === 'declined' || result === 'pending')) this.error = this.message;
       } else if (d.buyGame) {
         const game = STORE_GAMES.find(game => game.id === d.buyGame)!;
@@ -1434,13 +1445,13 @@ export class WorkshopUI {
         const index = Number(d.openBox), kind = this.spareChests ? 'spare' : 'game';
         const chest = CHESTS[index];
         const art = chestArtwork(kind, index);
-        if (await this.rewards.confirmPurchase(chest.name + ' ' + kind + ' chest', chest[kind] + ' diamonds', art) !== 'approved') return;
-        this.system.purchaseChest(kind, index);
+        if (await this.rewards.confirmPurchase(chest.name + ' ' + kind + ' chest · ' + onlineAccount.odds(this.system, kind, index) + (chest[kind] > this.system.state.diamonds ? ' · Uses ' + (chest[kind] - this.system.state.diamonds) + ' purchased diamonds' : ''), chest[kind] + ' diamonds', art) !== 'approved') return;
+        await onlineAccount.purchase(this.system, { kind: 'chest', type: kind, index }, () => this.system.purchaseChest(kind, index));
       } else if (d.buyTicket) {
         const key = d.buyTicket as StoreCoupon;
         const [name, price] = COUPONS[key];
         if (await this.rewards.confirmPurchase(name + ' coupon', price + ' diamonds', ticketArtwork(key)) !== 'approved') return;
-        this.system.buyCoupon(key);
+        await onlineAccount.purchase(this.system, { kind: 'coupon', id: key }, () => this.system.buyCoupon(key));
       } else if (d.maxItem !== undefined) {
         const select = this.backdrop.querySelector<ChoiceControl>('[data-max-target]')!;
         const offer = this.getOffers().find(o => o.id === select.value);
@@ -1448,7 +1459,10 @@ export class WorkshopUI {
         if (await this.rewards.confirmPurchase(offer.name + ' · Max level', offer.price + ' diamonds', arcadeIcon('upgrades')) !== 'approved') return;
         const current = this.getOffers().find(o => o.id === offer.id);
         if (!current || current.price !== offer.price) throw new Error('Equipment changed. Select again.');
-        await current.buy();
+        await onlineAccount.fundUpgrade(this.system, current.price);
+        const latest = this.getOffers().find(o => o.id === current.id);
+        if (!latest || latest.price !== current.price) throw new Error('Equipment changed. Upgrade credit retained.');
+        await latest.buy();
         this.rewards.present({ title: 'Upgrade complete', items: [
           { type: 'active', icon: 'upgrades', name: current.name, detail: 'Max level reached' }
         ] });
@@ -1482,11 +1496,8 @@ export class WorkshopUI {
         if (reason) throw new Error(reason);
         const spare = button.closest('article')?.querySelector<ChoiceControl>('[data-chest-type]')?.value === 'spare';
         button.disabled = true;
-        button.textContent = 'Loading test ad…';
+        button.textContent = 'Loading ad…';
         this.message = this.system.rewardTestAd(i, receipt, await this.watchAd(), spare);
-      } else if (data.memberClaim !== undefined) {
-        this.system.claimMembership();
-        this.message = 'Membership · +15 diamonds';
       } else if (data.testRepair !== undefined) {
         this.message = 'Repaired · ' + this.repairOne();
       }
@@ -1525,12 +1536,17 @@ export class WorkshopUI {
       void this.exchange(Number(button.dataset.exchange));
       return;
     }
+    if (button.hasAttribute('data-restore-play')) {
+      void onlineAccount.recover(this.system).then(() => { this.message = 'Purchase history checked.'; this.render(); })
+        .catch(() => { this.error = 'Could not restore. Check Google sign-in and retry.'; this.render(); });
+      return;
+    }
     if ((this.view === 'pass' && this.system.sandbox && button.dataset.testBuy === 'premium_pass') ||
       (this.view === 'store' && button.matches('[data-buy-game],[data-open-box],[data-buy-ticket],[data-max-item],[data-test-buy],[data-rent-game]'))) {
       void this.purchase(button);
       return;
     }
-    if (this.system.sandbox && this.view === 'store' && button.matches('[data-watch],[data-member-claim],[data-test-repair]')) {
+    if (this.system.sandbox && this.view === 'store' && button.matches('[data-watch],[data-test-repair]')) {
       void this.sandboxAction(button);
       return;
     }
@@ -1615,6 +1631,7 @@ export class WorkshopUI {
         this.view = action; this.selected = null; this.booster = null; this.message = ''; this.showGuide = false; this.showMap = false; this.infoGameId = null;
       } else if (action === 'city-mute') {
         SoundManager.getInstance().toggleMute();
+
       } else if (action === 'city-haptics') {
         this.cityHaptics = !this.cityHaptics;
       } else if (action === 'city-start' && this.cityEngine && this.cityRenderer) {

@@ -93,3 +93,13 @@ game-icons.net.svg
 !/android/app/src/main/res/drawable-xhdpi/game_logo.png
 temp
 /artifacts/upgrade-dom/
+
+!/android/build.gradle
+!/android/variables.gradle
+!/android/app/build.gradle
+
+!/android/app/src/main/AndroidManifest.xml
+*.jks
+*.keystore
+
+/artifacts/android/

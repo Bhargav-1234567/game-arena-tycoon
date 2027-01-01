@@ -70,7 +70,7 @@ test('ads use separate clear counters, ignore failures and respect No Ads', () =
   next.recordMiniGameResult('game_02', win);
   next.finishCooking(1, 2, 100, 1, []);
   assert.equal(ads, 2);
-  next.simulatePurchase('no_ads', 'no-ads', 'approved');
+  next.applyPaidGrant({ item: { kind: 'product', id: 'no_ads' }, earned: 0, actionId: 'ad', credit: 0, debit: 0 }, 1);
   next.recordMiniGameResult('game_02', win);
   next.recordMiniGameResult('game_02', win);
   assert.equal(ads, 2);

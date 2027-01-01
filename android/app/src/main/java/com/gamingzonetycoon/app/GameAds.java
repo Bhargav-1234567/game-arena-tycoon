@@ -1,5 +1,6 @@
 package com.gamingzonetycoon.app;
 
+import com.google.android.ump.*;
 import android.os.Handler;
 import android.os.Looper;
 import com.getcapacitor.JSObject;
@@ -17,11 +18,13 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
-@CapacitorPlugin(name = "TestMonetization")
-public class TestMonetization extends Plugin {
-    // Google's Android rewarded demo unit. Never accepts an ID from JavaScript.
-    private static final String UNIT = "ca-app-pub-3940256099942544/5224354917";
-    private static final String INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712";
+@CapacitorPlugin(name = "GameAds")
+public class GameAds extends Plugin {
+    private String UNIT, INTERSTITIAL;
+    @Override public void load() {
+        UNIT = getContext().getString(R.string.rewarded_unit);
+        INTERSTITIAL = getContext().getString(R.string.interstitial_unit);
+    }
     private final Handler main = new Handler(Looper.getMainLooper());
     private PluginCall current;
     private boolean initialized;
@@ -37,14 +40,46 @@ public class TestMonetization extends Plugin {
         request(call, true);
     }
 
+
+    private boolean consentUpdated;
+
+    @PluginMethod public void privacy(PluginCall call) {
+        main.post(() -> {
+            if ("disabled".equals(UNIT) || current != null) { call.reject("Privacy options unavailable"); return; }
+            ConsentInformation info = UserMessagingPlatform.getConsentInformation(getContext());
+            info.requestConsentInfoUpdate(getActivity(), new ConsentRequestParameters.Builder().build(),
+                () -> UserMessagingPlatform.showPrivacyOptionsForm(getActivity(), error -> {
+                    if (error == null) call.resolve();
+                    else call.reject("No privacy form available for this device.");
+                }), error -> call.reject("Cannot load privacy options."));
+        });
+    }
+
     private void request(PluginCall call, boolean automatic) {
         main.post(() -> {
+            if ("disabled".equals(UNIT)) { call.reject("Ads disabled"); return; }
             if (current != null) {
                 call.reject("Another ad is in progress.");
                 return;
             }
             current = call;
-            main.postDelayed(timeout, 45000);
+            ConsentInformation info = UserMessagingPlatform.getConsentInformation(getContext());
+            if (UNIT.contains("3940256099942544") || (consentUpdated && info.canRequestAds())) {
+                start(call, automatic);
+                return;
+            }
+            info.requestConsentInfoUpdate(getActivity(), new ConsentRequestParameters.Builder().build(),
+                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(getActivity(), error -> {
+                    if (error != null || !info.canRequestAds()) { fail(call, "Ads unavailable."); return; }
+                    consentUpdated = true;
+                    start(call, automatic);
+                }), error -> fail(call, "Ad privacy check unavailable."));
+        });
+    }
+
+    private void start(PluginCall call, boolean automatic) {
+        if (current != call) return;
+        main.postDelayed(timeout, 45000);
             if (initialized) {
                 loadAd(call, automatic);
                 return;
@@ -53,7 +88,6 @@ public class TestMonetization extends Plugin {
                 initialized = true;
                 if (current == call) loadAd(call, automatic);
             }));
-        });
     }
 
     private void fail(PluginCall call, String reason) {
@@ -68,7 +102,7 @@ public class TestMonetization extends Plugin {
             InterstitialAd.load(getContext(), INTERSTITIAL, new AdRequest.Builder().build(),
                 new InterstitialAdLoadCallback() {
                     @Override public void onAdFailedToLoad(LoadAdError error) {
-                        fail(call, "Test interstitial unavailable.");
+                        fail(call, "Interstitial unavailable.");
                     }
 
                     @Override public void onAdLoaded(InterstitialAd ad) {
@@ -80,7 +114,7 @@ public class TestMonetization extends Plugin {
                         main.removeCallbacks(timeout);
                         ad.setFullScreenContentCallback(new FullScreenContentCallback() {
                             @Override public void onAdFailedToShowFullScreenContent(AdError error) {
-                                fail(call, "Could not show test interstitial.");
+                                fail(call, "Could not show interstitial.");
                             }
 
                             @Override public void onAdDismissedFullScreenContent() {
@@ -96,7 +130,7 @@ public class TestMonetization extends Plugin {
         }
         RewardedAd.load(getContext(), UNIT, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                fail(call, "Test ad unavailable (" + error.getCode() + "). Please retry.");
+                fail(call, "Ad unavailable (" + error.getCode() + "). Please retry.");
             }
 
             @Override public void onAdLoaded(RewardedAd ad) {

@@ -86,7 +86,7 @@ export class InternetConnection extends EventTarget {
   };
 
   private schedule(): void {
-    if (document.hidden || this.localDevelopment) return;
+    if (document.hidden || (this.localDevelopment)) return;
     this.timer = window.setTimeout(() => this.check(), this.available ? pollMs : retryMs);
   }
 
@@ -119,12 +119,12 @@ export class InternetConnection extends EventTarget {
       try {
         const status = await this.network.getStatus();
         if (!status.online || signal.aborted) return false;
-        if (!endpoint) return true;
+        return true;
       } catch {
         return false;
       }
     }
-    for (const url of endpoint ? [endpoint] : defaultProbes) {
+    for (const url of endpoint ? [endpoint, ...defaultProbes] : defaultProbes) {
       if (signal.aborted) return false;
       const attempt = new AbortController();
       const abort = () => attempt.abort();
@@ -137,11 +137,11 @@ export class InternetConnection extends EventTarget {
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
           redirect: 'error',
-          mode: endpoint ? 'cors' : 'no-cors'
+          mode: url === endpoint ? 'cors' : 'no-cors'
         });
-        if (response.status === 204 || (!endpoint && response.type === 'opaque')) return true;
+        if (response.status === 204 || (url !== endpoint && response.type === 'opaque')) return true;
       } catch {
-        // Try the independent fallback unless the configured game API is required.
+        // The account host may be down even when the device is online.
       } finally {
         window.clearTimeout(timeout);
         signal.removeEventListener('abort', abort);

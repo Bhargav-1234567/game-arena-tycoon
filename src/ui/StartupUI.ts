@@ -189,6 +189,10 @@ export class StartupUI {
       warning.tabIndex = -1;
       warning.textContent = 'Your save could not be read. It has been kept. Continue is unavailable; New Game requires confirmation.';
       content.append(warning);
+      this.button(content, 'Restore previous save', () => {
+        try { SaveManager.getInstance().restoreBackup(); location.reload(); }
+        catch { warning.textContent = 'No valid backup available. Your original data is still saved.'; }
+      });
     }
   }
 

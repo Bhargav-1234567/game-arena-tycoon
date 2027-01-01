@@ -4,12 +4,23 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node --experimental-strip-types backend/src/local.js",
+    "dev:online": "node --experimental-strip-types backend/src/local.js",
     "build": "tsc && vite build",
+    "build:testing": "tsc && vite build --mode testing",
+    "build:development": "tsc && vite build --mode development",
+    "dev:local": "vite",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "test:e2e": "playwright test",
-    "android:apk": "npm run build && cap sync android && android\\gradlew.bat -p android assembleDebug"
+    "android:apk": "npm run android:development",
+    "build:production": "npm run build",
+    "android:development": "node scripts/android.mjs development",
+    "check:testing": "node scripts/checkEnvironment.mjs testing",
+    "check:production": "node scripts/checkEnvironment.mjs production",
+    "android:testing": "node scripts/android.mjs testing",
+    "android:internal": "node scripts/android.mjs testing --bundle",
+    "android:production": "node scripts/android.mjs production --bundle"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

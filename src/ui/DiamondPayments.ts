@@ -1,5 +1,6 @@
 import { exchangeCash, upgradeDiamonds, UPGRADE_DISCOUNT, EXCHANGE_BONUS, type DiamondPayment } from '../data/DiamondEconomy.ts';
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
+import { onlineAccount } from '../services/OnlineAccount.ts';
 import { arcadeIcon } from './ArcadeArt.ts';
 import { escapeHtml } from './html.ts';
 import '../styles/DiamondPayments.css';
@@ -49,24 +50,34 @@ export class DiamondPayments {
       ' · $' + quote.price.toLocaleString() + ' · ' + UPGRADE_DISCOUNT + '% off<br>Pay entirely in diamonds. Your cash stays unchanged.', 'Upgrade');
     if (!accepted || !button.isConnected || button.disabled || this.quotes.get(button) !== quote ||
       this.workshop.getCash() >= quote.price) return false;
+    await onlineAccount.fundUpgrade(this.workshop, cost);
+    if (!button.isConnected || button.disabled || this.quotes.get(button) !== quote) return false;
     return this.workshop.upgradePayment(quote.price);
   }
 
   async exchange(quantity: number): Promise<void> {
     const cash = exchangeCash(quantity);
     if (await this.confirm(quantity, 'Exchange diamonds?', 'Receive $' + cash.toLocaleString() +
-      ' in lounge cash including the ' + EXCHANGE_BONUS + '% bonus.', 'Exchange')) this.workshop.exchangeDiamonds(quantity);
+      ' in lounge cash including the ' + EXCHANGE_BONUS + '% bonus.', 'Exchange')) {
+      await onlineAccount.purchase(this.workshop, { kind: 'exchange', quantity }, () => this.workshop.exchangeDiamonds(quantity));
+    }
   }
 
   private async confirm(cost: number, title: string, description: string, action: string): Promise<boolean> {
     if (this.pending) return false;
     this.pending = true;
     try {
-      const balance = this.workshop.state.diamonds;
+      if (onlineAccount.hasHistory && !onlineAccount.purchased && this.workshop.state.diamonds < cost) await onlineAccount.recover(this.workshop);
+      const balance = this.workshop.state.diamonds + onlineAccount.purchased + (action === 'Upgrade' ? this.workshop.store.upgradeCredit ?? 0 : 0);
       const remaining = balance - cost;
+      const purchased = Math.max(0, cost - (balance - onlineAccount.purchased));
+      if (purchased && remaining >= 0) {
+        description += '<br>Uses ' + purchased + ' purchased diamonds.' +
+          (action === 'Upgrade' ? ' If interrupted, these stay available as upgrade credit.' : '');
+      }
       if (!await this.ask(title, description, cost, balance, action + ' · ' + cost.toLocaleString(),
         remaining < 0 ? 'Short by ' + (-remaining).toLocaleString() : 'Remaining ' + remaining.toLocaleString())) return false;
-      const current = this.workshop.state.diamonds;
+      const current = this.workshop.state.diamonds + onlineAccount.purchased + (action === 'Upgrade' ? this.workshop.store.upgradeCredit ?? 0 : 0);
       if (current >= cost) return true;
       if (await this.ask('Insufficient diamonds', 'Recharge diamonds in Store → Currency?', cost, current, 'Recharge',
         'Short by ' + (cost - current).toLocaleString())) this.recharge();

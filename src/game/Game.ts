@@ -385,7 +385,7 @@ export class Game {
     this.floatingTextManager = new FloatingTextManager(uiContainer, this.cameraController.camera);
     this.workshop = new WorkshopSystem(this.restored?.workshop ?? starterWorkshop(), MONETIZATION_CONFIG.sandbox);
     this.economySystem.sessionBoost = () => this.workshop.doubleSessions;
-    if (this.workshop.sandbox) {
+    if (MONETIZATION_CONFIG.adsEnabled) {
       window.vipRewardProvider = {
         available: () => !this.workshop.adBlock(4),
         show: async (id, grant) => { if (await watchTestAd()) grant(id); }
@@ -425,7 +425,7 @@ export class Game {
       else throw new Error('No equipment needs repair. Your credit is saved.');
       return pc ? pc.currentPC.name : machine!.currentTier.name;
     };
-    if (this.workshop.sandbox) this.adRewards = new AdRewards(uiContainer, this.workshop, this.workshopUI.repairOne);
+    if (MONETIZATION_CONFIG.adsEnabled) this.adRewards = new AdRewards(uiContainer, this.workshop, this.workshopUI.repairOne);
     this.neighborhood = new NeighborhoodSystem(this.restored?.neighborhood);
     this.neighborhood.getCash = () => this.economySystem.cash;
     this.neighborhood.getPlayerLevel = () => this.economySystem.level;

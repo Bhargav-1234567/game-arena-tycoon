@@ -1,6 +1,6 @@
 # Google Play payments and purchase handling
 
-**Release status — live checkout is disabled.** The Android debug app uses `com.gamingzonetycoon.app.dev`. The release package is `com.gamingzonetycoon.app`. The current checkout in [WorkshopUI](../../src/ui/WorkshopUI.ts) simulates outcomes and [WorkshopSystem](../../src/systems/WorkshopSystem.ts) stores test receipts locally. The project needs a Play Billing bridge, an authenticated verification service and a durable account ledger before enabling real purchases.
+**Live checkout is disabled.** The [Android testing guide](../ANDROID_HANDOFF.md) covers license testers, Publisher verification, purchase recovery and refund review. The [local account API](../../backend/README.md) records simulated purchases only in development. Paid wallet transactions and rolled rewards have separate records from ordinary game saves. Monthly membership is disabled pending owner approval.
 
 Read the [shared security and connectivity checklist](../PRODUCTION_SECURITY.md), [ads guide](../Ads/PRODUCTION.md) and [development test guide](../MONETIZATION_DEV.md).
 
@@ -16,13 +16,10 @@ The IDs below are proposed Play product IDs using the current [test catalog](../
 | `no_ads` | Non-consumable | Disable automatic interstitials. Keep optional rewards available. |
 | `premium_pass` | Non-consumable for the current pass | Unlock premium claims for reached and future levels. Decide the season policy before creating future passes. |
 | `starter_bundle` | Non-consumable, one per account | 200 diamonds, one VIP coupon and an Epic game chest with its actual game, cash and additional diamonds. |
-| `monthly_membership` | 30-day prepaid entitlement with no automatic renewal | 15 diamonds immediately and one claim per UTC day for the next 29 days. Decide whether to support extensions before offering a prepaid subscription. |
-
-For membership, use a supported prepaid Play subscription with a matching term and renewal policy, or a one-time product consumed after fulfillment with a server-enforced expiry. If using a one-time product, block another checkout while the entitlement is active and define how an unexpected overlapping paid order is resolved. Show the exact term, missed-day policy and renewal behavior before payment. The existing debug implementation has no recurring billing.
 
 ## Integration order
 
-1. Add an actively supported [Play Billing Library](https://developer.android.com/google/play/billing/integrate) to the production Android build in `android/app/build.gradle`. Verify the current Play deadline and target SDK requirements when publishing. Keep `TestMonetization` in the debug source set.
+1. Android uses Billing Library 8.3.0. Verify the current Play deadline and target SDK requirements when publishing. Keep `TestMonetization` in the debug source set.
 2. Register a production Capacitor plugin from `MainActivity`. Use a single `BillingClient`, enable pending transactions and handle service reconnection. Expose catalog lookup, launch, purchase updates and restore to TypeScript. Query fresh `ProductDetails` and use the matching offer token when required.
 3. Authenticate the game account before checkout. The server creates an order intent for that account and the selected SKU. Send a stable opaque account identifier via `setObfuscatedAccountId`. Keep personal data out of this field. Show the existing Store confirmation with the localized amount and then launch Google's purchase sheet.
 4. Route the listener and `queryPurchasesAsync` results through the same verification path. Query supported product types on connection, foreground return and Restore Purchases. Persist a small retry queue for unresolved tokens. Reconcile missing callbacks after a restart.
@@ -37,7 +34,7 @@ For membership, use a supported prepaid Play subscription with a matching term a
 | --- | --- |
 | `POST /v1/checkout/intents` | Bind account, SKU and an idempotency key to an order. Return an order ID and opaque account reference. |
 | `POST /v1/checkout/verify` | Accept order ID and token. Return pending, granted, already granted or rejected with a stable receipt and account revision. |
-| `GET /v1/account/entitlements` | Restore the wallet, inventory, durable products and membership state on any signed-in device. |
+| `GET /v1/account/entitlements` | Restore the purchased wallet, outstanding grants and durable products on any signed-in device. |
 | `POST /v1/play/notifications` | Receive authenticated Pub/Sub messages, deduplicate and queue a fresh provider lookup. |
 
 Use a unique constraint on the provider, package and purchase token. Store full tokens only in restricted encrypted storage where needed for verification. Never log tokens or expose them in analytics. Limit each account to one Starter Bundle and one entitlement per permanent product. Use an outbox or equivalent durable retry mechanism for Play finalization. Keep pending, granted, finalized, refunded and revoked states auditable.
@@ -58,7 +55,7 @@ Use a unique constraint on the provider, package and purchase token. Store full 
 - [ ] Test process death before verification, after database commit and before acknowledgement. Verify one credit across concurrent devices and delayed notifications.
 - [ ] Reject a mismatched product, package, account, invalid token or unexpected quantity. Check replay protection after reinstall.
 - [ ] Restore permanent products and consumable balances from the server. Check that New Game cannot erase paid ownership or reissue a bundle.
-- [ ] Verify refunds, expired memberships, missing notification recovery and support access to redacted receipts.
+- [ ] Verify refunds, missing notification recovery and support access to redacted receipts.
 - [ ] Show the actual tier odds and guaranteed outcomes before every paid random-item purchase, including when using purchased diamonds. Review regional rules, age ratings and [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738).
 - [ ] Complete the shared security checklist. Monitor verification errors, pending orders, unacknowledged purchases and refund reconciliation. Have a server switch to pause new orders while keeping restore and fulfillment available.
 - [ ] Roll out to a small audience first. Compare provider orders with ledger entries before expanding.

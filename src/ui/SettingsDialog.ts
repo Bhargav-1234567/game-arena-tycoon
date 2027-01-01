@@ -4,6 +4,7 @@ import { mobileSettings } from './MobileSettings.ts';
 import { playerDialog } from './PlayerDialog.ts';
 import { gamePrompt } from './GamePrompt.ts';
 import './SettingsDialog.css';
+import { accountControls } from './AccountControls.ts';
 
 const key = 'gzt-tournament-display-v1';
 export const tournamentDisplay = { status: true, commentary: true };
@@ -28,6 +29,7 @@ export function openSettings(save?: () => boolean): void {
     <p>Icons by Delapouite and Lorc, <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>,
     licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Colors and backgrounds modified.</p></div>`;
   body.children[1].append(mobileSettings());
+  body.children[3].prepend(accountControls(save));
   const mute = body.querySelector<HTMLButtonElement>('[data-mute]')!;
   const refresh = () => { mute.textContent = sound.isMuted ? 'Unmute audio' : 'Mute audio'; };
   refresh();

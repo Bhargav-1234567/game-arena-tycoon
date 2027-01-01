@@ -189,7 +189,7 @@ export class TopBar {
       if (action && selectors[action]) parent.querySelector<HTMLButtonElement>(selectors[action])?.click();
     });
     this.economy.subscribe(() => this.updateValues());
-    this.mountFloatingModeMenu(parent);
+    if (import.meta.env?.MODE === 'development') this.mountFloatingModeMenu(parent);
   }
 
   private readonly fpsButton = document.createElement('button');

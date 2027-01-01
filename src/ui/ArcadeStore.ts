@@ -1,7 +1,8 @@
+import { onlineAccount, mockCheckout, playTesting, checkoutEnabled } from '../services/OnlineAccount.ts';
 import { choice, chestChoice } from './GameChoice.ts';
 import { EXCHANGE_PACKS, EXCHANGE_BONUS, exchangeCash } from '../data/DiamondEconomy.ts';
 import { upgradeIcon, upgradeUrl, type UpgradeIcon } from './UpgradeIcons.ts';
-import { TEST_PRODUCTS, type Product, AD_OFFERS, CHESTS, COUPONS, LOGIN, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
+import { TEST_PRODUCTS, chestOdds, type Product, AD_OFFERS, CHESTS, COUPONS, LOGIN, DAY_MS, type StoreCoupon } from '../data/PremiumStore.ts';
 export interface UpgradeOffer { id: string; name: string; price: number; buy: () => void | Promise<void> }
 interface Context { stations: { id: string; name: string }[]; offers: UpgradeOffer[]; notice: string }
 import type { WorkshopSystem } from '../systems/WorkshopSystem.ts';
@@ -53,7 +54,8 @@ export const premiumPassProduct = { name: 'Premium Game Pass', art: art('premium
 
 export function premiumPassButton(system: WorkshopSystem): string {
   const price = '₹' + TEST_PRODUCTS.premium_pass[0];
-  return system.sandbox
+  if (checkoutEnabled && !system.state.passAccess?.premium) return '<button class="premium-pass-buy" data-test-buy="premium_pass">Google Play</button>';
+  return system.sandbox && mockCheckout
     ? `<button class="premium-pass-buy" data-test-buy="premium_pass">Test · ${price}</button>`
     : `<button class="premium-pass-buy" disabled>Purchases unavailable · ${price}</button>`;
 }
@@ -68,16 +70,14 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
   const kind = spare ? 'spare' : 'game';
   const claimed = store.loginDay >= Math.floor(Date.now() / DAY_MS);
   const ledger = store.sandbox;
-  const day = Math.floor(Date.now() / DAY_MS);
-  const test = system.sandbox;
+  const test = import.meta.env?.VITE_ADS_MODE === 'disabled' ? undefined : system.sandbox;
   const purchase = (id: Product, owned = false) => {
     const price = '₹' + TEST_PRODUCTS[id][0];
-    if (!test) return '<button disabled>' + price + ' · Coming soon</button>';
-    return owned ? '<button disabled>Owned</button>' : '<button data-test-buy="' + id + '">Test · ' + price + '</button>';
+    if (owned) return '<button disabled>Owned</button>';
+    if (checkoutEnabled) return '<button data-test-buy="' + id + '">Google Play</button>';
+    if (!system.sandbox || !mockCheckout) return '<button disabled>' + price + ' · Coming soon</button>';
+    return '<button data-test-buy="' + id + '">Test · ' + price + '</button>';
   };
-  const membership = test && ledger && day < ledger.membershipEnd
-    ? '<button data-member-claim ' + (day <= ledger.lastClaim ? 'disabled>Claimed today' : '>Claim 15 diamonds') + '</button>'
-    : purchase('monthly_membership');
   const state = system.state;
   const owned = passProgress(state).premium;
   const active = store.spare;
@@ -85,10 +85,10 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
   const rental = state.gameLicenses?.find(g => g.expiresAt && g.expiresAt > Date.now());
   const pass = `<article class="gzt-card" data-tone="gold"><h3>${premiumPassProduct.name}</h3>${premiumPassProduct.art}
     <p>${owned ? 'Premium unlocked' : 'Unlock premium rewards'}</p>${owned ? '' : premiumPassButton(system)}<button data-action="pass">${owned ? 'View rewards' : 'View pass'}</button></article>`;
-  const bundle = `<article class="gzt-card"><h3>Starter Bundle</h3>${art('gift-bundle')}<p>200 diamonds · Epic game chest · VIP arrival</p>${purchase('starter_bundle', ledger?.starter)}</article>`;
+  const bundle = `<article class="gzt-card"><h3>Starter Bundle</h3>${art('gift-bundle')}<p>200 diamonds · Epic game chest · VIP arrival<br>${chestOdds(1)}</p>${purchase('starter_bundle', ledger?.starter)}</article>`;
   switch (tab) {
     case 'gem':
-      return banner('Get <em>Diamonds</em>', 'Diamond packs', 'diamonds-large') +
+      return (playTesting ? '<button data-restore-play>Restore Google Play purchases</button>' : '') + banner('Get <em>Diamonds</em>', 'Diamond packs · Earned ' + system.state.diamonds + ' · Purchased ' + onlineAccount.purchased + (store.upgradeCredit ? ' · Upgrade credit ' + store.upgradeCredit : ''), 'diamonds-large') +
         `<div class="gzt-grid">${packs.map(pack => `<article class="gzt-card" data-tone="${pack.name.toLowerCase()}">
           <h3>${pack.name} Pack</h3>${art('diamonds-' + pack.name.toLowerCase())}
           <strong>${arcadeIcon('gem')}${packLabel(pack)}</strong>${purchase(('diamonds_' + pack.quantity) as Product)}</article>`).join('')}</div>
@@ -98,18 +98,18 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
             <button data-exchange="${quantity}"><span class="diamond-line">Exchange${arcadeIcon('gem')}${quantity.toLocaleString()}</span></button></article>`).join('')}</div>
           <div class="gzt-grid gzt-offers">${bundle}${pass}</div>`;
     case 'premium':
-      return `<div class="gzt-grid gzt-three">${pass}${bundle}<article class="gzt-card"><h3>Monthly membership</h3>${art("diamonds-medium")}<p>15 diamonds daily for 30 days</p>${membership}</article>
-        ${test ? `<article class="gzt-card"><h3>No Ads · Test only</h3>${art('no-ads')}<p>Removes automatic ads. Optional rewards remain available.</p>${purchase('no_ads', ledger?.noAds)}</article>` : ''}</div>`;
+      return `<div class="gzt-grid gzt-three">${pass}${bundle}
+        ${system.sandbox ? `<article class="gzt-card"><h3>No Ads</h3>${art('no-ads')}<p>Removes automatic ads. Optional rewards remain available.</p>${purchase('no_ads', ledger?.noAds)}</article>` : ''}</div>`;
     case 'chests':
       return `<div class="gzt-filter">${['Game', 'Spare'].map((label, i) =>
         `<button data-chest="${i}" aria-pressed="${spare === Boolean(i)}">${label} chests</button>`).join('')}</div>
         <div class="gzt-grid gzt-three">${CHESTS.map(({ name }, index) =>
           `<article class="gzt-card" data-tone="${name.toLowerCase()}"><h3>${name} ${spare ? 'Spare' : 'Game'} Chest</h3>
           <div class="gzt-chest" data-kind="${kind}" data-rarity="${name.toLowerCase()}">${chestArtwork(kind, index)}</div><p>One Tier 1–5 item · odds in order<br>
-          ${index === 2 && store.misses[kind] === 4 ? 'Guaranteed Tier 5 · 100%' : CHESTS[index].odds.join('% / ') + '%'}
+          ${index === 2 && onlineAccount.misses(system, kind, 2) === 4 ? 'Guaranteed Tier 5 · 100%' : CHESTS[index].odds.join('% / ') + '%'}
           <br>Cash $${CHESTS[index].cash.join('–')} + ${CHESTS[index].gems.join('–')} diamonds</p>
           <button data-open-box="${index}">Open · ${CHESTS[index][kind]} 💎</button></article>`).join('')}</div>
-          <p>Tier 5 guaranteed within five Legendary ${kind} chests · ${store.misses[kind]}/4 misses</p>`;
+          <p>Separate earned and paid counters · Tier 5 guaranteed within five Legendary ${kind} chests · ${onlineAccount.misses(system, kind, 2)}/4 misses</p>`;
     case 'coupons':
       return `<div class="gzt-filter"><h2>Coupons</h2><button data-action="inventory-wallet">Reward Wallet</button></div>
         ${active && active.until > Date.now() ? '<p>Borrowed ' + escapeHtml(getPart(active.id).name) + ' · ' +
@@ -150,7 +150,7 @@ function products(system: WorkshopSystem, tab: Exclude<StoreTab, 'games'>, spare
           <p>Check your progress and claim earned rewards.</p><button data-action="pass">View rewards</button></article>
         <article class="gzt-card"><h3>Game Lab</h3>${arcadeIcon('games')}
           <p>Play minigames to earn rewards.</p><button data-action="hub">Play in Game Lab</button></article>
-      </div><h3>Rewarded ads · ${test === 'android' ? 'Google test ads' : test ? 'Browser simulation' : 'Unavailable'}</h3>
+      </div><h3>Rewarded ads · ${test === 'android' ? (import.meta.env?.VITE_ADS_MODE === 'live' ? 'Google ads' : 'Google test ads') : test ? 'Browser simulation' : 'Unavailable'}</h3>
       ${test ? '<p>Daily limits reset at midnight UTC.</p>' : ''}
       <div class="gzt-grid gzt-three">
       ${AD_OFFERS.map(([label,n],i) => {
@@ -179,13 +179,13 @@ export function renderArcadeStore(system: WorkshopSystem, tab: StoreTab, spare: 
       <div class="gzt-rank">${playerPortrait(status.avatar)}<div>Lv. ${status.level}　${status.xp}/${status.target} XP<span class="gzt-xp"><i style="width:${percent}%"></i></span></div></div>
       <span class="gzt-balance">${arcadeIcon('cash')}$${Math.floor(system.getCash()).toLocaleString()}</span>
       <span class="gzt-rating">${arcadeIcon('star')}${status.popularity.toFixed(1)}%</span>
-      <button class="gzt-gems" data-section="gem" aria-label="${system.state.diamonds} diamonds">${arcadeIcon('gem')}${system.state.diamonds}<b>+</b></button>
+      <button class="gzt-gems" data-section="gem" aria-label="${system.state.diamonds + onlineAccount.purchased} diamonds">${arcadeIcon('gem')}${system.state.diamonds + onlineAccount.purchased}<b>+</b></button>
       <button data-action="hub" aria-label="Game Lab" title="Game Lab">${arcadeIcon('games')}</button>
     </header>
     <nav class="gzt-rail" aria-label="Store sections">${sections.map(([key,label]) =>
       `<button data-section="${key}" aria-pressed="${tab === key}">${arcadeIcon(key)}${label}</button>`).join('')}</nav>
     <div class="gzt-content">${error ? `<p class="workshop-error" role="alert">${escapeHtml(error)}</p>` : ''}
-      ${system.sandbox && ['gem','premium'].includes(tab) ? '<p class="gzt-sandbox">TEST STORE · Simulated payments · No real charges</p>' : ''}
+      ${mockCheckout && system.sandbox && ['gem','premium'].includes(tab) ? '<p class="gzt-sandbox">TEST STORE · Simulated payments · No real charges</p>' : ''}
       ${!error && context.notice ? '<p class="gzt-notice" role="status">' + escapeHtml(context.notice) + '</p>' : ''}
       ${tab === 'games' ? games() : products(system, tab, spare, context)}
     </div></section>`;

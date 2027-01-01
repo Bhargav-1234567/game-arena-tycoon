@@ -1,3 +1,4 @@
+import { CloudBackup, type CloudSlot } from '../../src/services/CloudBackup.ts';
 import { VipVisits } from '../../src/systems/VipVisits.ts';
 import { NeighborhoodSystem } from '../../src/systems/NeighborhoodSystem.ts';
 import { maximizeZone } from '../../src/game/MaxZone.ts';
@@ -12,7 +13,7 @@ import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
 import { MAX_LOUNGE_EXPANSIONS } from '../../src/data/world-layout.ts';
 
-const KEY = 'gaming_zone_tycoon_save_v1';
+const KEY = 'gzt:test:save:2';
 function storage() {
   const data = new Map<string, string>();
   return { getItem: (key: string) => data.get(key) ?? null,
@@ -51,7 +52,7 @@ test('Max Zone fills the fixed layout and survives repeated application without 
   for (const cabinet of row) cabinet.gridZ = -18;
   const oldStorage = storage();
   oldStorage.setItem(KEY, JSON.stringify(legacy));
-  assert.deepEqual(new SaveManager(oldStorage).load(), firstSave);
+  assert.throws(() => new SaveManager(oldStorage).load(), /recreation slot/);
   maximizeZone(loaded);
   assert.ok(manager.save(loaded));
   assert.deepEqual(manager.load(), firstSave);
@@ -141,38 +142,18 @@ test('all twelve expansion stages can be persisted', () => {
   }
 });
 
-test('version 1 migrates without changing PC IDs, tiers or cash', () => {
-  const memory = storage(), legacy = snapshot(); legacy.version = 1;
-  const raw = { ...legacy } as Partial<GameSaveState>; delete raw.workshop; delete raw.receptions; delete raw.infrastructure;
-  memory.setItem(KEY, JSON.stringify(raw));
-  const restored = new SaveManager(memory).load()!;
-  assert.equal(restored.version, 2); assert.deepEqual(restored.stations, legacy.stations);
-  assert.equal(restored.economy.cash, 400); assert.equal(restored.workshop.diamonds, 100);
-  assert.equal(restored.receptions, undefined);
-  assert.deepEqual(restored.infrastructure, { version: 1, propertyId: 'GAME_ZONE', providers: [] });
-});
-
-test('legacy version 2 saves receive Game Zone scaffolding without touching existing values', () => {
-  const memory = storage(), save = new SaveManager(memory), legacy = snapshot();
-  delete legacy.infrastructure;
-  assert.equal(save.save(legacy), true);
-  const raw = memory.getItem(KEY);
-  const migrated = save.load()!;
-  assert.equal(memory.getItem(KEY), raw);
-  assert.deepEqual(migrated, { ...legacy, infrastructure: { version: 1, propertyId: 'GAME_ZONE', providers: [] } });
-  assert.equal(save.save(migrated), true);
-  assert.deepEqual(save.load(), migrated);
-
-  migrated.infrastructure!.providers.push({
-    id: 'generator-1', kind: 'generator', tier: 1, condition: 100,
-    commissionedOrder: 0, position: { x: 1, z: 2 },
-  });
-  assert.equal(save.save(migrated), true);
-  assert.deepEqual(save.load(), migrated);
-  const current = memory.getItem(KEY);
-  const invalid = { ...migrated, infrastructure: { ...migrated.infrastructure!, version: 2 } };
-  assert.equal(save.save(invalid as GameSaveState), false);
-  assert.equal(memory.getItem(KEY), current);
+test('only current saves load and explicit recovery preserves corrupt data', () => {
+  const data = storage(), save = new SaveManager(data);
+  data.setItem(KEY, JSON.stringify({ ...snapshot(), version: 1 }));
+  assert.throws(() => save.load(), /Unsupported/);
+  save.clear();
+  assert.ok(save.save(snapshot()));
+  assert.ok(save.save({ ...snapshot(), timestamp: 2000 }));
+  data.setItem(KEY, 'broken');
+  assert.throws(() => save.load());
+  save.restoreBackup();
+  assert.deepEqual(save.load(), snapshot());
+  assert.equal(data.getItem(KEY + ':recovery'), 'broken');
 });
 
 test('corrupt and future saves are retained rather than silently starting over', () => {
@@ -212,15 +193,13 @@ test('premium equipment and incomplete floor payments persist separately', () =>
   state.expansionCount = MAX_LOUNGE_EXPANSIONS;
   const station = state.stations[0];
   station.id = 'stream_abc';
-  station.gridX = -12;
-  station.gridZ = -35;
+  station.gridX = 9;
+  station.gridZ = -26;
+  state.studioLayout = 'east';
   station.rotationIndex = 0;
   station.premium = { kind: 'stream', levels: [2, 1, 1, 1, 1, 1, 1, 1, 5, 4] };
   state.economy.deposits = { 'console_-12': 120, 'stream_-9': 360 };
   assert.equal(save.save(state), true);
-  station.gridX = 9;
-  state.studioLayout = 'east';
-  station.gridZ = -26;
   assert.deepEqual(save.load(), state);
   station.premium.levels[8] = 6;
   assert.equal(save.save(state), false);
@@ -289,17 +268,26 @@ test('Max Zone preserves hidden network equipment and ISP tier through reload', 
   assert.deepEqual(saved.providers.filter(unit => ['network', 'server'].includes(unit.kind)), hidden);
 });
 
-test('all four old studio slots move east exactly once on a wider save', () => {
-  const save = new SaveManager(storage()), state = snapshot();
-  state.expansionCount = MAX_LOUNGE_EXPANSIONS;
-  state.employeeRoomX = 9;
-  state.stations = [1, 4, 7, 10].map((gridX, i) => ({
-    ...state.stations[0], id: 'stream_' + i, gridX, gridZ: -26, rotationIndex: 0,
-    premium: { kind: 'stream', levels: Array(10).fill(i + 1) }
-  }));
-  assert.ok(save.save(state));
-  const migrated = save.load()!;
-  assert.deepEqual(migrated.stations, state.stations.map(s => ({ ...s, gridX: s.gridX + 9 })));
-  assert.ok(save.save(migrated));
-  assert.deepEqual(save.load(), migrated);
+
+test('backup detects conflicts, checks ownership and restores only on request', async () => {
+  const game = new SaveManager(storage());
+  assert.ok(game.save(snapshot()));
+  let slot: CloudSlot | null = null;
+  const backups = new CloudBackup(game, {
+    read: async () => slot,
+    write: async (owner, previous, data) => {
+      if ((slot?.revision ?? null) !== previous) throw new Error('conflict');
+      slot = { owner, revision: crypto.randomUUID(), data };
+    }
+  });
+  const first = await backups.compare();
+  await first.upload();
+  await assert.rejects(first.upload(), /conflict/);
+  const stale = await backups.compare();
+  assert.ok(game.save({ ...snapshot(), timestamp: 3333 }));
+  await assert.rejects(stale.restore(), /changed/);
+  await (await backups.compare()).restore();
+  assert.deepEqual(game.load(), snapshot());
+  slot = { owner: 'other', revision: '1', data: game.exportSnapshot() };
+  await assert.rejects(backups.compare(), /another account/);
 });

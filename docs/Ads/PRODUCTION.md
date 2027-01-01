@@ -1,6 +1,6 @@
 # AdMob production integration
 
-**Release status — live ads are disabled.** Android debug uses the Google sample rewarded and interstitial units in [TestMonetization.java](../../android/app/src/debug/java/com/gamingzonetycoon/app/TestMonetization.java). The browser development build simulates ad completion. The release variant has no production ad plugin, credentials, consent flow or server verification. Keep those boundaries until the checklist passes.
+**Live ads are off by default.** Android testing uses Google sample rewarded and interstitial units. [GameAds](../../android/app/src/main/java/com/gamingzonetycoon/app/GameAds.java) checks UMP consent before requesting live ads and supports privacy options. Browser development simulates completion. Ad rewards currently use the SDK callback on device. See [environment setup](../ANDROID_HANDOFF.md) before enabling live ads.
 
 See the [payment integration](../Payment/PRODUCTION.md), [shared security and connectivity checklist](../PRODUCTION_SECURITY.md) and [development setup](../MONETIZATION_DEV.md).
 

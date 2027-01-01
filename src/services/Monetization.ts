@@ -2,20 +2,23 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { internet } from './InternetConnection.ts';
 import { gamePrompt } from '../ui/GamePrompt.ts';
 
-// The native plugin exists only in the Android debug source set.
+const native = Capacitor.isNativePlatform();
+const development = import.meta.env?.MODE === 'development';
+const adsMode = import.meta.env?.VITE_ADS_MODE || (development ? 'test' : 'disabled');
 export const MONETIZATION_CONFIG = {
-  sandbox: Capacitor.isNativePlatform()
-    ? Capacitor.isPluginAvailable('TestMonetization') ? 'android' : undefined
-    : import.meta.env?.DEV ? 'browser' : undefined
+  adsEnabled: adsMode !== 'disabled' && (native || development),
+  sandbox: native && (adsMode !== 'disabled' || import.meta.env?.VITE_BILLING_MODE === 'google')
+    ? 'android' : development && !native ? 'browser' : undefined
 } as const;
 
-const ads = registerPlugin<{ watch(): Promise<{ earned: boolean }>; interstitial(): Promise<void> }>('TestMonetization');
+const ads = registerPlugin<{ privacy(): Promise<void>; watch(): Promise<{ earned: boolean }>; interstitial(): Promise<void> }>('GameAds');
+export function adPrivacy(): Promise<void> { return ads.privacy(); }
 let watching = false;
 
 export function adInProgress(): boolean { return watching; }
 
 export async function showAutomaticTestAd(): Promise<void> {
-  if (!internet.online || watching || !MONETIZATION_CONFIG.sandbox) return;
+  if (adsMode === 'disabled' || !internet.online || watching || !MONETIZATION_CONFIG.sandbox) return;
   watching = true;
   try {
     if (MONETIZATION_CONFIG.sandbox === 'android') await ads.interstitial();
@@ -29,6 +32,7 @@ export async function showAutomaticTestAd(): Promise<void> {
 }
 
 export async function watchTestAd(): Promise<boolean> {
+  if (adsMode === 'disabled') throw new Error('Ads unavailable.');
   if (!internet.online) throw new Error('Internet connection required.');
   if (watching) throw new Error('Another ad is in progress.');
   watching = true;

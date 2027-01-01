@@ -19,7 +19,7 @@ function sandbox(state = newWorkshopState()) {
 test('normal builds expose no ad or purchase controls and cannot grant test rewards', () => {
   const game = new WorkshopSystem();
   game.persist = () => true;
-  assert.throws(() => game.simulatePurchase('diamonds_100', 'a', 'approved'), /disabled/);
+  assert.throws(() => game.reserveOrder({ item: { kind: 'product', id: 'diamonds_100' }, earned: 0, actionId: 'a', revision: 0 }), /disabled/);
   assert.throws(() => game.rewardTestAd(0, 'a', true), /disabled/);
   const html = (sys: WorkshopSystem) => (['gem','premium','rewards'] as const).map(tab =>
     renderArcadeStore(sys, tab, false, () => '', { level: 1, xp: 0, target: 100, popularity: 0 }, '')).join('');
@@ -37,40 +37,28 @@ test('Game Lab and Store share premium pricing and hide checkout after approval'
   assert.ok(store().includes(checkout));
   assert.ok(renderPass(game).includes(checkout));
   assert.doesNotMatch(renderPass(new WorkshopSystem()), /data-test-buy|Coming soon/);
-  game.simulatePurchase('premium_pass', 'premium-test', 'pending');
   assert.ok(renderPass(game).includes(checkout));
-  game.simulatePurchase('premium_pass', 'premium-test', 'approved');
+  game.applyPaidGrant({ item: { kind: 'product', id: 'premium_pass' }, earned: 0, actionId: 'pass', credit: 0, debit: 0 }, 1);
   assert.match(renderPass(sandbox(game.state)), /Premium active/);
   assert.doesNotMatch(renderPass(game) + store(), /data-test-buy="premium_pass"/);
 });
 
-test('only approved payments grant items and receipts survive reload', () => {
+test('paid diamonds never enter earned currency and receipt recovery is idempotent', () => {
   const w = sandbox(), before = w.state;
-  const grants: RewardGrant[] = [];
-  w.onGrant = grant => grants.push(grant);
-  for (const status of ['cancelled','declined','pending'] as const) w.simulatePurchase('diamonds_250', 'pay', status);
-  assert.deepEqual(w.state, before);
+  const receipt = { actionId: 'pay', item: { kind: 'product', id: 'diamonds_250' }, credit: 250, earned: 0, debit: 0 } as const;
   w.persist = () => false;
-  assert.throws(() => w.simulatePurchase('diamonds_250', 'pay', 'approved'));
+  assert.throws(() => w.applyPaidGrant(receipt, 1));
   assert.deepEqual(w.state, before);
-  assert.equal(grants.length, 0);
   w.persist = () => true;
-  w.simulatePurchase('diamonds_250', 'pay', 'approved');
-  assert.deepEqual(grants.map(grant => grant.items), [[{ type: 'diamonds', amount: 250 }]]);
+  w.applyPaidGrant(receipt, 1);
   const next = sandbox(w.state);
-  assert.throws(() => next.simulatePurchase('diamonds_250', 'pay', 'approved'));
-  assert.equal(next.state.diamonds, before.diamonds + 250);
-  next.simulatePurchase('premium_pass', 'pass', 'approved');
-  assert.ok(next.state.passAccess?.premium);
-  assert.throws(() => next.simulatePurchase('premium_pass', 'pass2', 'approved'));
-  next.simulatePurchase('starter_bundle', 'starter', 'approved');
-  assert.equal(next.state.gameLicenses?.length, 1);
-  assert.equal(next.storeCount('vip'), 1);
-  assert.throws(() => next.simulatePurchase('starter_bundle', 'another', 'approved'));
+  next.applyPaidGrant(receipt, 1);
+  assert.deepEqual(next.state, w.state);
+  assert.equal(next.state.diamonds, before.diamonds);
 });
 
 test('chest reveals match committed inventory and the wallet uses the saved balances', () => {
-  const w = sandbox();
+  const w = sandbox({ ...newWorkshopState(), diamonds: 100 });
   const grants: RewardGrant[] = [];
   w.onGrant = grant => grants.push(grant);
   w.rewardTestAd(1, 'skipped', false, true);
@@ -78,7 +66,9 @@ test('chest reveals match committed inventory and the wallet uses the saved bala
   w.rewardTestAd(1, 'earned', true, true);
   assert.deepEqual(grants[0].chest, { kind: 'spare', index: 0 });
   assert.deepEqual(grants[0].items[0], { type: 'part', id: w.state.parts[0].partId });
-  w.simulatePurchase('starter_bundle', 'bundle', 'approved');
+  const game = STORE_GAMES.find(g => g.tier === 3)!;
+  w.applyPaidGrant({ item: { kind: 'product', id: 'starter_bundle' }, earned: 0, actionId: 'bundle', credit: 200, debit: 0,
+    reward: { id: game.id, name: game.name, tier: 3, cash: 1200, gems: 4 } }, 1);
   assert.deepEqual(grants[1].chest, { kind: 'game', index: 1 });
   assert.ok(grants[1].items.some(item => item.type === 'game' && item.id === w.state.gameLicenses![0].gameId));
   w.buyCoupon('vip');
@@ -94,20 +84,8 @@ test('chest reveals match committed inventory and the wallet uses the saved bala
   assert.equal(restored.storeCount('game3'), 1);
 });
 
-test('membership pays exactly once per UTC day and stops after day 30', t => {
-  const w = sandbox(), before = w.state.diamonds;
-  const now = Date.now();
-  t.mock.method(Date, 'now', () => now);
-  w.simulatePurchase('monthly_membership', 'month', 'approved');
-  assert.throws(() => w.claimMembership());
-  for (let i = 1; i < 30; i++) {
-    t.mock.method(Date, 'now', () => now + i * DAY_MS);
-    w.claimMembership();
-    assert.throws(() => w.claimMembership());
-  }
-  t.mock.method(Date, 'now', () => now + 30 * DAY_MS);
-  assert.throws(() => w.claimMembership());
-  assert.equal(w.state.diamonds, before + 450);
+test('membership is not in the catalog', () => {
+  assert.equal(Object.hasOwn(TEST_PRODUCTS, 'monthly_membership'), false);
 });
 
 test('ad rewards require completion, persist with caps and retry on failed save', t => {
@@ -156,12 +134,11 @@ test('offline income is capped, credited once and only doubled after an earned a
   assert.throws(() => restored.rewardTestAd(3, 'repeat', true));
 });
 
-test('legacy ad counts migrate and cash offers renew at UTC midnight', t => {
+test('cash offers renew at UTC midnight', t => {
   t.mock.method(Date, 'now', () => 99 * DAY_MS - 1);
   const w = sandbox();
   w.rewardTestAd(0, 'diamonds', true);
   const old = w.state;
-  old.store!.sandbox!.counts.length = 7;
   const restored = sandbox(old);
   let cash = 0;
   restored.persist = (_, amount) => { cash += amount ?? 0; return true; };
@@ -174,7 +151,7 @@ test('legacy ad counts migrate and cash offers renew at UTC midnight', t => {
   t.mock.method(Date, 'now', () => 99 * DAY_MS);
   assert.equal(restored.adRemaining(7), 1);
   assert.equal(restored.automaticAdsEnabled, true);
-  restored.simulatePurchase('no_ads', 'no-ads', 'approved');
+  restored.applyPaidGrant({ item: { kind: 'product', id: 'no_ads' }, earned: 0, actionId: 'ad', credit: 0, debit: 0 }, 1);
   assert.equal(restored.automaticAdsEnabled, false);
   assert.equal(restored.adRemaining(0), 5);
 });

@@ -71,7 +71,7 @@ export class VipDialog {
     this.canInvite = open && !a && remaining > 0 && available;
     this.action.disabled = !this.canInvite || this.busy;
     const label = this.busy ? 'Loading…' : !available ? 'Rewarded ads unavailable' :
-      (this.testRemaining ? 'Test ad' : 'Watch Ad') + ' & Invite VIP (' + remaining + '/' + VIP_RULES.adLimit + ')';
+      'Watch Ad' + ' & Invite VIP (' + remaining + '/' + VIP_RULES.adLimit + ')';
     if (this.action.textContent !== label) this.action.textContent = label;
   }
 

@@ -1,14 +1,37 @@
 apply plugin: 'com.android.application'
 
+def webDir = file('src/main/assets/public')
+def marker = new File(webDir, 'game-mode.txt')
+def mode = marker.exists() ? marker.text.trim() : 'missing'
+def testing = mode == 'testing'
+def profiles = new File(webDir, 'android-profile.json')
+def profile = profiles.exists() ? new groovy.json.JsonSlurper().parse(profiles) : [:]
+def upload = System.getenv('ANDROID_KEYSTORE_PATH')
 android {
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (upload) {
+            registered {
+                storeFile file(upload)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     namespace "com.gamingzonetycoon.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
+        buildConfigField 'boolean', 'TEST_BILLING', testing && profile.billing ? 'true' : 'false'
         applicationId "com.gamingzonetycoon.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv('ANDROID_VERSION_NAME') ?: '1.0'
+        resValue 'string', 'pgs_game_id', profile.pgs ?: '0'
+        manifestPlaceholders = [debugLabel: testing ? 'GZT Testing' : 'GZT Dev', adsId: profile.adsId ?: 'ca-app-pub-0000000000000000~0000000000']
+        resValue 'string', 'rewarded_unit', profile.rewarded ?: 'disabled'
+        resValue 'string', 'interstitial_unit', profile.interstitial ?: 'disabled'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,10 +41,11 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix ".dev"
-            versionNameSuffix "-dev"
+            if (!testing) applicationIdSuffix ".dev"
+            versionNameSuffix = testing ? "-test" : "-dev"
         }
         release {
+            if (upload) signingConfig signingConfigs.registered
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -35,7 +59,13 @@ repositories {
 }
 
 dependencies {
-    debugImplementation 'com.google.android.gms:play-services-ads:24.9.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+    implementation 'com.android.billingclient:billing:8.3.0'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
+    implementation 'com.google.android.gms:play-services-ads:24.9.0'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
@@ -57,3 +87,14 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// A debug sync may have replaced the previous production web assets.
+tasks.register('verifyReleaseWebMode') {
+    doLast {
+        if (testing && project.hasProperty('internalTrack') && profile.mode == mode) return
+        if (mode != 'production' || profile.mode != mode || profile.testAds) {
+            throw new GradleException('Run npm run build and cap copy android before assembling release.')
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'verifyReleaseWebMode' }

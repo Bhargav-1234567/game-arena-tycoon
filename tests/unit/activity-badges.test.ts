@@ -15,6 +15,7 @@ test('mobile badge budget, sampling, overlap and room visibility with 150 activi
     querySelectorAll() { return []; }
     getAttribute() { return null; }
     setAttribute() {}
+    removeAttribute() {}
     remove() { attached.delete(this); }
   }
   const doc = { addEventListener() {}, createElement() { created++; return new ElementStub(); } };

@@ -40,7 +40,7 @@ export const AD_OFFERS = [
 ] as const;
 export const TEST_PRODUCTS = {
   diamonds_100: [49, 100], diamonds_250: [99, 250], diamonds_600: [199, 600], diamonds_1800: [499, 1800],
-  premium_pass: [PREMIUM_PASS_PRICE, 0], starter_bundle: [99, 200], monthly_membership: [149, 15], no_ads: [199, 0]
+  premium_pass: [PREMIUM_PASS_PRICE, 0], starter_bundle: [99, 200], no_ads: [199, 0]
 } as const;
 export type Product = keyof typeof TEST_PRODUCTS;
 export interface TestLedger {
@@ -49,17 +49,37 @@ export interface TestLedger {
   receipts: string[];
   starter: boolean;
   noAds: boolean;
-  membershipEnd: number;
-  lastClaim: number;
   boostUntil: number;
   repairs: number;
 }
 export function newLedger(): TestLedger {
   return { day: 0, counts: AD_OFFERS.map(() => 0), receipts: [], starter: false, noAds: false,
-    membershipEnd: 0, lastClaim: 0, boostUntil: 0, repairs: 0 };
+    boostUntil: 0, repairs: 0 };
 }
 export type ChestKind = 'game' | 'spare';
+export type PaidItem =
+  | { kind: 'product'; id: Product }
+  | { kind: 'coupon'; id: StoreCoupon }
+  | { kind: 'upgrade'; quantity: number }
+  | { kind: 'exchange'; quantity: number }
+  | { kind: 'chest'; index: number; type: ChestKind; misses: number };
+export interface PaidOrder { actionId: string; revision: number; item: PaidItem; earned: number }
+export interface PaidGrant extends Omit<PaidOrder, 'revision'> {
+  credit: number;
+  debit: number;
+  cash?: number;
+  reward?: ReturnType<typeof grantChest>;
+}
+export function chestOdds(index: number, misses = 0): string {
+  const chest = CHESTS[index];
+  return (index === 2 && misses === 4 ? 'Tier 5 guaranteed (100%)' :
+    'Tiers 1–5: ' + chest.odds.join('% / ') + '%') +
+    ' · Equal chance per item within tier · $' + chest.cash.join('–') + ' + ' + chest.gems.join('–') + ' earned diamonds';
+}
 export interface StoreState {
+  pendingOrder?: PaidOrder;
+  paidRevision?: number;
+  upgradeCredit?: number;
   sandbox?: TestLedger;
   coupons: Partial<Record<StoreCoupon, number>>;
   misses: Record<ChestKind, number>;
@@ -74,12 +94,19 @@ export function newStore(): StoreState {
 }
 export function validateStore(value: StoreState): void {
   const count = (v: number) => Number.isSafeInteger(v) && v >= 0;
+  const pending = value?.pendingOrder;
+  if ((value?.upgradeCredit !== undefined && !count(value.upgradeCredit)) || (value?.paidRevision !== undefined && !count(value.paidRevision)) ||
+      (pending !== undefined && (!pending || typeof pending.actionId !== 'string' ||
+        !/^[a-f0-9-]{36}$/i.test(pending.actionId) || pending.revision !== (value.paidRevision ?? 0) ||
+        !count(pending.earned) || !pending.item || !['chest','exchange','coupon','product','upgrade'].includes(pending.item.kind)))) {
+    throw new Error('Invalid payment record.');
+  }
   const test = value?.sandbox;
   if (test !== undefined && (!test || typeof test.starter !== 'boolean' || typeof test.noAds !== 'boolean' ||
-    ![test.day,test.membershipEnd,test.lastClaim,test.boostUntil,test.repairs].every(count) ||
+    ![test.day,test.boostUntil,test.repairs].every(count) ||
     !Array.isArray(test.receipts) || !test.receipts.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128) ||
     new Set(test.receipts).size !== test.receipts.length || !Array.isArray(test.counts) ||
-    (test.counts.length !== 7 && test.counts.length !== AD_OFFERS.length) ||
+    test.counts.length !== AD_OFFERS.length ||
     !test.counts.every((n,i) => count(n) && n <= AD_OFFERS[i][1]))) throw new Error('Invalid test reward history.');
   if (!value || !value.coupons || typeof value.coupons !== 'object' || Array.isArray(value.coupons) ||
       !Object.entries(value.coupons).every(([key,n]) => Object.hasOwn(COUPONS,key) && count(n)) ||

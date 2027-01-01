@@ -1,0 +1,9 @@
+/* Read-only support console */
+body { background:#080e22; color:#f6f7ff; font:16px system-ui; }
+main { max-width:900px; margin:5vh auto; border:1px solid #836ad6; border-radius:16px; padding:24px; background:#131f43; overflow:auto; }
+input,button { font:inherit; padding:10px; border:1px solid #709cff; border-radius:8px; }
+input { width:min(90%,300px); }
+button { color:white; background:#5624b3; cursor:pointer; }
+table { width:100%; margin-top:1rem; border-collapse:collapse; }
+th,td { text-align:left; padding:8px; border-bottom:1px solid #45598a; }
+th,[role=status] { color:#78e9ff; }

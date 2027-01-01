@@ -1,3 +1,4 @@
+import { onlineAccount } from '../services/OnlineAccount.ts';
 import { pcChoice, type ChoiceControl } from './GameChoice.ts';
 import { CHESTS, COUPONS, type StoreCoupon } from '../data/PremiumStore.ts';
 import { LIBRARY_GAMES, STORE_GAMES } from '../data/GameStore.ts';
@@ -26,7 +27,7 @@ export function describe(item: GrantItem, system?: WorkshopSystem) {
   }
   const card = passRewardCard(item);
   if (system && item.type === 'cash') card.description = 'Balance $' + Math.floor(system.getCash()).toLocaleString();
-  if (system && item.type === 'diamonds') card.description = 'Balance ' + system.state.diamonds.toLocaleString();
+  if (system && item.type === 'diamonds') card.description = 'Earned ' + system.state.diamonds.toLocaleString() + (onlineAccount.purchased ? ' · Purchased ' + onlineAccount.purchased.toLocaleString() : '');
   if (item.type === 'game' && item.rental) card.description = '30-minute rental';
   if (item.type === 'part' || item.type === 'game') card.description += ' · Inventory';
   if (item.type === 'coupon') card.description = 'Reward Wallet · ' + card.description;
