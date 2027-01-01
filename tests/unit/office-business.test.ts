@@ -158,5 +158,7 @@ test('country and international require a dedicated venue even after league prog
   unlocked.host({ rank: 4, prize: 30000, game: STORE_GAMES[0].id });
   const restored = fixture(unlocked.state).system;
   restored.update(120);
+  assert.equal(restored.office.completed[4], 0);
+  restored.update(255);
   assert.equal(restored.office.completed[4], 1);
 });

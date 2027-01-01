@@ -63,8 +63,8 @@ export class EquipmentAlerts {
     name.textContent = alert.name;
     const close = document.createElement('button');
     close.type = 'button';
-    close.className = 'equipment-alert-close';
-    close.textContent = '×';
+    close.className = 'equipment-alert-close game-close-btn';
+    close.textContent = '✕';
     close.setAttribute('aria-label', 'Close equipment issue');
     close.onclick = () => this.close(true);
     header.append(name, close);

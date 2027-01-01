@@ -1,16 +1,21 @@
+import { choice, type ChoiceControl } from './GameChoice.ts';
+import type { DiamondPayments } from './DiamondPayments.ts';
+import type { DiamondPayment } from './../data/DiamondEconomy.ts';
+import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
+import { upgradeIcon, upgradeUrl, STATION_ART, SPORT_ART, VR_ART, type UpgradeIcon } from './UpgradeIcons.ts';
+import { WAITING_SOFA } from '../data/world-layout.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { BALANCE, stationStats, upgradePopularity } from '../data/EquipmentBalance.ts';
 import { NETWORK_ENABLED } from '../data/NetworkPolicy.ts';
 import { premiumCost, premiumNames, premiumParts } from '../data/PremiumStation.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, serverUnitsFor } from '../data/infrastructure.ts';
-import { drinkWaterPerSale } from '../systems/GameZoneWater.ts';
 import { FOOD_SUPPLY_UNIT_PRICE, foodUnitsPerSale, vendingTier } from '../data/vending.ts';
 import { facilityDemand, stationDemand } from '../systems/GameZonePower.ts';
+import { drinkWaterPerSale, equipmentWater, facilityWaterKind } from '../systems/GameZoneWater.ts';
 import { partArtwork } from './WorkshopCatalogUI.ts';
-import { STORE_GAMES } from '../data/GameStore.ts';
-import { VR_EQUIPMENT, VR_MAX_SYSTEMS, VR_UNLOCK_LEVEL, VR_UNLOCK_REPUTATION,
-  VR_UNLOCK_WING, vrWingUnlocked, type VRWingStatus } from '../data/VRRoom.ts';
+import { LIBRARY_GAMES } from '../data/GameStore.ts';
+import { VR_EQUIPMENT } from '../data/VRRoom.ts';
 import type { Workforce } from '../systems/Workforce.ts';
 import { GamingStation } from '../entities/GamingStation.ts';
 import { ReceptionDesk, RECEPTION_TIERS } from '../entities/ReceptionDesk.ts';
@@ -34,25 +39,8 @@ import {
   headphoneUpgrades
 } from '../data/peripheral-upgrades.ts';
 
-const INSPECTOR_TAB_PATHS = {
-  chair: '<path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 18v3m14-3v3M3 12h4v4h10v-4h4v6H3z"/>',
-  coffee: '<path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zm13 1h2a2 2 0 0 1 0 4h-2M3 21h16M7 5V3m5 2V3"/>',
-  sandwich: '<path d="M3 11c0-4 4-7 9-7s9 3 9 7H3zm0 4h18M5 19h14"/>',
-  computer: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4m-4 0h8"/>',
-  gamepad: '<path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2H9l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3zM6 12h4m-2-2v4m8-2h.01m3 2h.01"/>',
-  build: '<path d="M4 20l8-8m-2-2 4 4m-3-5 4-5 5 5-5 4"/>',
-  expand: '<path d="m5 12 7-7 7 7M12 5v14"/>',
-  desk: '<path d="M3 12h18v4H3zM5 16v5m14-5v5M8 12V4h8v8M10 8h4"/>',
-  group: '<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m5 0v-2a5 5 0 0 0-3-4.6M16 4a3 3 0 0 1 0 6"/>',
-  vr: '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M3 11H1m20 0h2M9 18l3-3 3 3M7 12h2m6 0h2"/>',
-} as const;
-
-function inspectorTabIcon(icon: keyof typeof INSPECTOR_TAB_PATHS): string {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${INSPECTOR_TAB_PATHS[icon]}</svg>`;
-}
-
 export class StationInspector {
+  payments?: DiamondPayments;
   private workshop?: WorkshopSystem;
   private hardwareError = '';
   private upgradeError = '';
@@ -65,7 +53,7 @@ export class StationInspector {
   }
   private readonly element = document.createElement('dialog');
   private selectedUpgrade = 0;
-  private receptionTab: 'counter' | 'staff' | 'vr' = 'counter';
+  private receptionTab: 'counter' | 'staff' = 'counter';
   private facilityDialogTab: 'system' | 'equipment' = 'system';
   private selectedVRComponent = 0;
   private currentStation: GamingStation | null = null;
@@ -80,10 +68,23 @@ export class StationInspector {
   private isUpgrading: boolean = false;
 
   public useVRRoomCoupon?: (facilityId: string, componentIndex: number) => boolean;
-  public onUpgradeComplete?: () => boolean | void;
+  get trainingId() { return this.element.open ? this.currentStation?.id ?? this.currentFacility?.id : undefined; }
+  public onEquipmentUpgraded?: () => void;
+  public onUpgradeComplete?: (draft?: import('../systems/WorkshopSystem.ts').WorkshopState) => boolean | void;
   public getReceptionCount = () => 1;
-  public getVRWing: () => VRWingStatus = () => ({ count: 0, expansion: 0, experience: 0, reputation: 0 });
-  public onViewVRWing?: () => void;
+  waterWarning = (_extra: number) => '';
+
+  private warnWater(scope: HTMLElement, extra: number) {
+    const text = this.waterWarning(extra);
+    if (!text) return;
+    for (const card of scope.querySelectorAll('.um-card')) {
+      if (!card.querySelector('.um-actions button')) continue;
+      const warning = document.createElement('p');
+      warning.className = 'water-caution';
+      warning.textContent = text;
+      card.querySelector('.um-benefit-title')?.after(warning);
+    }
+  }
   public onMoveRequested?: (target:
     { type: 'station'; entity: GamingStation } |
     { type: 'facility'; entity: FacilityEntity } | { type: 'object'; entity: THREE.Object3D }
@@ -212,6 +213,7 @@ export class StationInspector {
   }
 
   private celebrateUpgrade(pos: THREE.Vector3, colorHex: number = 0x0d9488) {
+    if (this.currentStation || this.currentFacility) this.onEquipmentUpgraded?.();
     SoundManager.getInstance().playUpgrade();
     if (this.particleSystem) {
       this.particleSystem.spawnBurst(pos, colorHex, 45);
@@ -239,8 +241,8 @@ export class StationInspector {
 
   private rewardPreview(level: number, before: number, after: number, current: number, next: number, unit: string) {
     return '<small class="upgrade-benefits">' +
-      (after ? '$' + before + ' → $' + after + '/' + unit + ' (+$' + (after - before) + ')<br>' : '') +
-      'Popularity ' + current + ' → ' + next + '%/' + (unit === 'hr' ? 'session' : unit) +
+      (after ? upgradeIcon('stat_revenue') + '$' + before + ' → $' + after + '/' + unit + ' (+$' + (after - before) + ')<br>' : '') +
+      upgradeIcon('stat_popularity') + 'Popularity ' + current + ' → ' + next + '%/' + (unit === 'hr' ? 'session' : unit) +
       ' · +' + upgradePopularity(level) + '% now</small>';
   }
 
@@ -263,7 +265,7 @@ export class StationInspector {
   private powerPreview(current: { idle: number; peak: number }, next: { idle: number; peak: number }): string {
     const increase = next.peak - current.peak;
     const shortfall = increase - this.powerHeadroom();
-    return `<span class="component-name power-preview">Peak ${current.peak.toFixed(3)} → ${next.peak.toFixed(3)} kW · +${increase.toFixed(3)} kW</span>` +
+    return `<span class="component-name power-preview">${upgradeIcon('stat_power_consumption')}Peak ${current.peak.toFixed(3)} → ${next.peak.toFixed(3)} kW · +${increase.toFixed(3)} kW</span>` +
       (shortfall > .001 ? `<span class="upgrade-error power-preview">Peak shortfall ${shortfall.toFixed(2)} kW</span>` : '');
   }
 
@@ -312,10 +314,10 @@ export class StationInspector {
       if (move) move.disabled = busy || !!facility.reservedBy;
       const upgrade = this.element.querySelector<HTMLButtonElement>('#upgrade-facility-btn');
       this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
-        button.disabled = busy || !this.economySystem.canAfford(Number(button.dataset.price));
+        button.disabled = busy;
       });
       const next = facility.getTiers()[facility.currentTier.level];
-      if (upgrade && next) upgrade.disabled = busy || !this.economySystem.canAfford(next.price);
+      if (upgrade && next) upgrade.disabled = busy;
       return;
     }
     const station = this.currentStation;
@@ -329,7 +331,7 @@ export class StationInspector {
     for (const [selector, next] of [['#upgrade-chair-btn', chairUpgrades.find((tier) => tier.level === station.currentChair.level + 1)],
       ['#upgrade-desk-btn', deskUpgrades.find((tier) => tier.level === station.currentDesk.level + 1)]] as const) {
       const button = this.element.querySelector<HTMLButtonElement>(selector);
-      if (button && next) button.disabled = !!station.serviceOwner || station.isUpgrading || !this.economySystem.canAfford(next.price);
+      if (button && next) button.disabled = !!station.serviceOwner || station.isUpgrading;
     }
   }
 
@@ -344,8 +346,6 @@ export class StationInspector {
     const r = this.currentReception;
     const nextTier = RECEPTION_TIERS.find((t) => t.level === r.currentTier.level + 1);
     const counterCount = this.getReceptionCount();
-    const vr = this.getVRWing();
-    const vrReady = vrWingUnlocked(vr);
 
     const scroll = this.element.querySelector('.utility-body')?.scrollTop ?? 0;
     const detailsOpen = this.element.querySelector<HTMLDetailsElement>('#reception-details')?.open;
@@ -353,15 +353,15 @@ export class StationInspector {
       <div class="utility-drawer-handle" aria-hidden="true"></div>
       <header class="modal-header">
         <div class="modal-title-wrap">
-          <div class="hq-emblem"><img src="/assets/icons/game-icons/desk.svg" alt=""></div>
+          <div class="hq-emblem">${upgradeIcon('reception_counter')}</div>
           <h3>Reception Counter</h3>
         </div>
-        <button id="close-inspector-btn" class="close-btn" aria-label="Close Reception Counter">×</button>
+        <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close Reception Counter">✕</button>
       </header>
       <nav class="utility-tabs" aria-label="Reception details">
-        ${([['counter', 'Counter', 'desk'], ['staff', 'Staff', 'group'], ['vr', 'VR Wing', 'vr']] as const)
+        ${([['counter', 'Counter', 'tab_counter'], ['staff', 'Staff', 'tab_staff']] as const)
           .map(([id, label, icon]) => `<button type="button" data-reception-tab="${id}" aria-pressed="${this.receptionTab === id}">
-            ${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+            ${upgradeIcon(icon)}<span>${label}</span></button>`).join('')}
       </nav>
       <div class="utility-body">
         <section class="utility-units" data-reception-section="counter" ${this.receptionTab === 'counter' ? '' : 'hidden'}>
@@ -386,8 +386,7 @@ export class StationInspector {
             ${nextTier ? '<small class="upgrade-benefits">Check-in ×' + r.currentTier.checkInMultiplier + ' → ×' + nextTier.checkInMultiplier + ' · +' + upgradePopularity(nextTier.level) + '% popularity</small>' : ''}
             ${nextTier ? this.powerPreview(electricalDemand('reception', r.currentTier.level), electricalDemand('reception', nextTier.level)) : ''}
             <div class="utility-card-actions">
-              ${nextTier ? `<button id="upgrade-reception-btn" class="staff-action-btn utility-btn-upgrade"
-                ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>Upgrade $${nextTier.price.toLocaleString()}</button>`
+              ${nextTier ? `<button id="upgrade-reception-btn" class="staff-action-btn utility-btn-upgrade">Upgrade $${nextTier.price.toLocaleString()}</button>`
                 : '<span class="max-badge">MAX</span>'}
             </div>
           </article>
@@ -405,26 +404,6 @@ export class StationInspector {
           <article class="utility-unit-card">
             <p class="counter-assignment">Automatically assigned receptionist: ${escapeHtml(this.workforce?.receptionists.find(employee => employee.priority === r.id)?.name ?? 'Waiting for staff')}</p>
             ${this.workforce?.receptionists.length ? '' : '<p class="counter-hire-hint">Hire a receptionist in Management to staff this counter.</p>'}
-          </article>
-        </section>
-        <section class="utility-units" data-reception-section="vr" ${this.receptionTab === 'vr' ? '' : 'hidden'}>
-          <article class="utility-unit-card reception-vr-card">
-            <div class="reception-vr-header">
-              <span class="reception-vr-icon">${inspectorTabIcon('vr')}</span>
-              <div class="utility-card-titles"><strong>VR Wing</strong><span>System capacity</span></div>
-              <span class="reception-vr-count">${vr.count} / ${VR_MAX_SYSTEMS}</span>
-            </div>
-            ${this.renderTierPips(vr.count, VR_MAX_SYSTEMS)}
-            ${!vrReady ? `<dl class="utility-specs">
-              <dt>Expansion</dt><dd>${Math.min(vr.expansion, VR_UNLOCK_WING)} / ${VR_UNLOCK_WING}</dd>
-              <dt>Experience</dt><dd>Lv ${vr.experience} / ${VR_UNLOCK_LEVEL}</dd>
-              <dt>Reputation</dt><dd>${vr.reputation.toFixed(1)}% / ${VR_UNLOCK_REPUTATION}%</dd>
-            </dl>` : vr.count < VR_MAX_SYSTEMS ? `<p>${vr.count ? 'Next bay placed automatically' : 'Includes one starter rig'}</p>`
-              : '<span class="max-badge">ALL BAYS BUILT</span>'}
-            <div class="utility-card-actions">
-              ${vrReady && vr.count < VR_MAX_SYSTEMS ? '<span>Use the VR floor pad</span>' : ''}
-              ${vr.count ? '<button id="view-vr-wing" class="staff-action-btn utility-btn-repair">View VR Wing</button>' : ''}
-            </div>
           </article>
         </section>
       </div>
@@ -445,16 +424,15 @@ export class StationInspector {
     handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
     handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectReception(null); };
 
-    this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['desk', 'group']);
+    upgradeShell(this.element, 'reception');
+    this.layoutUpgradeCards('[data-reception-section="counter"] .utility-unit-card', ['reception_counter', 'employee_receptionist']);
+    upgradeBoard(this.element, sections[0], 'Counter Upgrades');
+    if (nextTier) this.warnWater(sections[0], equipmentWater('reception', 1, true) * .15);
     this.element.querySelector('#close-inspector-btn')?.addEventListener('click', () => {
       this.inspectReception(null);
     });
-    this.element.querySelector('#view-vr-wing')?.addEventListener('click', () => {
-      this.closeAll();
-      this.onViewVRWing?.();
-    });
-    if (nextTier) this.bindUpgrade('#upgrade-reception-btn', async () => {
-      await r.upgrade(nextTier, () => this.commitTier(r, 'currentTier', nextTier));
+    if (nextTier) this.bindUpgrade('#upgrade-reception-btn', nextTier, async payment => {
+      await r.upgrade(nextTier, () => this.commitTier(r, 'currentTier', nextTier, payment));
       this.celebrateUpgrade(r.group.position, 0x38bdf8);
     });
     this.renderUpgradeState();
@@ -470,14 +448,17 @@ export class StationInspector {
     this.renderFacilityDialog(f, nextTier);
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-vr-upgrade]').forEach(button => {
-      button.onclick = () => {
-        const index = Number(button.dataset.vrUpgrade);
+      const index = Number(button.dataset.vrUpgrade);
+      this.payments?.offer(button, Number(button.dataset.price), VR_EQUIPMENT[index].name);
+      button.onclick = async () => {
+        const payment = await this.payments?.authorize(button);
+        if (payment === false) return;
         const level = f.vrEquipment[index];
-        if (f.upgradeVRComponent(index, price => this.economySystem.purchaseUpgrade(price, upgradePopularity(level + 1), () => {
+        if (f.upgradeVRComponent(index, price => this.economySystem.purchaseUpgrade(price, upgradePopularity(level + 1), draft => {
           f.vrEquipment[index]++;
-          try { return this.onUpgradeComplete?.() === true; }
+          try { return this.onUpgradeComplete?.(draft) === true; }
           finally { f.vrEquipment[index]--; }
-        }))) {
+        }, payment))) {
           this.celebrateUpgrade(f.group.position, theme[f.type]);
           this.inspectFacility(f);
         } else {
@@ -510,11 +491,11 @@ export class StationInspector {
       }
     });
 
-    if (nextTier) this.bindUpgrade('#upgrade-facility-btn', async () => {
-      if (f.sport) {
+    if (nextTier) this.bindUpgrade('#upgrade-facility-btn', nextTier, async payment => {
+      if (f.sport && !payment) {
         await f.upgradeRecreation(nextTier, this.economySystem, () => this.onUpgradeComplete?.() === true);
       } else {
-        await f.upgrade(nextTier, () => this.commitTier(f, 'currentTier', nextTier));
+        await f.upgrade(nextTier, () => this.commitTier(f, 'currentTier', nextTier, payment));
       }
       this.celebrateUpgrade(f.group.position, theme[f.type]);
     });
@@ -534,10 +515,14 @@ export class StationInspector {
     const snacks = vending && facility.vendingProduct === 'food';
     const title = vending ? (snacks ? 'Snack Vending Machine' : 'Drink Vending Machine')
       : sofa ? (facility.chillSeat ?? 'Lounge Sofa') : arcade ? (facility.sport?.item.name ?? 'Arcade Cabinet') : 'VR System';
-    const icon = vending ? (snacks ? 'sandwich' : 'coffee') : sofa ? 'chair' : arcade ? 'gamepad' : 'vr';
+    const icon: UpgradeIcon = vending ? (snacks ? 'vending_snacks' : 'vending_drinks')
+      : sofa ? facility.chillSeat === 'Reading Nook' ? 'lounge_reading_nook'
+        : facility.chillSeat === 'Stereo Booth' ? 'lounge_stereo_booth'
+        : facility.gridX === WAITING_SOFA.gridX && facility.gridZ === WAITING_SOFA.gridZ ? 'waiting_sofa' : 'lounge_sofa'
+      : arcade ? (facility.sport ? SPORT_ART[facility.sport.kind] : 'arcade_cabinet') : 'vr_system';
     const upgradeTitle = vending ? 'Machine Upgrade' : sofa ? 'Seating Upgrade' : facility.sport ? 'Equipment Upgrade' : arcade ? 'Cabinet Upgrade' : 'System Upgrade';
     this.element.setAttribute('aria-label', title);
-    const tabsConfig = [['system', 'System', 'vr'], ['equipment', 'Equipment', 'build']] as const;
+    const tabsConfig = [['system', 'System', 'tab_system'], ['equipment', 'Equipment', 'tab_equipment']] as const;
     const upgradeCard = `
           <article class="utility-unit-card">
             <div class="utility-card-titles"><strong>${upgradeTitle}</strong><span>${nextTier ? nextTier.name : 'Maximum tier reached'}</span></div>
@@ -545,8 +530,7 @@ export class StationInspector {
             ${nextTier ? this.facilityPreview(facility, nextTier) : ''}
             ${nextTier && (!sofa || facility.chillSeat === 'Stereo Booth') ? this.powerPreview(facilityDemand(facility), facilityDemand(facility, nextTier.level)) : ''}
             <div class="utility-card-actions">
-              ${nextTier ? `<button id="upgrade-facility-btn" class="staff-action-btn utility-btn-upgrade"
-                ${!this.economySystem.canAfford(nextTier.price) ? 'disabled' : ''}>Upgrade ${price(nextTier.price)}</button>`
+              ${nextTier ? `<button id="upgrade-facility-btn" class="staff-action-btn utility-btn-upgrade">Upgrade ${price(nextTier.price)}</button>`
                 : '<span class="max-badge">MAX</span>'}
             </div>
           </article>
@@ -554,14 +538,14 @@ export class StationInspector {
     this.element.innerHTML = `
       <div class="utility-drawer-handle" aria-hidden="true"></div>
       <header class="modal-header">
-        <div class="modal-title-wrap"><div class="hq-emblem">${inspectorTabIcon(icon)}</div><h3>${title}</h3></div>
+        <div class="modal-title-wrap"><div class="hq-emblem">${upgradeIcon(icon)}</div><h3>${title}</h3></div>
         <div class="facility-dialog-actions">
-          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
+          <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close ${title}">✕</button>
         </div>
       </header>
       ${vr ? `<nav class="utility-tabs" aria-label="${title} sections">
         ${tabsConfig.map(([key, label, icon]) =>
-          `<button type="button" data-vr-tab="${key}" aria-pressed="${this.facilityDialogTab === key}">${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+          `<button type="button" data-vr-tab="${key}" aria-pressed="${this.facilityDialogTab === key}">${upgradeIcon(icon)}<span>${label}</span></button>`).join('')}
       </nav>` : ''}
       <div class="utility-body">
         <section class="utility-units" data-vr-section="system" ${!vr || this.facilityDialogTab === 'system' ? '' : 'hidden'}>
@@ -601,7 +585,7 @@ export class StationInspector {
           <div class="utility-equipment-list" aria-label="VR equipment">
             ${VR_EQUIPMENT.map((component, index) => `<button type="button" class="utility-equipment-slot"
               data-vr-component="${index}" aria-pressed="${this.selectedVRComponent === index}">
-              ${inspectorTabIcon('build')}<strong>${component.name}</strong><small>Lv. ${facility.vrEquipment[index]}</small></button>`).join('')}
+              ${upgradeIcon(VR_ART[index])}<strong>${component.name}</strong><small>Lv. ${facility.vrEquipment[index]}</small></button>`).join('')}
           </div>
           ${VR_EQUIPMENT.map((component, index) => {
             const level = facility.vrEquipment[index], cost = component.price * level;
@@ -622,7 +606,7 @@ export class StationInspector {
       </div>`;
 
     this.layoutUpgradeCards('[data-vr-section="system"] .utility-unit-card:has(.tier-pips)', [icon]);
-    this.layoutUpgradeCards('[data-vr-card]', VR_EQUIPMENT.map(() => 'build'));
+    this.layoutUpgradeCards('[data-vr-card]', VR_ART);
     const body = this.element.querySelector<HTMLElement>('.utility-body')!;
     body.scrollTop = previous;
     const tabs = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-tab]');
@@ -633,6 +617,17 @@ export class StationInspector {
       for (const section of sections) section.hidden = section.dataset.vrSection !== this.facilityDialogTab;
       body.scrollTop = 0;
     };
+    upgradeShell(this.element, vending ? 'vending' : vr ? 'vr' : icon.replaceAll('_','-'));
+    upgradeBoard(this.element, sections[0], upgradeTitle, '.inspector-upgrade-card', icon);
+    if (vr) upgradeBoard(this.element, sections[1], 'VR Equipment');
+    const kind = facilityWaterKind(facility);
+    if (kind === 'drink') {
+      if (nextTier) this.warnWater(sections[0], drinkWaterPerSale(nextTier.level) - drinkWaterPerSale(tier.level));
+    } else if (kind) {
+      const extra = equipmentWater(kind, 1, true) * .15 / (vr ? 1 + facility.vrEquipment.length : 1);
+      if (nextTier) this.warnWater(sections[0], extra);
+      if (vr) this.warnWater(sections[1], extra);
+    }
     const components = this.element.querySelectorAll<HTMLButtonElement>('[data-vr-component]');
     const cards = this.element.querySelectorAll<HTMLElement>('[data-vr-card]');
     for (const button of components) button.onclick = () => {
@@ -667,24 +662,25 @@ export class StationInspector {
 
     const tabScroll = this.element.querySelector('.pc-tab-content')?.scrollTop ?? 0;
     const showDetails = this.element.querySelector<HTMLDetailsElement>('.utility-telemetry-bar details')?.open;
+    const showLibraryLayout = this.pcTab !== 'upgrades';
     this.element.innerHTML = `
       <div class="utility-drawer-handle" aria-hidden="true"></div>
       <header class="modal-header">
         <div class="modal-title-wrap">
-          <div class="hq-emblem"><img src="/assets/icons/game-icons/computer.svg" alt=""></div>
+          <div class="hq-emblem">${upgradeIcon(STATION_ART[premium?.kind ?? 'pc'][0])}</div>
           <h3>${title} #${s.id.slice(-4).toUpperCase()}</h3>
         </div>
         <div class="station-dialog-actions">
-          <button id="close-inspector-btn" class="close-btn" aria-label="Close ${title}">×</button>
+          <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close ${title}">✕</button>
         </div>
       </header>
 
       <nav class="utility-tabs" aria-label="${title} details">
-        ${([['parts', 'Parts', 'computer'], ['games', 'Games', 'gamepad'], ['upgrades', 'Upgrades', 'expand']] as const)
+        ${([['parts', 'Parts', 'tab_parts'], ['games', 'Games', 'tab_games'], ['upgrades', 'Upgrades', 'tab_upgrades']] as const)
           .map(([key, label, icon]) => `<button type="button" data-pc-tab="${key}" aria-pressed="${this.pcTab === key}">
-            ${inspectorTabIcon(icon)}<span>${label}</span></button>`).join('')}
+            ${upgradeIcon(icon)}<span>${label}</span></button>`).join('')}
       </nav>
-      <div class="pc-tab-content utility-body">
+      <div class="pc-tab-content utility-body${showLibraryLayout ? ' pc-station-library' : ''}">
         <div class="utility-telemetry-bar">
       <div class="inspector-status-card ${s.isOccupied ? 'occupied' : 'idle'}">
         <span class="status-dot"></span>
@@ -703,7 +699,7 @@ export class StationInspector {
       </div>
 
       <details class="utility-details" ${showDetails ? 'open' : ''}>
-        <summary>More information</summary>
+        <summary>${showLibraryLayout ? upgradeIcon('action_information') : ''}More information</summary>
         <p>Popularity +${s.balance.popularity}% per completed session · Cooling ${s.balance.heat} units</p>
         ${this.powerDetails(s.id, stationDemand(s))}
         ${this.serverDetails(s.id, serverUnitsFor('pc', s.currentPC.level),
@@ -717,7 +713,7 @@ export class StationInspector {
         const cost = level < 5 ? premiumCost(index, level) : 0;
         return `<div class="upgrade-row"><div class="upgrade-info"><strong>${name}</strong>
           ${this.renderTierPips(level, 5)}</div>
-          ${cost ? `<button class="upgrade-action-btn" data-premium="${index}" ${!this.economySystem.canAfford(cost) || s.serviceOwner ? 'disabled' : ''}>Upgrade $${cost}</button>`
+          ${cost ? `<button class="upgrade-action-btn" data-premium="${index}" ${s.serviceOwner ? 'disabled' : ''}>Upgrade $${cost}</button>`
             : '<span class="max-badge">MAX</span>'}</div>`;
       }).join('')}</div>` : `
       <h4 class="section-title">Station upgrades</h4>
@@ -725,13 +721,13 @@ export class StationInspector {
         <!-- 1. PC Rig -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">🖥️ PC Rig</span>${this.renderTierPips(s.currentPC.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">PC Rig</span>${this.renderTierPips(s.currentPC.level)}</div>
             <span class="component-name">${s.currentPC.name}</span>
             ${nextPC ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentPC')) : ''}
           </div>
           ${
             nextPC
-              ? `<button id="upgrade-pc-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextPC.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-pc-btn" class="upgrade-action-btn">
                   ⬆ $${nextPC.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -741,13 +737,13 @@ export class StationInspector {
         <!-- 2. Display / Monitor -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">📺 Display</span>${this.renderTierPips(s.currentMonitor.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Display</span>${this.renderTierPips(s.currentMonitor.level)}</div>
             <span class="component-name">${s.currentMonitor.name}</span>
             ${nextMonitor ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentMonitor')) : ''}
           </div>
           ${
             nextMonitor
-              ? `<button id="upgrade-monitor-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextMonitor.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-monitor-btn" class="upgrade-action-btn">
                   ⬆ $${nextMonitor.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -757,13 +753,13 @@ export class StationInspector {
         <!-- 3. Gaming Chair -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">💺 Chair</span>${this.renderTierPips(s.currentChair.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Chair</span>${this.renderTierPips(s.currentChair.level)}</div>
             <span class="component-name">${s.currentChair.name}</span>
             ${nextChair ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentChair')) : ''}
           </div>
           ${
             nextChair
-              ? `<button id="upgrade-chair-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextChair.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-chair-btn" class="upgrade-action-btn">
                   ⬆ $${nextChair.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -773,13 +769,13 @@ export class StationInspector {
         <!-- 4. Gaming Desk -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">🪵 Desk</span>${this.renderTierPips(s.currentDesk.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Desk</span>${this.renderTierPips(s.currentDesk.level)}</div>
             <span class="component-name">${s.currentDesk.name}</span>
             ${nextDesk ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentDesk')) : ''}
           </div>
           ${
             nextDesk
-              ? `<button id="upgrade-desk-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextDesk.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-desk-btn" class="upgrade-action-btn">
                   ⬆ $${nextDesk.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -789,13 +785,13 @@ export class StationInspector {
         <!-- 5. Keyboard -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">⌨️ Keyboard</span>${this.renderTierPips(s.currentKeyboard.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Keyboard</span>${this.renderTierPips(s.currentKeyboard.level)}</div>
             <span class="component-name">${s.currentKeyboard.name}</span>
             ${nextKB ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentKeyboard')) : ''}
           </div>
           ${
             nextKB
-              ? `<button id="upgrade-kb-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextKB.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-kb-btn" class="upgrade-action-btn">
                   ⬆ $${nextKB.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -805,13 +801,13 @@ export class StationInspector {
         <!-- 6. Mouse -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">🖱️ Mouse</span>${this.renderTierPips(s.currentMouse.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Mouse</span>${this.renderTierPips(s.currentMouse.level)}</div>
             <span class="component-name">${s.currentMouse.name}</span>
             ${nextMouse ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentMouse')) : ''}
           </div>
           ${
             nextMouse
-              ? `<button id="upgrade-mouse-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextMouse.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-mouse-btn" class="upgrade-action-btn">
                   ⬆ $${nextMouse.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -821,13 +817,13 @@ export class StationInspector {
         <!-- 7. Speakers -->
         <div class="upgrade-row">
           <div class="upgrade-info">
-            <div class="upgrade-tag-row"><span class="component-tag">🔊 Sound</span>${this.renderTierPips(s.currentSpeaker.level)}</div>
+            <div class="upgrade-tag-row"><span class="component-tag">Sound</span>${this.renderTierPips(s.currentSpeaker.level)}</div>
             <span class="component-name">${s.currentSpeaker.name}</span>
             ${nextSpeaker ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentSpeaker')) : ''}
           </div>
           ${
             nextSpeaker
-              ? `<button id="upgrade-speaker-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextSpeaker.price) ? 'disabled' : ''}>
+              ? `<button id="upgrade-speaker-btn" class="upgrade-action-btn">
                   ⬆ $${nextSpeaker.price}
                 </button>`
               : `<span class="max-badge">★ MAX</span>`
@@ -840,7 +836,7 @@ export class StationInspector {
             ${nextHeadphones ? this.powerPreview(stationDemand(s), stationDemand(s, 'currentHeadphones')) : ''}
           </div>
           ${nextHeadphones
-            ? `<button id="upgrade-headphones-btn" class="upgrade-action-btn" ${!this.economySystem.canAfford(nextHeadphones.price) ? 'disabled' : ''}>
+            ? `<button id="upgrade-headphones-btn" class="upgrade-action-btn">
                 Upgrade $${nextHeadphones.price}
               </button>`
             : '<span class="max-badge">MAX</span>'}
@@ -853,9 +849,13 @@ export class StationInspector {
     let startY = 0;
     handle.onpointerdown = event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); };
     handle.onpointerup = event => { if (event.clientY - startY > 45) this.inspectStation(null); };
+    upgradeShell(this.element, premium ? (premium.kind === 'stream' ? 'streaming' : 'console') : 'battlestation');
     if (this.pcTab === 'upgrades') {
       this.presentStationUpgrades();
-      this.layoutUpgradeCards('.upgrade-row', ['computer', 'computer', 'chair', 'desk', 'build', 'mouse', 'speaker', 'speaker']);
+      this.layoutUpgradeCards('.upgrade-row', STATION_ART[premium?.kind ?? 'pc']);
+      upgradeBoard(this.element, this.element.querySelector<HTMLElement>('.pc-tab-content')!,
+        premium ? title + ' Upgrades' : 'Station Upgrades', '.upgrade-row', s.id);
+      this.warnWater(this.element, equipmentWater(premium?.kind ?? 'pc', 1, true) * .15 / s.componentLevels().length);
     }
     this.element.querySelector<HTMLElement>('.pc-tab-content')!.scrollTop = tabScroll;
     this.element.querySelectorAll<HTMLButtonElement>('[data-pc-tab]').forEach((button) => {
@@ -886,7 +886,7 @@ export class StationInspector {
           if (button.dataset.hardwareDetach) this.workshop?.detach(button.dataset.hardwareDetach, s.id);
           else {
             const slot = button.dataset.hardwareAttach as PartSlot;
-            const select = this.element.querySelector<HTMLSelectElement>(`[data-hardware-select="${slot}"]`);
+            const select = this.element.querySelector<ChoiceControl>(`[data-hardware-select="${slot}"]`);
             if (select?.value) this.workshop?.attach(select.value, s.id, slot);
           }
           SoundManager.getInstance().playEvent('install');
@@ -904,15 +904,18 @@ export class StationInspector {
       for (const button of this.element.querySelectorAll<HTMLButtonElement>('[data-premium]')) {
         const index = Number(button.dataset.premium);
         const level = premium.levels[index];
-        button.onclick = () => {
+        this.payments?.offer(button, premiumCost(index, level), premiumParts[premium.kind][index] + ' · Lv. ' + (level + 1));
+        button.onclick = async () => {
+          const payment = await this.payments?.authorize(button);
+          if (payment === false) return;
           if (s.serviceOwner || s.isUpgrading || premium.levels[index] !== level || level >= 5) return;
           const price = premiumCost(index, level);
           const economy = this.economySystem;
-          if (!economy.canAfford(price)) return;
+          if (!payment && !economy.canAfford(price)) return;
           premium.levels[index]++;
           s.refreshPremium();
           this.upgradeError = '';
-          if (!economy.purchaseUpgrade(price, upgradePopularity(level + 1), () => this.onUpgradeComplete?.() === true)) {
+          if (!economy.purchaseUpgrade(price, upgradePopularity(level + 1), draft => this.onUpgradeComplete?.(draft) === true, payment)) {
             premium.levels[index]--;
             s.refreshPremium();
             this.upgradeError = 'Upgrade could not be saved. No cash was taken.';
@@ -921,36 +924,36 @@ export class StationInspector {
         };
       }
     }
-    if (nextPC) this.bindUpgrade('#upgrade-pc-btn', async () => {
-      await s.upgradePC(nextPC, () => this.commitTier(s, 'currentPC', nextPC));
+    if (nextPC) this.bindUpgrade('#upgrade-pc-btn', nextPC, async payment => {
+      await s.upgradePC(nextPC, () => this.commitTier(s, 'currentPC', nextPC, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextMonitor) this.bindUpgrade('#upgrade-monitor-btn', async () => {
-      await s.upgradeMonitor(nextMonitor, () => this.commitTier(s, 'currentMonitor', nextMonitor));
+    if (nextMonitor) this.bindUpgrade('#upgrade-monitor-btn', nextMonitor, async payment => {
+      await s.upgradeMonitor(nextMonitor, () => this.commitTier(s, 'currentMonitor', nextMonitor, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextChair) this.bindUpgrade('#upgrade-chair-btn', async () => {
-      await s.upgradeChair(nextChair, () => this.commitTier(s, 'currentChair', nextChair));
+    if (nextChair) this.bindUpgrade('#upgrade-chair-btn', nextChair, async payment => {
+      await s.upgradeChair(nextChair, () => this.commitTier(s, 'currentChair', nextChair, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextDesk) this.bindUpgrade('#upgrade-desk-btn', async () => {
-      await s.upgradeDesk(nextDesk, () => this.commitTier(s, 'currentDesk', nextDesk));
+    if (nextDesk) this.bindUpgrade('#upgrade-desk-btn', nextDesk, async payment => {
+      await s.upgradeDesk(nextDesk, () => this.commitTier(s, 'currentDesk', nextDesk, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextKB) this.bindUpgrade('#upgrade-kb-btn', async () => {
-      await s.upgradeKeyboard(nextKB, () => this.commitTier(s, 'currentKeyboard', nextKB));
+    if (nextKB) this.bindUpgrade('#upgrade-kb-btn', nextKB, async payment => {
+      await s.upgradeKeyboard(nextKB, () => this.commitTier(s, 'currentKeyboard', nextKB, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextMouse) this.bindUpgrade('#upgrade-mouse-btn', async () => {
-      await s.upgradeMouse(nextMouse, () => this.commitTier(s, 'currentMouse', nextMouse));
+    if (nextMouse) this.bindUpgrade('#upgrade-mouse-btn', nextMouse, async payment => {
+      await s.upgradeMouse(nextMouse, () => this.commitTier(s, 'currentMouse', nextMouse, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextSpeaker) this.bindUpgrade('#upgrade-speaker-btn', async () => {
-      await s.upgradeSpeaker(nextSpeaker, () => this.commitTier(s, 'currentSpeaker', nextSpeaker));
+    if (nextSpeaker) this.bindUpgrade('#upgrade-speaker-btn', nextSpeaker, async payment => {
+      await s.upgradeSpeaker(nextSpeaker, () => this.commitTier(s, 'currentSpeaker', nextSpeaker, payment));
       this.celebrateUpgrade(s.group.position);
     });
-    if (nextHeadphones) this.bindUpgrade('#upgrade-headphones-btn', async () => {
-      await s.upgradeHeadphones(nextHeadphones, () => this.commitTier(s, 'currentHeadphones', nextHeadphones));
+    if (nextHeadphones) this.bindUpgrade('#upgrade-headphones-btn', nextHeadphones, async payment => {
+      await s.upgradeHeadphones(nextHeadphones, () => this.commitTier(s, 'currentHeadphones', nextHeadphones, payment));
       this.celebrateUpgrade(s.group.position);
     });
     if (s.accessIssue) {
@@ -960,7 +963,7 @@ export class StationInspector {
     this.renderUpgradeState();
   }
 
-  private layoutUpgradeCards(selector: string, icons: readonly string[]): void {
+  private layoutUpgradeCards(selector: string, icons: readonly UpgradeIcon[]): void {
     this.element.querySelectorAll<HTMLElement>(selector).forEach((card, index) => {
       const levelBar = card.querySelector<HTMLElement>('.tier-pips');
       if (!levelBar) return;
@@ -972,6 +975,9 @@ export class StationInspector {
       }
       for (const max of card.querySelectorAll<HTMLElement>('.max-badge')) actions.append(max);
 
+      for (const control of actions.querySelectorAll('.utility-btn-upgrade, .max-badge')) {
+        control.insertAdjacentHTML('afterbegin', upgradeIcon(control.matches('.max-badge') ? 'action_max_level' : 'action_upgrade'));
+      }
       const title = card.querySelector<HTMLElement>('.utility-card-titles, .upgrade-info');
       const info = document.createElement('div');
       info.className = 'inspector-card-info';
@@ -980,7 +986,7 @@ export class StationInspector {
 
       const art = document.createElement('img');
       art.className = 'inspector-card-art';
-      art.src = `/assets/icons/game-icons/${icons[index] ?? 'build'}.svg`;
+      art.src = upgradeUrl(icons[index]);
       art.alt = '';
 
       const level = document.createElement('span');
@@ -1007,7 +1013,7 @@ export class StationInspector {
     const cards = [...this.element.querySelectorAll<HTMLElement>('.upgrade-row')];
     const selector = document.createElement('div');
     selector.className = 'utility-equipment-list';
-    const icons = ['computer', 'computer', 'chair', 'desk', 'build', 'mouse', 'speaker', 'speaker'];
+    const icons = STATION_ART[this.currentStation?.premium?.kind ?? 'pc'];
     const premium = this.currentStation?.premium;
     const labels = premium ? premiumParts[premium.kind] : ['PC Rig', 'Display', 'Chair', 'Desk', 'Keyboard', 'Mouse', 'Speakers', 'Headphones'];
     const select = (index: number) => {
@@ -1027,15 +1033,15 @@ export class StationInspector {
         const next = stationStats(levels, station.installedParts, premium?.kind);
         card.querySelector('.upgrade-info')!.insertAdjacentHTML('beforeend',
           this.rewardPreview(level, current.hourly, next.hourly, current.popularity, next.popularity, 'hr') +
-          '<small class="power-preview">Satisfaction ' + station.getSatisfactionScore() + ' → ' +
+          '<small class="power-preview">' + upgradeIcon('stat_satisfaction') + 'Satisfaction ' + station.getSatisfactionScore() + ' → ' +
           station.getSatisfactionScore(levels) + ' pts</small>' +
-          '<small class="power-preview">Cooling ' + current.heat + ' → ' + next.heat + ' units</small>' +
+          '<small class="power-preview">' + upgradeIcon('stat_cooling') + 'Cooling ' + current.heat + ' → ' + next.heat + ' units</small>' +
           (premium ? this.powerPreview(stationDemand(station), stationDemand(station, index)) : ''));
       }
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'utility-equipment-slot';
-      button.innerHTML = `<img src="/assets/icons/game-icons/${icons[index] ?? 'build'}.svg" alt=""><strong>${labels[index]}</strong>`;
+      button.innerHTML = `${upgradeIcon(icons[index])}<strong>${labels[index]}</strong>`;
       button.onclick = () => select(index);
       selector.append(button);
     });
@@ -1052,25 +1058,31 @@ export class StationInspector {
     if (this.isUpgrading) this.element.querySelectorAll<HTMLButtonElement>('button:not(#close-inspector-btn)').forEach((button) => { button.disabled = true; });
   }
 
-  private commitTier<T, K extends keyof T>(owner: T, field: K, tier: T[K] & { price: number; level: number }) {
+  private commitTier<T, K extends keyof T>(owner: T, field: K, tier: T[K] & { price: number; level: number }, payment?: DiamondPayment) {
     // Serialize the proposed tier while the loaded model is still staged.
     const previous = owner[field];
-    const ok = this.economySystem.purchaseUpgrade(tier.price, upgradePopularity(tier.level), () => {
+    const ok = this.economySystem.purchaseUpgrade(tier.price, upgradePopularity(tier.level), draft => {
       owner[field] = tier;
-      try { return this.onUpgradeComplete?.() === true; }
+      try { return this.onUpgradeComplete?.(draft) === true; }
       finally { owner[field] = previous; }
-    });
+    }, payment);
     if (!ok) throw new Error('Upgrade could not be saved. Check your cash and storage.');
     return true;
   }
 
-  private bindUpgrade(selector: string, action: () => Promise<void>): void {
-    this.element.querySelector(selector)?.addEventListener('click', async () => {
+  private bindUpgrade(selector: string, tier: { name: string; price: number; level: number },
+    action: (payment?: DiamondPayment) => Promise<void>): void {
+    const button = this.element.querySelector<HTMLButtonElement>(selector);
+    if (!button) return;
+    this.payments?.offer(button, tier.price, tier.name + ' · Lv. ' + tier.level);
+    button.addEventListener('click', async () => {
       if (this.isUpgrading) return;
+      const payment = await this.payments?.authorize(button);
+      if (payment === false || this.isUpgrading || !button.isConnected || button.disabled) return;
       this.isUpgrading = true; this.upgradeError = '';
       this.renderUpgradeState();
       try {
-        await action();
+        await action(payment);
       }
       catch (error) { this.upgradeError = error instanceof Error ? error.message : 'The upgrade could not be loaded. Please try again.'; }
       finally {
@@ -1091,10 +1103,10 @@ export class StationInspector {
       <div class="utility-drawer-handle" aria-hidden="true"></div>
       <header class="modal-header">
         <div class="modal-title-wrap">
-          <div class="hq-emblem">${inspectorTabIcon('build')}</div>
+          <div class="hq-emblem">${upgradeIcon('tab_equipment')}</div>
           <h3>${escapeHtml(name)}</h3>
         </div>
-        <button id="close-inspector-btn" class="close-btn" aria-label="Close item details">×</button>
+        <button id="close-inspector-btn" class="close-btn game-close-btn" aria-label="Close item details">✕</button>
       </header>
       <div class="utility-body">
         <article class="utility-unit-card">
@@ -1132,14 +1144,14 @@ export class StationInspector {
     if (!this.workshop) return '';
     const { parts } = this.workshop.state;
     const build = this.workshop.stationBuild(stationId);
-    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>Rig Loadout</h4><span class="hardware-hint">Build ${build}</span></div>
+    return `<section class="hardware-slots"><div class="hardware-slots-head"><h4>${upgradeIcon('tab_parts')}Rig Loadout</h4><span class="hardware-hint">Build ${build}</span></div>
       ${PART_SLOTS.map((slot) => {
         const installed = parts.find((part) => part.stationId === stationId && getPart(part.partId).slot === slot);
         const free = parts.filter((part) => !part.stationId && getPart(part.partId).slot === slot);
         const installedDef = installed ? getPart(installed.partId) : null;
         return `<div class="hardware-slot ${installed ? 'equipped' : 'empty'}" data-hardware-slot="${slot}">
           <div class="hardware-slot-top">
-            ${installedDef ? partArtwork(installedDef) : `<span class="slot-badge chip-${slot}">${slot.toUpperCase()}</span>`}
+            ${installedDef ? partArtwork(installedDef) : `<span class="slot-badge chip-${slot}">${upgradeIcon(`hardware_${slot}`)}</span>`}
             <div class="slot-title-col">
               <strong>${SLOT_LABELS[slot]}</strong>
               <p class="slot-installed-name">${installedDef ? `${installedDef.name} · T${installedDef.tier}` : 'Stock · Tier 1'}</p>
@@ -1147,9 +1159,12 @@ export class StationInspector {
             <small class="slot-avail-pill ${free.length ? 'has-free' : ''}">${free.length} free</small>
           </div>
           ${installed || free.length ? `<div class="hardware-slot-actions">
-            ${free.length ? `<select data-hardware-select="${slot}" aria-label="${SLOT_LABELS[slot]} part">${free.map((part) => `<option value="${escapeHtml(part.id)}">${getPart(part.partId).name} · ${this.partPreview(slot, getPart(part.partId).tier)}</option>`).join('')}</select>
-            <button class="slot-attach-btn" data-hardware-attach="${slot}">${installed ? 'Replace' : 'Equip'}</button>` : ''}
-            ${installed ? `<button class="slot-detach-btn" data-hardware-detach="${escapeHtml(installed.id)}">Detach</button>` : ''}
+            ${free.length ? `${choice('items', SLOT_LABELS[slot] + ' part', `data-hardware-select="${slot}"`, free.map(part => {
+              const def = getPart(part.partId);
+              return { value: part.id, label: def.name + ' · T' + def.tier, detail: this.partPreview(slot, def.tier), image: def.image };
+            }))}
+            <button class="slot-attach-btn" data-hardware-attach="${slot}">${upgradeIcon('action_install')}${installed ? 'Replace' : 'Equip'}</button>` : ''}
+            ${installed ? `<button class="slot-detach-btn" data-hardware-detach="${escapeHtml(installed.id)}">${upgradeIcon('action_remove')}Detach</button>` : ''}
           </div>` : ''}</div>`;
       }).join('')}
       <p class="hardware-error" role="alert">${escapeHtml(this.hardwareError)}</p></section>`;
@@ -1164,16 +1179,16 @@ export class StationInspector {
     const free = copies.filter((copy) => copy.stationId === null && !installedIds.has(copy.gameId))
       .sort((a, b) => Number(!!a.expiresAt) - Number(!!b.expiresAt));
     this.rentalExpiry = copies.find((copy) => copy.expiresAt !== undefined)?.expiresAt ?? 0;
-    const row = (game: (typeof STORE_GAMES)[number], copyId: string, equipped: boolean, rental: boolean) =>
+    const row = (game: (typeof LIBRARY_GAMES)[number], copyId: string, equipped: boolean, rental: boolean) =>
       `<article class="pc-game-row"><img src="${escapeHtml(game.poster)}" alt="" loading="lazy">
         <div><strong>${escapeHtml(game.name)}</strong><small>${game.tier > build ? `Requires Build ${game.tier}` : equipped ? 'Ready to play' : 'Available copy'}${rental ? ' · Rental' : ''}</small></div>
-        ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">Uninstall</button>`
-          : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>Install</button>`}</article>`;
-    return `<section class="pc-game-list"><header><h4>Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
-      <p>Compatible games increase session income and popularity. Library bonuses have diminishing returns, up to 25%. Completed sessions build publisher interest for the game played.</p>
-      ${installed.map((copy) => row(STORE_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
-      <h4>Available in Inventory</h4>
-      ${STORE_GAMES.map((game) => {
+        ${equipped ? `<button class="slot-detach-btn" data-pc-uninstall="${escapeHtml(copyId)}">${upgradeIcon('action_remove')}Uninstall</button>`
+          : `<button class="slot-attach-btn" data-pc-install="${escapeHtml(copyId)}" ${game.tier > build ? 'disabled' : ''}>${upgradeIcon(game.tier > build ? 'action_locked' : 'action_install')}Install</button>`}</article>`;
+    return `<section class="pc-game-list"><header><h4>${upgradeIcon('tab_games')}Installed games</h4><span class="hardware-hint">Build ${build}</span></header>
+      <p>Each session plays one compatible game. Tiers 1–5 add 5%, 10%, 20%, 35% or 50% to earnings. Library variety adds up to 25%. Completed sessions build publisher interest.</p>
+      ${installed.map((copy) => row(LIBRARY_GAMES.find((game) => game.id === copy.gameId)!, copy.id, true, !!copy.expiresAt)).join('') || '<p>No games installed on this PC.</p>'}
+      <h4 class="pc-library-subheading">Available in Inventory</h4>
+      ${LIBRARY_GAMES.map((game) => {
         const copy = free.find((entry) => entry.gameId === game.id);
         return copy ? row(game, copy.id, false, !!copy.expiresAt) : '';
       }).join('') || '<p>No unassigned copies for this PC.</p>'}

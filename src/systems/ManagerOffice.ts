@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RECEPTION_WALL_Z as front, SERVICE_ROOM_ENTRY_WALL_HEIGHT as height } from '../data/world-layout.ts';
 import { loungeArtwork, drawFittedText } from '../services/LoungeArtwork.ts';
 import type { SolidObstacle } from './CollisionSystem.ts';
+import { MAX_PLAYER_POWERUP_LEVEL, PLAYER_POWERUPS, type PlayerPowerup, type PlayerPowerupLevels } from '../data/PlayerPowerups.ts';
 
 export const OFFICE_ITEMS = [
   ['Executive desk', 300], ['Office chairs', 180], ['Computer', 450],
@@ -13,6 +14,7 @@ export class ManagerOffice {
   readonly group = new THREE.Group();
   readonly obstacles: SolidObstacle[] = [];
   readonly levels: number[];
+  readonly playerPowerups: PlayerPowerupLevels;
   private width = 0;
   readonly deskPosition = new THREE.Vector3();
   private readonly localPlayer = new THREE.Vector3();
@@ -27,8 +29,28 @@ export class ManagerOffice {
     this.doors.forEach((door, i) => { door.position.x = this.width / 2 + (i ? 1 : -1) * (.45 + this.slide); });
   }
 
-  constructor(saved?: number[]) {
+  constructor(saved?: number[], playerPowerups?: PlayerPowerupLevels) {
     this.levels = saved?.slice() ?? OFFICE_ITEMS.map(() => 1);
+    this.playerPowerups = { operation: 1, movement: 1, ...playerPowerups };
+  }
+
+  powerupPrice(kind: PlayerPowerup): number {
+    return PLAYER_POWERUPS[kind].baseCost * this.playerPowerups[kind];
+  }
+
+  upgradePowerup(kind: PlayerPowerup, cash: number, save: (cost: number) => boolean): string {
+    const level = this.playerPowerups[kind];
+    if (!this.width || level >= MAX_PLAYER_POWERUP_LEVEL) return 'Upgrade unavailable.';
+    const cost = this.powerupPrice(kind);
+    if (cost > cash) return 'Not enough collected cash.';
+    this.playerPowerups[kind] = level + 1;
+    let saved = false;
+    try {
+      saved = save(cost);
+    } finally {
+      if (!saved) this.playerPowerups[kind] = level;
+    }
+    return saved ? '' : 'Could not save. No cash was spent.';
   }
 
   price(index: number): number {
@@ -59,7 +81,16 @@ export class ManagerOffice {
     this.build();
   }
 
-  private build(): void {
+  unloadVisual(): void {
+    this.group.clear();
+    this.doors.length = 0;
+  }
+
+  restoreVisual(): void {
+    this.build();
+  }
+
+  public build(): void {
     const materials = new Set<THREE.MeshStandardMaterial>();
     this.group.traverse(mesh => {
       if (mesh instanceof THREE.Mesh) {
@@ -101,8 +132,8 @@ export class ManagerOffice {
     for (const side of [-1, 1]) {
       const x = mid + side * (mid - span / 2);
       box(0x3b3e50, x, height / 2, front, span, height, .16);
-      box(0x665b64, x, height * .49, front, span, height * .29, .18);
-      box(0xe6a2ff, x, height - .1, front, span, .024, .18);
+      box(0x665b64, x, height * .49, front, span - .024, height * .29, .18);
+      box(0xe6a2ff, x, height - .1, front, span - .024, .024, .18);
       block(x, front, span, .16, 'wall');
       const leaf = box(ink, mid + side * .45, .96, front - .11, .89, 1.88, .035);
       leaf.material = new THREE.MeshStandardMaterial({ color: 0x8ecfcf, transparent: true, opacity: .32, depthWrite: false });

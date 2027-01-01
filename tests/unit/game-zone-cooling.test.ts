@@ -16,6 +16,20 @@ test('PC upgrades consume additional units from the shared AC capacity', () => {
   assert.equal(allocatePcCooling(pcs, acCapacity(2).pc).size, 0);
 });
 
+test('tier 3 AC sits against the back and side walls without extending into the aisle', () => {
+  const cooling = new CoolingSystem();
+  const bounds = ZONED_ROOM_FOOTPRINTS[0];
+  const units: InfrastructureProvider[] = [0, 6].map(mount => ({
+    id: 'ac-' + mount, kind: 'airConditioner', tier: 3, mount, commissionedOrder: mount, condition: 100,
+  }));
+  cooling.update(bounds, units, [], [], new Set());
+  const back = new Box3().setFromObject(cooling.group.children[0]);
+  const side = new Box3().setFromObject(cooling.group.children[1]);
+  assert.ok(Math.abs(back.min.z - bounds.minZ - .16) < .0001);
+  assert.ok(Math.abs(side.min.x - bounds.minX - .16) < .0001);
+  assert.ok(back.max.z - back.min.z < .36 && side.max.x - side.min.x < .36);
+});
+
 test('waiting and office ACs stay on the wall through expansions and all upgrades', () => {
   const cooling = new CoolingSystem();
   for (const employeeX of [8, 11]) {

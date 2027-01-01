@@ -1,10 +1,13 @@
+import { AVATARS } from '../data/TycoonJourney.ts';
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
+import { CAMPAIGN_KEYS, type StoreCoupon } from '../data/PremiumStore.ts';
 import { ADS, campaign, newOffice, validateOffice, type EventPlan, type OfficeState } from '../data/OfficeBusiness.ts';
 import { buyAd, book, finishBooking, report, type OfficeAccess } from './OfficeActions.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import { LOUNGE_FINISHES, LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import type { LoungeDesign, LoungeFinish } from '../data/LoungeDesign.ts';
 import { upgradePopularity } from '../data/EquipmentBalance.ts';
-import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena } from '../data/TournamentArena.ts';
+import { ARENA_CELEBRATION_SECONDS, ARENA_EXIT_SECONDS, generateArenaTeams, ARENA_CHECK_IN_SECONDS, ARENA_EQUIPMENT, ARENA_PRICES, ARENA_ROUND_SECONDS, ARENA_UNLOCK_LEVEL, arenaOffer, validateArena, scheduleShow, UNLOCK_HALL, upgradeCost } from '../data/TournamentArena.ts';
 import type { ArenaState } from '../data/TournamentArena.ts';
 import { lightPeriod } from '../data/world-layout.ts';
 
@@ -18,8 +21,10 @@ export interface NeighborhoodEvent {
   served: number;
   remaining: number;
 }
+
 export interface NeighborhoodState {
   shopName: string;
+  avatar?: string;
   frontageLevel: number;
   cafePartner: boolean;
   view: WorldView;
@@ -50,7 +55,9 @@ export class NeighborhoodSystem {
   private value: NeighborhoodState;
   private listeners = new Set<() => void>();
   private uiTimer = 0;
-  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean) => boolean = () => false;
+  public hasCoupon = (_key: StoreCoupon) => false;
+  public insideArena = () => false;
+  public persist: (state: NeighborhoodState, cashChange: number, reputationChange: number, settlement?: ArenaSettlement, usePass?: boolean, coupon?: StoreCoupon, payment?: DiamondPayment) => boolean = () => false;
   public getPlayerLevel: () => number = () => 1;
   public getReputation: () => number = () => 0;
   public getCash: () => number = () => 0;
@@ -59,6 +66,7 @@ export class NeighborhoodSystem {
   constructor(state = newNeighborhoodState()) {
     NeighborhoodSystem.validate(state);
     this.value = structuredClone(state);
+    if (this.value.arena?.equipment.length === 8) this.value.arena.equipment.push(...Array(ARENA_EQUIPMENT.length - 8).fill(0));
     this.value.view = 'lounge';
   }
   get arena(): Readonly<ArenaState> | undefined { return this.value.arena; }
@@ -73,7 +81,7 @@ export class NeighborhoodSystem {
         Object.entries(counters).some(([id, count]) => !STORE_GAMES.some(game => game.id === id) || !Number.isSafeInteger(count) || count < 0))) throw new Error('Invalid publisher progression.');
     }
     const whole = (value: number, max: number) => Number.isSafeInteger(value) && value >= 0 && value <= max;
-    if (!state || typeof state.shopName !== 'string' || !/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(state.shopName) ||
+    if (!state || (state.avatar !== undefined && !AVATARS.includes(state.avatar)) || typeof state.shopName !== 'string' || !/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(state.shopName) ||
       state.shopName.trim() !== state.shopName || !whole(state.frontageLevel, 3) || typeof state.cafePartner !== 'boolean' ||
       !['lounge', 'neighborhood'].includes(state.view) || !['auto', 'day', 'evening', 'night'].includes(state.lighting) ||
       !whole(state.eventsWon, Number.MAX_SAFE_INTEGER) || !Number.isFinite(state.busIn) || state.busIn < 0 || state.busIn > 60) {
@@ -98,30 +106,30 @@ export class NeighborhoodSystem {
       (event.status === 'won' && event.served !== EVENT_GOAL))) throw new Error('The saved tournament is invalid.');
   }
 
-  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false): void {
-    if (cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
+  private transact(change: (draft: NeighborhoodState) => void, cashChange = 0, reputationChange = 0, settlement?: ArenaSettlement, usePass = false, coupon?: StoreCoupon, payment?: DiamondPayment): void {
+    if (!payment && cashChange < 0 && this.getCash() + cashChange < 0) throw new Error('Not enough cash for this improvement.');
     const draft = this.state; change(draft); NeighborhoodSystem.validate(draft);
-    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
+    if (!this.persist(draft, cashChange, reputationChange, settlement, usePass, coupon, payment)) throw new Error('Could not save. No cash or improvements changed. Please retry.');
     this.value = draft; this.notify();
   }
 
-  rename(name: string): void {
+  rename(name: string, avatar = this.value.avatar): void {
     const trimmed = name.trim();
-    if (!/^[\p{L}\p{N} .&'!-]{2,28}$/u.test(trimmed)) throw new Error('Use 2–28 letters, numbers, spaces or simple punctuation for your lounge name.');
-    this.transact((state) => { state.shopName = trimmed; });
+    if (trimmed !== this.value.shopName && !/^[\p{L}\p{N} .&'!-]{2,20}$/u.test(trimmed)) throw new Error('Use 2–20 letters, numbers, spaces or simple punctuation for your lounge name.');
+    this.transact((state) => { state.shopName = trimmed; state.avatar = avatar; });
   }
   setView(_view: WorldView): void { this.transact((state) => { state.view = 'lounge'; }); }
   setLighting(lighting: WorldLighting): void { this.transact((state) => { state.lighting = lighting; }); }
-  upgradeLoungeFinish(key: LoungeFinish): void {
+  upgradeLoungeFinish(key: LoungeFinish, payment?: DiamondPayment): void {
     if (!LOUNGE_FINISH_KEYS.includes(key)) throw new Error('Unknown lounge finish.');
     const tier = this.value.loungeDesign?.[key] ?? 1;
     if (tier >= 5) throw new Error('This finish is fully upgraded.');
-    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier, upgradePopularity(tier + 1));
+    this.transact((state) => { (state.loungeDesign ??= {})[key] = tier + 1; }, -LOUNGE_FINISHES[key].price * tier, upgradePopularity(tier + 1), undefined, false, undefined, payment);
   }
-  upgradeFrontage(): void {
+  upgradeFrontage(payment?: DiamondPayment): void {
     const cost = FRONTAGE_PRICES[this.value.frontageLevel];
     if (cost === undefined) throw new Error('Your frontage is fully upgraded.');
-    this.transact((state) => { state.frontageLevel++; }, -cost, 2);
+    this.transact((state) => { state.frontageLevel++; }, -cost, 2, undefined, false, undefined, payment);
   }
   partnerCafe(): void {
     if (this.value.cafePartner) throw new Error('Your café partnership is already active.');
@@ -141,25 +149,40 @@ export class NeighborhoodSystem {
       if (winning) { state.event!.status = 'won'; state.eventsWon++; }
     }, winning ? 500 : 0, winning ? 5 : 0);
   }
-  buildArena(prepaid = false): void {
+  buildArena(prepaid = false, rented = false): void {
     if (this.value.arena) throw new Error('The arena is already built.');
-    if (this.getPlayerLevel() < ARENA_UNLOCK_LEVEL) throw new Error('Reach player level 6 to build the arena.');
+    if (rented && !this.hasCoupon('hall')) throw new Error('Hall rental coupon required.');
+    if (this.value.office?.booking) throw new Error('Finish the current event first.');
+    if (!rented && this.getPlayerLevel() < ARENA_UNLOCK_LEVEL) throw new Error(`Reach player level ${ARENA_UNLOCK_LEVEL} to build the arena.`);
     this.transact(state => {
-      state.arena = { level: 1, equipment: ARENA_EQUIPMENT.map(() => 1), active: null, last: null };
-    }, prepaid ? 0 : -ARENA_PRICES[0]);
+      state.arena = { rented, level: 1, equipment: ARENA_EQUIPMENT.map((_, i) => i < 8 ? 1 : 0), active: null, last: null };
+    }, prepaid || rented ? 0 : -ARENA_PRICES[0], 0, undefined, false, rented ? 'hall' : undefined);
   }
 
-  upgradeArena(component?: number): void {
+  maxArenaItem(index: number, save: (state: NeighborhoodState) => boolean): void {
+    const draft = this.state, arena = draft.arena;
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining || !arena.equipment[index] ||
+      arena.equipment[index] >= 5 || arena.level < UNLOCK_HALL[index]) throw new Error('Arena upgrade unavailable.');
+    arena.equipment[index] = 5;
+    NeighborhoodSystem.validate(draft);
+    if (!save(draft)) throw new Error('Could not save arena upgrade.');
+    this.value = draft;
+    this.notify();
+  }
+
+  upgradeArena(component?: number, prepaid = false, payment?: DiamondPayment): void {
     const arena = this.value.arena;
-    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining) throw new Error('Arena upgrades are available between matches.');
     const equipment = component === undefined ? undefined : ARENA_EQUIPMENT[component];
     const level = component === undefined ? arena.level : arena.equipment[component];
-    const price = component === undefined ? ARENA_PRICES[level] : equipment && equipment.price * level;
+    if (component !== undefined && arena.level < UNLOCK_HALL[component]) throw new Error('Expand the hall first.');
+    const price = component === undefined ? ARENA_PRICES[level] : equipment && upgradeCost(arena, component);
+    if (level === 0 && !prepaid) throw new Error('Use the build pad inside the arena.');
     if (!price || level >= 5) throw new Error('No further upgrade is available.');
     this.transact(state => {
       if (component === undefined) state.arena!.level++;
       else state.arena!.equipment[component]++;
-    }, -price, upgradePopularity(level + 1));
+    }, level === 0 && prepaid ? 0 : -price, upgradePopularity(level + 1), undefined, false, undefined, payment);
   }
 
   publisherOffers() {
@@ -183,22 +206,30 @@ export class NeighborhoodSystem {
   baseInterval = () => 5;
   officeAccess?: OfficeAccess;
   get office(): Readonly<OfficeState> { return this.value.office ??= newOffice(); }
+  get campaignTier(): number {
+    return this.value.office?.campaigns.reduce((tier, campaign) => Math.max(tier, campaign.index + 1), 0) ?? 0;
+  }
   get trafficBoost(): number {
     return Math.min(70, this.value.office?.campaigns.reduce((sum, c) => sum + c.boost, 0) ?? 0);
   }
   recordArrival(): void {
     this.value.office?.campaigns.forEach(c => c.arrivals++);
   }
-  advertise(index: number): void {
+  advertise(index: number, free = false): void {
+    if (free && (!CAMPAIGN_KEYS[index] || !this.hasCoupon(CAMPAIGN_KEYS[index]))) throw new Error('Campaign coupon required.');
     const levels = this.officeAccess!.levels;
-    this.transact(state => buyAd(state, index, levels, this.getPlayerLevel()), -campaign(index, levels).cost);
+    this.transact(state => {
+      buyAd(state, index, levels, this.getPlayerLevel());
+      if (free) state.office!.campaigns.at(-1)!.cost = 0;
+    }, free ? 0 : -campaign(index, levels).cost, 0, undefined, false, free ? CAMPAIGN_KEYS[index] : undefined);
   }
   host(plan: EventPlan): void {
     const booking = book(this, plan);
     this.transact(state => {
       (state.office ??= newOffice()).booking = booking;
       if (state.arena) state.arena.active = { ...booking.match };
-    }, -booking.cost, 0, { tickets: 0, sponsors: 0, prize: booking.cost });
+    }, -booking.cost, 0, { tickets: 0, sponsors: 0, prize: booking.cost }, false,
+      plan.rank === 4 && this.office.completed[3] < 10 ? 'international' : undefined);
   }
   cancelBooking(): void {
     const booking = this.value.office?.booking;
@@ -248,7 +279,7 @@ export class NeighborhoodSystem {
       return;
     }
     const arena = this.value.arena;
-    if (!arena || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
+    if (!arena || arena.rented || arena.active || arena.postMatchRemaining) throw new Error('There is already a match scheduled.');
     const offer = arenaOffer(arena, this.getReputation());
     const publisher = gameId ? this.publisherOffers().find(entry => entry.game.id === gameId && entry.ready) : undefined;
     if (gameId && !publisher) throw new Error('Complete more sessions of this game to attract its publisher.');
@@ -264,6 +295,7 @@ export class NeighborhoodSystem {
         attendance: offer.attendance, ticketRevenue: offer.attendance * offer.ticket,
         sponsorRevenue: offer.sponsorRevenue + (publisher?.reward ?? 0), prize: cost || offer.prize, publisherGameId: gameId, rounds, teams: generateArenaTeams(arena.last)
       };
+      scheduleShow(state.arena!, state.arena!.active, 0, cost);
     }, -cost, 0, { tickets: 0, sponsors: 0, prize: cost }, usePass);
   }
 
@@ -291,9 +323,15 @@ export class NeighborhoodSystem {
     }
     const arena = this.value.arena;
     if (arena?.postMatchRemaining) arena.postMatchRemaining = Math.max(0, arena.postMatchRemaining - deltaTime);
+    if (arena?.rented && arena.last && !arena.active && !arena.postMatchRemaining && !this.insideArena()) {
+      try { this.transact(state => { delete state.arena; }); }
+      catch { arena.postMatchRemaining = 2; }
+      return;
+    }
     const match = arena?.active;
     if (match) {
       const wasPlaying = match.remaining > 0;
+      const excess = wasPlaying ? Math.max(0, deltaTime - match.remaining) : 0;
       match.remaining = Math.max(0, match.remaining - deltaTime);
       if (match.remaining === 0 && (wasPlaying || this.uiTimer + deltaTime >= 1)) {
         const { ticketRevenue, sponsorRevenue } = match;
@@ -306,7 +344,7 @@ export class NeighborhoodSystem {
             if (state.office?.booking) finishBooking(state, this.officeAccess?.levels ?? Array(7).fill(1));
             state.arena!.last = state.arena!.active;
             state.arena!.active = null;
-            state.arena!.postMatchRemaining = ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS;
+            state.arena!.postMatchRemaining = Math.max(0, ARENA_CELEBRATION_SECONDS + ARENA_EXIT_SECONDS - excess);
           }, ticketRevenue + sponsorRevenue, this.value.office?.booking?.popularity ?? ((match.publisherGameId ? 8 : 2) + arenaOffer(arena, this.getReputation()).popularity), { tickets: ticketRevenue, sponsors: sponsorRevenue, prize: 0 });
         } catch (error) {
           console.warn('Tournament settlement will retry after the game can save.', error);

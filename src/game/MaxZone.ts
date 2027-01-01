@@ -2,8 +2,9 @@ import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import type { GameSaveState, SavedStationData } from '../services/SaveManager.ts';
 import { chillSlots, vrRefreshments } from '../data/ChillLayout.ts';
 import { recreationSlots } from '../data/Recreation.ts';
-import { premiumRows, premiumColumns, premiumParts } from '../data/PremiumStation.ts';
+import { premiumRows, premiumParts } from '../data/PremiumStation.ts';
 import { VR_EQUIPMENT, VR_MAX_SYSTEMS, vrBaySlot } from '../data/VRRoom.ts';
+import { newOffice } from '../data/OfficeBusiness.ts';
 import { ARENA_EQUIPMENT } from '../data/TournamentArena.ts';
 import { LOUNGE_FINISH_KEYS } from '../data/LoungeDesign.ts';
 import { HARDWARE_PARTS, getPart } from '../data/parts.ts';
@@ -19,6 +20,44 @@ import { networkSlot } from '../systems/GameZoneNetwork.ts';
 import { acMount } from '../systems/GameZoneCooling.ts';
 import { newInfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { newNeighborhoodState } from '../systems/NeighborhoodSystem.ts';
+import { PUZZLE_LEVELS } from '../puzzle/catalog.ts';
+import { SNAKE_LEVELS } from '../gamelab/snake/levels.ts';
+import { CITY_RUSH_MILESTONES } from '../gamelab/cityrush/CityRushEngine.ts';
+import { COOKING_LEVELS, COOKING_RECIPES } from '../gamelab/cooking/catalog.ts';
+import type { MiniGameProgress, WorkshopState } from '../systems/WorkshopSystem.ts';
+
+// Seed the pending save directly so no first-clear payouts or pass XP are issued.
+function completeGameLab(workshop: WorkshopState): void {
+  workshop.completed = PUZZLE_LEVELS.map(level => level.number);
+  workshop.highestUnlocked = PUZZLE_LEVELS.length;
+  workshop.wins = Math.max(workshop.wins, workshop.completed.length);
+  workshop.session = null;
+
+  const games = workshop.miniGames ??= {};
+  function complete(id: string, levels: number[]): MiniGameProgress {
+    const progress = games[id] ??= {
+      currentLevel: 1, completedLevels: [], bestScore: 0, bestDistance: 0, sessionsCompleted: 0,
+    };
+    progress.completedLevels = levels;
+    progress.currentLevel = Math.max(progress.currentLevel, ...levels);
+    progress.sessionsCompleted = Math.max(progress.sessionsCompleted, levels.length);
+    return progress;
+  }
+
+  complete('game_02', SNAKE_LEVELS.map(level => level.number));
+  const city = complete('game_03', CITY_RUSH_MILESTONES.map(milestone => milestone.id));
+  city.bestDistance = Math.max(city.bestDistance, ...CITY_RUSH_MILESTONES.map(milestone => milestone.distance));
+  workshop.cityRushStarted = true;
+
+  const kitchen = complete('game_04', COOKING_LEVELS.map(level => level.number));
+  kitchen.cooking = {
+    version: 2,
+    runs: Math.max(kitchen.cooking?.runs ?? 0, kitchen.sessionsCompleted),
+    scores: kitchen.cooking?.scores ?? {},
+    stars: Object.fromEntries(COOKING_LEVELS.map(level => [level.id, 3])),
+    tutorials: COOKING_RECIPES.map(recipe => recipe.id),
+  };
+}
 
 // Only called on the pending development save. Live geometry is rebuilt by normal startup.
 export function maximizeZone(save: GameSaveState): void {
@@ -27,10 +66,13 @@ export function maximizeZone(save: GameSaveState): void {
   save.expansionCount = stage;
   save.lobbyLayout = 'zoned';
   save.employeeRoomX = EMPLOYEE_ROOM_X;
+  save.studioLayout = 'east';
   save.officeLevels = Array(7).fill(5);
   save.economy.deposits = {};
   const neighborhood = save.neighborhood ??= newNeighborhoodState();
   neighborhood.view = 'lounge';
+  const office = neighborhood.office ??= newOffice();
+  for (let rank=0;rank<4;rank++) office.completed[rank]=Math.max(30,office.completed[rank]);
   neighborhood.frontageLevel = 3;
   neighborhood.cafePartner = true;
   neighborhood.loungeDesign = Object.fromEntries(LOUNGE_FINISH_KEYS.map(key => [key, 5]));
@@ -47,7 +89,7 @@ export function maximizeZone(save: GameSaveState): void {
   for (let z: number = STARTER_PC_ROW.z; z >= -11; z -= 3) {
     for (let x: number = z <= -8 ? 4 : STARTER_PC_ROW.firstX; x + 2 <= bounds.maxX - 2; x += 2) station(x, z);
   }
-  for (const { kind, z } of premiumRows) for (const x of premiumColumns) {
+  for (const { kind, z, columns } of premiumRows(bounds.maxX)) for (const x of columns) {
     station(x, z, { kind, levels: premiumParts[kind].map(() => 5) });
   }
   // Keep workshop links intact even for previously positioned PCs.
@@ -58,6 +100,7 @@ export function maximizeZone(save: GameSaveState): void {
   }
   save.stations = stations;
   const workshop = save.workshop;
+  completeGameLab(workshop);
   const games = workshop.gameLicenses ??= [];
   for (const { id, premium } of stations) {
     if (premium) continue;
@@ -124,8 +167,9 @@ export function maximizeZone(save: GameSaveState): void {
 
   const workforce = save.workforce ??= { employees: [], litter: [], payrollSeconds: 0, owed: 0 };
   save.staff = STAFF_ROLES.map(role => {
-    const count = role === 'receptionist' ? MAX_HIRED_RECEPTIONISTS : 2;
     const team = workforce.employees.filter(e => e.role === role);
+    if (role === 'collector') return { id: role, hiredCount: team.length };
+    const count = role === 'receptionist' ? MAX_HIRED_RECEPTIONISTS : 2;
     for (let i = 0; i < count; i++) {
       const priority = role === 'receptionist' ? save.receptions![i].id : 'auto';
       const employee = team[i];

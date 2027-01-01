@@ -1,5 +1,6 @@
 import { AUDIO_AMBIENCE, AUDIO_EVENTS, AUDIO_FILES, AUDIO_MUSIC, AUDIO_POLICY } from '../data/AudioConfig.ts';
 import type { AudioEvent, AudioFile } from '../data/AudioConfig.ts';
+import { internet } from './InternetConnection.ts';
 
 /** All recordings and tuning come from AudioConfig.ts. No synthesis or vibration. */
 export class SoundManager {
@@ -49,6 +50,10 @@ export class SoundManager {
   attach(): void {
     if (this.attached || typeof document === 'undefined') return;
     this.attached = true;
+    internet.addEventListener('change', () => {
+      if (!internet.online) this.pause();
+      else if (this.ready && !this.isMuted && !document.hidden) void this.unlock();
+    });
     const unlock = () => { void this.unlock(); };
     document.addEventListener('pointerdown', unlock, { passive: true });
     document.addEventListener('keydown', unlock);
@@ -63,7 +68,7 @@ export class SoundManager {
   }
 
   async unlock(): Promise<void> {
-    if (!AUDIO_POLICY.enabled || this.isMuted || typeof window === 'undefined' || document.hidden) return;
+    if ((this.attached && !internet.online) || !AUDIO_POLICY.enabled || this.isMuted || typeof window === 'undefined' || document.hidden) return;
     try {
       if (!this.ctx) this.ctx = new AudioContext();
       if (!this.ready) { this.ready = true; this.sync(); }
@@ -143,7 +148,7 @@ export class SoundManager {
     const stream = new Audio(AUDIO_FILES[key].src); stream.loop = true; stream.preload = 'none'; return stream;
   }
   private sync(): void {
-    if (!this.ready || this.isMuted || document.hidden || !AUDIO_POLICY.enabled) return;
+    if ((this.attached && !internet.online) || !this.ready || this.isMuted || document.hidden || !AUDIO_POLICY.enabled) return;
     const key = AUDIO_MUSIC[this.context];
     if (!key) {
       this.generation++; if (this.fade !== undefined) cancelAnimationFrame(this.fade);

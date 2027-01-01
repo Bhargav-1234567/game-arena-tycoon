@@ -6,6 +6,14 @@ const start: PurchaseProgress = {
   level: 1, pcs: 2, counters: 1, food: 0, drinks: 0, arcade: 0,
   hasPCSlot: true, utilitiesHealthy: true, utilityNeeds: new Set(), showOptional: false,
 };
+test('Tournament Plaza opens at XP level 10 even with an unexpanded starter lounge', () => {
+  const visible = (level: number) => revealPurchase('arena', 'TOURNAMENT',
+    { ...start, level, utilitiesHealthy: false }, new Set(), 0);
+  assert.equal(visible(9), false);
+  assert.equal(visible(10), true);
+  assert.equal(visible(11), true);
+});
+
 test('partial deposits stay visible and utility unlocks survive alert resolution and serialization', () => {
   const unlocked = new Set<string>();
   assert.equal(revealPurchase('server_1', 'SERVER', start, unlocked, 50), true);

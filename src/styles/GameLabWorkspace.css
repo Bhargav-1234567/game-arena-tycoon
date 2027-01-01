@@ -1,0 +1,363 @@
+/* Game Lab workspace and Store palette */
+.workshop-backdrop[data-view]:has(> .game-lab-workspace) {
+  --lab-backdrop: #070e25;
+  --lab-surface: radial-gradient(ellipse at 75% 5%, #1e245d, transparent 64%), linear-gradient(145deg, #081a3a, #060d23);
+  --lab-card: linear-gradient(155deg, #242775, #111a3e 55%, #0a1430);
+  --lab-rail: linear-gradient(160deg, #142953, #0b1834);
+  --lab-title: linear-gradient(145deg, #7926de, #351075);
+  --lab-control: linear-gradient(#1d366a, #0c1b3c);
+  --lab-active: linear-gradient(145deg, #9c45ff, #5314cc 56%, #361182);
+  --lab-gold: linear-gradient(#fff3a2, #ffd417 60%, #ffad05);
+  --lab-aqua: linear-gradient(#9afbe8, #2bd1be);
+  --lab-text: #f5f8ff;
+  --lab-secondary: #deebff;
+  --lab-heading: #abecff;
+  --lab-line: #365b99;
+  --lab-violet: #ac7aff;
+  --lab-focus: #35d8ff;
+  --lab-gap: clamp(6px, 1vw, 14px);
+  --lab-target: 44px;
+  --lab-board-size: clamp(205px, calc(100dvh - 150px), 560px);
+  align-items: stretch !important;
+  justify-content: center !important;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)) !important;
+  background: var(--lab-backdrop);
+  backdrop-filter: none;
+  animation: none !important;
+}
+
+.workshop-backdrop[data-view] > .workshop-dialog.game-lab-workspace {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: column;
+  width: min(100%, 1500px) !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: var(--lab-gap) !important;
+  gap: var(--lab-gap);
+  overflow: hidden !important;
+  border: 1px solid var(--lab-violet) !important;
+  border-radius: 14px !important;
+  background: var(--lab-surface) !important;
+  color: var(--lab-text);
+}
+
+.workshop-backdrop[data-view] > .game-lab-workspace > .workshop-header.arcade-header:has(button.game-close-btn) {
+  flex: none;
+  flex-wrap: wrap !important;
+  padding: 0 52px 5px 0 !important;
+  margin: 0 !important;
+  gap: 5px 12px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--lab-violet) !important;
+}
+
+.workshop-backdrop[data-view] > .game-lab-workspace > .arcade-header::before { display: none !important; }
+.workshop-backdrop[data-view] > .game-lab-workspace > .arcade-header button.arcade-close-btn { top: 0 !important; }
+.workshop-backdrop[data-view] > .game-lab-workspace > .arcade-header > div:first-child {
+  flex: 0 1 auto;
+  padding: 5px 12px !important;
+  border: 1px solid var(--lab-violet);
+  border-radius: 9px;
+  background: var(--lab-title);
+}
+.workshop-backdrop[data-view] > .game-lab-workspace > .arcade-header .workshop-header-actions {
+  flex: 0 1 auto;
+  width: auto;
+  justify-content: flex-start;
+}
+.game-lab-workspace > .arcade-header .workshop-eyebrow { display: none; }
+.game-lab-workspace > .arcade-header h2 { font-style: italic; }
+.game-lab-workspace > .workshop-footer {
+  flex: none;
+  margin: 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--lab-line);
+  color: var(--lab-secondary);
+  font-size: 11px;
+}
+.game-lab-workspace > .workshop-error { flex: none; margin: 0; max-height: 18dvh; overflow: auto; }
+.game-lab-workspace .game-lab-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lab-violet) transparent;
+}
+
+/* Shared controls, status tiles and panels */
+.game-lab-workspace :is(.workshop-secondary, .arcade-info-btn, .arcade-soon-btn, .build-nodes button, .city-control-pad button, .cook-ingredient) {
+  min-height: var(--lab-target);
+  padding: 5px 10px;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  background: var(--lab-control);
+  color: var(--lab-text);
+  box-shadow: none;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.game-lab-workspace :is(.workshop-secondary, .cook-ingredient)[aria-pressed=true] {
+  background: var(--lab-active);
+  border-color: #99f6ff;
+}
+.game-lab-workspace .arcade-icon-card .workshop-primary,
+.game-lab-workspace .workshop-primary {
+  min-height: var(--lab-target);
+  padding: 5px 12px;
+  border: 1px solid #ffe788;
+  border-radius: 9px;
+  background: var(--lab-gold);
+  color: #351803;
+  box-shadow: none;
+  font-weight: 850;
+  line-height: 1.15;
+}
+.game-lab-workspace :is(.workshop-primary,.workshop-secondary,.arcade-soon-btn,.build-nodes button,.cook-ingredient):disabled {
+  border-color: #475d84;
+  background: #25385c;
+  color: #c7d7f2;
+  opacity: 1;
+}
+.game-lab-workspace :is(button, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--lab-focus);
+  outline-offset: -3px;
+}
+.game-lab-workspace select {
+  min-height: var(--lab-target);
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #549adb;
+  border-radius: 9px;
+  background: #10254b;
+  color: var(--lab-text);
+  color-scheme: dark;
+}
+.game-lab-workspace progress { accent-color: #ffd417; }
+.game-lab-workspace :is(.arcade-hud-pill, .arcade-info-meta > div, .objective-card, .puzzle-metrics > div, .hazard-info) {
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  background: var(--lab-rail);
+  color: var(--lab-text);
+  box-shadow: none;
+}
+.game-lab-workspace :is(.arcade-hud-pill, .arcade-info-meta > div) { padding: 5px 9px; min-width: 0; }
+.game-lab-workspace :is(.arcade-hud-pill, .arcade-info-meta > div) > span { color: var(--lab-heading); }
+
+/* Launcher and game information */
+.game-lab-workspace.hub-details-model .arcade-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lab-gap);
+  margin: 0;
+  padding: 1px;
+}
+.game-lab-workspace.hub-details-model .arcade-icon-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  border: 1px solid var(--lab-violet);
+  border-radius: 12px;
+  background: var(--lab-card);
+  box-shadow: none;
+}
+.game-lab-workspace.hub-details-model .arcade-icon-box {
+  aspect-ratio: 16 / 9;
+  max-height: 39dvh;
+  border-bottom: 1px solid var(--lab-violet);
+  background: #06132d;
+}
+.game-lab-workspace.hub-details-model .arcade-info-btn {
+  width: var(--lab-target);
+  min-width: var(--lab-target);
+  padding: 0;
+}
+.game-lab-workspace.hub-details-model .arcade-icon-footer {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--lab-gap);
+  padding: var(--lab-gap);
+}
+.game-lab-workspace .arcade-info-modal {
+  display: grid;
+  grid-template-columns: minmax(125px, 2fr) minmax(0, 3fr);
+  position: relative;
+}
+.game-lab-workspace .arcade-info-art { min-height: 0; height: auto; background: #06132d; overflow: hidden; }
+.game-lab-workspace .arcade-info-art .arcade-art { position: absolute; inset: 0; }
+.game-lab-workspace .arcade-info-art .arcade-tile-scrim { display: none; }
+.game-lab-workspace .arcade-info-close { z-index: 2; }
+.game-lab-workspace .arcade-info-body { min-width: 0; padding: 12px; }
+.game-lab-workspace .arcade-info-body .workshop-eyebrow { padding-inline-end: 48px; }
+
+/* Game Lab Pass and wallet */
+.workshop-backdrop[data-view=pass] > .game-lab-workspace.pass-details-model {
+  display: grid !important;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.game-lab-workspace.pass-details-model .pass-layout { grid-template-columns: minmax(155px, 28fr) minmax(0, 72fr); }
+.game-lab-workspace.pass-details-model :is(.pass-side, .pass-main) {
+  min-width: 0;
+  padding: var(--lab-gap);
+  background: var(--lab-rail);
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+}
+.game-lab-workspace.pass-details-model .pass-vault summary { min-height: var(--lab-target); }
+.game-lab-workspace.pass-details-model .pass-wallet-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 8px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  background: var(--lab-control);
+}
+.game-lab-workspace.pass-details-model .pass-wallet-item button { grid-column: 2; justify-self: start; }
+.game-lab-workspace.pass-details-model .pass-wallet-item p { overflow-wrap: anywhere; }
+.game-lab-workspace.pass-details-model .pass-free { background: var(--lab-card); }
+.game-lab-workspace.pass-details-model .pass-claim-button { min-height: var(--lab-target); }
+.game-lab-workspace.pass-details-model .pass-claim-button:not(:disabled) { background: var(--lab-aqua); color: #062840; border-color: #a8fff3; }
+
+/* Puzzle board, level map and help */
+.game-lab-workspace.puzzle-details-model .puzzle-build-heading { margin: 0 0 6px; color: var(--lab-heading); }
+.game-lab-workspace.puzzle-details-model .puzzle-layout {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr) minmax(134px, 1.2fr);
+  gap: var(--lab-gap);
+}
+.game-lab-workspace.puzzle-details-model :is(.puzzle-objectives, .puzzle-lifelines, .build-paths > article, .puzzle-welcome) {
+  min-width: 0;
+  padding: var(--lab-gap);
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  background: var(--lab-rail);
+  margin: 0;
+}
+.game-lab-workspace.puzzle-details-model .puzzle-board-wrap { width: min(100%, var(--lab-board-size)); margin-inline: auto; }
+.game-lab-workspace.puzzle-details-model .puzzle-board { --board-gap: 3px; gap: var(--board-gap); padding: 4px; border-color: var(--lab-violet); }
+.game-lab-workspace.puzzle-details-model .puzzle-status { min-height: 0; margin: 6px 0 0; }
+.game-lab-workspace.puzzle-details-model .puzzle-objectives h3 { margin: 0 0 6px; }
+.game-lab-workspace.puzzle-details-model .lifeline-buttons { gap: 4px; }
+.game-lab-workspace.puzzle-details-model .lifeline-card { min-width: 0; padding: 4px 5px; }
+.game-lab-workspace.puzzle-details-model .build-nodes { grid-template-columns: repeat(auto-fit, minmax(53px, 1fr)); gap: 5px; }
+.game-lab-workspace.puzzle-details-model .build-nodes button small { font-size: 10px; overflow-wrap: anywhere; }
+.game-lab-workspace.puzzle-details-model .build-nodes .node-complete { border-color: #5af4cf; }
+.game-lab-workspace .game-lab-guide-header { display: flex; align-items: center; justify-content: space-between; gap: var(--lab-gap); }
+
+/* Snake Escape, City Rush and Cooking Rush */
+.game-lab-workspace.snake-details-model .snake-topbar { gap: var(--lab-gap); margin: 0 0 var(--lab-gap); }
+.game-lab-workspace.snake-details-model .snake-board-wrap {
+  width: min(100%, var(--lab-board-size));
+  border-color: var(--lab-violet);
+  box-shadow: none;
+}
+.game-lab-workspace.snake-details-model .snake-feedback { min-height: 0; margin: 6px 0 0; }
+.game-lab-workspace.city-details-model .game-lab-content { display: flex; flex-direction: column; }
+.game-lab-workspace.city-details-model .city-stage {
+  flex: 1;
+  height: auto;
+  min-height: 150px;
+  border-color: var(--lab-violet);
+}
+.game-lab-workspace.city-details-model .city-milestone { background: #10254b; color: var(--lab-heading); }
+.game-lab-workspace.city-details-model:has(.city-stage[data-render-error=true]) .snake-overlay-card .city-render-error {
+  display: block;
+  padding: 6px;
+  border-radius: 8px;
+  background: #72213c;
+}
+.game-lab-workspace.city-details-model:has(.city-stage[data-render-error=true]) .city-run-button { display: none; }
+.game-lab-workspace.cooking-details-model .cook-service { margin: 0; }
+.game-lab-workspace.cooking-details-model .cook-kitchen-metrics { margin: 0 0 var(--lab-gap); }
+.game-lab-workspace.cooking-details-model .cook-service [data-cook-counter] { border-color: var(--lab-violet); }
+.game-lab-workspace.cooking-details-model .cook-order-bubble {
+  border-color: var(--lab-line);
+  background: #10254b;
+  color: var(--lab-text);
+  box-shadow: none;
+}
+.game-lab-workspace.cooking-details-model .cook-ticket-selected .cook-order-bubble { border-color: #ffd459; }
+.game-lab-workspace.cooking-details-model .cook-ticket-ready .cook-order-bubble { border-color: #5af4cf; }
+.game-lab-workspace.cooking-details-model .cook-order-bubble small { color: var(--lab-secondary); }
+.game-lab-workspace.cooking-details-model .cook-worktop { background: var(--lab-rail); box-shadow: none; }
+.game-lab-workspace.cooking-details-model .cook-ingredient-tray { background: #0a1430; box-shadow: none; }
+
+/* Shared pause, result, help and Out of Lives overlays */
+.game-lab-workspace > :is(.arcade-info-overlay, .snake-overlay, .game-lab-guide-overlay, .game-lab-result-overlay) {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: var(--lab-gap);
+  background: #070e25e8;
+  backdrop-filter: none;
+}
+.game-lab-workspace > :is(.arcade-lives-overlay, .game-lab-guide-overlay) { z-index: 13; }
+.game-lab-workspace :is(.arcade-info-modal, .snake-overlay-card, .puzzle-guide, .puzzle-result) {
+  box-sizing: border-box;
+  width: min(100%, 670px);
+  max-height: 100%;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid var(--lab-violet);
+  border-radius: 12px;
+  background: var(--lab-card);
+  color: var(--lab-text);
+  box-shadow: none;
+  overscroll-behavior: contain;
+}
+.game-lab-workspace :is(.snake-overlay-card, .puzzle-guide, .puzzle-result) { padding: clamp(9px, 2.5dvh, 23px); }
+.game-lab-workspace .snake-overlay-card { gap: var(--lab-gap); }
+.game-lab-workspace :is(.snake-overlay-card, .puzzle-guide, .puzzle-result, .arcade-info-body) p { color: var(--lab-secondary); }
+.game-lab-workspace .snake-overlay-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--lab-gap); }
+.game-lab-workspace .arcade-info-meta { gap: 5px; }
+.game-lab-workspace .arcade-reward-reveal { border-color: #5af4cf; background: #0a3246; }
+.game-lab-workspace .puzzle-result { display: flex; align-items: center; flex-wrap: wrap; gap: var(--lab-gap); }
+.game-lab-workspace .puzzle-result .workshop-part-art { width: 56px; height: 56px; }
+.game-lab-workspace .result-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Compact landscape and portrait fallback */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-lab-workspace .arcade-nav-btn { padding-inline: 7px; font-size: 12px; }
+  .game-lab-workspace .lives-hearts { letter-spacing: 0; }
+  .game-lab-workspace.cooking-details-model .cook-service [data-cook-counter] {
+    display: grid;
+    grid-template-columns: minmax(155px, 2fr) minmax(0, 3fr);
+    align-items: stretch;
+  }
+  .game-lab-workspace.cooking-details-model .cook-dining-room { min-height: 0; padding: 6px; }
+  .game-lab-workspace.cooking-details-model .cook-dining-room .cook-tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+    align-items: start;
+    min-height: 0;
+    gap: 5px;
+  }
+  .game-lab-workspace.cooking-details-model .cook-cafe-customer { height: 40px; }
+  .game-lab-workspace.cooking-details-model .cook-counter-deck { padding: 5px; }
+  .game-lab-workspace.cooking-details-model .cook-counter-deck::after { display: none; }
+  .game-lab-workspace.cooking-details-model .cook-worktop { grid-template-columns: repeat(2, minmax(0,1fr)); transform: none; }
+  .game-lab-workspace:is(.puzzle-details-model,.snake-details-model) {
+    --lab-board-size: clamp(175px, calc(100dvh - 142px), 560px);
+  }
+}
+
+@media (orientation: portrait) {
+  .game-lab-workspace.hub-details-model .arcade-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-lab-workspace.puzzle-details-model .puzzle-layout { grid-template-columns: minmax(0, 1fr); }
+  .game-lab-workspace.puzzle-details-model .puzzle-board-wrap { grid-row: 1; }
+  .game-lab-workspace.pass-details-model .pass-layout { grid-template-columns: minmax(0, 1fr); }
+  .game-lab-workspace .arcade-info-modal { grid-template-columns: minmax(0, 1fr); }
+  .game-lab-workspace .arcade-info-art { position: relative; min-height: 100px; }
+  .game-lab-workspace .arcade-info-art .arcade-art { width: 100%; }
+}

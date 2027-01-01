@@ -1,0 +1,2533 @@
+[
+  {
+    "id": "butter_toast",
+    "name": "Butter Toast",
+    "session": "morning",
+    "unlockShift": 1,
+    "ingredients": {
+      "bread": 1,
+      "butter": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 4,
+        "preparedAsset": "bread_raw",
+        "burntAsset": "toast_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "butter_toast_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "butter_toast_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "veg_sandwich",
+    "name": "Veg Sandwich",
+    "session": "morning",
+    "unlockShift": 1,
+    "ingredients": {
+      "bread": 2,
+      "tomato": 1,
+      "lettuce": 1,
+      "cheese": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 1,
+        "preparedAsset": "sandwich_raw",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "veg_sandwich_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_sandwich_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "legacyReadyAsset": "veg_sandwich_ready_original",
+    "requiredStations": [
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "tomato",
+          "lettuce"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "special_sandwich",
+    "name": "Special Sandwich",
+    "session": "morning",
+    "unlockShift": 3,
+    "ingredients": {
+      "bread": 2,
+      "tomato": 1,
+      "onion": 1,
+      "lettuce": 1,
+      "cheese": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 5,
+        "preparedAsset": "sandwich_raw",
+        "burntAsset": "toast_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "special_sandwich_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "special_sandwich_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "legacyReadyAsset": "special_sandwich_ready_original",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "tomato",
+          "onion",
+          "lettuce"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "pancakes",
+    "name": "Pancakes",
+    "session": "morning",
+    "unlockShift": 4,
+    "ingredients": {
+      "pancake_batter": 1,
+      "butter": 1,
+      "maple_syrup": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 6,
+        "preparedAsset": "pancakes_prepared",
+        "burntAsset": "pancakes_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "pancakes_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "pancakes_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "chocolate_pancakes",
+    "name": "Chocolate Pancakes",
+    "session": "morning",
+    "unlockShift": 6,
+    "ingredients": {
+      "pancake_batter": 1,
+      "butter": 1,
+      "chocolate": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 6,
+        "preparedAsset": "pancakes_prepared",
+        "burntAsset": "pancakes_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "chocolate_pancakes_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "chocolate_pancakes_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "waffles",
+    "name": "Waffles",
+    "session": "morning",
+    "unlockShift": 7,
+    "ingredients": {
+      "pancake_batter": 1,
+      "strawberry": 1,
+      "maple_syrup": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 7,
+        "preparedAsset": "waffles_prepared",
+        "burntAsset": "waffles_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "waffles_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "waffles_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "croissant",
+    "name": "Croissant",
+    "session": "morning",
+    "unlockShift": 8,
+    "ingredients": {
+      "flour": 1,
+      "butter": 1,
+      "milk": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 8,
+        "preparedAsset": "croissant_prepared",
+        "burntAsset": "croissant_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "croissant_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "croissant_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "garlic_bread",
+    "name": "Cheese Garlic Bread",
+    "session": "morning",
+    "unlockShift": 8,
+    "ingredients": {
+      "bread": 1,
+      "garlic": 1,
+      "butter": 1,
+      "mozzarella_grated": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 6,
+        "preparedAsset": "garlic_bread_prepared",
+        "burntAsset": "garlic_bread_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "garlic_bread_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "garlic_bread_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "samosa",
+    "name": "Samosa",
+    "session": "morning",
+    "unlockShift": 9,
+    "ingredients": {
+      "flour": 1,
+      "potato": 1,
+      "peas": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "samosa_prepared",
+        "burntAsset": "samosa_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "samosa_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "samosa_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "hash_browns",
+    "name": "Hash Browns",
+    "session": "morning",
+    "unlockShift": 9,
+    "ingredients": {
+      "potato": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "griddle",
+        "mechanic": "pan",
+        "durationSeconds": 6,
+        "preparedAsset": "hash_browns_prepared",
+        "burntAsset": "hash_browns_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "hash_browns_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "hash_browns_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "griddle"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "potato"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "fruit_salad",
+    "name": "Fruit Salad",
+    "session": "morning",
+    "unlockShift": 5,
+    "ingredients": {
+      "strawberry": 1,
+      "banana": 1,
+      "apple": 1,
+      "orange": 1
+    },
+    "steps": [
+      {
+        "station": "prep_board",
+        "mechanic": "chop_assemble",
+        "durationSeconds": 2,
+        "preparedAsset": "fruit_chopped",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "fruit_salad_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "fruit_salad_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "strawberry",
+          "banana",
+          "apple",
+          "orange"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "muffin",
+    "name": "Chocolate Muffin",
+    "session": "morning",
+    "unlockShift": 10,
+    "ingredients": {
+      "flour": 1,
+      "sugar": 1,
+      "cocoa": 1,
+      "milk": 1,
+      "butter": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 8,
+        "preparedAsset": "muffin_prepared",
+        "burntAsset": "muffin_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "muffin_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "muffin_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "fries",
+    "name": "French Fries",
+    "session": "afternoon",
+    "unlockShift": 11,
+    "ingredients": {
+      "potato": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 6,
+        "preparedAsset": "fries_prepared",
+        "burntAsset": "fries_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "fries_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "fries_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "legacyReadyAsset": "fries_ready_original",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "potato"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "veg_burger",
+    "name": "Veg Burger",
+    "session": "afternoon",
+    "unlockShift": 12,
+    "ingredients": {
+      "bun": 1,
+      "patty_raw": 1,
+      "lettuce": 1,
+      "tomato": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 6,
+        "preparedAsset": "burger_patty_prepared",
+        "burntAsset": "patty_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "intermediateReadyAsset": "veggie_patty_grilled",
+        "readyAsset": "veggie_patty_grilled",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      },
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 2,
+        "preparedAsset": "burger_assembly",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "veg_burger_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_burger_ready",
+    "basePoints": 130,
+    "kind": "food",
+    "legacyReadyAsset": "veg_burger_ready_original",
+    "requiredStations": [
+      "grill",
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "cheese_burger",
+    "name": "Cheese Burger",
+    "session": "afternoon",
+    "unlockShift": 13,
+    "ingredients": {
+      "bun": 1,
+      "patty_raw": 1,
+      "cheese": 1,
+      "lettuce": 1,
+      "tomato": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 6,
+        "preparedAsset": "burger_patty_prepared",
+        "burntAsset": "patty_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "intermediateReadyAsset": "veggie_patty_grilled",
+        "readyAsset": "veggie_patty_grilled",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      },
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 2,
+        "preparedAsset": "burger_assembly",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "cheese_burger_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "cheese_burger_ready",
+    "basePoints": 130,
+    "kind": "food",
+    "legacyReadyAsset": "cheese_burger_ready_original",
+    "requiredStations": [
+      "grill",
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "double_burger",
+    "name": "Double Veg Cheeseburger",
+    "session": "afternoon",
+    "unlockShift": 22,
+    "ingredients": {
+      "bun": 1,
+      "patty_raw": 2,
+      "cheese": 2,
+      "sauce": 1,
+      "lettuce": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 8,
+        "preparedAsset": "burger_patty_prepared",
+        "burntAsset": "patty_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "intermediateReadyAsset": "veggie_patty_grilled",
+        "readyAsset": "veggie_patty_grilled",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      },
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 2,
+        "preparedAsset": "burger_assembly",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "double_burger_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "double_burger_ready",
+    "basePoints": 130,
+    "kind": "food",
+    "requiredStations": [
+      "grill",
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "cheese_pizza",
+    "name": "Cheese Pizza",
+    "session": "afternoon",
+    "unlockShift": 22,
+    "ingredients": {
+      "pizza_dough": 1,
+      "tomato_puree": 1,
+      "mozzarella_grated": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 9,
+        "preparedAsset": "cheese_pizza_prepared",
+        "burntAsset": "pizza_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "cheese_pizza_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "cheese_pizza_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "veg_pizza",
+    "name": "Veg Pizza",
+    "session": "afternoon",
+    "unlockShift": 24,
+    "ingredients": {
+      "pizza_dough": 1,
+      "tomato_puree": 1,
+      "mozzarella_grated": 1,
+      "onion": 1,
+      "bell_pepper_green": 1,
+      "mushroom": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 9,
+        "preparedAsset": "veg_pizza_prepared",
+        "burntAsset": "pizza_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_pizza_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_pizza_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "onion",
+          "bell_pepper_green",
+          "mushroom"
+        ],
+        "requiredFromShift": 16
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "paneer_pizza",
+    "name": "Paneer Pizza",
+    "session": "afternoon",
+    "unlockShift": 26,
+    "ingredients": {
+      "pizza_dough": 1,
+      "tomato_puree": 1,
+      "mozzarella_grated": 1,
+      "paneer": 1,
+      "onion": 1,
+      "bell_pepper_red": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 9,
+        "preparedAsset": "paneer_pizza_prepared",
+        "burntAsset": "pizza_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "paneer_pizza_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "paneer_pizza_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "paneer",
+          "onion",
+          "bell_pepper_red"
+        ],
+        "requiredFromShift": 16
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "loaded_fries",
+    "name": "Loaded Fries",
+    "session": "afternoon",
+    "unlockShift": 15,
+    "ingredients": {
+      "potato": 1,
+      "oil": 1,
+      "salt": 1,
+      "cheese": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 6,
+        "preparedAsset": "fries_prepared",
+        "burntAsset": "fries_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "intermediateReadyAsset": "fries_ready",
+        "readyAsset": "fries_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      },
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 1,
+        "preparedAsset": "fries_ready",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "loaded_fries_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "loaded_fries_ready",
+    "basePoints": 130,
+    "kind": "food",
+    "requiredStations": [
+      "fryer",
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "potato"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "onion_rings",
+    "name": "Onion Rings",
+    "session": "afternoon",
+    "unlockShift": 14,
+    "ingredients": {
+      "onion": 1,
+      "flour": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 6,
+        "preparedAsset": "onion_rings_prepared",
+        "burntAsset": "onion_rings_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "onion_rings_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "onion_rings_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "onion"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "cheese_sticks",
+    "name": "Cheese Sticks",
+    "session": "afternoon",
+    "unlockShift": 19,
+    "ingredients": {
+      "cheese": 1,
+      "flour": 1,
+      "oil": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 6,
+        "preparedAsset": "cheese_sticks_prepared",
+        "burntAsset": "cheese_sticks_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "cheese_sticks_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "cheese_sticks_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "veg_wrap",
+    "name": "Veg Wrap",
+    "session": "afternoon",
+    "unlockShift": 16,
+    "ingredients": {
+      "tortilla": 1,
+      "lettuce": 1,
+      "tomato": 1,
+      "onion": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 5,
+        "preparedAsset": "veg_wrap_prepared",
+        "burntAsset": "wrap_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_wrap_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_wrap_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "grill"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "tomato",
+          "onion",
+          "lettuce"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "paneer_wrap",
+    "name": "Paneer Wrap",
+    "session": "afternoon",
+    "unlockShift": 23,
+    "ingredients": {
+      "tortilla": 1,
+      "paneer": 1,
+      "bell_pepper_green": 1,
+      "onion": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 6,
+        "preparedAsset": "paneer_wrap_prepared",
+        "burntAsset": "wrap_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "paneer_wrap_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "paneer_wrap_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "grill"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "paneer",
+          "bell_pepper_green",
+          "onion"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "veg_hot_dog",
+    "name": "Veg Hot Dog",
+    "session": "afternoon",
+    "unlockShift": 17,
+    "ingredients": {
+      "bun": 1,
+      "veg_sausage": 1,
+      "sauce": 1,
+      "onion": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 6,
+        "preparedAsset": "veg_hot_dog_prepared",
+        "burntAsset": "patty_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_hot_dog_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_hot_dog_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "grill"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "veg_nuggets",
+    "name": "Veg Nuggets",
+    "session": "afternoon",
+    "unlockShift": 18,
+    "ingredients": {
+      "potato": 1,
+      "vegetables_chopped": 1,
+      "flour": 1,
+      "oil": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "veg_nuggets_prepared",
+        "burntAsset": "veg_nuggets_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_nuggets_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_nuggets_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "nachos",
+    "name": "Nachos",
+    "session": "afternoon",
+    "unlockShift": 28,
+    "ingredients": {
+      "nacho_chips": 1,
+      "cheese": 1,
+      "tomato": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 5,
+        "preparedAsset": "nachos_prepared",
+        "burntAsset": "pizza_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "nachos_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "nachos_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "spring_rolls",
+    "name": "Spring Rolls",
+    "session": "afternoon",
+    "unlockShift": 25,
+    "ingredients": {
+      "tortilla": 1,
+      "cabbage": 1,
+      "carrot": 1,
+      "onion": 1,
+      "oil": 1
+    },
+    "steps": [
+      {
+        "station": "fryer",
+        "mechanic": "deep_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "spring_rolls_prepared",
+        "burntAsset": "spring_rolls_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "spring_rolls_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "spring_rolls_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "fryer"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "burger_combo",
+    "name": "Burger Combo",
+    "session": "afternoon",
+    "unlockShift": 31,
+    "ingredients": {},
+    "steps": [],
+    "readyAsset": "burger_combo_ready",
+    "basePoints": 295,
+    "components": [
+      "veg_burger",
+      "fries",
+      "cola"
+    ],
+    "kind": "combo",
+    "requiredStations": [
+      "fryer",
+      "grill",
+      "prep_board",
+      "soda_dispenser"
+    ],
+    "prepActions": [
+      {
+        "action": "assemble_combo",
+        "afterAllComponentsReady": true
+      }
+    ]
+  },
+  {
+    "id": "pizza_combo",
+    "name": "Pizza Combo",
+    "session": "afternoon",
+    "unlockShift": 34,
+    "ingredients": {},
+    "steps": [],
+    "readyAsset": "pizza_combo_ready",
+    "basePoints": 265,
+    "components": [
+      "veg_pizza",
+      "garlic_bread",
+      "cola"
+    ],
+    "kind": "combo",
+    "requiredStations": [
+      "oven",
+      "soda_dispenser"
+    ],
+    "prepActions": [
+      {
+        "action": "assemble_combo",
+        "afterAllComponentsReady": true
+      }
+    ]
+  },
+  {
+    "id": "red_pasta",
+    "name": "Red Sauce Pasta",
+    "session": "evening",
+    "unlockShift": 41,
+    "ingredients": {
+      "pasta_raw": 1,
+      "tomato_puree": 1,
+      "garlic": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "red_pasta_prepared",
+        "burntAsset": "pasta_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "red_pasta_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "red_pasta_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "white_pasta",
+    "name": "White Sauce Pasta",
+    "session": "evening",
+    "unlockShift": 42,
+    "ingredients": {
+      "pasta_raw": 1,
+      "milk": 1,
+      "butter": 1,
+      "flour": 1,
+      "cheese": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "white_pasta_prepared",
+        "burntAsset": "pasta_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "white_pasta_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "white_pasta_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "fried_rice",
+    "name": "Fried Rice",
+    "session": "evening",
+    "unlockShift": 43,
+    "ingredients": {
+      "rice_raw": 1,
+      "vegetables_chopped": 1,
+      "oil": 1,
+      "salt": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "wok",
+        "mechanic": "stir_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "fried_rice_prepared",
+        "burntAsset": "rice_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "stir",
+        "readyAsset": "fried_rice_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "fried_rice_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "wok"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "hakka_noodles",
+    "name": "Hakka Noodles",
+    "session": "evening",
+    "unlockShift": 44,
+    "ingredients": {
+      "noodles_raw": 1,
+      "cabbage": 1,
+      "carrot": 1,
+      "bell_pepper_green": 1,
+      "oil": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "wok",
+        "mechanic": "stir_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "noodles_prepared",
+        "burntAsset": "noodles_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "stir",
+        "readyAsset": "hakka_noodles_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "hakka_noodles_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "wok"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "cabbage",
+          "carrot",
+          "bell_pepper_green"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "spicy_noodles",
+    "name": "Spicy Noodles",
+    "session": "evening",
+    "unlockShift": 45,
+    "ingredients": {
+      "noodles_raw": 1,
+      "cabbage": 1,
+      "carrot": 1,
+      "bell_pepper_red": 1,
+      "garlic": 1,
+      "sauce": 1
+    },
+    "steps": [
+      {
+        "station": "wok",
+        "mechanic": "stir_fry",
+        "durationSeconds": 7,
+        "preparedAsset": "noodles_prepared",
+        "burntAsset": "noodles_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "stir",
+        "readyAsset": "spicy_noodles_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "spicy_noodles_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "wok"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "cabbage",
+          "carrot",
+          "bell_pepper_red"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "tomato_soup",
+    "name": "Tomato Soup",
+    "session": "evening",
+    "unlockShift": 41,
+    "ingredients": {
+      "tomato": 1,
+      "tomato_puree": 1,
+      "butter": 1,
+      "salt": 1,
+      "water": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "tomato_soup_prepared",
+        "burntAsset": "soup_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "tomato_soup_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "tomato_soup_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "chop",
+        "ingredients": [
+          "tomato"
+        ],
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "veg_soup",
+    "name": "Veg Soup",
+    "session": "evening",
+    "unlockShift": 43,
+    "ingredients": {
+      "vegetables_chopped": 1,
+      "water": 1,
+      "salt": 1,
+      "butter": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "veg_soup_prepared",
+        "burntAsset": "soup_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_soup_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_soup_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "paneer_tikka",
+    "name": "Paneer Tikka",
+    "session": "evening",
+    "unlockShift": 46,
+    "ingredients": {
+      "paneer_marinated": 1,
+      "bell_pepper_green": 1,
+      "onion": 1,
+      "oil": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 7,
+        "preparedAsset": "paneer_tikka_prepared",
+        "burntAsset": "paneer_tikka_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "paneer_tikka_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "paneer_tikka_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "grill"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "paneer_curry",
+    "name": "Paneer Curry",
+    "session": "evening",
+    "unlockShift": 47,
+    "ingredients": {
+      "paneer": 1,
+      "tomato_puree": 1,
+      "butter": 1,
+      "milk": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "paneer_curry_prepared",
+        "burntAsset": "paneer_curry_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "paneer_curry_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "paneer_curry_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "veg_curry",
+    "name": "Veg Curry",
+    "session": "evening",
+    "unlockShift": 47,
+    "ingredients": {
+      "vegetables_chopped": 1,
+      "tomato_puree": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "veg_curry_prepared",
+        "burntAsset": "veg_curry_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "veg_curry_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "veg_curry_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "naan",
+    "name": "Butter Naan",
+    "session": "evening",
+    "unlockShift": 48,
+    "ingredients": {
+      "flour": 1,
+      "yogurt": 1,
+      "butter": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "oven",
+        "mechanic": "bake",
+        "durationSeconds": 7,
+        "preparedAsset": "naan_prepared",
+        "burntAsset": "naan_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "naan_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "naan_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "oven"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "shape_or_assemble",
+        "requiredFromShift": 16
+      }
+    ]
+  },
+  {
+    "id": "biryani",
+    "name": "Veg Biryani",
+    "session": "evening",
+    "unlockShift": 49,
+    "ingredients": {
+      "rice_raw": 1,
+      "vegetables_chopped": 1,
+      "yogurt": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "stove",
+        "mechanic": "simmer",
+        "durationSeconds": 8,
+        "preparedAsset": "biryani_prepared",
+        "burntAsset": "biryani_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": null,
+        "readyAsset": "biryani_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "biryani_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "stove"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "grilled_veg",
+    "name": "Grilled Vegetables",
+    "session": "evening",
+    "unlockShift": 46,
+    "ingredients": {
+      "vegetables_chopped": 1,
+      "oil": 1,
+      "salt": 1
+    },
+    "steps": [
+      {
+        "station": "grill",
+        "mechanic": "grill",
+        "durationSeconds": 7,
+        "preparedAsset": "grilled_veg_grill",
+        "burntAsset": "grilled_veg_burnt",
+        "readyGraceSeconds": 8,
+        "interaction": "flip",
+        "readyAsset": "grilled_veg_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "grilled_veg_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "grill"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "brownie_sundae",
+    "name": "Brownie Sundae",
+    "session": "evening",
+    "unlockShift": 50,
+    "ingredients": {
+      "brownie": 1,
+      "ice_cream": 1,
+      "chocolate": 1
+    },
+    "steps": [
+      {
+        "station": "prep_board",
+        "mechanic": "assemble",
+        "durationSeconds": 2,
+        "preparedAsset": "brownie_sundae_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "brownie_sundae_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "brownie_sundae_ready",
+    "basePoints": 100,
+    "kind": "food",
+    "requiredStations": [
+      "prep_board"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      }
+    ]
+  },
+  {
+    "id": "dinner_combo",
+    "name": "Special Dinner Combo",
+    "session": "evening",
+    "unlockShift": 51,
+    "ingredients": {},
+    "steps": [],
+    "readyAsset": "dinner_combo_ready",
+    "basePoints": 300,
+    "components": [
+      "paneer_curry",
+      "naan",
+      "fried_rice"
+    ],
+    "kind": "combo",
+    "requiredStations": [
+      "oven",
+      "stove",
+      "wok"
+    ],
+    "prepActions": [
+      {
+        "action": "assemble_combo",
+        "afterAllComponentsReady": true
+      }
+    ]
+  },
+  {
+    "id": "coffee",
+    "name": "Hot Coffee",
+    "session": "morning",
+    "unlockShift": 2,
+    "ingredients": {
+      "coffee_beans": 1,
+      "milk": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "coffee_machine",
+        "mechanic": "brew",
+        "durationSeconds": 4,
+        "preparedAsset": "coffee_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "coffee_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "coffee_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "coffee_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "tea",
+    "name": "Tea",
+    "session": "morning",
+    "unlockShift": 2,
+    "ingredients": {
+      "tea_leaves": 1,
+      "water": 1,
+      "milk": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "coffee_machine",
+        "mechanic": "brew",
+        "durationSeconds": 4,
+        "preparedAsset": "tea_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "tea_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "tea_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "coffee_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "orange_juice",
+    "name": "Orange Juice",
+    "session": "morning",
+    "unlockShift": 5,
+    "ingredients": {
+      "orange": 2
+    },
+    "steps": [
+      {
+        "station": "juice_machine",
+        "mechanic": "extract",
+        "durationSeconds": 4,
+        "preparedAsset": "orange_juice_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "orange_juice_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "orange_juice_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "juice_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "apple_juice",
+    "name": "Apple Juice",
+    "session": "morning",
+    "unlockShift": 5,
+    "ingredients": {
+      "apple": 2
+    },
+    "steps": [
+      {
+        "station": "juice_machine",
+        "mechanic": "extract",
+        "durationSeconds": 4,
+        "preparedAsset": "apple_juice_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "apple_juice_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "apple_juice_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "juice_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "hot_chocolate",
+    "name": "Hot Chocolate",
+    "session": "morning",
+    "unlockShift": 8,
+    "ingredients": {
+      "milk": 1,
+      "cocoa": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "coffee_machine",
+        "mechanic": "brew",
+        "durationSeconds": 5,
+        "preparedAsset": "hot_chocolate_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "hot_chocolate_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "hot_chocolate_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "coffee_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "cola",
+    "name": "Cola",
+    "session": "afternoon",
+    "unlockShift": 11,
+    "ingredients": {
+      "soda_syrup": 1,
+      "water": 1,
+      "ice": 1
+    },
+    "steps": [
+      {
+        "station": "soda_dispenser",
+        "mechanic": "dispense",
+        "durationSeconds": 3,
+        "preparedAsset": "cola_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "cola_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "cola_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "soda_dispenser"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "lemon_soda",
+    "name": "Lemon Soda",
+    "session": "afternoon",
+    "unlockShift": 12,
+    "ingredients": {
+      "lime": 1,
+      "soda_syrup": 1,
+      "water": 1,
+      "ice": 1
+    },
+    "steps": [
+      {
+        "station": "soda_dispenser",
+        "mechanic": "dispense",
+        "durationSeconds": 3,
+        "preparedAsset": "lemon_soda_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "lemon_soda_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "lemon_soda_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "soda_dispenser"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "cold_coffee",
+    "name": "Cold Coffee",
+    "session": "afternoon",
+    "unlockShift": 16,
+    "ingredients": {
+      "coffee_beans": 1,
+      "milk": 1,
+      "ice": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "blender",
+        "mechanic": "blend",
+        "durationSeconds": 5,
+        "preparedAsset": "cold_coffee_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "cold_coffee_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "cold_coffee_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "blender"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "chocolate_shake",
+    "name": "Chocolate Milkshake",
+    "session": "afternoon",
+    "unlockShift": 18,
+    "ingredients": {
+      "milk": 1,
+      "ice_cream": 1,
+      "chocolate": 1
+    },
+    "steps": [
+      {
+        "station": "blender",
+        "mechanic": "blend",
+        "durationSeconds": 5,
+        "preparedAsset": "chocolate_shake_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "chocolate_shake_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "chocolate_shake_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "blender"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "strawberry_shake",
+    "name": "Strawberry Milkshake",
+    "session": "afternoon",
+    "unlockShift": 19,
+    "ingredients": {
+      "milk": 1,
+      "ice_cream": 1,
+      "strawberry": 1
+    },
+    "steps": [
+      {
+        "station": "blender",
+        "mechanic": "blend",
+        "durationSeconds": 5,
+        "preparedAsset": "strawberry_shake_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "strawberry_shake_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "strawberry_shake_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "blender"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "lime_water",
+    "name": "Fresh Lime Water",
+    "session": "evening",
+    "unlockShift": 41,
+    "ingredients": {
+      "lime": 1,
+      "water": 1,
+      "ice": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "mocktail_station",
+        "mechanic": "mix",
+        "durationSeconds": 3,
+        "preparedAsset": "lime_water_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "lime_water_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "lime_water_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "mocktail_station"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "mango_juice",
+    "name": "Mango Juice",
+    "session": "evening",
+    "unlockShift": 42,
+    "ingredients": {
+      "mango": 2,
+      "water": 1
+    },
+    "steps": [
+      {
+        "station": "juice_machine",
+        "mechanic": "extract",
+        "durationSeconds": 4,
+        "preparedAsset": "mango_juice_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "mango_juice_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "mango_juice_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "juice_machine"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "lassi",
+    "name": "Sweet Lassi",
+    "session": "evening",
+    "unlockShift": 43,
+    "ingredients": {
+      "yogurt": 1,
+      "milk": 1,
+      "sugar": 1
+    },
+    "steps": [
+      {
+        "station": "blender",
+        "mechanic": "blend",
+        "durationSeconds": 4,
+        "preparedAsset": "lassi_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "lassi_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "lassi_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "blender"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "fruit_mocktail",
+    "name": "Fruit Mocktail",
+    "session": "evening",
+    "unlockShift": 47,
+    "ingredients": {
+      "orange": 1,
+      "strawberry": 1,
+      "ice": 1,
+      "soda_syrup": 1
+    },
+    "steps": [
+      {
+        "station": "mocktail_station",
+        "mechanic": "mix",
+        "durationSeconds": 5,
+        "preparedAsset": "fruit_mocktail_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "fruit_mocktail_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "fruit_mocktail_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "mocktail_station"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  },
+  {
+    "id": "mojito",
+    "name": "Mint Mojito (Non-alcoholic)",
+    "session": "evening",
+    "unlockShift": 49,
+    "ingredients": {
+      "mint": 1,
+      "lime": 1,
+      "soda_syrup": 1,
+      "ice": 1,
+      "water": 1
+    },
+    "steps": [
+      {
+        "station": "mocktail_station",
+        "mechanic": "mix",
+        "durationSeconds": 5,
+        "preparedAsset": "mojito_prepared",
+        "burntAsset": null,
+        "readyGraceSeconds": null,
+        "interaction": null,
+        "readyAsset": "mojito_ready",
+        "stateDuringCooking": "preparedAsset",
+        "stateAfterCompletion": "readyAsset"
+      }
+    ],
+    "readyAsset": "mojito_ready",
+    "basePoints": 65,
+    "kind": "drink",
+    "requiredStations": [
+      "mocktail_station"
+    ],
+    "prepActions": [
+      {
+        "action": "select_ingredients",
+        "required": true
+      },
+      {
+        "action": "select_vessel",
+        "required": true,
+        "automaticDefault": true
+      }
+    ]
+  }
+]

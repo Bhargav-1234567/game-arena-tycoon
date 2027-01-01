@@ -1,4 +1,4 @@
-import { isChillMachine } from '../data/ChillLayout.ts';
+import { chillSeatName, isChillMachine } from '../data/ChillLayout.ts';
 import { slotByItem } from '../data/Recreation.ts';
 import { FACILITY_LAYOUTS, type FacilityType } from '../data/facility-layout.ts';
 import { CHAIR_DIMS, DESK_SURFACES } from '../entities/GamingStation.ts';
@@ -74,7 +74,25 @@ export function geometryFor(item: BuildableItem, gridX: number, gridZ: number, r
       if (rotation === 1) center.x += offset;
       else center.z += offset;
     }
-    box({ minX: -layout.halfWidth, maxX: layout.halfWidth, minZ: -layout.halfDepth, maxZ: layout.halfDepth }, 'facility');
+    const { halfWidth, halfDepth } = layout;
+    if (type === 'sofa' && chillSeatName(gridX, gridZ)) {
+      // ChillSeat builds a shallow bench and a separate table. Keep the
+      // aisle behind its backrest clear, including under the canopy edge.
+      const z = layout.seat![2];
+      box({ minX: -halfWidth, maxX: halfWidth, minZ: z - .325, maxZ: z + .23 }, 'facility');
+      if (facilityLevel >= 3) {
+        const x = facilityLevel === 4 ? -halfWidth + .18 : halfWidth - .18;
+        box({ minX: x - .25, maxX: x + .25, minZ: halfDepth - .455, maxZ: halfDepth - .005 }, 'facility', '_table');
+      }
+    } else if (type === 'sofa' && facilityLevel === 4) {
+      // Match the custom sectional footprint. Only the ottoman reaches
+      // the full depth, leaving room to walk around either side.
+      box({ minX: -halfWidth, maxX: halfWidth, minZ: -halfDepth, maxZ: .05 }, 'facility');
+      box({ minX: -1.01, maxX: -.30, minZ: .05, maxZ: .53 }, 'facility', '_chaise');
+      box({ minX: -.06, maxX: .62, minZ: .05, maxZ: halfDepth }, 'facility', '_ottoman');
+    } else {
+      box({ minX: -halfWidth, maxX: halfWidth, minZ: -halfDepth, maxZ: halfDepth }, 'facility');
+    }
     result.access = [rotatedPoint(center, layout.entry[0], layout.entry[1], rotation)];
     if (sport?.paired) result.access.push(rotatedPoint(center, 0, -layout.entry[1], rotation));
     if (layout.oppositeEntry) {

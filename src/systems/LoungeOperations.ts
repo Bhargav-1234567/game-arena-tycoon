@@ -1,4 +1,5 @@
-import { Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
+import { ActionCircles, actionDistanceSquared } from './ActionCircles.ts';
 import type { Scene } from 'three';
 import { JOB_SECONDS } from '../data/employees.ts';
 import type { WorkerPose } from '../entities/EmployeeAvatar.ts';
@@ -6,6 +7,7 @@ import type { Workforce } from './Workforce.ts';
 import type { FacilityEntity } from '../entities/FacilityEntity.ts';
 import type { GamingStation } from '../entities/GamingStation.ts';
 import type { PlacementSystem } from './PlacementSystem.ts';
+import type { GuestActivity } from './GuestDemand.ts';
 
 export interface ShiftResult {
   wages?: number;
@@ -52,6 +54,8 @@ export interface Activity {
   patience?: number;
   employee?: boolean;
   waiting?: boolean;
+  requested?: GuestActivity | 'food' | 'drink';
+  playingGameId?: string;
   icon?: string;
   detail?: string;
   customer?: { name: string; mood: string; satisfaction: number; hunger: number; thirst: number };
@@ -74,10 +78,13 @@ export interface ManualWork {
 interface ManualSite {
   id: string;
   point: Vector3;
+  alternate?: Vector3;
+  marker?: Vector3;
   facing: Vector3;
   pose: WorkerPose;
   duration: number;
   radius: number;
+  occupied?: boolean;
   facility?: FacilityEntity;
   machine?: GamingStation | FacilityEntity;
   complete: () => void;
@@ -93,23 +100,33 @@ export class LoungeOperations {
   shift = newShift(1);
   previous?: ShiftResult;
   manualTarget?: string;
+  practice?: { id: string; pose: 'Restock' | 'Repair' };
+  onManualComplete?: (id: string, pose: WorkerPose) => void;
   get waterPanelProgress(): number | undefined {
     return this.manualTarget === 'water-refill' ? (this.elapsed.get('water-refill') ?? 0) / JOB_SECONDS.refill : undefined;
   }
   private elapsed = new Map<string, number>();
-  private scene?: Scene;
-  private readonly markers = new Map<string, Mesh<RingGeometry, MeshBasicMaterial>>();
-  private readonly ringGeometry = new RingGeometry(.87, 1, 40);
-  private readonly ringMaterial = new MeshBasicMaterial({ color: 0x43e6aa, depthWrite: false });
-  private readonly cleaningRingMaterial = new MeshBasicMaterial({
-    color: 0x43e6aa, transparent: true, depthWrite: false,
-  });
-  private readonly reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private cleaningPulseTime = 0;
+  readonly circles: ActionCircles;
+  private revision = -1;
+
+  beginFrame(delta: number, placement: PlacementSystem) {
+    if (this.revision !== placement.layoutRevision) {
+      this.revision = placement.layoutRevision;
+      const collision = placement.collisionSystem;
+      const blocked = collision.createNavigationQuery(.23, undefined, undefined, true, true);
+      const lineBlocked = collision.createNavigationQuery(.04, undefined, undefined, true, true);
+      this.circles.blocked = (p, origin) => blocked(p, p) || (
+        // Work locations can lie beside a chair with insufficient standing clearance.
+        // A narrow probe still prevents the fallback from crossing a partition.
+        actionDistanceSquared(p, origin) > 0 && !lineBlocked(origin, origin) && lineBlocked(origin, p));
+    }
+    this.circles.begin(delta);
+  }
+
   readonly maintenanceActivities: Activity[] = [];
 
   constructor(scene?: Scene) {
-    this.scene = scene;
+    this.circles = new ActionCircles(scene);
   }
 
   rollover(day: number) {
@@ -119,13 +136,11 @@ export class LoungeOperations {
     return true;
   }
 
-  update(delta: number, placement: PlacementSystem, player?: Vector3, workforce?: Workforce): ManualWork | undefined {
+  update(delta: number, placement: PlacementSystem, player?: Vector3, workforce?: Workforce,
+    frameStarted = false, operationSpeed = 1): ManualWork | undefined {
     this.manualTarget = undefined;
     this.maintenanceActivities.length = 0;
-    if (!this.reducedMotion) {
-      this.cleaningPulseTime = (this.cleaningPulseTime + delta) % 1.7;
-      this.cleaningRingMaterial.opacity = .74 - .26 * Math.cos(this.cleaningPulseTime / 1.7 * Math.PI * 2);
-    }
+    if (!frameStarted) this.beginFrame(delta, placement);
     const sites: ManualSite[] = [];
     for (const job of this.utilityRepairs) {
       const crew = workforce?.serviceProgress(job.id);
@@ -133,25 +148,29 @@ export class LoungeOperations {
       const progress = crew ?? (this.elapsed.get(job.id) ?? 0) / duration;
       if (progress > 0 || crew !== undefined) this.maintenanceActivities.push({ id: 'utility-repair-' + job.id, position: job.facing,
         label: (job.kind ? 'Refilling · ' : 'Repairing · ') + job.label, icon: job.kind ? 'water-bottle' : 'wrench', progress });
-      if (!workforce?.hasAssignedJob(job.id)) sites.push({ ...job, pose: job.id === 'water-refill' ? 'FillWater' : job.kind ? 'Restock' : 'Repair', duration, radius: MANUAL_RADIUS });
+      sites.push({ ...job, pose: job.id === 'water-refill' ? 'FillWater' : job.kind ? 'Restock' : 'Repair', duration, radius: MANUAL_RADIUS });
     }
     const machines = [...placement.stations.values(), ...placement.facilities.values()];
     for (const machine of machines) {
       if (machine.serviceOwner === PLAYER_SERVICE_OWNER) machine.serviceOwner = undefined;
       const facility = 'type' in machine ? machine : undefined;
       const refill = facility?.type === 'vending' && !facility.needsService && facility.needsRestock && this.restockCash() >= facility.supplyPrice;
-      if ((!refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
+      // Practice uses the same circle, duration and hands without draining stock or breaking a PC.
+      const practice = this.practice?.id === machine.id && !machine.needsService && !refill ? this.practice : undefined;
+      if ((!practice && !refill && !machine.needsService) || !machine.group.visible || machine.isUpgrading) continue;
       if (machine.needsService || (refill && facility.servingsAvailable === 0)) this.shift.downtime = (this.shift.downtime ?? 0) + delta;
       const occupied = 'isOccupied' in machine ? machine.isOccupied : !!machine.reservedBy;
-      if (occupied || machine.serviceOwner || workforce?.hasAssignedJob(machine.id)) continue;
 
-      const point = facility?.getApproachPosition() ?? ('getApproachWorldPosition' in machine ? machine.getApproachWorldPosition() : undefined);
-      if (!point || placement.collisionSystem.isPointBlocked(point.x, point.z, .23)) continue;
+      const point = facility?.getApproachPosition() ??
+        ('getApproachWorldPosition' in machine ? machine.getApproachWorldPosition() : undefined);
+      if (!point) continue;
+      const alternate = 'getTechnicianPosition' in machine ? machine.getTechnicianPosition() : undefined;
       sites.push({
-        id: machine.id, point, facing: machine.group.position, pose: refill ? 'Restock' : 'Repair',
-        duration: refill ? JOB_SECONDS.refill : JOB_SECONDS.repair,
-        radius: MANUAL_RADIUS, facility, machine,
+        id: machine.id, point, alternate, facing: machine.group.position, pose: practice?.pose ?? (refill ? 'Restock' : 'Repair'),
+        duration: refill || practice?.pose === 'Restock' ? JOB_SECONDS.refill : JOB_SECONDS.repair,
+        radius: MANUAL_RADIUS, occupied, facility, machine,
         complete: () => {
+          if (practice) return;
           if ('sessionsSinceService' in machine) machine.sessionsSinceService = 0;
           else if (refill) machine.restock(this.restockCash(), this.payForRestock);
           else machine.playsSinceService = 0;
@@ -160,7 +179,7 @@ export class LoungeOperations {
     }
 
     if (workforce) for (const dirt of workforce.litter) {
-      if (dirt.delay > 0 || workforce.hasAssignedJob(dirt.id)) continue;
+      if (dirt.delay > 0) continue;
       const facing = new Vector3(dirt.x, 0, dirt.z);
       const spill = dirt.kind === 'spill';
       sites.push({
@@ -170,12 +189,34 @@ export class LoungeOperations {
       });
     }
 
-    const active = player ? sites.reduce<ManualSite | undefined>((nearest, site) =>
-      site.point.distanceToSquared(player) <= site.radius ** 2 &&
-      (!nearest || site.point.distanceToSquared(player) < nearest.point.distanceToSquared(player)) ? site : nearest, undefined) : undefined;
-    const siteIds = new Set(sites.map(site => site.id));
+    // Reserve litter first. A marker can move to reachable floor while the dirt stays in place.
+    if (!this.circles.hidden) {
+      sites.sort((a, b) => Number(a.point !== a.facing) - Number(b.point !== b.facing));
+      for (const site of sites) {
+        const limit = site.point === site.facing ? .95 : 2.15;
+        site.marker = this.circles.place(site.id, site.point, 0, site.alternate ? .7 : limit) ??
+          (site.alternate ? this.circles.place(site.id, site.alternate, 0, limit) ??
+            this.circles.place(site.id, site.point, 0, limit) : undefined);
+      }
+    }
+    // A marker is an additional way to find and start the job. Placement never disables its original approach.
+    let active: ManualSite | undefined;
+    if (player && !this.circles.pads.some(pad =>
+      Math.max(Math.abs(player.x - pad.x), Math.abs(player.z - pad.z)) < pad.size * .46)) {
+      let closest = Infinity;
+      for (const site of sites) {
+        if (site.occupied) continue;
+        const originalDistance = site.point.distanceToSquared(player);
+        const distance = site.marker ? Math.min(originalDistance, actionDistanceSquared(site.marker, player)) : originalDistance;
+        if (distance > site.radius ** 2 || distance >= closest) continue;
+        active = site;
+        closest = distance;
+      }
+    }
+
     // Keep paused progress while an employee is handling the same target; clear it if the job is gone.
     const outstanding = new Set([
+      ...(this.practice ? [this.practice.id] : []),
       ...machines.filter(machine => machine.needsService || ('stock' in machine && machine.needsRestock)).map(machine => machine.id),
       ...(workforce?.litter.map(dirt => dirt.id) ?? []),
       ...this.utilityRepairs.map(job => job.id),
@@ -184,27 +225,27 @@ export class LoungeOperations {
     let work: ManualWork | undefined;
     for (const site of sites) {
       const doingWork = site === active;
-      const elapsed = (this.elapsed.get(site.id) ?? 0) + (doingWork ? delta : 0);
-      if (doingWork && elapsed >= site.duration) {
+      if (!doingWork) continue;
+      // Workforce omits the active manual target from its next job update.
+      // Carry over the employee's completed work before handing off ownership.
+      this.manualTarget = site.id;
+      const elapsed = Math.max(this.elapsed.get(site.id) ?? 0,
+        (workforce?.serviceProgress(site.id) ?? 0) * site.duration) + delta * operationSpeed;
+      if (elapsed >= site.duration) {
         site.complete();
+        this.onManualComplete?.(site.id, site.pose);
         this.shift.jobs = (this.shift.jobs ?? 0) + 1;
         this.elapsed.delete(site.id);
-        siteIds.delete(site.id);
+        this.circles.mark(site.id, true);
         continue;
       }
       const progress = elapsed / site.duration;
-      if (doingWork) {
-        this.elapsed.set(site.id, elapsed);
-        this.manualTarget = site.id;
-        if (site.machine) site.machine.serviceOwner = PLAYER_SERVICE_OWNER;
-        work = { pose: site.pose, progress, facing: site.facing, machine: site.facility };
-      }
-      this.updateMarker(site);
+      this.elapsed.set(site.id, elapsed);
+      this.circles.mark(site.id);
+      if (site.machine) site.machine.serviceOwner = PLAYER_SERVICE_OWNER;
+      work = { pose: site.pose, progress, facing: site.facing, machine: site.facility };
     }
-    for (const [id, marker] of this.markers) if (!siteIds.has(id)) {
-      marker.removeFromParent();
-      this.markers.delete(id);
-    }
+    if (!frameStarted) this.circles.finish();
     this.updateMachineBadges(machines, workforce);
     return work;
   }
@@ -230,18 +271,4 @@ export class LoungeOperations {
     }
   }
 
-  private updateMarker(site: ManualSite): void {
-    if (!this.scene) return;
-    let marker = this.markers.get(site.id);
-    if (!marker) {
-      marker = new Mesh(this.ringGeometry, site.machine ? this.ringMaterial : this.cleaningRingMaterial);
-      marker.name = 'Player job marker · ' + site.id;
-      marker.rotation.x = -Math.PI / 2;
-      this.markers.set(site.id, marker);
-      this.scene.add(marker);
-    }
-    const size = site.machine ? site.radius : site.pose === 'Mop' ? .36 : .24;
-    marker.scale.set(size, size, 1);
-    marker.position.set(site.point.x, .035, site.point.z);
-  }
 }

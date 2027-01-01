@@ -9,7 +9,7 @@ export interface FacilityLayout {
   controls?: [number, number]; // Wrist height and forward reach from the visitor
 }
 
-// Sofa measurements match the imported meshes. Machine dimensions also drive the built-in model geometry.
+// Seat heights and footprints drive the lounge meshes and visitor placement.
 export const FACILITY_LAYOUTS: Record<FacilityType, FacilityLayout[]> = {
   sofa: [
     { halfWidth: .750, halfDepth: .284, entry: [0, .66], seat: [0, .246, .05] },

@@ -64,6 +64,16 @@ export class EquipmentGlow {
   private readonly fixtureBody = new THREE.MeshStandardMaterial({ color: 0x283846, metalness: .35, roughness: .5 });
   private readonly fixtureEmitter = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   private areas: LightingArea[] = [];
+  unloadVisual(): void {
+    this.elapsed = 0;
+    this.floor?.removeFromParent();
+    this.floor = undefined;
+    this.fittings.clear();
+    this.points.geometry.dispose();
+    this.points.geometry = new THREE.BufferGeometry();
+    this.signature = '';
+  }
+
   setAreas(areas: LightingArea[]): void { this.areas = areas; this.signature = ''; }
   private floor?: THREE.InstancedMesh;
   private readonly material = new THREE.ShaderMaterial({

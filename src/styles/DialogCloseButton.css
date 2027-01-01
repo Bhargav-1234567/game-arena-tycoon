@@ -1,0 +1,61 @@
+/* Shared dialog close control — matches Management. */
+button.game-close-btn,
+.workshop-backdrop .workshop-dialog > .arcade-header button.arcade-close-btn.game-close-btn,
+.workshop-backdrop .workshop-dialog.gzt-store .gzt-bar > button.game-close-btn {
+  display: inline-grid !important;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  max-width: 44px !important;
+  max-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid #ff90a1 !important;
+  border-radius: 10px !important;
+  background: linear-gradient(#d93158, #a31843) !important;
+  color: #f5f8ff !important;
+  font: 900 23px/1 system-ui, sans-serif !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.game-close-btn:focus-visible {
+  outline: 2px solid #35d8ff !important;
+  outline-offset: -3px !important;
+}
+
+/* Headers that previously reserved space for a smaller close control. */
+.workshop-backdrop .workshop-dialog > .arcade-header:has(button.game-close-btn) {
+  min-height: 44px !important;
+  padding-inline-end: 52px !important;
+}
+.workshop-backdrop .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)[class*="-details-model"] > .arcade-header:has(button.game-close-btn) {
+  padding-inline-end: 52px !important;
+}
+.workshop-backdrop .workshop-dialog.gzt-store .gzt-bar > button.game-close-btn {
+  order: 2;
+}
+
+@media (orientation: landscape) {
+  .stats-modal-card.upgrade-model[open]:has(> .modal-header .game-close-btn) {
+    grid-template-rows: minmax(50px, calc(6 * var(--um))) minmax(0, 1fr);
+  }
+  .stats-modal-card.upgrade-model.manager-office-details-model[open]:has(> [role=status]:not(:empty)) {
+    grid-template-rows: minmax(50px, calc(6 * var(--um))) auto minmax(0, 1fr);
+  }
+}
+
+@media (orientation: portrait) {
+  .stats-modal-card.upgrade-model[open]:has(> .modal-header .game-close-btn):not(.vip-panel,.lounge-status-dialog,.bus-details-model,.parking-details-model) {
+    grid-template-rows: 50px 48px minmax(0, 1fr);
+  }
+  .stats-modal-card.upgrade-model.manager-office-details-model[open]:has(> [role=status]:not(:empty)):has(> .modal-header .game-close-btn) {
+    grid-template-rows: 50px 48px auto minmax(0, 1fr);
+  }
+}

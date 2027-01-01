@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FacilityEntity } from '../../src/entities/FacilityEntity.ts';
-import { Scene } from 'three';
+import { Scene, Vector3 } from 'three';
 import { BUILDABLE_ITEMS } from '../../src/data/assets.ts';
 import { chillSlots, vrRefreshments } from '../../src/data/ChillLayout.ts';
 import { ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
@@ -10,6 +10,25 @@ import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { GridSystem } from '../../src/systems/GridSystem.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
+
+test('player can use both aisles beside the sectional without walking through the booth or sofa', () => {
+  const stage = ZONED_ROOM_FOOTPRINTS.length - 1;
+  const bounds = ZONED_ROOM_FOOTPRINTS[stage];
+  const placement = new PlacementSystem(new Scene(), new GridSystem(48, 80), new EconomySystem());
+  const collision = placement.collisionSystem;
+  collision.setRoomBounds(bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ);
+  collision.fixedObstacles = new ZonedLobby(true, true, bounds).obstacles;
+  const solids = chillSlots(stage).flatMap(([id, , , x, z, rotation, key]) =>
+    geometryFor(BUILDABLE_ITEMS.find(item => item.id === id)!, x, z, rotation, key, 1, 1, id === 'sofa_lvl1' ? 4 : 5).solids);
+  const blocked = collision.createNavigationQuery(.23, undefined, solids, true);
+  const aisle = new Vector3(-2, 0, -2.3);
+  assert.equal(blocked(aisle, new Vector3(-5.6, 0, -2.3)), false);
+  assert.equal(blocked(new Vector3(-1.46, 0, -2.5), new Vector3(-1.46, 0, -4.5)), false);
+  for (const [x, z] of [[-4, -1.5], [-6, -.9], [-3.8, -3.1], [-2.7, -2.75], [-2, -3.6]]) {
+    const point = new Vector3(x, 0, z);
+    assert.ok(blocked(point, point), 'solid furniture at ' + x + ', ' + z);
+  }
+});
 
 test('Chill expansions retain slots and leave upgraded facilities accessible', () => {
   for (const [stage, bounds] of ZONED_ROOM_FOOTPRINTS.entries()) {

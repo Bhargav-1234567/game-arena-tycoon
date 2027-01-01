@@ -53,6 +53,7 @@ playwright-report/
 test-results/
 artifacts/gameplay/
 artifacts/audio-tools/
+artifacts/icon-tools/
 artifacts/audio-source-cache/
 
 # TypeScript (if generated accidentally)
@@ -68,5 +69,37 @@ artifacts/audio-source-cache/
 .vercel/
 .netlify/
 game-icons.net.svg
-android
+/android/*
+!/android/app/
+/android/app/*
+!/android/app/src/
+/android/app/src/*
+!/android/app/src/debug/
+!/android/app/src/release/
+!/android/app/src/main/
+/android/app/src/main/*
+!/android/app/src/main/java/
+!/android/app/src/main/res/
+/android/app/src/main/res/**
+!/android/app/src/main/res/mipmap-*/
+!/android/app/src/main/res/mipmap-*/ic_launcher*.png
+!/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml
+!/android/app/src/main/res/values/
+!/android/app/src/main/res/values/ic_launcher_background.xml
+!/android/app/src/main/res/values/styles.xml
+!/android/app/src/main/res/drawable/
+!/android/app/src/main/res/drawable/game_launch.xml
+!/android/app/src/main/res/drawable-xhdpi/
+!/android/app/src/main/res/drawable-xhdpi/game_logo.png
 temp
+/artifacts/upgrade-dom/
+
+!/android/build.gradle
+!/android/variables.gradle
+!/android/app/build.gradle
+
+!/android/app/src/main/AndroidManifest.xml
+*.jks
+*.keystore
+
+/artifacts/android/

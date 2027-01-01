@@ -1,0 +1,283 @@
+/* Inventory and Hardware Exchange — Store palette and viewport */
+.workshop-backdrop > .workshop-dialog.stockroom:is(.inventory-details-model,.exchange-details-model) {
+  --stock-gap: clamp(5px, .85vw, 14px);
+  --stock-rail: clamp(105px, 16vw, 245px);
+  --stock-edge: #5178ba;
+  --stock-accent: #ac7aff;
+  --stock-title: #abecff;
+  --stock-text: #f5f8ff;
+  --stock-gold: #ffe788;
+  --stock-field: #10254b;
+  --stock-panel: linear-gradient(155deg, #142953, #0b1834);
+  --stock-card: linear-gradient(155deg, #242775, #111a3e 55%, #0a1430);
+  --stock-button: linear-gradient(#1d366a, #0c1b3c);
+  --stock-active: linear-gradient(#9c45ff, #5314cc, #361182);
+  --stock-action: linear-gradient(#fff3a2, #ffd417 42%, #ffad05);
+  display: grid !important;
+  grid-template-columns: var(--stock-rail) minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 0 var(--stock-gap);
+  overflow: hidden !important;
+  background: radial-gradient(ellipse at 60% 0, #1e245d, transparent 60%), linear-gradient(#081a3a, #060d23) !important;
+  font-size: clamp(13px, 1.28vw, 20px);
+  line-height: 1.25;
+  color: var(--stock-text);
+}
+.stockroom > .workshop-error { grid-area: 2 / 1 / 3 / -1; max-height: 12dvh; overflow: auto; }
+.stockroom > .workshop-footer { grid-area: 4 / 1 / 5 / -1; margin: 0; padding: 4px 0 0; }
+.stockroom > :is(.inventory-collection,.inventory-details,.stock-rail,.exchange-shelf) {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--stock-accent) transparent;
+  overscroll-behavior: contain;
+  padding: var(--stock-gap);
+  border: 1px solid var(--stock-accent);
+  border-radius: 12px;
+  background: #070e25a6;
+}
+.workshop-dialog.stockroom :is(button:not(.game-close-btn),select) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-width: 0;
+  min-height: 44px;
+  padding: .38em .55em;
+  margin: 0;
+  border: 1px solid var(--stock-edge);
+  border-radius: 10px;
+  background: var(--stock-button);
+  color: var(--stock-text);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.15;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.stockroom :is(button,select,summary):focus-visible { outline: 2px solid #35d8ff; outline-offset: -3px; }
+.stockroom button:enabled:active { filter: brightness(1.22); }
+.workshop-dialog.stockroom button:is(.workshop-primary,.stock-primary) {
+  width: 100%;
+  background: var(--stock-action);
+  color: #351803;
+  border-color: var(--stock-gold);
+}
+.workshop-dialog.stockroom button:disabled {
+  opacity: 1;
+  color: #c7d7f2;
+  background: #25385c;
+  border-color: #475d84;
+  cursor: default;
+}
+
+/* Header and navigation */
+.stockroom .stock-header {
+  grid-area: 1 / 1 / 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--stock-gap);
+  padding-bottom: 5px;
+  margin-bottom: var(--stock-gap);
+  border-bottom: 2px solid var(--stock-edge);
+}
+.stockroom .stock-header h2, .stockroom .stock-balance {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  margin: 0;
+  padding: .32em .65em;
+  border: 1px solid var(--stock-accent);
+  border-radius: 10px;
+  color: var(--stock-text);
+  font-weight: 900;
+}
+.stockroom .stock-header h2 {
+  background: linear-gradient(#7926de, #351075);
+  font-size: clamp(16px, 2.1vw, 32px);
+  font-style: italic;
+  margin-right: auto;
+}
+.stockroom .stock-balance { background: #070e25; border-radius: 2em; }
+.stockroom .stock-header :is(img,svg), .stockroom .stock-rail :is(img,svg) {
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  object-fit: contain;
+  pointer-events: none;
+}
+.stockroom .stock-header .stock-back { width: 44px; flex: none; }
+.stockroom .stock-rail {
+  grid-area: 3 / 1;
+  background: var(--stock-panel);
+  border-color: var(--stock-edge);
+  padding: 5px;
+}
+.stockroom :is(.stock-rail,.stock-tabs) { display: flex; flex-direction: column; gap: 5px; }
+.workshop-dialog.stockroom .stock-rail button {
+  flex: none;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: clamp(44px, 10dvh, 78px);
+  white-space: normal;
+}
+.stockroom .stock-rail button[aria-pressed=true] {
+  background: var(--stock-active);
+  border-color: #99f6ff;
+  box-shadow: inset 0 0 8px #ffffff66;
+}
+.stockroom .stock-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.workshop-dialog.stockroom .stock-toggle button { justify-content: center; padding: 0; }
+.stockroom .stock-toggle svg { stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+.stockroom .stock-toggle button[aria-pressed=true] { border-color: var(--stock-gold); color: var(--stock-gold); }
+.stockroom:not(:has(.inventory-choice)) .stock-toggle { display: none; }
+
+/* Parts and Games collection */
+.workshop-dialog.stockroom > .inventory-collection { grid-area: 3 / 2; }
+.workshop-dialog.stockroom:not(:has(.inventory-details)) > .inventory-collection { grid-column-end: -1; }
+.stockroom .stock-counts, .stockroom .stock-credit, .stockroom .exchange-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4em;
+  background: var(--stock-panel);
+  border-radius: 8px;
+  color: var(--stock-title);
+  padding: .65em;
+  margin-bottom: var(--stock-gap);
+  font-weight: 700;
+}
+.stockroom .stock-counts b, .stockroom .stock-credit b, .stockroom .exchange-summary b { color: var(--stock-gold); }
+.stockroom .stock-credit { background: transparent; padding-block: 0; }
+.workshop-dialog.stockroom .inventory-collection .inventory-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(103px, 12vw, 180px)), 1fr));
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  gap: var(--stock-gap);
+}
+.workshop-dialog.stockroom .inventory-grid .inventory-choice {
+  background: var(--stock-card);
+  border: 2px solid var(--stock-edge);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workshop-dialog.stockroom .inventory-choice[aria-pressed=true] {
+  background: linear-gradient(#482683, #1d1e56);
+  border-color: var(--stock-gold);
+}
+.stockroom .inventory-choice small { display: block; color: var(--stock-title); margin-top: .25em; font-weight: 600; }
+.stockroom .inventory-grid .inventory-choice img {
+  display: block;
+  width: 100%;
+  height: clamp(64px, 20dvh, 160px);
+  object-fit: contain;
+  border-radius: 6px;
+}
+.workshop-dialog.stockroom[data-catalog-mode=list] .inventory-collection .inventory-grid { grid-template-columns: 1fr; }
+.workshop-dialog.stockroom[data-catalog-mode=list] .inventory-choice { flex-direction: row; justify-content: flex-start; text-align: left; }
+.stockroom[data-catalog-mode=list] .inventory-choice img { width: 48px; height: 48px; flex: none; }
+.stockroom .inventory-grid .inventory-empty { grid-column: 1 / -1; }
+.workshop-dialog.stockroom .inventory-collection .inventory-empty { min-height: 0; padding: 1em; }
+
+/* Selected item, installation and equipped copies */
+.workshop-dialog.stockroom > .inventory-details { grid-area: 3 / 3; }
+.stockroom .inventory-details > h3 {
+  padding: .45em .65em;
+  font-size: 1.1em;
+  font-style: italic;
+  background: linear-gradient(100deg, #7926de, #351075);
+}
+.stockroom .inventory-details .inventory-card:not([hidden]) { padding: var(--stock-gap) 0 0; box-shadow: none; }
+.stockroom .stock-preview, .stockroom .inventory-details .installed-copy {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  min-width: 0;
+}
+.stockroom .stock-preview img {
+  width: 29%;
+  height: clamp(55px, 17dvh, 145px);
+  flex: none;
+  object-fit: contain;
+}
+.stockroom .stock-preview span, .stockroom .inventory-details .equip-note { color: var(--stock-title); }
+.stockroom .stock-preview h3 { font-size: 1.15em; }
+.stockroom .inventory-details .inv-stock-line { font-size: .94em; line-height: 1.4; }
+.stockroom .inventory-details .inventory-card label {
+  display: grid;
+  gap: .35em;
+  width: 100%;
+  color: var(--stock-title);
+  font-weight: 700;
+}
+.stockroom .inventory-details .inventory-card select {
+  width: 100%;
+  background: var(--stock-field);
+  color: var(--stock-text);
+  color-scheme: dark;
+  border-color: #549adb;
+  font-weight: 600;
+}
+.stockroom .inventory-details .installed-copy {
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 6px;
+  background: var(--stock-panel);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.stockroom .inventory-details .installed-copy button { width: auto; flex: none; }
+.stockroom .equip-note:empty { display: none; }
+
+/* Hardware Exchange */
+.stockroom .exchange-shelf { grid-area: 3 / 2 / 4 / -1; }
+.stockroom .exchange-help { margin-bottom: var(--stock-gap); color: var(--stock-title); }
+.stockroom .exchange-help summary { padding: .65em; cursor: pointer; font-weight: bold; }
+.stockroom .exchange-help p { padding: .25em .7em; }
+.stockroom .exchange-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--stock-gap);
+}
+.stockroom .exchange-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .3em;
+  min-width: 0;
+  padding: .65em;
+  text-align: center;
+  background: var(--stock-card);
+  border: 1px solid var(--stock-accent);
+  border-radius: 12px;
+}
+.stockroom .exchange-item > div { display: flex; width: 100%; justify-content: space-between; align-items: center; color: var(--stock-title); }
+.stockroom .exchange-item img { width: 100%; height: clamp(58px, 15dvh, 150px); object-fit: contain; }
+.stockroom .exchange-item h3, .stockroom .exchange-item p { margin: 0; font-size: 1em; }
+.workshop-dialog.stockroom .exchange-item button.stock-primary { margin-top: auto; }
+
+/* Mobile landscape and short viewports */
+@media (max-height: 500px), (max-width: 790px) {
+  .workshop-backdrop > .workshop-dialog.stockroom:is(.inventory-details-model,.exchange-details-model) {
+    font-size: 12px;
+    --stock-gap: 5px;
+  }
+  .stockroom .stock-header { padding-bottom: 3px; }
+  .stockroom .stock-counts { text-align: center; font-size: 11px; }
+  .workshop-dialog.stockroom .stock-rail button { padding-inline: 4px; }
+  .stockroom .exchange-item { padding: 5px; }
+  .stockroom .inventory-details .inventory-card select { padding: 4px; }
+}
+@media (max-width: 750px) {
+  .workshop-dialog.stockroom .stock-header .stock-lab,
+  .stockroom .stock-header h2 img { display: none; }
+  .stockroom .exchange-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stockroom .stock-preview { gap: 4px; }
+}
+@media (max-height: 355px) {
+  .stockroom > .workshop-footer { display: none; }
+  .stockroom .stock-header { margin-bottom: 2px; }
+}

@@ -1,0 +1,526 @@
+/* Management shell and shared controls */
+.modal-backdrop.management-dashboard-backdrop[hidden] { display: none !important; }
+.modal-backdrop.management-dashboard-backdrop:not([hidden]) {
+  display: grid !important;
+  place-items: center;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  background: #070e25d9;
+}
+
+.management-dashboard-backdrop > .stats-modal-card.management-panel.management-dashboard {
+  --manage-base: #070e25;
+  --manage-panel: #0c1232;
+  --manage-card: #151d4b;
+  --manage-line: #6878bd;
+  --manage-violet: #ac7aff;
+  --manage-gold: #ffd459;
+  --manage-cyan: #35d8ff;
+  --manage-text: #f5f8ff;
+  --manage-muted: #d3def8;
+  --manage-green: #80f6a8;
+  --manage-red: #ff899f;
+  --manage-gap: clamp(5px, 1.45dvh, 14px);
+  --manage-radius: clamp(8px, 2.2dvh, 17px);
+  --manage-icon: clamp(22px, 5.3dvh, 45px);
+  --manage-safe-x: max(5px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --manage-safe-y: max(5px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  display: grid !important;
+  grid-template-columns: minmax(108px, 16fr) minmax(0, 84fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: min(1680px, calc(100vw - 2 * var(--manage-safe-x))) !important;
+  height: min(970px, calc(100dvh - 2 * var(--manage-safe-y))) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  max-width: none !important;
+  gap: var(--manage-gap) !important;
+  padding: 0 var(--manage-gap) var(--manage-gap) !important;
+  overflow: hidden;
+  background: var(--manage-base) !important;
+  border: 2px solid #9b60e4;
+  border-radius: var(--manage-radius) !important;
+  box-shadow: none;
+  color: var(--manage-text);
+  font: 650 clamp(12px, min(1.55vw, 3.3dvh), 19px)/1.22 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  animation: none !important;
+}
+
+.management-dashboard.management-panel :where(h3,h4,h5,p) { margin: 0; }
+.management-dashboard .management-body [hidden] { display: none !important; }
+.management-dashboard .management-body button { overflow-wrap: anywhere; }
+.management-dashboard :is(button,summary,select,input):focus-visible { outline: 2px solid var(--manage-cyan); outline-offset: -3px; }
+.management-dashboard .text-teal { color: var(--manage-green) !important; }
+.management-dashboard .text-amber { color: var(--manage-gold) !important; }
+.management-dashboard .text-red { color: var(--manage-red) !important; }
+
+/* Management header and left navigation */
+.stats-modal-card.management-panel.management-dashboard .modal-header {
+  grid-area: 1 / 1 / 2 / -1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--manage-gap));
+  padding: 5px calc(1.35 * var(--manage-gap));
+  border: 0;
+  border-bottom: 2px solid #a471fa;
+  background: repeating-linear-gradient(127deg, transparent 0 17%, #a251ed28 17% 18%, transparent 18% 23%),
+    radial-gradient(ellipse at 82% 65%, #5d2495, transparent 54%), linear-gradient(100deg, #101b49, #0b153a 55%, #1f1150);
+}
+.management-dashboard.management-panel .modal-title-wrap { position: relative; display: flex; align-items: center; gap: var(--manage-gap); touch-action: none; }
+.management-dashboard .management-header-art {
+  position: absolute;
+  inset: 0 12% 0 43%;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  gap: 6px;
+  opacity: .62;
+  pointer-events: none;
+  overflow: hidden;
+}
+.management-dashboard .management-header-art img { width: auto; height: 115%; max-width: 37%; object-fit: contain; }
+.stats-modal-card.management-panel.management-dashboard .hq-emblem {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(36px, 9dvh, 64px);
+  height: clamp(36px, 9dvh, 64px);
+  border: 1px solid #faca75;
+  border-radius: 10px;
+  background: linear-gradient(#a64262, #581b4c);
+}
+.management-dashboard .hq-emblem img { width: 72%; height: 72%; object-fit: contain; }
+.stats-modal-card.management-panel.management-dashboard .modal-header h3 {
+  color: var(--manage-text);
+  font-size: clamp(18px, 5dvh, 38px);
+  line-height: 1;
+  font-weight: 900;
+  font-style: italic;
+}
+.management-dashboard .hq-subtitle { color: #e1dcff; font-size: clamp(10px, 2.6dvh, 17px); }
+.management-dashboard .hq-subtitle b { color: var(--manage-gold); margin-inline-start: 3px; }
+.stats-modal-card.management-panel.management-dashboard .modal-header .game-close-btn {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ff90a1;
+  border-radius: 10px;
+  color: var(--manage-text);
+  background: linear-gradient(#d93158, #a31843);
+  font: 900 23px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.management-dashboard .management-rail {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--manage-gap);
+  min-height: 0;
+  padding: var(--manage-gap);
+  overflow: auto;
+  background: radial-gradient(ellipse at 30% 95%, #34195e, transparent 56%), #0c133a;
+  border: 1px solid #5673c4;
+  border-radius: var(--manage-radius);
+}
+.management-dashboard :is(.management-rail,.management-links) button {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, .8vw, 14px);
+  flex: none;
+  min-height: max(44px, 8dvh);
+  padding: 4px clamp(5px, 1.15vw, 16px);
+  border: 1px solid #6888d0;
+  border-radius: 10px;
+  background: linear-gradient(#203668, #131e48);
+  color: var(--manage-text);
+  font: inherit;
+  font-weight: 820;
+  text-align: left;
+  cursor: pointer;
+}
+.management-dashboard :is(.management-rail,.management-links) button[aria-pressed=true] {
+  background: linear-gradient(145deg, #9c45ff, #5314cc 68%, #361182);
+  border-color: #eac4ff;
+}
+.management-dashboard :is(.management-rail,.management-links) button :is(img,svg) {
+  width: clamp(17px, 4.9dvh, 33px);
+  height: clamp(17px, 4.9dvh, 33px);
+  flex: none;
+  object-fit: contain;
+}
+.management-dashboard .management-rail-art { margin-top: auto; opacity: .45; }
+.management-dashboard .management-rail-art svg { width: min(75%, 115px); margin: 8px auto 4px; height: auto; filter: none; }
+.management-dashboard.management-panel .management-body {
+  grid-area: 2 / 2;
+  min-height: 0;
+  margin: 0;
+  padding: var(--manage-gap);
+  display: grid;
+  align-content: start;
+  gap: var(--manage-gap);
+  overflow: auto;
+  border: 1px solid var(--manage-violet);
+  border-radius: var(--manage-radius);
+  background: radial-gradient(ellipse at 100% 90%, #242052, transparent 65%), var(--manage-panel);
+  scrollbar-color: #8366bf transparent;
+}
+.management-dashboard .management-section { display: grid; gap: var(--manage-gap); }
+
+/* Overview cards and shared expanders */
+.stats-modal-card.management-panel.management-dashboard :is(.shift-report,.finance-report) {
+  display: grid;
+  gap: var(--manage-gap);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+.management-dashboard :is(.shift-report-head,.finance-report > header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+}
+.management-dashboard :is(.shift-report-head,.finance-report > header,.management-power,.management-payroll) h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--manage-text);
+  font-size: 1.16em;
+  margin: 0;
+}
+.management-dashboard .shift-day-pill {
+  margin-inline-start: auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--manage-gold);
+  background: #222145;
+  white-space: nowrap;
+  font-size: .86em;
+  text-transform: uppercase;
+}
+.management-dashboard .management-live-dot { width: .55em; height: .55em; border-radius: 50%; background: #85ed75; }
+.stats-modal-card.management-panel.management-dashboard :is(.shift-score-grid,.dashboard-grid) {
+  display: grid;
+  gap: var(--manage-gap);
+  margin: 0;
+}
+.stats-modal-card.management-panel.management-dashboard .shift-score-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.stats-modal-card.management-panel.management-dashboard .dashboard-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.stats-modal-card.management-panel.management-dashboard :is(.shift-score-tile,.dash-card,.finance-summary > div,.business-hero > div) {
+  display: grid;
+  grid-template-columns: var(--manage-icon) minmax(0,1fr);
+  gap: 1px var(--manage-gap);
+  align-content: center;
+  align-items: center;
+  min-height: max(46px, 9dvh);
+  padding: clamp(5px, 1.3dvh, 12px);
+  border: 1px solid var(--manage-line);
+  border-radius: var(--manage-radius);
+  background: linear-gradient(145deg, #222e64, #131944 65%);
+  color: var(--manage-text);
+}
+.stats-modal-card.management-panel.management-dashboard :is(.shift-score-tile,.dash-card,.finance-summary > div,.business-hero > div) > :is(img,svg) {
+  grid-area: 1 / 1 / span 2;
+  width: var(--manage-icon);
+  height: var(--manage-icon);
+  align-self: center;
+  object-fit: contain;
+}
+.management-dashboard :is(.shift-score-tile,.dash-card,.finance-summary > div,.business-hero > div) > :not(img,svg) { grid-column: 2; }
+.stats-modal-card.management-panel.management-dashboard :is(.shift-score-tile span,.dash-label,.finance-summary small,.business-hero span) {
+  color: var(--manage-muted);
+  font-size: .84em;
+  line-height: 1.15;
+}
+.stats-modal-card.management-panel.management-dashboard :is(.shift-score-tile b,.dash-val,.finance-summary strong,.business-hero strong) {
+  font-size: clamp(12px, 3.65dvh, 24px);
+  line-height: 1.12;
+  color: var(--manage-text);
+  overflow-wrap: anywhere;
+}
+.stats-modal-card.management-panel.management-dashboard .management-details {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #101637;
+  border: 1px solid #775bc5;
+  border-radius: var(--manage-radius);
+}
+.stats-modal-card.management-panel.management-dashboard .management-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 5px 9px;
+  margin: 0;
+  list-style: none;
+  background: linear-gradient(100deg, #2d245e, #211849);
+  color: var(--manage-text);
+  font-size: 1em;
+  font-weight: 820;
+  cursor: pointer;
+}
+.management-dashboard .management-details summary::-webkit-details-marker { display: none; }
+.management-dashboard .management-details summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  margin-inline: 2px 3px;
+}
+.management-dashboard .management-details[open] > summary::before { transform: rotate(135deg); }
+.stats-modal-card.management-panel.management-dashboard .management-details[open] > summary {
+  border-bottom: 1px solid var(--manage-violet);
+  background: repeating-linear-gradient(125deg, transparent 0 86%, #b34cff54 86% 90%, transparent 90% 95%),
+    linear-gradient(#5827a3, #35196b);
+}
+.management-dashboard :is(.management-details summary,.finance-report h4) img { width: 19px; height: 19px; object-fit: contain; }
+.stats-modal-card.management-panel.management-dashboard .shift-breakdown > .shift-detail-list { padding: 3px 8px; gap: 0; }
+.management-dashboard .shift-detail-row {
+  display: grid;
+  grid-template-columns: 20px minmax(90px, 1fr) minmax(0, 2.65fr);
+  align-items: center;
+  gap: 7px;
+  padding: 5px 2px;
+  border-bottom: 1px solid #394476;
+  font-size: .9em;
+}
+.management-dashboard .shift-detail-row:last-child { border-bottom: 0; }
+.management-dashboard .shift-detail-row img { width: 20px; height: 20px; object-fit: contain; }
+.management-dashboard .shift-detail-row span { color: var(--manage-muted); }
+.management-dashboard .shift-detail-list p { color: var(--manage-gold); padding: 6px 3px; }
+.stats-modal-card.management-panel.management-dashboard .completed-shift .shift-report { padding: var(--manage-gap); }
+
+/* Finances — business summary, bills, payroll and the ledger */
+.management-dashboard :is(.business-hero,.finance-summary) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--manage-gap); margin: 0; }
+.management-dashboard .business-hero > div > img,
+.management-dashboard .business-hero > div > svg { grid-row: 1 / span 3; }
+.management-dashboard .business-hero small { color: var(--manage-muted); }
+.management-dashboard .management-xp { width: 100%; accent-color: var(--manage-gold); height: .65em; }
+html.hide-progress-bars .management-dashboard .management-xp { display: block !important; }
+.management-dashboard :is(.management-power,.management-payroll,.pricing-control) {
+  display: grid;
+  align-items: center;
+  gap: var(--manage-gap);
+  padding: clamp(5px, 1.35dvh, 12px);
+  margin: 0;
+  border: 1px solid #8a6dd4;
+  border-radius: var(--manage-radius);
+  background: linear-gradient(115deg, #24255a, #26194e);
+}
+.management-dashboard .management-power { grid-template-columns: var(--manage-icon) minmax(0,1fr) auto; }
+.management-dashboard .management-power > img { width: var(--manage-icon); height: var(--manage-icon); object-fit: contain; }
+.management-dashboard .management-power .management-unpaid { display: grid; padding: 3px 7px; text-align: right; border: 1px solid #7662bd; border-radius: 7px; background: #161540; }
+.management-dashboard :is(.management-power h4,.management-payroll h4,.management-unpaid strong) { color: var(--manage-gold); }
+.management-dashboard .management-payroll { grid-template-columns: minmax(0,3fr) minmax(0,1.6fr); }
+.management-dashboard .management-payroll h4 img { width: 22px; height: 22px; object-fit: contain; }
+.management-dashboard .management-payroll .finance-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 6px;
+  background: #262451;
+  border-radius: 7px;
+}
+.management-dashboard .management-payroll .finance-note img { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.management-dashboard [data-finances] { display: grid; gap: var(--manage-gap); }
+.stats-modal-card.management-panel.management-dashboard [data-finances] > .finance-report {
+  gap: 0;
+  border: 1px solid #8d65d2;
+  border-radius: var(--manage-radius);
+  overflow: hidden;
+}
+.management-dashboard [data-finances] > .finance-report > header {
+  padding: 4px 8px;
+  background: linear-gradient(100deg, #392977, #25194e);
+}
+.management-dashboard .finance-report-content { display: grid; gap: var(--manage-gap); padding: var(--manage-gap); }
+.management-dashboard .finance-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 6px 9px; }
+.management-dashboard .finance-columns > div + div { border-inline-start: 1px solid #6270a5; padding-inline-start: 8px; }
+.management-dashboard .finance-columns h5 { color: var(--manage-green); text-transform: uppercase; margin-bottom: 3px; }
+.management-dashboard .finance-columns > div + div h5 { color: var(--manage-red); }
+.stats-modal-card.management-panel.management-dashboard .finance-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0;
+  color: var(--manage-text);
+  font-size: .86em;
+}
+.management-dashboard .finance-row span { display: flex; align-items: center; gap: 5px; }
+.management-dashboard .finance-row img { flex: none; width: 17px; height: 17px; object-fit: contain; }
+.management-dashboard .finance-row strong { text-align: right; overflow-wrap: anywhere; }
+.management-dashboard .finance-foot {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+  padding: 5px 8px;
+  margin: 0 7px 7px;
+  border: 1px solid #655da7;
+  border-radius: 8px;
+  background: #201e50;
+}
+.management-dashboard .finance-foot > div + div { border-inline-start: 1px solid #655da7; padding-inline-start: 6px; }
+.management-dashboard .finance-note { color: var(--manage-muted); margin: 0; font-size: .86em; }
+.management-dashboard .pricing-control { grid-template-columns: minmax(0,1fr) minmax(88px,auto); }
+.management-dashboard :is(.pricing-control,.employee-select-label) select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px 8px;
+  color: var(--manage-text);
+  background: #152954;
+  border: 1px solid #6292d8;
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* Staff — roster, recruit cards and employee details */
+.management-dashboard .management-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--manage-gap); margin: 0; }
+.management-dashboard .management-links button { justify-content: center; text-align: center; }
+.stats-modal-card.management-panel.management-dashboard .employee-roster { display: grid; gap: var(--manage-gap); }
+.stats-modal-card.management-panel.management-dashboard :is(.employee-card,.player-crew-banner,.staff-card,[data-section=staff].finance-report) {
+  margin: 0;
+  padding: var(--manage-gap);
+  border: 1px solid var(--manage-line);
+  border-radius: var(--manage-radius);
+  background: linear-gradient(125deg, #1f2a61, #141943);
+}
+.stats-modal-card.management-panel.management-dashboard .employee-card {
+  display: grid;
+  grid-template-columns: minmax(0,1.4fr) minmax(36px,1fr) auto;
+  gap: 5px var(--manage-gap);
+  align-items: center;
+}
+.management-dashboard .employee-main { min-width: 0; }
+.management-dashboard .employee-card .employee-details { grid-column: 1 / -1; }
+.management-dashboard .employee-details > :is(p,label) { margin: 6px 8px; }
+.management-dashboard .employee-status-line { color: var(--manage-muted); overflow-wrap: anywhere; }
+.management-dashboard :is(.employee-avatar,.staff-icon-badge) { width: var(--manage-icon); height: var(--manage-icon); border-radius: 8px; }
+.management-dashboard :is(.employee-avatar,.staff-icon-badge) > :is(img,svg) { width: 100%; height: 100%; object-fit: contain; }
+.management-dashboard .employee-stars i.filled { background: var(--manage-gold); }
+.management-dashboard .management-rank-track .employee-stars {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 2px;
+  padding: 1px 2px;
+  background: #252b59;
+  border: 1px solid #7a78b7;
+  border-radius: 8px;
+}
+.management-dashboard .management-rank-track .employee-stars i {
+  flex: 1 1 0;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+}
+.management-dashboard .employee-locate { color: var(--manage-text); }
+.management-dashboard .max-rank-pill { color: var(--manage-gold); background: #392946; border-color: #b88a53; }
+.management-dashboard .staff-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.management-dashboard :is(.staff-action-btn,.manage-actions-row button) {
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid #75a0f0;
+  border-radius: 8px;
+  background: linear-gradient(#243f80, #172652);
+  color: var(--manage-text);
+  font: inherit;
+  font-weight: 800;
+}
+.management-dashboard :is(.fire-btn,.danger-btn) { background: #a8254b; border-color: #ff829d; }
+.management-dashboard :is(.hire-btn,.primary-action-btn) { background: #177347; border-color: #81e7b4; }
+.management-dashboard :is(.staff-action-btn,.manage-actions-row button):disabled { color: #c7d7f2; background: #25385c; border-color: #697f9e; opacity: 1; }
+.stats-modal-card.management-panel.management-dashboard .staff-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--manage-gap); }
+.management-dashboard .staff-card { display: grid; align-content: space-between; gap: var(--manage-gap); }
+.management-dashboard .staff-header-row { display: flex; align-items: flex-start; gap: 6px; }
+.management-dashboard .staff-info-col { flex: 1 1 auto; }
+.management-dashboard .staff-desc { color: var(--manage-muted); }
+.management-dashboard .staff-wage { white-space: nowrap; }
+
+/* Settings — mobile controls and saved data actions */
+.management-dashboard [data-section=settings] {
+  grid-template-columns: minmax(0, 3fr) minmax(135px, 1fr);
+  align-items: start;
+}
+.management-dashboard [data-section=settings] > :is(.icon-credits,.save-toast) { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+.management-dashboard [data-section=settings] > .save-toast { grid-row: 3; }
+.management-dashboard [data-section=settings] .touch-preferences {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: var(--manage-gap);
+  min-width: 0;
+  margin: 0;
+  padding: var(--manage-gap);
+  color: var(--manage-text);
+  background: linear-gradient(140deg, #1d2355, #11183b);
+  border: 1px solid var(--manage-line);
+  border-radius: var(--manage-radius);
+}
+.management-dashboard .touch-preferences legend { font-weight: 900; color: var(--manage-text); }
+.management-dashboard .touch-preferences p { margin: 0; color: var(--manage-muted); }
+.management-dashboard .touch-side-control { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 8px; }
+.management-dashboard .touch-side-choices { display: flex; gap: 5px; flex-wrap: wrap; }
+.management-dashboard .touch-side-choices button {
+  min-height: 44px;
+  padding: 4px 7px;
+  background: #1c305f;
+  border: 1px solid #6588ce;
+  border-radius: 8px;
+  color: var(--manage-text);
+  font: inherit;
+}
+.management-dashboard .touch-side-choices button[aria-pressed=true] { background: #6f2bd0; border-color: #d6a3ff; }
+.management-dashboard .touch-preferences .touch-slider input { accent-color: var(--manage-gold); min-height: 32px; margin: 0; }
+.management-dashboard .touch-preferences output { color: var(--manage-gold); font-weight: 850; }
+.management-dashboard .manage-actions-row {
+  grid-area: 1 / 2;
+  display: grid;
+  gap: var(--manage-gap);
+  margin: 0;
+  padding: var(--manage-gap);
+  border: 1px solid var(--manage-line);
+  border-radius: var(--manage-radius);
+  background: linear-gradient(140deg, #1d2355, #11183b);
+}
+.management-dashboard .manage-actions-row button { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; box-shadow: none; }
+.management-dashboard .manage-actions-row button img { width: 18px; height: 18px; object-fit: contain; }
+.management-dashboard .management-settings-art .gzt-icon { width: clamp(38px, 13dvh, 100px); height: auto; margin: 0 auto; }
+
+/* Compact widths — keep controls readable in landscape and stack in portrait */
+@media (max-width: 720px) {
+  .stats-modal-card.management-panel.management-dashboard .dashboard-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .management-dashboard .shift-detail-row { grid-template-columns: 16px minmax(78px, 1fr) minmax(0,2fr); gap: 5px; }
+  .management-dashboard .shift-detail-row img { width: 16px; height: 16px; }
+  .stats-modal-card.management-panel.management-dashboard .employee-card { grid-template-columns: minmax(0,1fr) auto; }
+  .management-dashboard .management-rank-track { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (orientation: portrait) {
+  .management-dashboard-backdrop > .stats-modal-card.management-panel.management-dashboard {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto minmax(0,1fr);
+  }
+  .management-dashboard .management-rail { grid-area: 2 / 1; flex-direction: row; }
+  .management-dashboard .management-rail-art { display: none; }
+  .management-dashboard.management-panel .management-body { grid-area: 3 / 1; }
+  .stats-modal-card.management-panel.management-dashboard .shift-score-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .management-dashboard :is(.management-payroll,[data-section=settings]) { grid-template-columns: 1fr; }
+  .management-dashboard .manage-actions-row { grid-area: 2 / 1; }
+  .management-dashboard [data-section=settings] > .icon-credits { grid-row: 3; }
+  .management-dashboard [data-section=settings] > .save-toast { grid-row: 4; }
+}

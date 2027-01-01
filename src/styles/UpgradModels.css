@@ -1,0 +1,1096 @@
+/* Common CSS — landscape and desktop upgrade models */
+.stats-modal-card.upgrade-model:is([open], .management-panel) {
+  --um: clamp(5px, min(1vw, 1.8dvh), 17px);
+  --gap: calc(.85 * var(--um));
+  --round: calc(1.5 * var(--um));
+  --line: clamp(1.5px, .18vw, 3px);
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --safe-y: max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  /* Keep the two columns even when the utility drawer forces a flex layout. */
+  display: grid !important;
+  grid-template-columns: 16.5% minmax(0,1fr);
+  grid-template-rows: calc(6 * var(--um)) minmax(0,1fr);
+  gap: var(--gap);
+  position: fixed;
+  inset: 0;
+  width: min(1680px, 100vw - 2 * var(--safe-x));
+  height: min(950px, 100dvh - 2 * var(--safe-y));
+  max-height: none;
+  max-width: none;
+  min-height: 0;
+  margin: auto;
+  padding: calc(.6 * var(--um)) calc(.68 * var(--um)) calc(1.35 * var(--um));
+  overflow: hidden;
+  background: #070d2d;
+  border: 0;
+  border-radius: min(1vw,16px);
+  color: #faf7ff;
+  font: 650 clamp(11px,calc(1.24 * var(--um)),21px)/1.2 system-ui,sans-serif;
+  text-align: left;
+  transform: none;
+  box-shadow: none;
+  pointer-events: auto;
+  color-scheme: dark;
+}
+/* The legacy mobile drawer forces half-height and bottom docking below 641px. */
+.stats-modal-card.utility-panel.upgrade-model[open] {
+  display: grid !important;
+  animation: none !important;
+}
+@media (max-width: 640px) {
+  .stats-modal-card.utility-panel.upgrade-model[open] {
+    inset: 0 !important;
+    margin: auto !important;
+    width: calc(100vw - 2 * var(--safe-x)) !important;
+    height: calc(100dvh - 2 * var(--safe-y)) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: var(--gap) !important;
+    gap: var(--gap) !important;
+  }
+}
+.stats-modal-card.utility-panel.upgrade-model[open] > .utility-tabs {
+  touch-action: pan-y;
+}
+dialog.upgrade-model::backdrop { background: #030720e0; }
+.stats-modal-card.upgrade-model * {
+  box-sizing: border-box; min-width: 0; scrollbar-width: thin; scrollbar-color: #7556b1 transparent;
+  box-shadow: none; text-shadow: none;
+}
+.stats-modal-card.upgrade-model [hidden], .upgrade-model .utility-drawer-handle,
+.upgrade-model .management-handle { display: none !important; }
+.stats-modal-card.upgrade-model button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+.stats-modal-card.upgrade-model button:focus-visible { outline: 2px solid #7cf8ff; outline-offset: -4px; }
+.stats-modal-card.upgrade-model button:disabled { opacity: .65; cursor: default; }
+.stats-modal-card.upgrade-model .modal-header {
+  grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--gap); margin: 0; padding: 0 var(--gap) var(--gap); height: auto; min-height: 0;
+  position: static; background: none; border: 0; border-bottom: var(--line) solid #3876d9;
+}
+.stats-modal-card.upgrade-model .modal-title-wrap {
+  display: flex; align-items: center; gap: var(--gap); height: 95%; padding: 0 calc(2 * var(--um)) 0 var(--um);
+  border: var(--line) solid #bf7bff; background: #401780;
+  border-radius: var(--um) var(--um) calc(2.4 * var(--um)) var(--um);
+}
+.stats-modal-card.upgrade-model .modal-header h3 {
+  color: white; margin: 0; font-size: clamp(13px,calc(2.5 * var(--um)),44px);
+  font-weight: 950; font-style: italic; letter-spacing: -.04em; line-height: 1.17;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.upgrade-model .modal-header h3 em { color: #ffe239; }
+.stats-modal-card.upgrade-model .modal-header .hq-emblem {
+  width: calc(3.5 * var(--um)); height: 85%; flex: none; display: grid; place-items: center;
+  padding: 0; background: none; border: none;
+}
+.stats-modal-card.upgrade-model .modal-header .hq-emblem :is(img,svg) { width: 100%; height: 100%; object-fit: contain; filter: none; }
+.stats-modal-card.upgrade-model .modal-header > :last-child { flex: none; }
+.stats-modal-card.upgrade-model .modal-header .close-btn {
+  position: static; display: grid; place-items: center; margin: 0; padding: 0;
+  width: clamp(32px,calc(4.25 * var(--um)),70px); height: clamp(32px,calc(4.25 * var(--um)),70px);
+  min-height: 0; min-width: 0; background: #eb2436; border: var(--line) solid #ff9c85; border-radius: var(--um);
+  font-size: calc(3.3 * var(--um)); font-weight: 950; line-height: 1; color: #fff;
+}
+.stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) {
+  grid-area: 2 / 1; display: flex; flex-direction: column; gap: var(--gap); height: 100%; max-height: none;
+  min-height: 0; padding: var(--gap); border: var(--line) solid #5178ba; border-radius: var(--round);
+  background: #0e1941; overflow: auto; overscroll-behavior: contain; margin: 0; position: static;
+}
+.stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button {
+  flex: none; display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  gap: calc(.68 * var(--um)); width: 100%; height: clamp(36px,calc(4.85 * var(--um)),82px);
+  min-height: 0; margin: 0; padding: 0 var(--gap); aspect-ratio: auto;
+  border: var(--line) solid #516ca6; border-radius: var(--um); color: white; background: #1e3060;
+  font-size: clamp(10px,calc(1.62 * var(--um)),28px); font-weight: 850; line-height: 1.1; text-align: left;
+}
+.stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button span { font: inherit; white-space: normal; overflow-wrap: anywhere; }
+.stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button :is(img.gzt-tab-art,svg) {
+  width: calc(2.5 * var(--um)); height: calc(2.5 * var(--um)); flex: none;
+}
+.stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button[aria-pressed=true] {
+  border-color: #f6d9ff; background: #8623c1; font-style: italic;
+}
+.stats-modal-card.upgrade-model > :is(.utility-body,.management-body) {
+  grid-area: 2 / 2; min-height: 0; height: 100%; max-height: none; width: 100%;
+  display: block; padding: 0; margin: 0; overflow: auto; overscroll-behavior: contain;
+  background: transparent; border: 0; position: relative;
+}
+.stats-modal-card.upgrade-model .utility-units:has(> .um-board) {
+  display: block; margin: 0; padding: 0; height: 100%; min-height: 0; overflow: visible;
+}
+.stats-modal-card.upgrade-model .um-board {
+  width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0,59fr) minmax(0,40fr);
+  gap: var(--gap); min-height: 0; grid-template-rows: minmax(0,1fr);
+}
+.upgrade-model .um-master, .stats-modal-card.upgrade-model .um-detail {
+  display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow: auto;
+  color: #faf7ff; background: #101338; padding: var(--um); margin: 0;
+  border: var(--line) solid #af6df5; border-radius: var(--round);
+}
+.stats-modal-card.upgrade-model .um-detail {
+  border-color: #e5baff; padding: 0; overflow: hidden; height: 100%; max-height: none; margin: 0;
+}
+.um-heading { display: flex; gap: var(--gap); align-items: center; justify-content: space-between; flex: none; }
+.um-label { display: flex; align-items: center; gap: var(--gap); font-size: calc(2.05 * var(--um)); font-weight: 950; font-style: italic; }
+.um-overall {
+  display: grid; grid-template-columns: 1fr auto; width: 42%; flex: none; font-size: clamp(9px,calc(1.15 * var(--um)),19px);
+  gap: 3px; border: var(--line) solid #8f6ad5; padding: .42em .6em; background: #192058; border-radius: var(--um);
+}
+.um-meter { grid-column: 1/-1; height: calc(1.03 * var(--um)); background: #090d2c; border: 1px solid #b7a8d4; overflow: hidden; border-radius: 99px; }
+.um-meter i { display: block; height: 100%; background: #50ed25; border-radius: inherit; }
+.stats-modal-card.upgrade-model .um-grid {
+  flex: 1 0 0; min-height: min(38%,160px); display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-auto-rows: max(calc(50% - var(--gap) * .5),calc(13 * var(--um))); grid-auto-flow: row;
+  align-content: start; gap: var(--gap); overflow: auto; overscroll-behavior: contain;
+  padding: 2px; margin: 0; width: 100%; max-height: none; position: static;
+}
+.stats-modal-card.upgrade-model .um-grid[data-columns="2"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.stats-modal-card.upgrade-model .um-grid[data-columns="3"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.stats-modal-card.upgrade-model .um-grid:not(:has(> :nth-child(5))) { grid-auto-rows: min(100%,calc(21 * var(--um))); }
+.stats-modal-card.upgrade-model .um-grid:has(> :only-child) { grid-template-columns: min(78%,calc(26 * var(--um))); justify-content: center; align-content: center; }
+.stats-modal-card.upgrade-model .um-grid .utility-equipment-slot {
+  display: flex; flex-direction: column; gap: calc(.33 * var(--um)); align-items: stretch; justify-content: center;
+  height: 100%; min-height: 0; width: 100%; padding: calc(.65 * var(--um)); aspect-ratio: auto;
+  border-radius: calc(1.22 * var(--um)); border: var(--line) solid #b776f6;
+  background: #211c52; color: white; font: 670 clamp(10px,calc(1.35 * var(--um)),23px)/1.1 system-ui,sans-serif; text-align: center;
+}
+.stats-modal-card.upgrade-model .um-grid .utility-equipment-slot[aria-pressed=true] {
+  border-color: #ffe145; outline: 1px solid #ffbf27; background: #362365;
+}
+.stats-modal-card.upgrade-model .um-grid .utility-equipment-slot :is(img,svg) {
+  flex: 1 1 0; min-height: 0; height: 0; width: 100%; max-width: none; max-height: none;
+  object-fit: contain; filter: none; pointer-events: none;
+}
+.stats-modal-card.upgrade-model .um-grid .utility-equipment-slot strong {
+  font-size: 1.08em; font-weight: 900; white-space: normal; overflow-wrap: anywhere;
+}
+.um-level { font-size: .94em; color: #f0ebff; }
+.um-grid .um-meter { flex: none; margin-top: 2px; }
+/* Shared readings stay inside the selected item's scrollable Details panel. */
+.stats-modal-card.upgrade-model .um-benefits .utility-telemetry-bar {
+  display: block; padding: 0; margin: 0; max-height: none; overflow: visible;
+}
+.stats-modal-card.upgrade-model .um-benefits .utility-telemetry-bar :is(.utility-summary,p,.inspector-status-card) {
+  display: block; margin: 0; padding: .45em .65em; font-size: inherit; line-height: 1.3;
+  color: #e0edff; border: 0; border-bottom: 1px solid #514676; background: none;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.stats-modal-card.upgrade-model .um-benefits .utility-summary > span { display: block; }
+/* Common CSS — item preview, benefits, levels and actions */
+.stats-modal-card.upgrade-model .um-detail .um-card[data-selected=false] { display: none; }
+.stats-modal-card.upgrade-model .um-detail .um-card[data-selected=true] {
+  /* Reserve space for the level rail and actions before allocating the scrollable copy. */
+  display: grid; grid-template: minmax(0,32%) minmax(0,1fr) auto auto / minmax(0,1fr);
+  align-items: stretch; justify-items: stretch; height: 100%; width: 100%; flex: none;
+  border: 0; background: none; margin: 0; min-height: 0;
+  padding: var(--um); gap: var(--gap); overflow: auto; color: #faf7ff; font-size: inherit;
+}
+.stats-modal-card.upgrade-model .um-card > .um-hero {
+  display: grid; grid-template-columns: 49% minmax(0,1fr); align-items: center; gap: var(--gap);
+  min-height: 0; padding: 0 7%; position: relative;
+  grid-template-rows: minmax(0,1fr);
+}
+.stats-modal-card.upgrade-model .um-card > .um-hero:not(:has(button)) { padding: 0; }
+.um-preview { position: relative; height: 100%; min-height: 0; }
+.stats-modal-card.upgrade-model .um-preview :is(img,svg) {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; max-width: none;
+  object-fit: contain; margin: 0;
+}
+.um-description { display: flex; flex-direction: column; gap: calc(.7 * var(--um)); align-items: flex-start; max-height: 100%; overflow: auto; }
+.um-name { font-size: 1.6em; line-height: 1.07; font-weight: 950; font-style: italic; overflow-wrap: anywhere; }
+.um-subtitle { font-size: .95em; color: #ede5ff; }
+.um-badge { border: var(--line) solid #dc78ff; border-radius: var(--gap); background: #6417ad; padding: .22em .7em; font-size: 1.1em; font-weight: 900; white-space: nowrap; }
+.stats-modal-card.upgrade-model .um-hero > button {
+  position: absolute; top: 50%; transform: translateY(-50%); border-radius: 50%;
+  display: grid; place-items: center; width: clamp(26px,calc(3.2 * var(--um)),52px);
+  height: clamp(26px,calc(3.2 * var(--um)),52px); min-height: 0; min-width: 0;
+  padding: 0 0 .12em; border: var(--line) solid #be81ff;
+  color: white; background: #681ec2; font: 900 calc(2.85 * var(--um))/.8 system-ui;
+}
+.um-prev { left: -.32em; }
+.um-next { right: -.32em; }
+.um-benefits {
+  min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+  background: #151745; border: var(--line) solid #ad6cff; border-radius: var(--um);
+  color: #f7f6ff; font-size: clamp(10px,calc(1.18 * var(--um)),20px);
+}
+.um-benefit-title { position: sticky; top: 0; z-index: 1; padding: .36em .65em; font-size: 1.09em; font-weight: 900; background: #362062; border-bottom: 1px solid #8c69c6; }
+.um-benefit-title img { margin-right: .45em; }
+.stats-modal-card.upgrade-model .um-benefits > :not(.um-benefit-title) {
+  padding: .3em .65em; background: transparent; margin: 0; width: 100%;
+  border: 0; border-radius: 0; font-size: inherit; color: inherit;
+}
+.stats-modal-card.upgrade-model .um-benefits :is(.tier-pips,.component-tag,.upgrade-tag-row,.utility-card-icon,
+  .inspector-card-art,.inspector-card-level,.utility-level-bars,.utility-tier-pill,.property-level-pips,
+  .utility-mobile-details-toggle,.utility-card-titles > strong,.utility-card-titles > span,.component-name:not(.power-preview),
+  .inspector-card-info > strong,.inspector-card-info > small,.upgrade-info > strong,.staff-icon-badge,.reception-vr-icon) { display: none; }
+.stats-modal-card.upgrade-model .um-benefits :is(.inspector-card-info,.upgrade-info,.utility-card-head,.utility-card-titles,.utility-card-badges) { display: contents; }
+.stats-modal-card.upgrade-model .um-benefits :is(.upgrade-benefits,.power-preview,.utility-card-titles small,.utility-card-titles p) {
+  display: block; margin: 0; padding: .4em .65em; line-height: 1.25; color: white; font-size: inherit; border-bottom: 1px solid #514676;
+}
+.stats-modal-card.upgrade-model .um-benefits .upgrade-benefits { color: #b4ff72; }
+.stats-modal-card.upgrade-model .um-benefits :is(details,dl) { display: block; margin: 0; font-size: inherit; }
+.stats-modal-card.upgrade-model .um-benefits details > summary { display: none; }
+.stats-modal-card.upgrade-model .um-benefits .utility-specs { display: grid; grid-template-columns: 40% 1fr; padding: 0; gap: 0; }
+.stats-modal-card.upgrade-model .um-benefits .utility-specs > * { border-bottom: 1px solid #59498a; margin: 0; padding: .36em .2em; font-size: .96em; color: inherit; overflow-wrap: anywhere; }
+.stats-modal-card.upgrade-model .um-benefits .utility-specs dd { text-align: right; color: #beff8b; }
+.um-rail { flex: none; display: flex; justify-content: space-evenly; align-items: center; background: linear-gradient(#6362ac,#6362ac) center / 78% 3px no-repeat; }
+.um-rail span {
+  display: grid; place-items: center; background: #28355f;
+  border: var(--line) solid #757aad; border-radius: 50%; width: min(11%,calc(3.5 * var(--um)));
+  aspect-ratio: 1; font-size: 1.2em; font-weight: 900;
+}
+.um-rail span.um-earned { color: #441800; background: #ffc534; border-color: #fff780; }
+.um-rail img.gzt-upgrade-art { width: 65%; height: 65%; }
+.stats-modal-card.upgrade-model .um-detail .um-actions {
+  grid-area: 4 / 1; max-width: none; justify-content: stretch;
+  display: flex; flex: none; width: 100%; align-items: stretch; gap: var(--gap); flex-wrap: wrap;
+  margin: 0; padding: var(--gap) 0 0; border-top: 1px solid #42539a; position: static; background: none;
+}
+.um-actions:empty { display: none !important; }
+.stats-modal-card.upgrade-model .um-detail .um-actions button {
+  flex: 1 1 auto; width: auto; min-width: 0; min-height: clamp(35px,calc(4.5 * var(--um)),78px);
+  padding: .3em .5em; font-size: clamp(11px,calc(1.52 * var(--um)),27px); font-weight: 900;
+  line-height: 1.15; color: white; white-space: normal; border: var(--line) solid #94f763;
+  border-radius: var(--um); background: #148315; margin: 0;
+}
+.stats-modal-card.upgrade-model .um-detail .um-actions :is(.utility-btn-repair,.utility-btn-secondary,button + button) {
+  background: #1158c6; border-color: #84f4ff;
+}
+.stats-modal-card.upgrade-model .um-actions .max-badge { margin: auto; color: #ffda55; font-size: 1.12em; }
+.stats-modal-card.upgrade-model .um-grid .utility-add-card { min-height: 0; padding: .4em; font-size: 1em; border: 2px dashed #6defff; background: #122858; color: white; }
+.stats-modal-card.upgrade-model :is(.utility-error,.upgrade-error,.tournament-lock):not(:empty) { color: #ffe680; background: #511b45; padding: .45em; border-radius: 8px; }
+.stats-modal-card.upgrade-model .utility-error:empty { display: none; }
+.stats-modal-card.upgrade-model .utility-body:not(:has(.um-board)) { padding: var(--gap); background: #101338; border: var(--line) solid #b97cff; border-radius: var(--round); }
+.stats-modal-card.upgrade-model > .utility-telemetry-bar,
+.stats-modal-card.upgrade-model > [role=status]:not(:empty) { grid-area: 2 / 2; z-index: 2; align-self: start; background: #20154c; border-radius: var(--gap); padding: var(--gap); }
+.stats-modal-card.upgrade-model > [role=status]:empty { display: none; }
+.stats-modal-card.upgrade-model:has(> [role=status]:not(:empty)) > .utility-body { padding-top: 3em; }
+
+@media (max-height: 500px), (max-width: 760px) {
+  .stats-modal-card.upgrade-model:is([open],.management-panel) { --gap: calc(.7 * var(--um)); --round: 11px; --line: 1.5px; }
+  .stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button { padding-inline: 5px; gap: 5px; }
+  .stats-modal-card.upgrade-model .um-grid .utility-equipment-slot { padding: 4px; gap: 2px; }
+  .stats-modal-card.upgrade-model .um-card > .um-hero { padding-inline: 20px; grid-template-columns: 38% minmax(0,1fr); }
+  .stats-modal-card.upgrade-model .um-description { gap: 2px; }
+  .stats-modal-card.upgrade-model .um-detail .um-actions { flex-wrap: nowrap; }
+  .stats-modal-card.upgrade-model .um-detail .um-actions button {
+    flex: 1 1 auto; overflow-wrap: anywhere; padding: 3px; white-space: normal;
+  }
+  .stats-modal-card.upgrade-model .um-benefits .utility-specs { grid-template-columns: minmax(0,42fr) minmax(0,58fr); }
+  .um-name { font-size: 1.35em; }
+  .um-subtitle { font-size: 10px; }
+  .um-badge { font-size: 1em; padding: .15em .45em; }
+  .um-benefit-title { padding-block: .25em; }
+  .um-rail span { font-size: 12px; }
+  .stats-modal-card.upgrade-model .um-detail .um-actions button { min-height: 34px; }
+}
+@media (max-height: 355px), (max-width: 650px) {
+  .stats-modal-card.upgrade-model:is([open],.management-panel) { grid-template-columns: 16.5% minmax(0,1fr); }
+  .stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button { padding: 3px; font-size: 10px; gap: 3px; }
+  .stats-modal-card.upgrade-model .um-heading .um-label { font-size: 12px; }
+}
+@media (orientation: portrait) {
+  .stats-modal-card.utility-panel.upgrade-model[open] > .utility-tabs { touch-action: pan-x; }
+  .stats-modal-card.upgrade-model.gaming-station-dialog > .utility-tabs::after { display: none; }
+  .stats-modal-card.upgrade-model:is([open],.management-panel) { grid-template-columns: 100%; grid-template-rows: 46px 48px 1fr; }
+  .stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) { grid-area: 2 / 1; flex-direction: row; }
+  .stats-modal-card.upgrade-model > :is(.utility-tabs,.management-tabs) button { width: auto; height: 34px; }
+  .stats-modal-card.upgrade-model > :is(.utility-body,.management-body) { grid-area: 3 / 1; }
+  .stats-modal-card.upgrade-model .um-board { grid-template-columns: 1fr; grid-template-rows: minmax(200px,43%) minmax(300px,1fr); }
+}
+
+/* Battle station CSS — shared station header */
+.stats-modal-card.upgrade-model.gaming-station-dialog .modal-header > .inspector-status-card {
+  display: flex; align-items: center; gap: .36em; margin: 0; flex: 0 1 auto;
+  padding: .38em .55em; border: var(--line) solid #23e3a0; color: #72ff88;
+  background: #002b27; border-radius: var(--gap); font-size: .9em; max-width: 20%;
+}
+.stats-modal-card.upgrade-model .modal-header .status-dot { background: #54f547; height: .8em; width: .8em; border-radius: 100%; flex: none; }
+.stats-modal-card.upgrade-model .modal-header .status-text { color: inherit; font: inherit; max-height: 2.4em; overflow: auto; }
+.stats-modal-card.upgrade-model .modal-header .occupied { color: #ffda6e; border-color: #ffda6e; background: #36233d; }
+.stats-modal-card.upgrade-model .modal-header .metrics-grid {
+  display: flex; align-items: center; justify-content: space-between; flex: 0 1 32%;
+  border: 0; background: transparent; padding: 0; margin: 0; gap: var(--gap);
+}
+.stats-modal-card.upgrade-model .modal-header .metric-item {
+  display: grid; align-items: center; grid-template-columns: auto 1fr; gap: 1px .45em; padding: 0 0 0 var(--gap);
+  border: 0; border-left: 1px solid #6365b1; border-radius: 0; background: none; color: white; margin: 0;
+}
+.stats-modal-card.upgrade-model .metric-item > img { grid-area: 1/1/3/2; height: calc(3 * var(--um)); width: calc(3 * var(--um)); }
+.stats-modal-card.upgrade-model .metric-item .metric-val { grid-area: 1/2; font-size: 1.45em; color: white; font-style: italic; font-weight: 900; white-space: nowrap; }
+.stats-modal-card.upgrade-model .metric-item .metric-label { grid-area: 2/2; font-size: .85em; white-space: nowrap; text-transform: none; color: #e8efff; }
+.stats-modal-card.upgrade-model.gaming-station-dialog .utility-tabs::after {
+  content: ""; flex: 1; pointer-events: none;
+  background: url('/assets/icons/upgrades/pc_chair.webp') right bottom / 60% auto no-repeat,
+    url('/assets/icons/upgrades/pc_rig.webp') left 68% / 46% auto no-repeat,
+    url('/assets/icons/upgrades/pc_monitor.webp') right 28% / 68% auto no-repeat,
+    url('/assets/icons/upgrades/pc_desk.webp') center 80% / 98% auto no-repeat;
+}
+.stats-modal-card.upgrade-model.gaming-station-dialog :is(.pc-game-row,.hardware-slots,.hardware-slot) { background: #151946; border-color: #635aa7; }
+.stats-modal-card.upgrade-model .upgrade-row .um-actions button { font-size: 1.25em; }
+@media (max-width: 780px), (max-height: 420px) {
+  .stats-modal-card.upgrade-model.gaming-station-dialog .modal-header h3 { font-size: calc(2.22 * var(--um)); }
+  .stats-modal-card.upgrade-model .metric-item .metric-val { font-size: 1.2em; }
+  .stats-modal-card.upgrade-model .metric-item .metric-label { font-size: .78em; }
+}
+@media (max-width: 620px) {
+  .stats-modal-card.upgrade-model .modal-header .metric-item > img { display: none; }
+  .stats-modal-card.upgrade-model .modal-header .metric-item { gap: 0; }
+  .stats-modal-card.upgrade-model.gaming-station-dialog .modal-header > .inspector-status-card { display: none; }
+}
+
+/* Console gaming CSS */
+.stats-modal-card.console-details-model.gaming-station-dialog .utility-tabs::after {
+  background: url('/assets/icons/upgrades/console_controllers.webp') center bottom / 73% auto no-repeat,
+    url('/assets/icons/upgrades/console_tv.webp') center 15% / 92% auto no-repeat;
+}
+
+/* Streaming station CSS */
+.stats-modal-card.streaming-details-model.gaming-station-dialog .utility-tabs::after {
+  background: url('/assets/icons/upgrades/streaming_microphone.webp') right bottom / 60% auto no-repeat,
+    url('/assets/icons/upgrades/streaming_monitors.webp') center 22% / contain no-repeat;
+}
+
+/* Vending machine CSS */
+.upgrade-model.vending-details-model .um-master > .utility-unit-card {
+  padding: .45em .8em; background: #151d4a; border: 1px solid #7468b7; font-size: .9em; margin: 0;
+}
+.upgrade-model.vending-details-model [data-snack-stock] { margin: .15em 0; }
+
+/* Reception counter CSS */
+.upgrade-model.reception-details-model .counter-assignment { color: #adeaff; }
+.upgrade-model.reception-details-model .reception-vr-header { display: flex; justify-content: space-between; }
+
+/* VR equipment CSS */
+.upgrade-model.vr-details-model .um-grid .utility-equipment-slot strong { font-size: .96em; }
+
+/* Racing, pool, air hockey, basketball, dance, claw and boxing CSS */
+.upgrade-model[class*="arcade-"] .um-grid > :only-child { max-height: calc(24 * var(--um)); }
+
+/* Waiting lounge, reading nook, stereo booth and chill seating CSS */
+.upgrade-model:is(.waiting-sofa-details-model,.lounge-sofa-details-model,.lounge-reading-nook-details-model,.lounge-stereo-booth-details-model) .um-benefits .utility-summary { color: #d4e4ff; }
+
+/* Power, water, cooling and stock utilities CSS */
+.stats-modal-card.upgrade-model[class*="utility-"] .utility-issues-panel:not([hidden]) { margin-top: var(--gap); border-radius: var(--gap); background: #291848; }
+.stats-modal-card.upgrade-model .um-detail .utility-condition { font-size: .92em; }
+.stats-modal-card.upgrade-model .um-actions .utility-mobile-repair { display: none; }
+.stats-modal-card.upgrade-model .um-actions .utility-desktop-repair { display: inline; }
+
+.stats-modal-card.upgrade-model .utility-units:not(:has(.um-board)) { display: block; overflow-y: auto; }
+
+/* Property and expansion CSS */
+.upgrade-model.property-dialog .property-rename { background: #151d4a; padding: .5em; border-radius: var(--gap); }
+.upgrade-model.property-dialog .property-rename input { max-width: 100%; }
+
+/* Café partnership CSS */
+.upgrade-model.cafe-details-model .um-preview svg { fill: #ffe478; }
+
+/* Employee management CSS */
+.stats-modal-card.upgrade-model.employee-details-model .staff-list { display: block; height: calc(100% - 1em); min-height: min(75dvh,650px); }
+.upgrade-model.employee-details-model .staff-header-row { display: block; }
+.upgrade-model.employee-details-model .um-actions .hire-btn { width: 100%; }
+
+/* Manager office CSS */
+.stats-modal-card.upgrade-model.manager-office-details-model > [role=status] {
+  max-height: 3em; overflow: auto; font-size: inherit; padding: .25em .5em;
+}
+.stats-modal-card.upgrade-model.manager-office-details-model .um-benefits strong { display: none; }
+.stats-modal-card.upgrade-model.manager-office-details-model .um-benefits small { font-size: 1em; color: #eaffb7; }
+.stats-modal-card.upgrade-model.manager-office-details-model .office-row:not(.um-card) { background: #191d50; border-color: #705bb9; }
+
+/* Tournament arena, player stations, display, stage and audience CSS */
+.stats-modal-card.upgrade-model.tournament-dialog .um-detail .utility-card-titles > small { display: block; }
+.stats-modal-card.upgrade-model.tournament-dialog .um-detail .utility-specs dt img { vertical-align: middle; }
+.stats-modal-card.upgrade-model.tournament-dialog .tournament-overview { background: #1b1d50; }
+
+/* Tournament vending machine CSS */
+.tournament-vending-details-model .um-grid > :only-child { max-width: calc(22 * var(--um)); }
+
+/* Tournament VIP lounge CSS */
+.tournament-vip-details-model .vip-upgrade-gallery { grid-template-columns: repeat(auto-fit,minmax(5em,1fr)); }
+
+/* Manage — Overview, Finances, Staff and Settings */
+.management-backdrop .stats-modal-card.management-panel.upgrade-model {
+  display: grid !important; position: fixed !important; inset: 0 !important; margin: auto !important;
+  width: min(1680px,100vw - 2 * var(--safe-x)) !important;
+  height: min(950px,100dvh - 2 * var(--safe-y)) !important;
+  min-height: 0 !important; max-height: none !important; max-width: none !important;
+  padding: var(--gap) !important; gap: var(--gap) !important; animation: none !important;
+  border-radius: var(--round) !important; background: #070d2d !important;
+}
+.management-panel.upgrade-model .management-body {
+  padding: var(--gap); background: #101338; border: var(--line) solid #b97cff; border-radius: var(--round);
+}
+.management-panel.upgrade-model .management-section:not([hidden]) { max-height: none; overflow: visible; }
+.management-panel.upgrade-model :is(.business-hero > div,.dash-card,.utility-card,.management-details,.finance-report,.employee-card) {
+  background: #1b2052; color: #f7f5ff; border: 1px solid #625da1; border-radius: var(--um);
+}
+.management-panel.upgrade-model .management-body :is(select,input) { max-width: 100%; color: white; background: #172654; }
+.management-panel.upgrade-model .management-body button { white-space: normal; min-height: 34px; }
+.management-panel.upgrade-model .utility-tabs button svg { max-width: 25%; }
+
+/* VIP invitations, lounge status and visitor access */
+.stats-modal-card.upgrade-model:is(.vip-panel,.lounge-status-dialog,.bus-details-model,.parking-details-model)[open] {
+  max-width: none;
+  grid-template-columns: minmax(0,1fr); grid-template-rows: calc(6 * var(--um)) minmax(0,1fr);
+}
+.stats-modal-card.upgrade-model:is(.vip-panel,.lounge-status-dialog,.bus-details-model,.parking-details-model) > .utility-body {
+  grid-area: 2 / 1; padding: calc(2 * var(--um)); background: #101338;
+}
+.stats-modal-card.upgrade-model :is(.lounge-status-card,.visitor-access-card) {
+  background: #191f52; border: 1px solid #8861d1; border-radius: var(--round); font-size: 1.15em;
+}
+.stats-modal-card.upgrade-model.vip-panel .utility-body {
+  display: grid; grid-template-columns: minmax(0,42fr) minmax(0,58fr); gap: var(--gap); align-content: start;
+}
+.stats-modal-card.vip-panel.upgrade-model .utility-body > svg { grid-row: 1 / 4; width: 100%; align-self: center; max-height: 48dvh; }
+.stats-modal-card.vip-panel.upgrade-model .utility-body > :not(svg) { grid-column: 2; }
+.stats-modal-card.vip-panel.upgrade-model section {
+  padding: var(--um); border: 1px solid #ad74ed; border-radius: var(--um); background: #1c2051; color: white;
+}
+.stats-modal-card.vip-panel.upgrade-model .vip-invite { width: 100%; min-height: 38px; background: #148315; color: white; }
+.status-details-model.upgrade-model .lounge-status-card {
+  grid-template-columns: 55% 45%; height: 100%; min-height: 136px; align-items: stretch;
+}
+.status-details-model .time-scene { height: 100%; }
+.status-details-model .time-copy { align-content: center; gap: var(--um); }
+.status-details-model .time-copy strong { font-size: 1.7em; }
+.status-details-model .time-copy span { font-size: 1.15em; color: #fff; }
+
+/* Training Center — the in-game coach stays independent */
+.alex-center.training-details-model[open] {
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 8px; box-sizing: border-box;
+  width: min(1680px,100vw); height: min(950px,100dvh); max-width: none; max-height: none;
+  padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background: #070d2d; color: #fff; border: 0; overflow: hidden; box-shadow: none;
+}
+.training-details-model.alex-center :is(header,footer) { position: static; background: none; margin: 0; padding: 0; }
+.training-details-model.alex-center section { overflow: auto; min-height: 0; margin: 0; border: 2px solid #a371f3; border-radius: 14px; padding: 8px; }
+.training-details-model.alex-center .alex-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); align-content: start; gap: 7px; }
+.training-details-model.alex-center .alex-grid button { background: #201c52; border: 1px solid #976bdd; color: white; min-height: 58px; }
+.training-details-model.alex-center article { background: #151745; padding: 2%; border-radius: 12px; color: white; }
+
+/* Game Lab, Inventory, Hardware Exchange and Pass */
+.workshop-backdrop > .workshop-dialog:is(.hub-details-model,.inventory-details-model,.pass-details-model,.exchange-details-model) {
+  position: fixed !important; inset: 0 !important; margin: auto !important; box-sizing: border-box;
+  width: min(1680px,100vw) !important; max-width: none !important; height: min(950px,100dvh) !important;
+  min-height: 0 !important; max-height: none !important; overflow: auto !important;
+  padding: max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) !important;
+  background: #070d2d !important; color: white; border: none; box-shadow: none; animation: none !important;
+}
+.workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)[class*="-details-model"] > .arcade-header {
+  background: #070d2d !important; border-bottom: 2px solid #3876d9 !important;
+  margin: 0 !important; padding: 0 40px 5px 0 !important; align-items: center !important;
+}
+.workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)[class*="-details-model"] > .arcade-header::before { display: none !important; }
+.workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)[class*="-details-model"] > .arcade-header .arcade-close-btn {
+  top: 0 !important; color: white !important; background: #c44154 !important;
+}
+.workshop-backdrop .workshop-dialog[class*="-details-model"]:is(.arcade-inv-shell,.arcade-hub-shell) .arcade-header > div:first-child,
+.alex-center.training-details-model header > div:first-child {
+  background: #401780; border: 1px solid #bf7bff; border-radius: 10px 10px 18px 10px;
+  padding: 4px 14px; font-weight: 900; font-style: italic; color: white;
+}
+.workshop-dialog:is(.arcade-inv-shell,.arcade-hub-shell) .workshop-footer { margin: 0; padding: 3px; color: #d7dbff; }
+.workshop-dialog.hub-details-model .arcade-grid-4 {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; padding: 8px;
+  border: 2px solid #a371f3; border-radius: 14px; background: #101338;
+}
+.hub-details-model .arcade-grid-4 .arcade-icon-card { border: 2px solid #b776f6; background: #211c52; border-radius: 12px; box-shadow: none; }
+.hub-details-model .arcade-icon-card .arcade-icon-footer { background: #161a48; color: white; }
+.hub-details-model .arcade-info-modal, .exchange-details-model .pass-reward, .pass-details-model .pass-side {
+  background: #151745; border: 1px solid #ad6cff; border-radius: 12px; color: white;
+}
+
+/* Inventory — Parts and Games */
+.workshop-backdrop > .workshop-dialog.arcade-inv-shell.inventory-details-model {
+  display: grid !important; grid-template-columns: 16% minmax(0,48fr) minmax(0,34fr);
+  grid-template-rows: auto auto minmax(0,1fr) auto; gap: 6px; overflow: hidden !important;
+}
+.inventory-details-model > .arcade-header { grid-area: 1 / 1 / 2 / -1; }
+.inventory-details-model > .workshop-error { grid-area: 2 / 1 / 3 / -1; max-height: 12dvh; overflow: auto; }
+.inventory-details-model > .workshop-footer { grid-area: 4 / 1 / 5 / -1; }
+.inventory-details-model > :is(.catalog-view-toolbar,.inventory-collection,.inventory-details) {
+  box-sizing: border-box; min-width: 0; min-height: 0; overflow: auto; background: #101338;
+  border: 2px solid #b97cff; border-radius: 12px; padding: 6px; color: white;
+}
+.inventory-details-model > .catalog-view-toolbar {
+  grid-area: 3 / 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  border-color: #5178ba; gap: 6px; position: static; margin: 0;
+}
+.inventory-details-model .catalog-view-toolbar .store-inventory-tabs {
+  flex-direction: column !important; gap: 6px !important; overflow: visible !important;
+}
+.inventory-details-model .catalog-view-toolbar .store-inventory-tabs button {
+  flex: none !important; width: 100% !important; min-width: 0 !important; max-width: none !important;
+  flex-direction: row !important; height: clamp(38px,12dvh,76px) !important; min-height: 0 !important;
+  background: #1e3060 !important; border: 1px solid #516ca6 !important; font-size: clamp(10px,1.6vw,20px) !important;
+}
+.inventory-details-model .catalog-view-toolbar .store-inventory-tabs button[aria-pressed=true] { background: #8623c1 !important; }
+.inventory-details-model .catalog-view-toggle { display: flex; flex-wrap: wrap; justify-content: center; }
+.inventory-details-model > .inventory-collection { grid-area: 3 / 2; }
+.inventory-details-model:not(:has(.inventory-details)) > .inventory-collection { grid-column-end: -1; }
+.inventory-details-model > .inventory-details { grid-area: 3 / 3; border-color: #e5baff; }
+.inventory-details-model .inventory-collection .inventory-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(108px,100%),1fr)); gap: 6px; overflow: visible; max-height: none;
+}
+.inventory-details-model .inventory-choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px;
+  min-width: 0; border-radius: 10px; background: #211c52; border: 2px solid #b776f6; color: white; font-weight: 800;
+}
+.inventory-details-model .inventory-choice[aria-pressed=true] { border-color: #ffe145; background: #362365; }
+.inventory-details-model .inventory-choice img { width: 100%; height: clamp(52px,18dvh,150px); object-fit: contain; }
+.inventory-details-model[data-catalog-mode=list] .inventory-collection .inventory-grid { grid-template-columns: 1fr; }
+.inventory-details-model[data-catalog-mode=list] .inventory-choice { flex-direction: row; justify-content: start; }
+.inventory-details-model[data-catalog-mode=list] .inventory-choice img { width: 44px; height: 44px; }
+.inventory-details-model .inventory-details > h3 { margin: 0; padding: 6px; color: white; background: #362062; border-radius: 6px; }
+.inventory-details-model .inventory-details .inventory-card[hidden] { display: none !important; }
+.inventory-details-model .inventory-details .inventory-card:not([hidden]), .inventory-details-model .inventory-details .license-copy {
+  display: flex; flex-direction: column; gap: 6px; background: transparent; color: white; border: 0; padding: 6px;
+  width: 100%; min-width: 0; height: auto; max-height: none; box-sizing: border-box; overflow: visible;
+}
+.inventory-details-model .inventory-details :is(img,.inv-card-top) { max-height: 18dvh; object-fit: contain; align-self: center; }
+.inventory-details-model .inventory-details :is(p,h3,small,label,.workshop-muted) { margin: 0; color: white; overflow-wrap: anywhere; }
+.inventory-details-model .inventory-details :is(button,select) { max-width: 100%; min-width: 0; min-height: 34px; white-space: normal; }
+.inventory-details-model .inventory-details select { width: 100%; background: #172654; color: white; }
+.inventory-details-model .inventory-details .workshop-primary { background: #148315; color: white; }
+@media (max-height: 500px) {
+  .workshop-backdrop > .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell)[class*="-details-model"] > .arcade-header {
+    top: 0 !important; flex-wrap: nowrap !important;
+  }
+  .workshop-backdrop .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) > .arcade-header > div:first-child { flex: 0 1 auto; }
+  .workshop-backdrop .workshop-dialog:is(.arcade-hub-shell,.arcade-inv-shell) > .arcade-header .workshop-header-actions {
+    flex: 1 1 auto; width: auto; justify-content: flex-end !important;
+  }
+  .workshop-dialog.hub-details-model .arcade-grid-4 { margin-top: 6px; }
+  .workshop-dialog.hub-details-model .arcade-icon-footer { padding: 4px; gap: 4px; }
+  .workshop-dialog.hub-details-model .arcade-icon-footer h4 { font-size: 12px; }
+  .vip-details-model.vip-panel .utility-body section { margin: 0; }
+  .vip-details-model.vip-panel section p { margin: 3px 0; }
+  .inventory-details-model .inventory-collection :is(.inventory-summary,.workshop-track-banner) { margin: 0 0 4px; padding: 4px; font-size: 11px; }
+  .inventory-details-model .inventory-collection .workshop-muted { margin: 4px; font-size: 11px; }
+  .inventory-details-model .inventory-details :is(h3,p,label,small) { font-size: 12px; }
+  .hub-details-model .arcade-icon-card .arcade-icon-box { height: 27dvh; aspect-ratio: auto; }
+}
+@media (orientation: portrait) {
+  .workshop-backdrop > .workshop-dialog.arcade-inv-shell.inventory-details-model {
+    grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto minmax(0,1fr) auto;
+  }
+  .inventory-details-model > .catalog-view-toolbar { grid-area: 3 / 1 / 4 / -1; flex-direction: row; }
+  .inventory-details-model .catalog-view-toolbar .store-inventory-tabs { flex-direction: row !important; }
+  .inventory-details-model .catalog-view-toolbar .store-inventory-tabs button { width: auto !important; }
+  .inventory-details-model > .inventory-collection { grid-area: 4 / 1; }
+  .inventory-details-model > .inventory-details { grid-area: 4 / 2; }
+  .inventory-details-model > .workshop-footer { grid-row: 5; }
+  .workshop-dialog.hub-details-model .arcade-grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* Unified modal controls, headers, and theme consistency */
+.stats-modal-card.upgrade-model .modal-title-wrap {
+  height: auto;
+  max-height: 100%;
+  padding: calc(.3 * var(--um)) calc(1.8 * var(--um)) calc(.3 * var(--um)) var(--um);
+}
+.stats-modal-card.upgrade-model .modal-header h3 {
+  font-size: clamp(13px, calc(2.15 * var(--um)), 36px);
+  line-height: 1.15;
+}
+.stats-modal-card.upgrade-model .modal-header .hq-subtitle {
+  margin-top: 2px;
+  line-height: 1.15;
+  font-size: clamp(10px, calc(1 * var(--um)), 14px);
+}
+/* Shared form controls for the dialog content */
+:is(.upgrade-model,.inventory-details-model,.training-details-model) {
+  --dialog-surface: #101338;
+  --dialog-card: #1b2052;
+  --dialog-control: #1e3060;
+  --dialog-edge: #6169aa;
+  --dialog-gold: #ffd166;
+  --dialog-green: #198044;
+  --dialog-red: #8b334f;
+  --dialog-target: 44px;
+}
+.stats-modal-card.upgrade-model :is(.utility-body,.management-body) select,
+.inventory-details-model .inventory-details select {
+  min-height: var(--dialog-target);
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--dialog-edge);
+  border-radius: 9px;
+  background: var(--dialog-control);
+  color: #fff;
+  color-scheme: dark;
+  font: inherit;
+}
+.stats-modal-card.upgrade-model :is(.utility-body,.management-body) input[type=range] {
+  min-width: 0;
+  min-height: 32px;
+  margin: 0;
+  accent-color: var(--dialog-gold);
+}
+:is(.upgrade-model,.inventory-details-model,.training-details-model,.hub-details-model) :is(select,input,button,summary):focus-visible {
+  outline: 2px solid #83ecff;
+  outline-offset: -3px;
+}
+.stats-modal-card.upgrade-model > .modal-header .close-btn {
+  min-height: min(44px,100%);
+  width: 44px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .stats-modal-card.upgrade-model > .utility-tabs button {
+    height: var(--dialog-target);
+    min-height: var(--dialog-target);
+    font-size: clamp(11px,1.45vw,14px);
+  }
+}
+
+/* Gaming Station, Console Bay and Streaming Studio — Games and Parts */
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model):has(> .pc-station-library) {
+  --library-line: #6779b5;
+  --library-violet: #b97cff;
+  --library-surface: #0c1433;
+  --library-row: linear-gradient(120deg, #1a2951, #121a36 78%);
+  --library-gap: clamp(4px, 1.5dvh, 12px);
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model):has(> .pc-station-library) .modal-header {
+  padding-inline: var(--gap);
+  background: repeating-linear-gradient(126deg, transparent 0 19%, #285da53b 19% 20.5%, transparent 20.5% 28%),
+    linear-gradient(100deg, #121d46, #080f29);
+  border-color: #6179d8;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model):has(> .pc-station-library) .modal-title-wrap {
+  background: transparent;
+  border: 0;
+  padding-inline-start: 0;
+}
+.stats-modal-card:is(.battlestation-details-model,.console-details-model,.streaming-details-model):has(> .pc-station-library) .modal-header .metric-val.text-teal {
+  color: #67ffe0 !important;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model):has(> .pc-station-library) .modal-header .status-text {
+  overflow-wrap: anywhere;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) > .pc-station-library {
+  padding: var(--library-gap);
+  background: var(--library-surface);
+  border: 2px solid var(--library-violet);
+  scrollbar-color: #9d61e3 #111a38;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-tab-content.pc-station-library > .utility-telemetry-bar {
+  padding: 0;
+  margin: 0 0 var(--library-gap);
+  background: var(--library-row);
+  border: 1px solid var(--library-line);
+  border-radius: 10px;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .utility-telemetry-bar .utility-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 8px;
+  margin: 0;
+  padding: 0 8px;
+  line-height: 1.2;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .utility-details > summary {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 0;
+  color: #f5f8ff;
+  font-weight: 800;
+  list-style: none;
+}
+.pc-station-library .utility-details > summary::-webkit-details-marker { display: none; }
+.pc-station-library .utility-details > summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  margin-inline-start: auto;
+  transform: rotate(45deg);
+}
+.pc-station-library .utility-details[open] > summary::after { transform: rotate(225deg); }
+.pc-station-library .utility-details[open] { padding-bottom: 5px; }
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .utility-details :is(p,.inspector-status-card) {
+  margin: 0;
+  padding: 0 0 5px;
+  background: transparent;
+  border: 0;
+  color: #e0eaff;
+  overflow-wrap: anywhere;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library :is(.pc-game-list,.hardware-slots) {
+  display: grid;
+  gap: var(--library-gap);
+  padding: var(--library-gap);
+  margin: 0;
+  background: #101937;
+  border: 1px solid var(--library-line);
+  border-radius: 10px;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library :is(.pc-game-list > header,.hardware-slots-head) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #f5f8ff;
+  font-size: clamp(13px, 3.5dvh, 22px);
+}
+.pc-station-library :is(h4,summary) > img { width: clamp(18px, 4.5dvh, 30px); height: auto; flex: none; }
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-hint {
+  padding: 3px 7px;
+  margin: 0;
+  border: 1px solid #35d8ff;
+  border-radius: 7px;
+  color: #8ff4ff;
+  background: #0e2545;
+  white-space: nowrap;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-game-list > p {
+  margin: 0;
+  color: #cdd9f6;
+  line-height: 1.28;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-library-subheading { margin-top: 5px; }
+.stats-modal-card.upgrade-model.gaming-station-dialog .pc-station-library :is(.pc-game-row,.hardware-slot) {
+  align-items: center;
+  min-height: 50px;
+  margin: 0;
+  padding: 4px clamp(6px, 1vw, 14px);
+  background: var(--library-row);
+  border: 1px solid var(--library-line);
+  border-radius: 9px;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-game-row {
+  grid-template-columns: clamp(31px, 8dvh, 52px) minmax(0,1fr) auto;
+  gap: clamp(7px, 1.3vw, 16px);
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-game-row > img {
+  width: 100%;
+  height: clamp(34px, 8.3dvh, 54px);
+  padding: 1px;
+  border: 1px solid #6879ae;
+  border-radius: 6px;
+  background: #06132d;
+  object-fit: contain;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-game-row :is(strong,small) { display: block; overflow-wrap: anywhere; }
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .pc-game-row small { color: #cdd9f6; }
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-slot {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: var(--library-gap);
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-slot:has(> .hardware-slot-top:only-child) { grid-template-columns: minmax(0, 1fr); }
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-slot-actions select {
+  min-height: 44px;
+  color: #f5f8ff;
+  background: #10254b;
+  border-color: #6496d6;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library :is(.slot-attach-btn,.slot-detach-btn) {
+  min-height: 44px;
+  padding: 4px 9px;
+  background: linear-gradient(#223763, #121e42);
+  border-color: #8a9bcf;
+  color: #f5f8ff;
+  font-weight: 820;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .slot-attach-btn:enabled {
+  background: linear-gradient(#fff3a2, #ffd417 42%, #ffad05);
+  color: #351803;
+  border-color: #ffe788;
+}
+.pc-station-library .hardware-error:empty { display: none; }
+/* Gaming Station, Console Bay and Streaming Studio • stock and equipped parts */
+.stats-modal-card.upgrade-model .pc-station-library .hardware-slot-top {
+  --station-part-art: clamp(36px, 9dvh, 52px);
+  display: grid;
+  grid-template-columns: var(--station-part-art) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(6px, 1.2vw, 12px);
+}
+.stats-modal-card.upgrade-model .pc-station-library .hardware-slot-top > :is(.slot-badge,.workshop-part-art) {
+  width: var(--station-part-art);
+  height: var(--station-part-art);
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid #6879ae;
+  background: #101d3d;
+  object-fit: contain;
+  overflow: hidden;
+}
+.stats-modal-card.upgrade-model .pc-station-library .slot-badge {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.stats-modal-card.upgrade-model .pc-station-library .slot-badge img.gzt-upgrade-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+}
+.stats-modal-card.upgrade-model .pc-station-library .slot-title-col strong { color: #f5f8ff; }
+.stats-modal-card.upgrade-model .pc-station-library .hardware-slot.empty .slot-installed-name { color: #cdd9f6 !important; }
+.stats-modal-card.upgrade-model .pc-station-library .slot-avail-pill:not(.has-free) {
+  color: #cdd9f6;
+  white-space: nowrap;
+}
+.stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-error:not(:empty) {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #72213c;
+  color: #fff1f5;
+}
+@media (max-width: 630px) {
+  .stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .hardware-slot { grid-template-columns: minmax(0, 1fr); }
+  .stats-modal-card.upgrade-model:is(.battlestation-details-model,.console-details-model,.streaming-details-model) .pc-station-library .utility-telemetry-bar .utility-details { grid-template-columns: 1fr; }
+}
+
+/* Existing inspector controls shared by the station variants */
+.stats-modal-card.upgrade-model.gaming-station-dialog .pc-tab-content > .utility-telemetry-bar {
+  padding: 0 0 6px;
+  margin: 0 0 8px;
+  border-color: var(--dialog-edge);
+}
+.stats-modal-card.upgrade-model.gaming-station-dialog .pc-tab-content > .utility-telemetry-bar summary {
+  min-height: 34px;
+  color: #e4d8ff;
+}
+.stats-modal-card.upgrade-model.gaming-station-dialog .pc-tab-content > .utility-telemetry-bar :is(p,.inspector-status-card) {
+  margin: 3px 0;
+  padding: 2px 6px;
+}
+.stats-modal-card.upgrade-model.gaming-station-dialog :is(.pc-game-list,.hardware-slots) {
+  background: transparent;
+  padding: 4px;
+}
+.stats-modal-card.upgrade-model.gaming-station-dialog :is(.pc-game-row,.hardware-slot) {
+  background: var(--dialog-card);
+  border: 1px solid var(--dialog-edge);
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+.stats-modal-card.upgrade-model .pc-game-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  gap: 9px;
+}
+.stats-modal-card.upgrade-model .pc-game-row > img { width: 34px; height: 44px; object-fit: contain; }
+.stats-modal-card.upgrade-model .hardware-slot {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 8px;
+  align-items: center;
+}
+.stats-modal-card.upgrade-model .hardware-slot-top { min-width: 0; overflow-wrap: anywhere; }
+.stats-modal-card.upgrade-model .hardware-slot-actions {
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin: 0;
+}
+.stats-modal-card.upgrade-model .hardware-slot-actions select { flex: 1 1 160px; min-width: 0; }
+.stats-modal-card.upgrade-model :is(.slot-attach-btn,.slot-detach-btn) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  min-height: var(--dialog-target);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 750;
+  background: var(--dialog-green);
+  color: #fff;
+  border: 1px solid #6cdda0;
+}
+.stats-modal-card.upgrade-model .slot-detach-btn { background: var(--dialog-red); border-color: #db809a; }
+.stats-modal-card.upgrade-model :is(.slot-attach-btn,.slot-detach-btn) img { width: 16px; height: 16px; object-fit: contain; }
+@media (max-width: 680px) {
+  .stats-modal-card.upgrade-model .hardware-slot { grid-template-columns: 1fr; }
+  .stats-modal-card.upgrade-model .hardware-slot-actions { justify-content: flex-start; }
+}
+
+/* Management — Settings, Staff, Finances and Overview */
+.management-panel.upgrade-model .touch-preferences {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px 14px;
+  border: 1px solid var(--dialog-edge);
+  border-radius: 12px;
+  background: var(--dialog-card);
+  color: #fff;
+  padding: 10px;
+}
+.management-panel.upgrade-model .touch-preferences > :is(label:first-of-type,p) { grid-column: 1 / -1; }
+.management-panel.upgrade-model .touch-preferences :is(legend,output) { color: var(--dialog-gold); }
+.management-panel.upgrade-model .touch-preferences p { margin: 0; }
+.management-panel.upgrade-model .manage-actions-row button { min-height: var(--dialog-target); }
+.management-panel.upgrade-model #save-game-btn { background: var(--dialog-green); }
+.management-panel.upgrade-model #reset-game-btn { background: var(--dialog-red); }
+.management-panel.upgrade-model [data-section=staff].finance-report {
+  max-width: 48rem;
+  margin: 6px auto;
+  padding: clamp(12px,2vw,24px);
+  border: 1px solid #9573cf;
+}
+.management-panel.upgrade-model [data-section=staff].finance-report p { margin-block: 8px 0; line-height: 1.45; }
+.management-panel.upgrade-model .finance-report { padding: 10px; margin-bottom: 8px; }
+.management-panel.upgrade-model .finance-row { padding: 5px 0; gap: 12px; }
+.management-panel.upgrade-model :is(.finance-summary > div,.shift-score-tile,.pricing-control) {
+  background: #242950;
+  border: 1px solid var(--dialog-edge);
+  border-radius: 10px;
+}
+.management-panel.upgrade-model .pricing-control { padding: 6px 10px; gap: 10px; }
+.management-panel.upgrade-model .management-details > summary { min-height: 38px; padding: 9px; cursor: pointer; }
+.management-panel.upgrade-model .shift-score-tile { padding: 7px 9px; }
+.management-panel.upgrade-model .shift-score-tile span { overflow-wrap: anywhere; }
+@media (orientation: portrait) and (max-width: 540px) {
+  .management-panel.upgrade-model .touch-preferences { grid-template-columns: 1fr; }
+}
+
+/* Manager's Office — tournament setup */
+.stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty))[open] {
+  grid-template-rows: calc(6 * var(--um)) auto minmax(0,1fr);
+}
+.stats-modal-card.upgrade-model.manager-office-details-model > [role=status]:not(:empty) {
+  position: static;
+  grid-area: 2 / 2;
+  align-self: stretch;
+  background: var(--dialog-card);
+  padding: 4px 8px;
+}
+.stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty)) > .utility-tabs { grid-row: 2 / 4; }
+.stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty)) > .utility-body {
+  grid-row: 3;
+  padding-top: var(--gap);
+}
+.manager-office.upgrade-model .office-options {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px 10px;
+  margin: 6px 0;
+}
+.manager-office.upgrade-model .office-options > label:last-child { grid-column: 1 / -1; }
+.manager-office.upgrade-model .office-row:not(.um-card) { padding: 7px 9px; margin-bottom: 6px; }
+.manager-office.upgrade-model [data-quote] .office-row button { min-height: var(--dialog-target); background: var(--dialog-green); color: #fff; }
+.manager-office.upgrade-model [data-quote] .office-row button:disabled { background: #344266; color: #d8dcee; opacity: 1; }
+@media (orientation: portrait) {
+  .stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty))[open] {
+    grid-template-rows: 46px 48px auto minmax(0,1fr);
+  }
+  .stats-modal-card.upgrade-model.manager-office-details-model > [role=status]:not(:empty) { grid-area: 3 / 1; }
+  .stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty)) > .utility-tabs { grid-row: 2; }
+  .stats-modal-card.upgrade-model.manager-office-details-model:has(> [role=status]:not(:empty)) > .utility-body { grid-row: 4; }
+}
+
+/* Inventory — layout toggle, summary and empty state */
+.inventory-details-model [data-action=exchange], .inventory-details-model .inventory-empty .workshop-primary {
+  min-height: var(--dialog-target);
+  border: 1px solid #8b9ee0;
+  border-radius: 9px;
+  background: var(--dialog-control);
+  color: #fff;
+}
+.inventory-details-model .inventory-empty .workshop-primary { background: var(--dialog-green); border-color: #6cdda0; }
+
+.inventory-details-model:not(:has(.inventory-choice)) .catalog-view-toggle { display: none; }
+.inventory-details-model .catalog-view-toggle { gap: 4px; }
+.inventory-details-model .catalog-view-toggle button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: max(40px,44%);
+  height: var(--dialog-target);
+  padding: 6px;
+  border: 1px solid var(--dialog-edge);
+  border-radius: 8px;
+  color: #e8e9ff;
+  background: var(--dialog-control);
+}
+.inventory-details-model .catalog-view-toggle svg { display: block; width: 18px; height: 18px; fill: currentColor; }
+.inventory-details-model .catalog-view-toggle [aria-pressed=true] { color: var(--dialog-gold); border-color: var(--dialog-gold); }
+.inventory-details-model .inventory-collection :is(.workshop-track-banner,.inventory-summary > div,.inventory-empty) {
+  background: var(--dialog-card);
+  border: 1px solid var(--dialog-edge);
+  border-radius: 10px;
+  color: #fff;
+}
+.inventory-details-model .inventory-collection .inventory-empty {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-height: 0;
+  margin: 6px 0;
+  padding: 9px;
+  text-align: left;
+}
+.inventory-details-model .inventory-empty > span { display: none; }
+.inventory-details-model .inventory-empty :is(h3,p) { margin: 0; }
+.inventory-details-model .inventory-empty button { min-height: var(--dialog-target); }
+
+/* Game Lab — cards, launch controls and pass shortcut */
+.hub-details-model .workshop-hub-track { margin: 6px 0; }
+.hub-details-model .game-pass-launch { background: #24204e; border: 1px solid #a07ad8; box-shadow: none; }
+.hub-details-model .arcade-icon-card .arcade-tile-btn {
+  min-height: 44px;
+  background: #198044;
+  border: 1px solid #6cdda0;
+  color: white;
+  box-shadow: none;
+}
+.hub-details-model .arcade-icon-box .arcade-info-btn {
+  min-width: 40px; min-height: 40px; color: white; background: #1e3060; border-color: #8e8ed1;
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  .hub-details-model .arcade-icon-card .arcade-icon-box { height: clamp(60px,22dvh,125px); }
+}
+
+/* Reception — automatic staff assignment */
+.stats-modal-card.upgrade-model.reception-details-model .utility-body:has(> [data-reception-section=staff]:not([hidden])) {
+  padding: var(--gap);
+  border: var(--line) solid #b97cff;
+  border-radius: var(--round);
+  background: var(--dialog-surface);
+}
+.reception-details-model [data-reception-section=staff] > .utility-unit-card {
+  background: var(--dialog-card);
+  border: 1px solid var(--dialog-edge);
+  color: #e9ecff;
+}
+.reception-details-model [data-reception-section=staff] .counter-assignment {
+  color: #f2e9ff; background: #25285b; border-color: #8872bd;
+  margin: 0; padding: 10px;
+}
+
+/* Training Center — lesson cards and navigation */
+.training-details-model.alex-center [data-do=close] { background: var(--dialog-red); border-color: #db809a; color: #fff; }
+.training-details-model.alex-center :is(header,footer) button { min-height: var(--dialog-target); }
+.training-details-model.alex-center .alex-grid button {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: clamp(12px,1.45vw,17px);
+  line-height: 1.3;
+}
+.training-details-model.alex-center .alex-grid button small { display: block; margin-bottom: 3px; }
+.training-details-model.alex-center .alex-grid button:hover { border-color: var(--dialog-gold); }

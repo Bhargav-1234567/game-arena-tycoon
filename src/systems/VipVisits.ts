@@ -1,9 +1,22 @@
 import { VIP_RULES as rules, type VipState, type VipVisit } from '../data/Vip.ts';
 import { EconomySystem } from './EconomySystem.ts';
 import { pcUpgrades } from '../data/pc-upgrades.ts';
+import { DAY_MS } from '../data/PremiumStore.ts';
 
 export class VipVisits {
   state: VipState;
+
+  static restore(saved?: VipState, savedAt = Date.now()): VipVisits {
+    const day = Math.floor(Date.now() / DAY_MS);
+    if (saved && !saved.utcDay) {
+      const previous = Math.floor(savedAt / DAY_MS);
+      const remaining = Math.max(0, saved.recoveryDay - saved.day);
+      saved = { ...saved, day: previous, recoveryDay: previous + remaining };
+    }
+    const visits = new VipVisits(day, saved);
+    visits.state.utcDay = true;
+    return visits;
+  }
 
   constructor(day: number, saved?: VipState) {
     this.state = saved ? structuredClone(saved) : {
@@ -31,7 +44,6 @@ export class VipVisits {
 
   due(seconds: number, e: EconomySystem, canEarn: boolean): 'free' | 'recovery' | undefined {
     const s = this.state;
-    if (e.day < s.day) return;
     s.next = Math.max(0, s.next - seconds);
     if (s.active) return;
     if (rules.recovery && !canEarn && s.day >= s.recoveryDay &&

@@ -1,0 +1,222 @@
+/* Main menu — layout and safe areas */
+.arcade-startup.startup-menu {
+  --menu-text: #f5f8ff;
+  --menu-ice: #35d8ff;
+  --menu-edge: #ac7aff;
+  --menu-card: #111a3e;
+  --menu-gap: clamp(6px, 1.8dvh, 16px);
+  grid-template-columns: minmax(0, 21fr) minmax(0, 34fr) minmax(0, 45fr);
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  justify-items: stretch;
+  align-items: center;
+  gap: var(--menu-gap);
+  padding: max(9px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(9px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background-color: #070e25;
+  color: var(--menu-text);
+}
+
+.arcade-startup.startup-menu::before {
+  background: linear-gradient(90deg, #080f2adf, #2b1161a6 48%, #060d2366 80%),
+    linear-gradient(0deg, #070e25d9, transparent 42%);
+}
+
+/* Profile, balances and Alex's entrance pose */
+.startup-menu .startup-menu-header {
+  grid-area: 1 / 1 / 2 / -1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.startup-menu :is(.startup-menu-profile,.startup-menu-balances,.startup-menu-balances > span) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.startup-menu :is(.startup-menu-profile,.startup-menu-balances > span) {
+  min-height: 36px;
+  padding: 3px 9px;
+  border: 1px solid var(--menu-edge);
+  border-radius: 10px;
+  background: linear-gradient(#22255c, #0b142c);
+  font-size: clamp(11px, 2.8dvh, 18px);
+}
+.startup-menu .startup-menu-profile small { display: block; color: #ffc83d; }
+.startup-menu .startup-menu-profile .gzt-portrait { width: clamp(28px, 7dvh, 46px); }
+.startup-menu .startup-menu-profile .gzt-portrait img { height: auto; }
+.startup-menu .startup-menu-balances > span:first-child { border-color: #39dc8e; }
+.startup-menu .startup-menu-balances > span:last-child { border-color: #cd50ff; }
+.startup-menu .startup-menu-welcome {
+  position: relative;
+  grid-area: 2 / 1 / 4 / 2;
+  align-self: end;
+  display: grid;
+  justify-items: start;
+  align-content: end;
+  gap: 3px;
+  min-width: 0;
+}
+.startup-menu .startup-menu-welcome img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: min(62dvh, 32rem);
+  object-fit: contain;
+  object-position: left bottom;
+}
+.startup-menu .startup-menu-welcome p {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--menu-edge);
+  border-radius: 10px;
+  background: #f2eaff;
+  color: #21143f;
+  font-size: clamp(10px, 2.6dvh, 16px);
+  text-align: left;
+  line-height: 1.25;
+}
+.startup-menu .startup-menu-welcome p::after {
+  position: absolute;
+  inset: auto auto -5px 16px;
+  width: 8px;
+  height: 8px;
+  content: '';
+  border-right: 1px solid var(--menu-edge);
+  border-bottom: 1px solid var(--menu-edge);
+  background: #f2eaff;
+  transform: rotate(45deg);
+}
+.startup-menu .startup-menu-welcome strong { display: block; color: #4a2487; }
+
+/* Main actions, Pass banner and shortcuts */
+.arcade-startup.startup-menu .startup-menu-actions {
+  grid-area: 2 / 2;
+  width: min(100%, 30rem);
+  justify-self: center;
+  gap: var(--menu-gap);
+  background: none;
+  padding: 0;
+}
+.startup-menu .startup-menu-actions .startup-logo {
+  max-height: min(27dvh, 240px);
+  width: 100%;
+}
+.arcade-startup.startup-menu .startup-button {
+  min-width: 0;
+  min-height: 44px;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--menu-edge);
+  border-radius: 11px;
+  background: linear-gradient(#412688, #251451);
+  box-shadow: none;
+  color: var(--menu-text);
+  font-size: clamp(11px, 3dvh, 19px);
+  line-height: 1.15;
+  font-weight: 850;
+}
+.arcade-startup.startup-menu .startup-button:focus-visible { outline: 2px solid var(--menu-ice); outline-offset: -3px; }
+.startup-menu .startup-button :is(img,.gzt-icon) { width: clamp(17px, 4dvh, 25px); height: auto; }
+.arcade-startup.startup-menu .startup-menu-actions > .startup-button {
+  display: grid;
+  grid-template-columns: clamp(26px, 7.6dvh, 40px) minmax(0,1fr);
+  align-items: center;
+  justify-items: start;
+  width: 100%;
+  min-height: clamp(44px, 12.5dvh, 68px);
+  gap: clamp(8px, 1.45vw, 18px);
+  padding: 5px clamp(9px, 1.6vw, 20px);
+  border-width: 2px;
+  text-align: left;
+  text-transform: uppercase;
+  font-size: clamp(14px, 3.65dvh, 25px);
+  letter-spacing: .025em;
+}
+.startup-menu .startup-menu-actions > .startup-button :is(img,.gzt-icon) {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: none;
+}
+.arcade-startup.startup-menu .startup-menu-continue {
+  background: linear-gradient(#184c45, #10323d);
+  border-color: #85efad;
+  color: #effff2;
+}
+.arcade-startup.startup-menu .startup-menu-new {
+  background: linear-gradient(#fff3a2, #ffd417 42%, #ffad05);
+  border-color: #ffe788;
+  color: #351803;
+}
+.startup-menu .startup-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: var(--menu-gap); }
+.arcade-startup.startup-menu .startup-actions > .startup-button {
+  justify-content: flex-start;
+  padding-inline: clamp(6px, 1vw, 12px);
+  background: linear-gradient(#31245c, #191739);
+  border-color: #9a7ed5;
+  gap: 6px;
+  text-align: left;
+}
+.startup-menu .startup-menu-pass {
+  position: relative;
+  grid-area: 2 / 3;
+  align-self: start;
+  justify-self: end;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  column-gap: 8px;
+  text-align: left;
+}
+.arcade-startup.startup-menu .startup-menu-pass {
+  background: linear-gradient(140deg, #7926de, #351075 75%);
+  color: #fff3a2;
+}
+.startup-menu .startup-menu-pass .gzt-icon { grid-row: span 2; width: clamp(24px, 8dvh, 52px); height: auto; }
+.startup-menu .startup-menu-pass small { color: var(--menu-text); }
+.startup-menu .startup-menu-shortcuts {
+  grid-area: 3 / 2 / 4 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  width: min(100%, 31rem);
+  justify-self: start;
+  gap: clamp(5px, 1vw, 9px);
+}
+.arcade-startup.startup-menu .startup-menu-shortcuts .startup-button {
+  flex-direction: column;
+  text-align: center;
+  gap: 3px;
+  min-height: clamp(58px, 15dvh, 91px);
+  padding: 4px;
+  border-color: #b890ef;
+  background: linear-gradient(#29265f, var(--menu-card));
+}
+.startup-menu .startup-menu-shortcuts .startup-button :is(img,.gzt-icon) {
+  flex: none;
+  width: clamp(28px, 8.2dvh, 48px);
+  height: clamp(28px, 8.2dvh, 48px);
+  object-fit: contain;
+}
+.startup-menu .startup-actions .startup-button :is(img,.gzt-icon) { width: 21px; height: 21px; object-fit: contain; }
+.startup-menu .startup-menu-save-warning { font-size: 11px; background: #72213c; padding: 6px; border-radius: 6px; }
+
+@media (orientation: landscape) and (max-height: 390px) {
+  .startup-menu .startup-menu-actions .startup-logo { max-height: 22dvh; }
+  .startup-menu .startup-menu-welcome img { height: 59dvh; }
+}
+
+@media (orientation: portrait) {
+  .arcade-startup.startup-menu {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto minmax(min-content,1fr) auto;
+  }
+  .startup-menu .startup-menu-welcome { display: none; }
+  .startup-menu .startup-menu-pass { grid-area: 2 / 1; }
+  .arcade-startup.startup-menu .startup-menu-actions { grid-area: 3 / 1; }
+  .startup-menu .startup-menu-shortcuts { grid-area: 4 / 1; justify-self: center; }
+}

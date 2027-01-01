@@ -21,6 +21,10 @@ Use Node.js 22.6+ and pnpm 11.25.0. Run commands from the repository root:
 
 Use two-space indentation, single quotes, semicolons, and explicit types for contracts. Use PascalCase for classes/interfaces and filenames, camelCase for methods/variables, and UPPER_SNAKE_CASE for constants. Retain `.ts` extensions in imports. Strict and unused-code checks are enabled; no formatter or linter is configured.
 
+## UI Styling
+
+Follow [the UI Theme Guide](docs/UI_THEME_GUIDE.md) for CSS files, colors, layout and controls. Use the Store as the visual reference. Use class-based styling in named stylesheets with section comments. For new CSS, preserve existing rules and scope additions to the new component. Do not add inline CSS.
+
 ## Testing Guidelines
 
 Run the build and relevant unit tests for code changes. The user handles browser verification manually. Agents must not open or control a browser for verification, run Playwright or other browser tests, or install browsers for testing. Name unit tests `*.test.ts` and browser tests `*.spec.ts`. Cover rewards, diamond charges, inventory conservation, failed-save rollback, and reloads. Browser wins must use real moves; label seeded fixtures explicitly. No coverage threshold is enforced.

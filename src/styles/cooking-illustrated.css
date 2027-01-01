@@ -207,16 +207,6 @@
   .workshop-dialog .cook-worktop .cook-ingredient .cook-svg-icon svg { width: 2.35rem; height: 2.35rem; }
 }
 
-.cook-food-sprite {
-  display: block;
-  flex: none;
-  aspect-ratio: 1;
-  width: 2.25rem;
-  background-image: url('/assets/cooking/food-atlas.webp');
-  background-repeat: no-repeat;
-  background-size: 400% 400%;
-  filter: drop-shadow(0 2px 2px #21171065);
-}
 .cook-ticket-top .cook-food-dish { width: 2.85rem; }
 .cook-pan .cook-food-dish, .cook-pass-plate .cook-food-dish { width: 100%; }
 .cook-recipe-checklist .cook-food-ingredient { width: 1.45rem; }

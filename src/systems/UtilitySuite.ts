@@ -77,6 +77,12 @@ export class UtilitySuite {
     this.group.add(this.structure, this.machines);
   }
 
+  unloadVisual(): void {
+    this.structure.clear();
+    this.machines.clear();
+    this.modelKey = '';
+  }
+
   move(area: WorldBounds | undefined, count = 1, tanks = 0, annex = false): void {
     this.group.visible = !!area;
     this.obstacles.length = 0;
@@ -104,7 +110,7 @@ export class UtilitySuite {
     });
     const partition = (x: number, z: number, w: number, d: number, height = WALL_HEIGHT) => {
       const alongX = w > d;
-      const faceWidth = alongX ? w : w + .02, faceDepth = alongX ? d + .02 : d;
+      const faceWidth = alongX ? w - .024 : w + .02, faceDepth = alongX ? d + .02 : d - .024;
       box(wall, x, height / 2, z, w, height, d);
       box(cladding, x, height * .49, z, faceWidth, height * .29, faceDepth);
       box(trim, x, height - .1, z, faceWidth, .024, faceDepth);

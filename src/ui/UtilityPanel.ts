@@ -1,10 +1,16 @@
+import type { DiamondPayments } from './DiamondPayments.ts';
+import type { DiamondPayment } from './../data/DiamondEconomy.ts';
+import { upgradeBoard, upgradeShell } from './UpgradeModel.ts';
+import { upgradeIcon, UTILITY_ART } from './UpgradeIcons.ts';
+import { bindDrawerHandle, bindMobileDetails } from './UtilityDrawer.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { NETWORK_ENABLED, utilityEnabled } from '../data/NetworkPolicy.ts';
 import { dismissOnBackdrop, isOutsideDialog } from './BackdropDismissal.ts';
 import { electricalDemand, INFRASTRUCTURE_CATALOG, type ElectricalConsumer } from '../data/infrastructure.ts';
 import type { PowerForecast } from '../systems/GameZonePower.ts';
 import type { InfrastructureProvider } from '../systems/InfrastructureSystem.ts';
-import { serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
+import './WaterSupply.css';
+import { waterForecast, type WaterDemand, serverWaterPerHour, tankCapacity, tankPumpRate, WATER_PRICE_PER_LITRE, WATER_TANK_PRICES, waterStock } from '../systems/GameZoneWater.ts';
 import { SECONDS_PER_GAME_HOUR } from '../data/simulation.ts';
 import { upgradePopularity } from '../data/EquipmentBalance.ts';
 import { AC_NAMES, AC_PRICES, acCapacity } from '../systems/GameZoneCooling.ts';
@@ -17,20 +23,6 @@ import { ResourceMeters, type ResourceKey, type ResourceReadings } from './Resou
 export const GENERATOR_PRICES = [800, 1400, 2800, 5600, 10000] as const;
 export type UtilityAction = 'buy' | 'buy-tank' | 'buy-ac' | 'move-ac' | 'upgrade' | 'repair' | 'upgrade-isp' | 'buy-router' | 'buy-server' | 'request-water-refill';
 
-const EQUIPMENT_ART: Record<string, string> = {
-  "generator": "<rect x=\"8\" y=\"12\" width=\"84\" height=\"51\" rx=\"7\" fill=\"#e4b64e\"/><rect x=\"16\" y=\"20\" width=\"42\" height=\"34\" rx=\"3\" fill=\"#364453\"/><path d=\"M21 24H53 M21 30H53 M21 36H53 M21 42H53 M21 48H53\" stroke=\"#7b8998\" stroke-width=\"2\"/><rect x=\"65\" y=\"21\" width=\"20\" height=\"15\" rx=\"3\" fill=\"#29394a\"/><circle cx=\"75\" cy=\"45\" r=\"4\" fill=\"#65df94\"/><rect x=\"12\" y=\"63\" width=\"76\" height=\"5\" rx=\"2\" fill=\"#121c2a\"/>",
-  "ac": "<rect x=\"3\" y=\"12\" width=\"94\" height=\"43\" rx=\"8\" fill=\"#9db4c9\"/><rect x=\"5\" y=\"13\" width=\"90\" height=\"30\" rx=\"7\" fill=\"#e4edf5\"/><path d=\"M11 19H89\" stroke=\"#fff\" stroke-width=\"2\"/><rect x=\"12\" y=\"46\" width=\"76\" height=\"6\" rx=\"2\" fill=\"#34475d\"/><circle cx=\"84\" cy=\"37\" r=\"2.5\" fill=\"#49d58c\"/><path d=\"M28 60q-5 6 0 11 M50 60q-5 6 0 11 M72 60q-5 6 0 11\" stroke=\"#83ddff\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/>",
-  "tank": "<rect x=\"21\" y=\"10\" width=\"58\" height=\"56\" rx=\"12\" fill=\"#538cb8\"/><ellipse cx=\"50\" cy=\"13\" rx=\"28\" ry=\"8\" fill=\"#a3cde8\"/><rect x=\"25\" y=\"35\" width=\"50\" height=\"22\" rx=\"4\" fill=\"#6fc6ef\"/><rect x=\"43\" y=\"2\" width=\"14\" height=\"6\" rx=\"2\" fill=\"#d4e6f4\"/>",
-  "router": "<path d=\"M20 40V10 M80 40V10\" stroke=\"#c5d6e9\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"8\" y=\"35\" width=\"84\" height=\"26\" rx=\"7\" fill=\"#c5d6e9\"/><rect x=\"12\" y=\"52\" width=\"76\" height=\"7\" rx=\"3\" fill=\"#526a83\"/><g fill=\"#49d58c\"><circle cx=\"25\" cy=\"47\" r=\"2.5\"/><circle cx=\"35\" cy=\"47\" r=\"2.5\"/><circle cx=\"45\" cy=\"47\" r=\"2.5\"/></g>",
-  "server": "<rect x=\"27\" y=\"3\" width=\"46\" height=\"70\" rx=\"4\" fill=\"#8096af\"/><rect x=\"32\" y=\"10\" width=\"36\" height=\"17\" rx=\"3\" fill=\"#26394c\"/><circle cx=\"61\" cy=\"18\" r=\"2.5\" fill=\"#49d58c\"/><path d=\"M36 16H50 M36 20H50\" stroke=\"#8da3b9\" stroke-width=\"2\"/><rect x=\"32\" y=\"30\" width=\"36\" height=\"17\" rx=\"3\" fill=\"#26394c\"/><circle cx=\"61\" cy=\"38\" r=\"2.5\" fill=\"#49d58c\"/><path d=\"M36 36H50 M36 40H50\" stroke=\"#8da3b9\" stroke-width=\"2\"/><rect x=\"32\" y=\"50\" width=\"36\" height=\"17\" rx=\"3\" fill=\"#26394c\"/><circle cx=\"61\" cy=\"58\" r=\"2.5\" fill=\"#49d58c\"/><path d=\"M36 56H50 M36 60H50\" stroke=\"#8da3b9\" stroke-width=\"2\"/>",
-  "pump": "<rect x=\"10\" y=\"60\" width=\"80\" height=\"6\" rx=\"3\" fill=\"#8196ad\"/><rect x=\"12\" y=\"28\" width=\"47\" height=\"30\" rx=\"7\" fill=\"#538cb8\"/><path d=\"M22 33V53 M29 33V53 M36 33V53 M43 33V53\" stroke=\"#a3cde8\" stroke-width=\"3\"/><circle cx=\"70\" cy=\"42\" r=\"19\" fill=\"#9db4c9\"/><circle cx=\"70\" cy=\"42\" r=\"11\" fill=\"#538cb8\"/><path d=\"M70 24V10H88\" stroke=\"#9db4c9\" stroke-width=\"10\" fill=\"none\" stroke-linejoin=\"round\"/>",
-  "lighting": "<path d=\"M50 3V14\" stroke=\"#9db4c9\" stroke-width=\"5\"/><path d=\"M30 14H70L86 42H14Z\" fill=\"#8096af\"/><ellipse cx=\"50\" cy=\"42\" rx=\"36\" ry=\"7\" fill=\"#ffe09a\"/><path d=\"M25 53L17 67 M50 54V72 M75 53L83 67\" stroke=\"#ffd166\" stroke-width=\"3\" stroke-linecap=\"round\"/>"
-};
-
-function equipmentArt(kind: string): string {
-  return `<svg viewBox="0 0 100 76" aria-hidden="true" focusable="false">${EQUIPMENT_ART[kind] ?? EQUIPMENT_ART.router}</svg>`;
-}
-
 interface CardSpec {
   label: string;
   value: string | HTMLElement;
@@ -39,7 +31,7 @@ interface CardSpec {
 
 interface UnitCardOptions {
   icon: string;
-  art?: string;
+  art: keyof typeof UTILITY_ART;
   title: string;
   subtitle?: string;
   tier?: number;
@@ -50,6 +42,7 @@ interface UnitCardOptions {
 }
 
 export class UtilityPanel {
+  payments?: DiamondPayments;
   private readonly dialog = document.createElement('dialog');
   private readonly status = document.createElement('output');
   private readonly waterStatus = document.createElement('output');
@@ -75,9 +68,11 @@ export class UtilityPanel {
   private issueKey = '';
   private readonly units = document.createElement('div');
   private readonly error = document.createElement('p');
-  onAction?: (action: UtilityAction, id?: string) => void;
+  onAction?: (action: UtilityAction, id?: string, payment?: DiamondPayment) => void;
   onLocate?: (issue: Activity) => void;
+  onLeaveResource?: (key: ResourceKey) => void;
   onSection?: (key: ResourceKey) => void;
+  waterWarning = (_extra: number) => '';
   actualPower = (_id: string) => 0;
   lightingLevel = () => 1;
 
@@ -86,13 +81,16 @@ export class UtilityPanel {
     this.dialog.setAttribute('aria-label', 'Game Zone power and utilities');
     this.dialog.innerHTML = `<header class="modal-header">
       <div class="modal-title-wrap">
-        <div class="hq-emblem" aria-hidden="true"><img src="/assets/icons/game-icons/electricity.svg" alt=""></div>
+        <div class="hq-emblem" aria-hidden="true">${upgradeIcon('tab_power')}</div>
         <div>
           <h3>Utilities</h3>
         </div>
       </div>
-      <button type="button" class="close-btn" aria-label="Close utilities">×</button>
+      <button type="button" class="close-btn game-close-btn" aria-label="Close utilities">✕</button>
     </header>`;
+    this.dialog.addEventListener('close', () => {
+      if (!this.dialog.open && this.selected) this.onLeaveResource?.(this.selected);
+    });
     this.dialog.querySelector('button')!.onclick = () => this.dialog.close();
     dismissOnBackdrop(this.dialog, () => this.close(), event => isOutsideDialog(event, this.dialog));
     this.error.className = 'utility-error';
@@ -111,7 +109,7 @@ export class UtilityPanel {
     this.issuesWrap.hidden = true;
     const issuesHead = this.alertCount;
     issuesHead.className = 'utility-issues-head';
-    issuesHead.innerHTML = '<img src="/assets/icons/game-icons/repair-light.svg" alt=""><strong>Needs attention</strong><small>Tap to locate</small>';
+    issuesHead.innerHTML = upgradeIcon('action_repair') + '<strong>Needs attention</strong><small>Tap to locate</small>';
     this.issues.className = 'utility-issues';
     this.issuesWrap.append(issuesHead, this.issues);
     this.body.className = 'utility-body';
@@ -119,9 +117,7 @@ export class UtilityPanel {
     const handle = document.createElement('div');
     handle.className = 'utility-drawer-handle';
     handle.setAttribute('aria-hidden', 'true');
-    let startY = 0;
-    handle.addEventListener('pointerdown', event => { startY = event.clientY; handle.setPointerCapture(event.pointerId); });
-    handle.addEventListener('pointerup', event => { if (event.clientY - startY > 45) this.close(); });
+    bindDrawerHandle(handle, () => this.close());
     this.dialog.prepend(handle);
     this.meters.element.hidden = true;
     this.tabs.className = 'utility-tabs';
@@ -129,20 +125,12 @@ export class UtilityPanel {
     const categories: [ResourceKey, string, string][] = [
       ['power', 'Power', 'electricity'], ['water', 'Water', 'water-bottle'], ['internet', 'Internet', 'network'], ['server', 'Servers', 'computer'], ['cooling', 'Cooling', 'sun'], ['food', 'Snacks', ''], ['drinks', 'Drinks', '']
     ];
-    const paths = [
-      '<path d="M13 2 3 14h8l-1 8 11-13h-8z"/>',
-      '<path d="M12 3C9 8 5 11 5 15a7 7 0 0 0 14 0c0-4-4-7-7-12z"/>',
-      '<path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4 4 0 0 1 6 0M12 21h.01"/>',
-      '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>',
-      '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/>',
-      '<path d="m3 12 9-8 9 8v7H3zM3 12h18M3 16h18"/>',
-      '<path d="M5 8h14l-2 13H7zM12 8l3-6h4M4 8h16"/>'
-    ];
+    const paths = ['tab_power','tab_water','tab_internet','tab_servers','tab_cooling','tab_snacks','tab_drinks'] as const;
     categories.forEach(([key, label], i) => {
       if (!utilityEnabled(key)) return;
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.resource = key;
-      button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[i]}</svg><span>${label}</span>`;
+      button.innerHTML = `${upgradeIcon(paths[i])}<span>${label}</span>`;
       button.onclick = () => { this.onSection?.(key); };
       this.tabs.append(button);
     });
@@ -156,6 +144,7 @@ export class UtilityPanel {
 
   open(providers: InfrastructureProvider[], ispTier = 1, network = false, selected?: ResourceKey): void {
     const next = selected && utilityEnabled(selected) ? selected : NETWORK_ENABLED && network ? 'internet' : 'power';
+    if (this.dialog.open && this.selected && next !== this.selected) this.onLeaveResource?.(this.selected);
     if (next !== this.selected) { this.activeEquipment = 0; this.equipmentKey = ''; }
     this.selected = next;
     this.meters.setSelected(this.selected);
@@ -203,14 +192,57 @@ export class UtilityPanel {
   }
 
   updateWater(providers: InfrastructureProvider[], powered: boolean, refilling: boolean,
-    serverDemand: number, drinkDemand: number, pumpRate: number): void {
+    use: WaterDemand | undefined, serverDemand: number, drinkDemand: number, pumpRate: number): void {
     if (!this.isOpen) return;
     const { litres, capacity, level } = waterStock(providers);
-    const state = !powered ? 'Pump offline' : refilling ? 'Refill in progress' : level;
+    const demand = (use?.total ?? 0) + serverDemand + drinkDemand;
+    const flow = powered ? pumpRate * SECONDS_PER_GAME_HOUR : 0;
+    const state = !powered ? 'Pump offline' : refilling ? 'Refilling' : level;
     const request = this.units.querySelector<HTMLButtonElement>('[data-request-water]');
-    if (request) request.disabled = capacity - litres < 1;
-    if (this.selected === 'water') this.setSummary(`${litres.toFixed(0)} / ${capacity.toLocaleString()} L`, state, powered && litres > 0);
-    this.waterStatus.textContent = `${litres.toFixed(1)} / ${capacity.toLocaleString()} L stocked · ${state} · $${WATER_PRICE_PER_LITRE.toFixed(2)}/L · ${(serverDemand + drinkDemand).toFixed(1)} L/hr demand${NETWORK_ENABLED ? ` (${serverDemand.toFixed(1)} server + ${drinkDemand.toFixed(1)} drinks)` : ''} · ${powered ? pumpRate : 0} L/s pump`;
+    const stock = litres.toFixed(1) + ' / ' + capacity.toLocaleString() + ' L';
+    const { remaining, delivery, recommended, overloaded } = waterForecast(litres, demand, flow);
+    if (this.selected === 'water') this.setSummary(stock, state + ' · ' + remaining, powered && level === 'normal');
+    this.waterStatus.textContent = stock + ' · ' + state + ' · ' + demand.toFixed(1) + ' L/game hr · ' + remaining;
+    if (!request) return;
+    request.disabled = capacity - litres < 1 || refilling;
+    const cost = ((capacity - litres) * WATER_PRICE_PER_LITRE).toFixed(2);
+    const caption = refilling ? 'Refilling' : capacity - litres < 1 ? 'Full' : 'Refill · $' + cost;
+    if (request.lastChild?.nodeType === Node.TEXT_NODE) request.lastChild.textContent = caption;
+    const pane = request.closest('.um-card')?.querySelector('.um-benefits');
+    if (!pane) return;
+    let stats = pane.querySelector<HTMLDListElement>('.water-breakdown');
+    if (!stats) {
+      stats = document.createElement('dl');
+      stats.className = 'water-breakdown';
+      pane.querySelector('.um-benefit-title')?.after(stats);
+    }
+    const rate = (value = 0) => value.toFixed(1) + ' L/h';
+    const rows = [
+      ['Water supply', stock], ['Demand', rate(demand)], ['Supply remaining', remaining],
+      ['Guests & staff', rate(use?.people)], ['Gaming stations', rate(use?.stations)],
+      ['Arcade, sports & VR', rate(use?.recreation)], ['AC cooling', rate(use?.cooling)],
+      ['Snack vending', rate(use?.snacks)], ['Drink sales (last game hour)', rate(drinkDemand)],
+      ['Lounge & reception', rate(use?.operations)], ['Server cooling', rate(serverDemand)],
+      ['Pump capacity', rate(flow)], ['Recommended for 24h', recommended.toLocaleString() + ' L']
+    ];
+    const message = level === 'empty' ? 'Empty · Drinks stopped, cooling −25%, comfort −15'
+      : level === 'critical' ? 'Critical · Comfort −5. Refill now.'
+      : level === 'warning' ? 'Low · Refill available at the blue circle.' : '';
+    if (message) rows.unshift([message, '']);
+    if (overloaded) rows.unshift(['Pump limited to ' + rate(delivery) + ' · Add or upgrade a tank.', '']);
+    else if (recommended > capacity) rows.splice(3, 0, ['Upgrade or add a tank for 24h of supply.', '']);
+    const signature = JSON.stringify(rows);
+    if (stats.dataset.reading !== signature) {
+      stats.dataset.reading = signature;
+      stats.replaceChildren();
+      for (const [label, value] of rows) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = label;
+        dd.textContent = value;
+        if (!value) dt.className = 'water-caution';
+        stats.append(dt, dd);
+      }
+    }
   }
 
   private setSummary(value: string, status: string, good: boolean): void {
@@ -259,16 +291,24 @@ export class UtilityPanel {
     }
   }
 
-  private createButton(label: string, action: UtilityAction, id?: string, variant: 'upgrade' | 'repair' | 'secondary' = 'secondary'): HTMLButtonElement {
+  private createButton(label: string, action: UtilityAction, id?: string, variant: 'upgrade' | 'repair' | 'secondary' = 'secondary', price?: number): HTMLButtonElement {
     const element = document.createElement('button');
     element.type = 'button';
     element.className = `staff-action-btn utility-btn-${variant}`;
+    if (action === 'upgrade' && id) element.dataset.providerUpgrade = id;
     element.textContent = label.replace('Upgrade · ', 'Upgrade ').replace('Upgrade plan · ', 'Upgrade ');
     if (action === 'repair') { element.innerHTML = '<span class="utility-desktop-repair">Repair</span><span class="utility-mobile-repair">Restore</span>'; }
+    if (variant !== 'secondary') {
+      element.insertAdjacentHTML('afterbegin', upgradeIcon(action === 'repair' ? 'action_repair' :
+        action === 'request-water-refill' ? 'action_refill' : 'action_upgrade'));
+    }
     if (action === 'move-ac') { element.textContent = '↔'; element.setAttribute('aria-label', 'Move AC'); }
-    element.onclick = () => {
+    if (price) this.payments?.offer(element, price);
+    element.onclick = async () => {
       this.error.textContent = '';
-      try { this.onAction?.(action, id); }
+      const payment = price ? await this.payments?.authorize(element) : undefined;
+      if (payment === false) return;
+      try { this.onAction?.(action, id, payment); }
       catch (error) { this.error.textContent = error instanceof Error ? error.message : 'Utility action failed.'; }
     };
     return element;
@@ -279,7 +319,7 @@ export class UtilityPanel {
     header.className = 'utility-section-head';
     const left = document.createElement('div');
     left.className = 'utility-section-title';
-    left.innerHTML = `<img src="/assets/icons/game-icons/${icon}.svg" alt=""><h4></h4>`;
+    left.innerHTML = `${upgradeIcon(icon === 'electricity' ? 'tab_power' : icon === 'sun' ? 'tab_cooling' : 'tab_water')}<h4></h4>`;
     left.querySelector('h4')!.textContent = title;
     header.append(left);
     if (countText) {
@@ -299,7 +339,7 @@ export class UtilityPanel {
     head.className = 'utility-card-head';
     const iconBox = document.createElement('div');
     iconBox.className = 'utility-card-icon';
-    iconBox.innerHTML = equipmentArt(options.art ?? "router");
+    iconBox.innerHTML = upgradeIcon(UTILITY_ART[options.art]);
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'utility-card-titles';
@@ -383,21 +423,7 @@ export class UtilityPanel {
       card.insertBefore(footer, card.querySelector('.utility-details'));
     }
 
-    // Mobile uses a separate toggle, but shares the original details and actions.
-    const mobileDetails = card.querySelector<HTMLDetailsElement>('.utility-details');
-    if (mobileDetails) {
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'utility-mobile-details-toggle';
-      const sync = () => {
-        toggle.textContent = mobileDetails.open ? 'Details ⌃' : 'Details ⌄';
-        toggle.setAttribute('aria-expanded', String(mobileDetails.open));
-      };
-      toggle.onclick = () => { mobileDetails.open = !mobileDetails.open; sync(); };
-      mobileDetails.addEventListener('toggle', sync);
-      sync();
-      card.append(toggle);
-    }
+    bindMobileDetails(card);
     return card;
   }
 
@@ -435,7 +461,9 @@ export class UtilityPanel {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'utility-equipment-slot';
-      const icon = card.querySelector('.utility-card-icon svg')?.cloneNode(true);
+      const upgrade = card.querySelector<HTMLElement>('[data-provider-upgrade]');
+      if (upgrade) button.dataset.providerSlot = upgrade.dataset.providerUpgrade;
+      const icon = card.querySelector('.utility-card-icon img')?.cloneNode(true);
       if (icon) button.append(icon);
       const name = document.createElement('strong');
       name.textContent = card.querySelector('.utility-card-titles strong')?.textContent ?? '';
@@ -467,6 +495,7 @@ export class UtilityPanel {
     this.meters.setSelected(this.selected);
     this.tabs.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.resource === this.selected)));
     const generators = providers.filter(provider => provider.kind === 'generator');
+    this.body.before(this.telemetry);
     this.units.replaceChildren();
     // Build the original equipment nodes, then present them as a selector and one detail view.
     try {
@@ -484,9 +513,9 @@ export class UtilityPanel {
         grid.className = 'utility-grid';
         if (this.selected !== 'server') {
           const planActions: HTMLButtonElement[] = [];
-          if (ispTier < 5) planActions.push(this.createButton(`Upgrade plan · $${ISP_UPGRADE_PRICES[ispTier].toLocaleString()}`, 'upgrade-isp', undefined, 'upgrade'));
+          if (ispTier < 5) planActions.push(this.createButton(`Upgrade plan · $${ISP_UPGRADE_PRICES[ispTier].toLocaleString()}`, 'upgrade-isp', undefined, 'upgrade', ISP_UPGRADE_PRICES[ispTier]));
           grid.append(this.createUnitCard({
-            icon: 'network',
+            icon: 'network', art: 'plan',
             title: 'Internet Plan',
             subtitle: 'External uplink capacity',
             tier: ispTier,
@@ -521,7 +550,7 @@ export class UtilityPanel {
             }
           }
           const actions: HTMLButtonElement[] = [];
-          if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${NETWORK_PRICES[kind][unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade'));
+          if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${NETWORK_PRICES[kind][unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade', NETWORK_PRICES[kind][unit.tier]));
           if (unit.condition < 100) actions.push(this.createButton('Repair', 'repair', unit.id, 'repair'));
 
           grid.append(this.createUnitCard({
@@ -567,7 +596,7 @@ export class UtilityPanel {
             });
           }
           const actions: HTMLButtonElement[] = [];
-          if (provider.tier < 5) actions.push(this.createButton(`Upgrade · $${GENERATOR_PRICES[provider.tier].toLocaleString()}`, 'upgrade', provider.id, 'upgrade'));
+          if (provider.tier < 5) actions.push(this.createButton(`Upgrade · $${GENERATOR_PRICES[provider.tier].toLocaleString()}`, 'upgrade', provider.id, 'upgrade', GENERATOR_PRICES[provider.tier]));
           if (provider.condition < 100) actions.push(this.createButton('Repair', 'repair', provider.id, 'repair'));
 
           powerGrid.append(this.createUnitCard({
@@ -605,7 +634,7 @@ export class UtilityPanel {
           waterGrid.append(this.createUnitCard({
             icon: 'water-bottle', art: 'pump',
             title: 'Water Supply',
-            subtitle: 'Stand on the refill marker or let a stock refiller complete the job.',
+            subtitle: 'Refill at the blue circle. Vending attendants refill at 30%. Cost is based on litres delivered.',
             badge: '$0.05 / L',
             specs: this.powerSpecs('water-pump', 'pump', 1, false),
             actions: [request],
@@ -625,7 +654,7 @@ export class UtilityPanel {
             });
           }
           const actions: HTMLButtonElement[] = [];
-          if (tank.tier < 5) actions.push(this.createButton(`Upgrade · $${WATER_TANK_PRICES[tank.tier].toLocaleString()}`, 'upgrade', tank.id, 'upgrade'));
+          if (tank.tier < 5) actions.push(this.createButton(`Upgrade · $${WATER_TANK_PRICES[tank.tier].toLocaleString()}`, 'upgrade', tank.id, 'upgrade', WATER_TANK_PRICES[tank.tier]));
           waterGrid.append(this.createUnitCard({
             icon: 'water-bottle', art: 'tank',
             title: `Tank ${index + 1}`,
@@ -649,7 +678,7 @@ export class UtilityPanel {
       acGrid.className = 'utility-grid';
       for (const [index, unit] of ac.entries()) {
         const actions: HTMLButtonElement[] = [];
-        if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade'));
+        if (unit.tier < 5) actions.push(this.createButton(`Upgrade · $${AC_PRICES[unit.tier].toLocaleString()}`, 'upgrade', unit.id, 'upgrade', AC_PRICES[unit.tier]));
         if (unit.condition < 100) actions.push(this.createButton('Repair', 'repair', unit.id, 'repair'));
 
         acGrid.append(this.createUnitCard({
@@ -672,6 +701,21 @@ export class UtilityPanel {
         acGrid.append(this.createAddCard(`+ Add AC · $${AC_PRICES[0].toLocaleString()}`, 'buy-ac'));
       }
       this.units.append(acGrid);
-    } finally { this.presentEquipment(); }
+    } finally {
+      this.presentEquipment();
+      upgradeShell(this.dialog, 'utility-' + (this.selected ?? 'power'));
+      const label = this.tabs.querySelector('[aria-pressed=true] span')?.textContent ?? 'Utility';
+      upgradeBoard(this.dialog, this.units, label + ' Upgrades');
+      if (this.selected === 'cooling') {
+        const warning = this.waterWarning(.75);
+        if (warning) for (const button of this.units.querySelectorAll('[data-provider-upgrade]')) {
+          const message = document.createElement('p');
+          message.className = 'water-caution';
+          message.textContent = warning;
+          button.closest('.um-card')?.querySelector('.um-benefit-title')?.after(message);
+        }
+      }
+      if (!this.units.querySelector('.um-board')) this.units.prepend(this.telemetry);
+    }
   }
 }

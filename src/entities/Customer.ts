@@ -44,15 +44,25 @@ export const CUSTOMER_CHARACTER_MODELS = CUSTOMER_CHARACTERS.map((character) => 
 export class Customer {
   private static prepared = new Map<string, THREE.Group>();
   private static warming = false;
+  private static preloadGeneration = 0;
+
+  static cancelPreload(): void {
+    this.preloadGeneration++;
+    this.prepared.clear();
+  }
 
   static async prepareBusModels(): Promise<void> {
     if (this.warming || typeof requestAnimationFrame === 'undefined') return;
     this.warming = true;
+    const generation = this.preloadGeneration;
     try {
       for (const { gamePath } of CUSTOMER_CHARACTERS) {
         if (this.prepared.has(gamePath)) continue;
         await new Promise(requestAnimationFrame);
-        this.prepared.set(gamePath, await AssetManager.getInstance().loadRequiredModel(gamePath));
+        if (generation !== this.preloadGeneration) break;
+        const model = await AssetManager.getInstance().loadRequiredModel(gamePath);
+        if (generation !== this.preloadGeneration) break;
+        this.prepared.set(gamePath, model);
       }
     } finally {
       this.warming = false;
@@ -164,8 +174,11 @@ export class Customer {
     this.group.name = `Customer_${id}`;
   }
 
-  public async build(spawnPos: THREE.Vector3, customModelUrl?: string) {
-    const assetMgr = AssetManager.getInstance();
+  private look?: { modelUrl: string; appearance: ReturnType<typeof randomCharacterAppearance> };
+  private visualVersion = 0;
+  private requestedAction: 'walkAction' | 'idleAction' | 'sitAction' | 'sitDownAction' | 'standUpAction' | 'waveAction' = 'walkAction';
+
+  public async build(spawnPos: THREE.Vector3, customModelUrl?: string, background = false) {
 
     // 50/50 gender selection if not specified
     const pickMale = Math.random() > 0.5;
@@ -178,21 +191,30 @@ export class Customer {
     const character = CUSTOMER_CHARACTERS.find(({ gamePath, path }) => gamePath === modelUrl || path === modelUrl);
     this.displayName = character?.name ?? 'Guest';
     this.isMale = character?.gender === 'male';
-    const model = Customer.prepared.get(modelUrl) ?? await assetMgr.loadRequiredModel(modelUrl);
-    Customer.prepared.delete(modelUrl);
     const appearance = randomCharacterAppearance(this.isMale ? 'male' : 'female');
     if (this.isVip) {
       Object.assign(appearance, { top: 'blazer', bottoms: 'chinos', shoes: 'loafers', glasses: 'square',
         headwear: 'none', neckwear: 'neckerchief', shirtColor: '#151522', pantsColor: '#262233',
         shoeColor: '#181524', accentColor: '#ffc13b', frameColor: '#eab643', soleColor: '#ce9642' });
-      this.crown = vipCrown(this.group);
     }
+    this.look = { modelUrl, appearance };
+    this.group.position.copy(spawnPos);
+    this.targetPosition.copy(spawnPos);
+    if (!background) await this.restoreVisual();
+  }
+
+  async restoreVisual(): Promise<void> {
+    if (!this.look || this.avatar || this.state === 'DESPAWNED') return;
+    const version = ++this.visualVersion;
+    const { modelUrl, appearance } = this.look;
+    const model = Customer.prepared.get(modelUrl) ?? await AssetManager.getInstance().loadRequiredModel(modelUrl);
+    Customer.prepared.delete(modelUrl);
+    if (version !== this.visualVersion) return;
+    if (this.isVip) this.crown = vipCrown(this.group);
     applyCharacterAppearance(model, appearance);
     batchCharacter(model);
     this.group.add(model);
     this.avatar = new OriginalCharacterMotion(model, this.group);
-    this.group.position.copy(spawnPos);
-    this.targetPosition.copy(spawnPos);
     const animations = (model.userData.animations as THREE.AnimationClip[]) ?? [];
     const required = (name: string) => {
       const clip = animations.find((clip) => clip.name === name);
@@ -207,7 +229,19 @@ export class Customer {
     this.sitDownAction = this.mixer.clipAction(required('SitDown'));
     this.standUpAction = this.mixer.clipAction(required('StandUp'));
     this.waveAction = this.mixer.clipAction(required('Wave'));
-    this.playAction(this.walkAction);
+    this.playAction(this[this.requestedAction]);
+    if (this.currentAction) {
+      this.currentAction.stopFading().setEffectiveWeight(1);
+      if (this.state === 'SEATING') this.currentAction.time = Math.max(0, this.transitionTimer - SEAT_APPROACH_SECONDS);
+      if (this.state === 'UNSEATING') this.currentAction.time = this.transitionTimer;
+    }
+    this.mixer.update(0);
+    this.fitAvatar();
+  }
+
+  private requestAction(name: Customer['requestedAction']) {
+    this.requestedAction = name;
+    this.playAction(this[name]);
   }
 
   public playAction(action?: THREE.AnimationAction) {
@@ -254,7 +288,7 @@ export class Customer {
     this.currentWaypointIndex = 0;
     this.stuckTimer = 0;
     this.bestRemaining = Infinity;
-    this.playAction(this.walkAction);
+    this.requestAction('walkAction');
   }
 
   public setWaypoints(waypoints: THREE.Vector3[], nextState?: CustomerState): void {
@@ -283,12 +317,12 @@ export class Customer {
         this.animationElapsed = 0;
       }
       // Plant both feet for the greeting and farewell before continuing the route.
-      if (this.crown && ((this.state === 'WALKING_TO_ENTRANCE' && this.vipTime < 1.6) ||
+      if (this.isVip && ((this.state === 'WALKING_TO_ENTRANCE' && this.vipTime < 1.6) ||
           (this.state === 'LEAVING' && this.cheerTime > 0))) {
-        this.playAction(this.idleAction);
+        this.requestAction('idleAction');
         return;
       }
-      if (this.crown && (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'LEAVING')) this.playAction(this.walkAction);
+      if (this.isVip && (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'LEAVING')) this.requestAction('walkAction');
       if (this.facility && (!this.facility.group.visible || !this.facility.owns(this.id))) { this.leave(); return; }
       if (this.state === 'USING_BIN') {
         this.binTime += deltaTime;
@@ -338,14 +372,14 @@ export class Customer {
             const control = approach.clone().add(new THREE.Vector3(this.chairSide * CHAIR_ENTRY_SIDE, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), station.group.rotation.y));
             this.group.position.copy(new THREE.QuadraticBezierCurve3(this.transitionStart, control, side).getPoint(walk));
           } else {
-            if (!this.transitionActionStarted) { this.playAction(this.sitDownAction); this.transitionActionStarted = true; }
+            if (!this.transitionActionStarted) { this.requestAction('sitDownAction'); this.transitionActionStarted = true; }
             const progress = THREE.MathUtils.smoothstep(this.transitionTimer - SEAT_APPROACH_SECONDS, 0, SIT_TRANSITION_SECONDS);
             this.group.position.lerpVectors(side, seat, progress);
           }
         } else if (this.transitionTimer <= SIT_TRANSITION_SECONDS) {
           this.group.position.copy(seat);
         } else {
-          if (!this.transitionActionStarted) { this.playAction(this.walkAction); this.transitionActionStarted = true; }
+          if (!this.transitionActionStarted) { this.requestAction('walkAction'); this.transitionActionStarted = true; }
           const elapsed = this.transitionTimer - SIT_TRANSITION_SECONDS;
           if (elapsed < .55) this.group.position.lerpVectors(seat, side, elapsed / .55);
           else {
@@ -362,7 +396,7 @@ export class Customer {
           if (seating) {
             this.group.position.copy(seat); this.group.rotation.y = station.group.rotation.y + Math.PI;
             this.state = 'GAMING'; this.gamingTimer = 0;
-            this.playAction(this.sitAction);
+            this.requestAction('sitAction');
           } else { this.group.position.copy(approach); this.releaseStation(); if (!this.onPcDeparture?.()) this.leave(); }
         }
         return;
@@ -389,7 +423,7 @@ export class Customer {
         if (this.gamingTimer >= this.gamingDuration) this.finishSession();
         return;
       }
-      if (this.state === 'WAITING_CHECKIN') { this.greetingTimer -= deltaTime; if (this.greetingTimer <= 0) this.playAction(this.idleAction); return; }
+      if (this.state === 'WAITING_CHECKIN') { this.greetingTimer -= deltaTime; if (this.greetingTimer <= 0) this.requestAction('idleAction'); return; }
       if (!['WALKING_TO_ENTRANCE', 'WALKING_IN_WAITING_ROOM', 'WALKING_TO_RECEPTION', 'WALKING_TO_STATION', 'WALKING_TO_FACILITY', 'WALKING_TO_BIN', 'LEAVING'].includes(this.state)) return;
       const approach = this.state === 'WALKING_TO_FACILITY' ? this.facility?.getApproachPosition(this.id)
         : this.state === 'WALKING_TO_STATION' ? this.assignedStation?.getApproachWorldPosition() : undefined;
@@ -437,13 +471,15 @@ export class Customer {
       }
     } finally {
       if (pose) this.fitAvatar();
-      if (this.crown) {
+      if (this.isVip) {
         this.vipTime += deltaTime;
+        this.cheerTime = Math.max(0, this.cheerTime - deltaTime);
+      }
+      if (this.crown) {
         this.crown.position.y = (this.state === 'GAMING' ? 1.64 : 2.04) + Math.sin(this.vipTime * 3) * .045;
         this.crown.rotation.y = this.vipTime;
         if (this.state === 'WALKING_TO_ENTRANCE' && this.vipTime < 1.6) this.avatar?.vipGesture(this.vipTime / 1.6, false);
         if (this.cheerTime > 0) {
-          this.cheerTime = Math.max(0, this.cheerTime - deltaTime);
           this.avatar?.vipGesture(1 - this.cheerTime / 1.5, true);
         }
       }
@@ -513,11 +549,11 @@ export class Customer {
   private onReachedTarget(): void {
     if (this.state === 'WALKING_TO_BIN') {
       if (this.binFacing) this.group.rotation.y=Math.atan2(this.binFacing.x-this.group.position.x,this.binFacing.z-this.group.position.z);
-      this.state = 'USING_BIN'; this.binTime = 0; this.playAction(this.idleAction);
+      this.state = 'USING_BIN'; this.binTime = 0; this.requestAction('idleAction');
     } else if (this.state === 'WALKING_TO_ENTRANCE' || this.state === 'WALKING_IN_WAITING_ROOM') {
       const entering = this.state === 'WALKING_TO_ENTRANCE';
       this.state = 'WAITING_FOR_RECEPTION';
-      this.playAction(this.idleAction);
+      this.requestAction('idleAction');
       if (entering) this.onEntranceReached?.();
     } else if (this.state === 'WALKING_TO_FACILITY' && this.facility) {
       this.state = 'USING_FACILITY';
@@ -531,7 +567,7 @@ export class Customer {
       this.group.rotation.y = this.facility.group.rotation.y + (this.facility.type === 'sofa' || this.facility.partner === this.id ? 0 : Math.PI);
       if (!this.facility.layout.seat && this.facility.type !== 'vr') {
         this.facility.arrive(this.id);
-        this.playAction(this.idleAction);
+        this.requestAction('idleAction');
       }
     } else if (this.state === 'WALKING_TO_RECEPTION') {
       this.state = this.waitingForPc ? 'WAITING_PC' : 'WAITING_CHECKIN';
@@ -540,7 +576,7 @@ export class Customer {
         this.group.rotation.y = Math.atan2(direction.x, direction.z);
       }
       this.greetingTimer = 1.2;
-      this.playAction(this.waveAction || this.idleAction);
+      this.requestAction('waveAction');
       this.onCheckIn?.(this);
     } else if (this.state === 'WALKING_TO_STATION') {
       const side = this.availableChairSide();
@@ -548,7 +584,7 @@ export class Customer {
       this.chairSide = side;
       this.state = 'SEATING'; this.transitionTimer = 0; this.transitionActionStarted = false;
       this.transitionStart.copy(this.group.position);
-      this.playAction(this.walkAction);
+      this.requestAction('walkAction');
     } else if (this.state === 'LEAVING') this.despawn();
   }
 
@@ -571,7 +607,7 @@ export class Customer {
     this.chairSide = this.availableChairSide() ?? this.chairSide;
     this.state = 'UNSEATING';
     this.transitionStart.copy(this.group.position); this.transitionTimer = 0; this.transitionActionStarted = false;
-    this.playAction(this.standUpAction);
+    this.requestAction('standUpAction');
   }
 
   public visitFacility(facility: FacilityEntity): boolean {
@@ -606,13 +642,13 @@ export class Customer {
       this.facility.release(this.id);
       this.facility = undefined;
       this.state = 'WAITING_FOR_RECEPTION';
-      this.playAction(this.idleAction);
+      this.requestAction('idleAction');
     }
   }
 
   public waitForActivity(): void {
     this.state = 'WAITING_FOR_RECEPTION';
-    this.playAction(this.idleAction);
+    this.requestAction('idleAction');
   }
 
   private walkToAssignedStation() {
@@ -657,17 +693,17 @@ export class Customer {
       const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
       this.facilitySeatBlend = arrival ? THREE.MathUtils.smoothstep(elapsed, walk, arrival) : Number(time < finish);
       this.group.position.lerpVectors(entry, anchor, arrival ? elapsed / arrival : Number(time < finish));
-      if (time < walk || time > finish + SIT_TRANSITION_SECONDS) this.playAction(this.walkAction);
-      else if (time < arrival) this.playAction(this.sitDownAction);
-      else if (time < finish) this.playAction(this.sitAction);
-      else this.playAction(this.standUpAction);
+      if (time < walk || time > finish + SIT_TRANSITION_SECONDS) this.requestAction('walkAction');
+      else if (time < arrival) this.requestAction('sitDownAction');
+      else if (time < finish) this.requestAction('sitAction');
+      else this.requestAction('standUpAction');
       if (previous < arrival && time >= arrival) facility.inUse = true;
     }
     if (vr) {
       const elapsed = Math.max(0, Math.min(time, arrival, finish + arrival - time));
       this.group.position.lerpVectors(entry, anchor, elapsed / arrival);
       this.group.rotation.y = facility.group.rotation.y + (time < finish ? Math.PI : 0);
-      this.playAction(time < arrival || time >= finish ? this.walkAction : this.idleAction);
+      this.requestAction(time < arrival || time >= finish ? 'walkAction' : 'idleAction');
       if (previous < arrival && time >= arrival) facility.inUse = true;
       const runSeconds = THREE.MathUtils.clamp(time - arrival - VR_HEADSET_SECONDS, 0, VR_SESSION_SECONDS - VR_HEADSET_SECONDS - 1.2);
       facility.animateVRTreadmill(runSeconds * .95);
@@ -690,7 +726,7 @@ export class Customer {
         this.facility = undefined;
         this.sofaDeparture = undefined;
         this.state = 'WAITING_FOR_RECEPTION';
-        this.playAction(this.idleAction);
+        this.requestAction('idleAction');
       } else {
         if (this.onVipNext) {
           this.group.position.copy(facility.getApproachPosition(this.id));
@@ -730,7 +766,7 @@ export class Customer {
   public waitForRefreshment(): void {
     this.state = 'WAITING_REFRESHMENT';
     this.refreshmentWait = 0;
-    this.playAction(this.idleAction);
+    this.requestAction('idleAction');
   }
 
   private retryVending(): boolean {
@@ -745,7 +781,8 @@ export class Customer {
     this.releaseStation(); this.state = 'DESPAWNED'; this.onFinished?.(this);
   }
 
-  public dispose(): void {
+  unloadVisual(): void {
+    this.visualVersion++;
     this.mixer?.stopAllAction();
     // Each visitor owns cloned materials and skeleton buffers. The GLB geometry and textures are shared.
     this.group.traverse((node) => {
@@ -757,5 +794,14 @@ export class Customer {
       if (mesh.userData.vipGlow) (mesh.material as THREE.MeshBasicMaterial).map?.dispose();
       if (mesh.userData.ownedVRGeometry || mesh.userData.vipGeometry) mesh.geometry.dispose();
     });
+    this.group.clear();
+    this.mixer = this.avatar = this.crown = undefined;
+    this.currentAction = this.idleAction = this.walkAction = this.sitAction = undefined;
+    this.sitDownAction = this.standUpAction = this.waveAction = undefined;
+  }
+
+  public dispose(): void {
+    this.unloadVisual();
+    this.look = undefined;
   }
 }

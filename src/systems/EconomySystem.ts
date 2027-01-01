@@ -1,3 +1,5 @@
+import type { DiamondPayment } from '../data/DiamondEconomy.ts';
+import type { WorkshopState } from './WorkshopSystem.ts';
 import { DAWN_MINUTE, EVENING_MINUTE, NIGHT_MINUTE } from '../data/world-layout.ts';
 import { GAME_MINUTES_PER_SECOND } from '../data/simulation.ts';
 export interface BusinessDay {
@@ -24,6 +26,7 @@ export interface BusinessDay {
 }
 export interface BusinessState {
   xp: number;
+  trainingXp?: number;
   devUseEarnedLevel?: true;
   lifetimeRevenue: number;
   priceMultiplier: number;
@@ -37,6 +40,8 @@ export function businessDay(day: number): BusinessDay {
 }
 export function validateBusiness(value: BusinessState): void {
   if (!value || !Number.isSafeInteger(value.xp) || value.xp < 0 ||
+    (value.trainingXp !== undefined && (!Number.isSafeInteger(value.trainingXp) || value.trainingXp < 0 ||
+      !Number.isSafeInteger(value.xp + value.trainingXp))) ||
     (value.devUseEarnedLevel !== undefined && value.devUseEarnedLevel !== true) ||
     !Number.isFinite(value.lifetimeRevenue) || value.lifetimeRevenue < 0 ||
     ![.8, 1, 1.2].includes(value.priceMultiplier) ||
@@ -127,9 +132,30 @@ export class EconomySystem {
     this.notify();
     return true;
   }
+  // Keep the first two levels together during guided play. Never discard earned XP.
+  private trainingActive = false;
+
+  setTrainingActive(active: boolean) {
+    this.trainingActive = active && this.level < 3;
+    if (!this.trainingActive && this.business.trainingXp !== undefined) {
+      this.business.xp += this.business.trainingXp;
+      delete this.business.trainingXp;
+      this.notify();
+    }
+  }
+
+  private addXp(amount: number) {
+    const bank = this.trainingActive ? Math.max(0, this.business.xp + amount - 399) : 0;
+    this.business.xp += amount - bank;
+    if (bank) this.business.trainingXp = (this.business.trainingXp ?? 0) + bank;
+  }
+
+  public sessionBoost = () => false;
+
   public revenue(amount: number, source: 'pc' | 'arcade' | 'vending' | 'foodVending' | 'vr', satisfaction: number,
     prepaidStock = false, settleReputation = true, point?: string, tipPoint?: string): number {
-    const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier));
+    const boost = (source === 'pc' || source === 'arcade' || source === 'vr') && this.sessionBoost();
+    const paid = Math.max(0, Math.round(amount * this.business.priceMultiplier)) * (boost ? 2 : 1);
     if (point) {
       this.piles[point] = (this.piles[point] ?? 0) + paid;
       if (tipPoint && paid > 0 && Math.random() < .1) {
@@ -141,7 +167,7 @@ export class EconomySystem {
     this.business.today[source] = (this.business.today[source] ?? 0) + paid;
     this.business.lifetimeRevenue += paid;
     this.business.today.served++;
-    this.business.xp += source === 'pc' ? 20 : 8;
+    this.addXp(source === 'pc' ? 20 : 8);
     if (settleReputation) this.applyVisitSatisfaction(satisfaction);
     if (source === 'vending' && !prepaidStock) this.charge(Math.round(paid * .3), 'supplies');
     return paid;
@@ -195,12 +221,13 @@ export class EconomySystem {
     return this.cash >= amount;
   }
 
-  public purchaseUpgrade(price: number, popularity: number, persist: () => boolean): boolean {
+  public purchaseUpgrade(price: number, popularity: number, persist: (draft?: WorkshopState) => boolean, payment?: DiamondPayment): boolean {
     const previous = this.reputation;
-    const saved = this.purchaseAndSave(price, () => {
+    const commit = (draft?: WorkshopState) => {
       this.reputation = Math.min(100, previous + popularity);
-      return persist();
-    });
+      return persist(draft);
+    };
+    const saved = payment ? payment(price, commit) : this.purchaseAndSave(price, commit);
     if (!saved) this.reputation = previous;
     return saved;
   }
@@ -266,7 +293,7 @@ export class EconomySystem {
 
         this.business.electricityDue += this.business.today.electricity;
         this.business.previous = structuredClone(this.business.today);
-        if (this.business.today.served > 0) this.business.xp += 50;
+        if (this.business.today.served > 0) this.addXp(50);
         this.day++;
         this.timeMinutes = 0;
         this.business.today = businessDay(this.day);

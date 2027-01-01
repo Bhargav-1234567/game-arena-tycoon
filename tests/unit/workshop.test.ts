@@ -26,9 +26,23 @@ function winningState(): WorkshopState {
   return state;
 }
 
+test('City Rush hints are limited to the first run, including after a reload or a legacy result', () => {
+  const system = setup();
+  assert.equal(system.beginCityRush(), true);
+  assert.equal(system.beginCityRush(), false);
+  assert.equal(setup(system.state).beginCityRush(), false);
+  const legacy = setup();
+  legacy.recordMiniGameResult('game_03', { distance: 10, score: 15, sessionWon: false });
+  assert.equal(legacy.beginCityRush(), false);
+});
+
 test('first puzzle win awards hardware alongside unchanged pass progress', () => {
   const system = setup(winningState());
+  let cash = 0;
+  system.persist = (_draft, change = 0) => { cash += change; return true; };
   system.play(2, 9);
+  assert.equal(cash, 100);
+  assert.equal(system.dailyLabPlays, 1);
   assert.equal(system.state.session!.status, 'won');
   assert.equal(system.state.parts.length, 1);
   assert.equal(system.state.pass?.points, 10);
@@ -227,11 +241,13 @@ test('premium access and both claim tracks persist atomically and can catch up',
   const state = newWorkshopState();
   state.diamonds = 250;
   state.pass = { points: PASS_LEVELS.at(-1)!.xp, nextReward: 0, spares: 0 };
-  const system = setup(state);
+  let system = setup(state);
   assert.throws(() => system.claimPass('premium', 1), /no rewards/);
   system.claimPass('free', 1);
   assert.throws(() => system.claimPass('free', 1), /no rewards/);
-  system.activatePremium();
+  const owned = system.state;
+  owned.passAccess!.premium = true;
+  system = setup(owned);
   const before = system.state;
   system.persist = () => false;
   assert.throws(() => system.claimPass(), /Could not save/);
@@ -319,13 +335,12 @@ test('store eligibility needs a full build on one PC and library purchases save 
   assert.equal(new Set(system.gameLicenses().map((copy) => copy.id)).size, 2);
 });
 
-test('legacy titles migrate to one copy each and installations conserve individual licenses', () => {
-  const legacy = newWorkshopState();
-  legacy.ownedGames = ['minecrafters'];
-  const system = setup(legacy);
+test('installations conserve individual licenses', () => {
+  const system = setup({ ...newWorkshopState(), gameLicenses: [
+    { id: 'copy-a', gameId: 'minecrafters', stationId: null }
+  ] });
   const [copy] = system.gameLicenses();
   assert.equal(copy.stationId, null);
-  assert.equal(system.state.ownedGames, undefined);
   system.installGame(copy.id, 'pc_a');
   assert.throws(() => system.installGame(copy.id, 'pc_b'), /no longer available/);
   const restored = setup(system.state);

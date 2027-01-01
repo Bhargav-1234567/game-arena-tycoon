@@ -1,3 +1,4 @@
+import { SNAKE_LEVELS } from './snake/levels.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 
 export type MiniGameType = 'puzzle' | 'snake_escape' | 'city_rush' | 'cooking_rush';
@@ -83,13 +84,13 @@ export const GAME_LAB_REGISTRY: readonly MiniGameDefinition[] = [
     getProgress: (state: WorkshopState): MiniGameProgressSummary => {
       const progress = state.miniGames?.game_02;
       const completedCount = progress?.completedLevels.length ?? 0;
-      const currentLevel = Math.min(12, progress?.currentLevel ?? 1);
-      const completed = completedCount >= 12;
+      const currentLevel = Math.min(SNAKE_LEVELS.length, progress?.currentLevel ?? 1);
+      const completed = completedCount >= SNAKE_LEVELS.length;
       return {
         unlocked: true,
         completed,
         statusLabel: completed ? 'Completed' : completedCount > 0 ? 'In Progress' : 'Available',
-        progressLabel: `${completedCount} / 12 levels · Next: Level ${currentLevel}`,
+        progressLabel: `${completedCount} / ${SNAKE_LEVELS.length} levels · Next: Level ${currentLevel}`,
         bestScoreLabel: progress && progress.bestScore > 0 ? `Best: ${progress.bestScore}` : null,
         actionLabel: completedCount > 0 ? `Play Level ${currentLevel} →` : 'Play Game #2 →',
       };
@@ -116,7 +117,7 @@ export const GAME_LAB_REGISTRY: readonly MiniGameDefinition[] = [
         unlocked: true,
         completed: milestones >= 7,
         statusLabel: milestones >= 7 ? 'Completed' : bestDist > 0 ? 'In Progress' : 'Available',
-        progressLabel: `${milestones} / 7 milestones · Best: ${bestDist}m`,
+        progressLabel: `${milestones} / 7 milestones · Best: ${progress?.bestScore ?? 0} pts`,
         bestScoreLabel: progress && progress.bestScore > 0 ? `Best: ${progress.bestScore}` : null,
         actionLabel: bestDist > 0 ? 'Run Again →' : 'Play Game #3 →',
       };
@@ -138,15 +139,15 @@ export const GAME_LAB_REGISTRY: readonly MiniGameDefinition[] = [
     getProgress: (state: WorkshopState): MiniGameProgressSummary => {
       const progress = state.miniGames?.game_04;
       const completedCount = progress?.completedLevels.length ?? 0;
-      const currentLevel = Math.min(8, progress?.currentLevel ?? 1);
-      const completed = completedCount >= 8;
+      const currentLevel = Math.min(100, progress?.currentLevel ?? 1);
+      const completed = completedCount >= 100;
       return {
         unlocked: true,
         completed,
         statusLabel: completed ? 'Completed' : completedCount > 0 ? 'In Progress' : 'Available',
-        progressLabel: `${completedCount} / 8 shifts · Next: Shift ${currentLevel}`,
+        progressLabel: `${completedCount} / 100 shifts · ${Object.values(progress?.cooking?.stars ?? {}).reduce((sum, stars) => sum + stars, 0)} / 300 stars`,
         bestScoreLabel: progress && progress.bestScore > 0 ? `Best: ${progress.bestScore}` : null,
-        actionLabel: completedCount > 0 ? `Play Shift ${currentLevel} →` : 'Play Game #4 →',
+        actionLabel: completedCount > 0 ? `Shift ${currentLevel} →` : 'Choose shift →',
       };
     },
   },

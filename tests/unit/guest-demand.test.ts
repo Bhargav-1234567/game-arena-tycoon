@@ -66,7 +66,8 @@ test('equipment throughput scales arrivals, buses and crowd capacity beyond star
     { activity: 'console', capacity: 10, seconds: 20, price: 30 },
   ], 2);
   assert.ok(large.interval < small.interval);
-  assert.ok(large.bus > 12 && large.limit > 100);
+  assert.ok(large.bus > 12);
+  assert.equal(large.limit, 57);
   const slowReception = equipmentDemand([{ activity: 'pc', capacity: 40, seconds: 20, price: 20 }], .1);
   const fastReception = equipmentDemand([{ activity: 'pc', capacity: 40, seconds: 20, price: 20 }], 1);
   assert.ok(fastReception.interval < slowReception.interval);
@@ -77,7 +78,7 @@ test('equipment throughput scales arrivals, buses and crowd capacity beyond star
   assert.ok(equipmentDemand([], 0).capacity === 0);
 });
 
-test('equipment-aware visits balance first activities and choose one to three distinct owned activities', () => {
+test('equipment-aware visits choose one owned activity at spawn and balance PC demand', () => {
   const offerings: GuestOffering[] = [
     { activity: 'pc', capacity: 20, seconds: 20, price: 20 },
     { activity: 'pool', capacity: 4, seconds: 20, price: 40 },
@@ -87,18 +88,45 @@ test('equipment-aware visits balance first activities and choose one to three di
   const demand = new GuestDemand();
   demand.configure(offerings, 12);
   let pc = 0;
-  for (let i = 0; i < 100; i++) {
-    const profile = demand.arrive(100, () => .95);
+  for (let i = 0; i < 320; i++) {
+    const profile = demand.arrive(100, () => (i + .5) / 320);
     if (profile.activity === 'pc') pc++;
-    assert.equal(profile.activities!.length, 3);
-    assert.equal(new Set(profile.activities).size, 3);
-    assert.equal(profile.activities![0], profile.activity);
-    assert.ok(profile.activities!.every(a => offerings.some(o => o.activity === a)));
+    assert.deepEqual(profile.activities, [profile.activity]);
+    assert.ok(offerings.some(o => o.activity === profile.activity));
+    assert.equal(profile.budget, offerings.find(o => o.activity === profile.activity)!.price * 1.25);
   }
-  assert.equal(pc, 50);
-  for (const [random, expected] of [[.2, 1], [.8, 2], [.95, 3]]) {
-    assert.equal(demand.arrive(100, () => random).activities!.length, expected);
-  }
+  assert.equal(pc, 200);
+  demand.remember(demand.arrive(100), 100, () => 0);
   demand.configure([offerings[1]], 2);
-  assert.deepEqual(demand.arrive(100, () => .99).activities, ['pool']);
+  const repeat = demand.arriveVisit(100, () => 0);
+  assert.equal(repeat.returning, true);
+  assert.deepEqual(repeat.profile.activities, ['pool']);
+});
+
+test('equipment mix follows usable seats and queues without changing interval, bus, cap or credits', () => {
+  const offers: GuestOffering[] = [
+    { activity: 'pc', capacity: 6, seconds: 20, price: 10 },
+    { activity: 'arcade', capacity: 2, seconds: 8, price: 20 },
+    { activity: 'console', capacity: 1, seconds: 20, price: 30 },
+    { activity: 'vr', capacity: 1, seconds: 22, price: 40 }
+  ];
+  const demand = new GuestDemand();
+  const flow = equipmentDemand(offers, .4);
+  const sample = () => {
+    const counts = { pc: 0, arcade: 0, console: 0, vr: 0 };
+    for (let i = 0; i < 100; i++) counts[demand.arrive(80, () => (i + .5) / 100).activity as keyof typeof counts]++;
+    return counts;
+  };
+  demand.configure(offers, flow.bus);
+  assert.deepEqual(sample(), { pc: 60, arcade: 20, console: 10, vr: 10 });
+  assert.equal(demand.take(100), 6);
+  offers[1].free = 0;
+  demand.configure(offers, flow.bus);
+  const busy = sample();
+  assert.ok(busy.arcade < 20 && busy.pc > 60);
+  demand.configure(offers, flow.bus, new Map([['arcade', 4]]));
+  assert.ok(sample().arcade < busy.arcade);
+  assert.deepEqual(equipmentDemand(offers, .4), flow);
+  demand.tick(flow.interval * 3, flow.interval);
+  assert.equal(demand.take(100), 3);
 });

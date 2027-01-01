@@ -76,10 +76,11 @@ export function buildFacilityModel(id: string): THREE.Group {
       box(body, rail, height - .13, depth * .52, edge, (height + .13) / 2, front - depth * .26, curved);
     }
     box(body, width, bayBottom - .09, depth * .52, 0, (bayBottom + .09) / 2, front - depth * .26, curved);
-    box(body, width, height - bayTop, depth * .54, 0, (height + bayTop) / 2, front - depth * .26, curved);
+    const headerFront = front + depth * .01;
+    box(body, width, height - bayTop, depth * .54, 0, (height + bayTop) / 2, headerFront - depth * .27, curved);
     label(['SNACKS', 'CRUNCH STOP', 'FRESH BITES', 'SNACK MARKET', 'GOURMET BITES'][level - 1],
       ['COIN VENDOR', 'CHIPS & TREATS', 'CHILLED FOOD', 'SELF-SERVICE', 'LIFT DELIVERY'][level - 1],
-      width * .84, .14, 0, height - .12, front + .006);
+      width * .84, .14, 0, height - .12, headerFront + .005);
     for (let row = 0; row < rows; row++) {
       const y = bayBottom + .026 + row * (bayHeight - .06) / rows;
       box(shelf, bay * .97, .026, .15, center, y, front - .10, .007);

@@ -7,7 +7,7 @@ import { ORIGINAL_CHARACTERS } from '../../src/data/characters.ts';
 import { applyCharacterAppearance, APPEARANCE_SLOTS, wardrobeFor } from '../../src/characters/CharacterAppearance.ts';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { batchCharacter, shareCharacterSkeleton } from '../../src/characters/CharacterBatch.ts';
-import { attachCharacterStyle, releaseCharacterStyle, setCharacterStyle } from '../../src/characters/CharacterStyle.ts';
+import { characterStyle, attachCharacterStyle, releaseCharacterStyle, setCharacterStyle } from '../../src/characters/CharacterStyle.ts';
 import { OriginalCharacterMotion } from '../../src/characters/OriginalCharacterMotion.ts';
 import { GuestBatch } from '../../src/characters/GuestBatch.ts';
 import { Scene, Vector3 } from 'three';
@@ -210,4 +210,38 @@ test('arena clones have independent square skins and keep the shared template in
   } finally {
     setCharacterStyle(arena, 'original');
   }
+});
+
+test('a real guest can discard and rebuild its rig without resetting its route or appearance', async t => {
+  const { Customer } = await import('../../src/entities/Customer.ts');
+  const { AssetManager } = await import('../../src/services/AssetManager.ts');
+  const previous = characterStyle;
+  setCharacterStyle(new Group(), 'square');
+  t.after(() => setCharacterStyle(new Group(), previous));
+  const path = ORIGINAL_CHARACTERS[0].gamePath;
+  const { scene, animations } = await load(path);
+  t.mock.method(AssetManager.getInstance(), 'loadRequiredModel', async () => {
+    const group = clone(scene) as Group;
+    group.userData.animations = animations;
+    return group;
+  });
+  const guest = new Customer('traveller');
+  await guest.build(new Vector3(),path);
+  guest.setWaypoints([new Vector3(10,0,0)],'WALKING_TO_ENTRANCE');
+  const first = visible(guest.group)[0];
+  const colors = first.geometry.getAttribute('color').array.slice();
+  for (let trip=0;trip<2;trip++) {
+    guest.unloadVisual();
+    assert.equal(guest.group.children.length,0);
+    guest.update(.2,undefined,.2,true);
+    const position = guest.group.position.clone();
+    await guest.restoreVisual();
+    assert.deepEqual(guest.group.position,position);
+    const skin = visible(guest.group)[0];
+    assert.notEqual(skin,first);
+    assert.deepEqual(skin.geometry.getAttribute('color').array,colors);
+    guest.update(.1);
+    assert.ok(guest.group.position.x > position.x);
+  }
+  guest.dispose();
 });

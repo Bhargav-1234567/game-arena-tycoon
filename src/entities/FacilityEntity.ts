@@ -1,5 +1,6 @@
 import type { EconomySystem } from '../systems/EconomySystem.ts';
 import { recreationSlots } from '../data/Recreation.ts';
+import { sessionPrice } from '../data/CustomerFlowBalance.ts';
 import { buildRecreation } from './RecreationModels.ts';
 import { buildChillSeat } from './ChillSeat.ts';
 import { facilityHeat, facilityPrice, sessionPopularity, upgradePopularity } from '../data/EquipmentBalance.ts';
@@ -30,7 +31,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 1,
     name: 'Compact Lobby Bench',
     price: 180,
-    model: '/assets/models/furniture/sofas/sofa_lvl1.glb',
+    model: 'builtin:lounge:sofa-1',
     perkDescription: 'Simple waiting bench for lounge visitors.',
     reputationBonus: 8,
     rotationOffset: 0
@@ -39,7 +40,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 2,
     name: 'Modern 2-Seat Sofa',
     price: 380,
-    model: '/assets/models/furniture/sofas/sofa_lvl2.glb',
+    model: 'builtin:lounge:sofa-2',
     perkDescription: 'Plush cushions improve customer patience and comfort.',
     reputationBonus: 18,
     rotationOffset: 0
@@ -48,7 +49,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 3,
     name: 'Executive Leather Couch',
     price: 750,
-    model: '/assets/models/furniture/sofas/sofa_lvl3.glb',
+    model: 'builtin:lounge:sofa-3',
     perkDescription: 'Supple leather seating with deep cushions.',
     reputationBonus: 32,
     rotationOffset: 0
@@ -57,7 +58,7 @@ export const SOFA_TIERS: FacilityTier[] = [
     level: 4,
     name: 'VIP Sectional Lounge',
     price: 1500,
-    model: '/assets/models/furniture/sofas/sofa_lvl4.glb',
+    model: 'builtin:lounge:sofa-4',
     perkDescription: 'Spacious sectional sofa with built-in USB ports. Maximum comfort!',
     reputationBonus: 55,
     rotationOffset: 0
@@ -170,7 +171,7 @@ export const ARCADE_TIERS: FacilityTier[] = [
 
 const VR_TIERS: FacilityTier[] = ['Starter VR Booth', 'VR Studio', 'Immersion Pod', 'Haptic Studio', 'VR Arena']
   .map((name, index) => ({ level: index + 1, name, price: VR_ROOM_PRICES[index], model: 'builtin:vr-room',
-    perkDescription: `Premium VR sessions earn $${VR_SESSION_PRICES[index]} before equipment bonuses.`,
+    perkDescription: `Premium VR sessions earn $${sessionPrice(VR_SESSION_PRICES[index], 'vr')} before equipment bonuses.`,
     pricePerUse: VR_SESSION_PRICES[index], reputationBonus: 8 + index * 4 }));
 
 export class FacilityEntity {
@@ -195,13 +196,16 @@ export class FacilityEntity {
     const vr = this.type === 'vr' ? equipment : undefined;
     return {
       heat: facilityHeat(this.sport?.kind ?? this.type, tier.level, equipment),
-      payment: facilityPrice(tier.pricePerUse ?? 0, tier.level, this.type === 'vending' && this.vendingProduct === 'food', vr),
+      payment: this.sessionPayment(tier, vr),
       popularity: sessionPopularity([tier.level, ...(vr ?? [])]),
     };
   }
+  private sessionPayment(tier: FacilityTier, vr?: number[]): number {
+    const base = facilityPrice(tier.pricePerUse ?? 0, tier.level, this.type === 'vending' && this.vendingProduct === 'food', vr);
+    return sessionPrice(base, this.sport?.kind ?? this.type);
+  }
   get payment(): number {
-    return facilityPrice(this.currentTier.pricePerUse ?? 0, this.currentTier.level,
-      this.type === 'vending' && this.vendingProduct === 'food', this.type === 'vr' ? this.vrEquipment : undefined);
+    return this.sessionPayment(this.currentTier, this.type === 'vr' ? this.vrEquipment : undefined);
   }
   public upgradeVRComponent(index: number, spend: (amount: number) => boolean): boolean {
     const component = VR_EQUIPMENT[index];
@@ -407,6 +411,11 @@ export class FacilityEntity {
     }
   }
 
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.mesh = undefined;
+  }
+
   public async build() {
     await this.applyTierModel(this.currentTier);
 
@@ -507,6 +516,19 @@ export class FacilityEntity {
       }
       return true;
     });
+  }
+
+  public async maxFacility(save: () => void) {
+    if (this.isUpgrading || this.serviceOwner || this.reservedBy || this.isCleaningVR) throw new Error('Wait until the equipment is free.');
+    this.isUpgrading = true;
+    try {
+      const tier = this.getTiers().at(-1)!;
+      const model = this.type === 'vr' ? buildVRRoom(tier.level, this.vrEquipment.map(() => 5)) : await this.loadTierModel(tier);
+      if (this.prepareUpgradePlacement?.(tier)) throw new Error('Make room for this larger model first.');
+      save();
+      this.setModel(model, tier);
+      this.onLayoutChanged?.();
+    } finally { this.isUpgrading = false; }
   }
 
   public async upgrade(nextTier: FacilityTier, beforeCommit: () => boolean = () => true): Promise<void> {

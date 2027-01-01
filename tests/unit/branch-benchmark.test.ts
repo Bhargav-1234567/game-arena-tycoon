@@ -10,6 +10,9 @@ import { newWorkshopState } from '../../src/systems/WorkshopSystem.ts';
 import type { GameSaveState } from '../../src/services/SaveManager.ts';
 import { StationOverview } from '../../src/systems/StationOverview.ts';
 import { FacilityOverview } from '../../src/systems/FacilityOverview.ts';
+import { FirstPersonInterior } from '../../src/systems/FirstPersonInterior.ts';
+import { FirstPersonRooms } from '../../src/systems/FirstPersonRooms.ts';
+import { LOBBY_PORTALS, loungeRooms, ZONED_ROOM_FOOTPRINTS } from '../../src/data/world-layout.ts';
 import { EquipmentGlow } from '../../src/systems/EquipmentGlow.ts';
 import type { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 
@@ -59,6 +62,58 @@ test('seeded Max Zone equipment benchmark splits real overview batches and resto
     scene.add(item.group);
   }
   const equipment = { stations, facilities, receptionDesks: new Map(), layoutRevision: 1 };
+  const eyes = new THREE.PerspectiveCamera(70, 2.12, .045, 300);
+  eyes.position.set(1, 1.58, 1.3);
+  eyes.lookAt(8, 1, -9);
+  eyes.updateMatrixWorld();
+  const view = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(eyes.projectionMatrix, eyes.matrixWorldInverse));
+  const estimate = () => {
+    scene.updateMatrixWorld(true);
+    let meshes = 0, triangles = 0;
+    scene.traverseVisible(node => {
+      if (!(node instanceof THREE.Mesh) || (node.frustumCulled && !view.intersectsObject(node))) return;
+      meshes++;
+      const g = node.geometry;
+      triangles += (g.index?.count ?? g.attributes.position.count) / 3 *
+        (node instanceof THREE.InstancedMesh ? node.count : 1);
+    });
+    return { meshes, triangles };
+  };
+  const before = estimate();
+  const rooms = new FirstPersonRooms();
+  const bounds = { ...ZONED_ROOM_FOOTPRINTS.at(-1)!, maxX: 21 };
+  const portals = [...LOBBY_PORTALS, ...loungeRooms(bounds).portals];
+  const perspective = (draw: () => void) => pcs.render(eyes, stations,
+    () => machines.render(10, facilities, draw, eyes, rooms.hiddenFacilities));
+  perspective(() => {
+    const after = estimate();
+    t.diagnostic(JSON.stringify({ before, after }));
+    assert.ok(after.meshes < before.meshes && after.triangles < before.triangles);
+  });
+  assert.throws(() => perspective(() => { throw Error('interrupt'); }), /interrupt/);
+  assert.deepEqual(estimate(), before);
+  const facing = (x: number, z: number) => {
+    eyes.lookAt(x, 1.58, z);
+    rooms.update(eyes, portals, 8, bounds);
+    view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eyes.projectionMatrix, eyes.matrixWorldInverse));
+    let result = { meshes: 0, triangles: 0 };
+    rooms.render({ ...equipment, decorObjects: [] }, [], arena, () => perspective(() => { result = estimate(); }));
+    return result;
+  };
+  eyes.position.set(4, 1.58, -11);
+  const straight = facing(-6, -11);
+  perspective(() => assert.ok(straight.triangles <= estimate().triangles));
+  // Angle away from the VR entrance so the opaque partition fills the view.
+  const acrossWall = facing(-6, -16);
+  perspective(() => {
+    const unrestricted = estimate();
+    t.diagnostic(JSON.stringify({ unrestricted, acrossWall }));
+    assert.ok(acrossWall.triangles < unrestricted.triangles);
+  });
+  const turned = facing(10, -11);
+  assert.ok(turned.triangles > 0);
+  assert.deepEqual(facing(-6, -16), acrossWall);
   const probe = new BranchBenchmark();
   const guests = Array.from({ length: 100 }, (_, i) => ({ id: String(i), group: new THREE.Group() }));
   scene.add(arena, ...guests.map(g => g.group));
@@ -100,4 +155,20 @@ test('seeded Max Zone equipment benchmark splits real overview batches and resto
   assert.equal(lounge.glowPoints + arenaOnly.glowPoints, full.glowPoints);
   assert.equal(lounge.guests + arenaOnly.guests, 100);
   assert.deepEqual(render(), full);
+});
+
+test('first person keeps outdoor scenery through the entrance', () => {
+  const interior = new FirstPersonInterior();
+  const bounds = { minX: -10, maxX: 12, minZ: -10, maxZ: 8 };
+  const camera = new THREE.PerspectiveCamera(70, 2, .045, 300);
+  camera.position.set(0, 1.58, 0);
+  camera.updateMatrixWorld();
+  assert.equal(interior.canSeeStreet(camera, bounds), false);
+  camera.rotation.y = Math.PI;
+  camera.updateMatrixWorld();
+  assert.equal(interior.canSeeStreet(camera, bounds), true);
+  camera.position.z = 8;
+  camera.rotation.y = 0;
+  camera.updateMatrixWorld();
+  assert.equal(interior.canSeeStreet(camera, bounds), true);
 });

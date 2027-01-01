@@ -8,6 +8,7 @@ const DISTANT_HEIGHT = 32;
 interface Source {
   model: THREE.Group;
   matrix: THREE.Matrix4;
+  hidden: boolean;
 }
 
 // Only identical, fixed equipment shares draws. Leave screens, glass and
@@ -32,10 +33,14 @@ function fixedParts(model: THREE.Group): THREE.Mesh[] {
 export class FacilityOverview {
   private readonly sources: Source[] = [];
   private readonly originals: THREE.Mesh[] = [];
-  private readonly moving: { mesh: THREE.InstancedMesh; parts: THREE.Mesh[] }[] = [];
+  // Close cabinets keep their original geometry when the distant batch uses a proxy.
+  private readonly closeParts: THREE.Mesh[] = [];
+  private readonly moving: { mesh: THREE.InstancedMesh; parts: THREE.Mesh[]; colors: Float32Array }[] = [];
+  private readonly tint = new THREE.Color();
   private readonly motionPaint = new THREE.MeshStandardMaterial();
   private readonly fixed: {
-    bounds: THREE.Sphere[]; visible: boolean[]; parts: THREE.Mesh[][]; meshes: THREE.InstancedMesh[];
+    bounds: THREE.Sphere[]; visible: number[]; simplified: boolean; parts: THREE.Mesh[][]; meshes: THREE.InstancedMesh[];
+    models: THREE.Group[];
   }[] = [];
   private readonly view = new THREE.Frustum();
   private readonly projection = new THREE.Matrix4();
@@ -72,7 +77,7 @@ export class FacilityOverview {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       parts.forEach((part, i) => mesh.setColorAt(i, (part.material as THREE.MeshStandardMaterial).color));
-      this.moving.push({ mesh, parts });
+      this.moving.push({ mesh, parts, colors: new Float32Array(mesh.instanceColor!.array) });
       this.originals.push(...parts);
       this.copies.add(mesh);
     }
@@ -83,18 +88,29 @@ export class FacilityOverview {
     for (const { model } of this.sources) {
       if (model.userData.distantBody) model.updateWorldMatrix(true, true);
     }
-    for (const { mesh, parts } of this.moving) {
+    for (const { mesh, parts, colors } of this.moving) {
       const values = mesh.instanceMatrix.array;
-      let changed = false;
+      let changed = false, recolor = false, count = 0;
       for (let i = 0; i < parts.length; i++) {
+        if (parts[i].userData.facility?.group.visible === false) continue;
+        const index = count++;
+        const rgb = mesh.instanceColor!.array;
+        if (rgb[index * 3] !== colors[i * 3] || rgb[index * 3 + 1] !== colors[i * 3 + 1] ||
+            rgb[index * 3 + 2] !== colors[i * 3 + 2]) {
+          mesh.setColorAt(index, this.tint.fromArray(colors, i * 3));
+          recolor = true;
+        }
         const matrix = parts[i].matrixWorld;
         for (let k = 0; k < 16; k++) {
-          if (values[i * 16 + k] === Math.fround(matrix.elements[k])) continue;
-          mesh.setMatrixAt(i, matrix);
+          if (values[index * 16 + k] === Math.fround(matrix.elements[k])) continue;
+          mesh.setMatrixAt(index, matrix);
           changed = true;
           break;
         }
       }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (recolor) mesh.instanceColor!.needsUpdate = true;
       if (changed) mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -110,10 +126,16 @@ export class FacilityOverview {
       this.view.setFromProjectionMatrix(this.projection);
     } else if (!this.viewValid) return;
     this.viewValid = !!camera;
+    this.closeParts.length = 0;
     for (const batch of this.fixed) {
       let changed = false;
       for (let i = 0; i < batch.bounds.length; i++) {
-        const visible = !camera || this.view.intersectsSphere(batch.bounds[i]);
+        const sphere = batch.bounds[i];
+        const close = batch.simplified && camera instanceof THREE.PerspectiveCamera &&
+          camera.position.distanceToSquared(sphere.center) < 100;
+        const hidden = batch.models[i].userData.facility?.group.visible === false;
+        const visible = hidden || (camera && !this.view.intersectsSphere(sphere)) ? 0 : close ? 2 : 1;
+        if (visible === 2) this.closeParts.push(...batch.parts[i]);
         if (visible !== batch.visible[i]) changed = true;
         batch.visible[i] = visible;
       }
@@ -122,7 +144,7 @@ export class FacilityOverview {
         const mesh = batch.meshes[i];
         mesh.count = 0;
         for (let j = 0; j < batch.visible.length; j++) {
-          if (batch.visible[j]) mesh.setMatrixAt(mesh.count++, batch.parts[j][i].matrixWorld);
+          if (batch.visible[j] === 1) mesh.setMatrixAt(mesh.count++, batch.parts[j][i].matrixWorld);
         }
         mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
@@ -130,23 +152,32 @@ export class FacilityOverview {
     }
   }
 
-  private sync(facilities: ReadonlyMap<string, FacilityEntity>, distant: boolean): void {
+  unloadVisual(): void {
+    this.sync(new Map(), false);
+  }
+
+  private sync(facilities: ReadonlyMap<string, FacilityEntity>, distant: boolean, culled?: ReadonlySet<THREE.Group>): void {
     let count = 0, changed = distant !== this.distant;
     this.distant = distant;
     for (const facility of facilities.values()) {
       const root = facility.group, model = facility.overviewModel;
-      if (!model?.visible || !root.visible || root.parent !== this.copies.parent) continue;
+      // Keep the same buffers as the camera turns past a door.
+      if (!model?.visible || (!root.visible && !culled?.has(root)) || root.parent !== this.copies.parent) continue;
       root.updateMatrix();
       const old = this.sources[count];
       if (old?.model !== model || !old.matrix.equals(root.matrix)) {
-        this.sources[count] = { model, matrix: root.matrix.clone() };
+        this.sources[count] = { model, matrix: root.matrix.clone(), hidden: !root.visible };
         changed = true;
+      } else if (old.hidden !== !root.visible) {
+        old.hidden = !root.visible;
+        this.viewValid = false;
       }
       count++;
     }
     if (!changed && count === this.sources.length) return;
     this.sources.length = count;
     this.originals.length = 0;
+    this.closeParts.length = 0;
     this.moving.length = 0;
     this.fixed.length = 0;
     this.viewValid = false;
@@ -188,23 +219,31 @@ export class FacilityOverview {
           mesh.setMatrixAt(j, lists[j][i].matrixWorld);
           if (!geometry.boundingSphere) geometry.computeBoundingSphere();
           bounds[j].union(sphere.copy(geometry.boundingSphere!).applyMatrix4(lists[j][i].matrixWorld));
+          if (geometry !== part.geometry) {
+            if (!part.geometry.boundingSphere) part.geometry.computeBoundingSphere();
+            bounds[j].union(sphere.copy(part.geometry.boundingSphere!).applyMatrix4(lists[j][i].matrixWorld));
+          }
           this.originals.push(lists[j][i]);
         }
         mesh.frustumCulled = false;
         meshes.push(mesh);
         this.copies.add(mesh);
       });
-      this.fixed.push({ bounds, parts: lists, meshes, visible: lists.map(() => true) });
+      this.fixed.push({ bounds, models, parts: lists, meshes, visible: lists.map(() => 1),
+        simplified: meshes.some((mesh, i) => mesh.geometry !== lists[0][i].geometry) });
     }
   }
 
-  render(zoom: number, facilities: ReadonlyMap<string, FacilityEntity>, draw: () => void, camera?: THREE.Camera): void {
-    if (zoom < OVERVIEW_HEIGHT) { draw(); return; }
-    this.sync(facilities, zoom >= DISTANT_HEIGHT);
+  render(zoom: number, facilities: ReadonlyMap<string, FacilityEntity>, draw: () => void, camera?: THREE.Camera,
+    culled?: ReadonlySet<THREE.Group>): void {
+    const fps = camera instanceof THREE.PerspectiveCamera;
+    if (!fps && zoom < OVERVIEW_HEIGHT) { draw(); return; }
+    this.sync(facilities, fps || zoom >= DISTANT_HEIGHT, culled);
     this.cull(camera);
     this.syncControls();
     this.copies.visible = true;
     for (const mesh of this.originals) mesh.visible = false;
+    for (const mesh of this.closeParts) mesh.visible = true;
     try { draw(); }
     finally {
       for (const mesh of this.originals) mesh.visible = true;

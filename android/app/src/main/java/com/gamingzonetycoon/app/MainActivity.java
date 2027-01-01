@@ -7,6 +7,15 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     @Override
+    public void onCreate(android.os.Bundle state) {
+        registerPlugin(InternetStatus.class);
+        registerPlugin(PlayPurchases.class);
+        registerPlugin(GameAds.class);
+        registerPlugin(GameIdentity.class);
+        super.onCreate(state);
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;

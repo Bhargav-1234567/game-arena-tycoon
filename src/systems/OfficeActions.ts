@@ -1,5 +1,5 @@
 import { ADS, LEAGUES, OUTCOMES, campaign, drawOutcome, newOffice, perks, quote, scoreboard, type Booking, type EventPlan, type OfficeState } from '../data/OfficeBusiness.ts';
-import { ARENA_CHECK_IN_SECONDS, ARENA_ROUND_SECONDS, arenaOffer, generateArenaTeams } from '../data/TournamentArena.ts';
+import { ARENA_CHECK_IN_SECONDS, ARENA_ROUND_SECONDS, arenaOffer, generateArenaTeams, scheduleShow } from '../data/TournamentArena.ts';
 import { STORE_GAMES } from '../data/GameStore.ts';
 import type { NeighborhoodState, NeighborhoodSystem } from './NeighborhoodSystem.ts';
 
@@ -32,12 +32,13 @@ export function book(system: NeighborhoodSystem, plan: EventPlan) {
   const access = system.officeAccess!;
   const { arena } = system;
   const office = system.office;
+  if (arena?.rented && arena.last) throw new Error('Return to the lounge to finish the rental.');
   if (arena?.active || arena?.postMatchRemaining || office.booking) throw new Error('Finish the current event first.');
   if (access.clearing?.()) throw new Error('Wait for the previous players to exit.');
   if (office.cooldown > 0) throw new Error('Wait for the tournament cooldown.');
   if (system.getPlayerLevel() < 3) throw new Error('Reach XP level 3 first.');
   const { rank, prize, game } = plan;
-  if (!Number.isInteger(rank) || !LEAGUES[rank] || (rank > 0 && office.completed[rank - 1] < 10))
+  if (!Number.isInteger(rank) || !LEAGUES[rank] || (rank > 0 && office.completed[rank - 1] < 10 && !(rank === 4 && system.hasCoupon('international'))))
     throw new Error('Complete ten tournaments in the preceding league.');
   if (rank >= 3 && !arena) throw new Error('Build the tournament arena for this league.');
   if (!Number.isSafeInteger(prize) || prize < LEAGUES[rank][1] || prize > LEAGUES[rank][2])
@@ -53,7 +54,7 @@ export function book(system: NeighborhoodSystem, plan: EventPlan) {
   if (plan.publisher && !publisher) throw new Error('This publisher is not ready.');
   const q = quote(plan, access.levels, access.day(), office.lastGame);
   const cost = q.cost + (publisher?.investment ?? 0);
-  const offer = arena && arenaOffer(arena, system.getReputation());
+  const offer = arena && arenaOffer(arena, system.getReputation(), rank);
   const ticketRevenue = offer ? offer.ticket * offer.attendance : 0;
   const roll = drawOutcome(q.odds);
   const gross = Math.round(q.basis * roll.multiplier) + (publisher?.reward ?? 0) + (offer?.sponsorRevenue ?? 0);
@@ -65,6 +66,7 @@ export function book(system: NeighborhoodSystem, plan: EventPlan) {
     match: { teams: generateArenaTeams(arena?.last), rounds, attendance: offer?.attendance ?? 1,
       prize, ticketRevenue, sponsorRevenue: gross,
       publisherGameId: publisher?.game.id, remaining: rounds.length * ARENA_ROUND_SECONDS + (arena ? ARENA_CHECK_IN_SECONDS : 0) } };
+  if (arena) scheduleShow(arena, booking.match, rank, cost);
   return booking;
 }
 export function finishBooking(state: NeighborhoodState, levels: number[]) {

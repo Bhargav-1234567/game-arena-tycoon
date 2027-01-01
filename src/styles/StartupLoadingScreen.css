@@ -1,0 +1,123 @@
+/* Startup loading — centered card and safe areas */
+.arcade-startup.startup-launch-loading {
+  --loading-ink: #070e25;
+  --loading-edge: #ac7aff;
+  --loading-text: #f5f8ff;
+  --loading-focus: #35d8ff;
+  --loading-gap: clamp(7px, 2.6dvh, 20px);
+  grid-template-columns: minmax(0, 22fr) minmax(0, 56fr) minmax(0, 22fr);
+  align-items: center;
+  background-color: var(--loading-ink);
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.arcade-startup.startup-launch-loading::before {
+  background: radial-gradient(ellipse at 50% 30%, #45198a4d, #070e25d9 83%);
+}
+
+.startup-launch-loading .startup-loading-alex {
+  position: absolute;
+  inset-inline-start: max(8px, env(safe-area-inset-left));
+  inset-block-end: max(0px, env(safe-area-inset-bottom));
+  width: min(23vw, 24rem);
+  height: min(72dvh, 42rem);
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.startup-launch-loading .startup-content.startup-loading-card {
+  grid-column: 2;
+  width: min(100%, 42rem);
+  min-width: 0;
+  gap: var(--loading-gap);
+  padding: clamp(12px, 4dvh, 30px) clamp(12px, 3vw, 36px);
+  border: 2px solid var(--loading-edge);
+  border-radius: clamp(12px, 3.8dvh, 23px);
+  background: radial-gradient(ellipse at top, #3c1a76, transparent 74%),
+    linear-gradient(#111a3e, var(--loading-ink));
+  color: var(--loading-text);
+}
+
+.startup-launch-loading .startup-loading-card .startup-logo {
+  max-height: min(32dvh, 15rem);
+  width: 100%;
+}
+
+/* Loading status, progress and tip */
+.startup-launch-loading .startup-loading-status {
+  color: var(--loading-text);
+  font-size: clamp(14px, 4dvh, 23px);
+  font-style: italic;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.startup-launch-loading .startup-loading-meter {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 2px solid #c0a2ff;
+  border-radius: 999px;
+  background: #101a43;
+}
+
+/* Startup uses a single progress element outside the live game HUD. */
+.startup-launch-loading .startup-loading-meter progress,
+html.hide-progress-bars .startup-launch-loading .startup-loading-meter progress {
+  display: block !important;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  height: clamp(10px, 3.3dvh, 20px);
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  accent-color: #ffc83d;
+}
+
+.startup-launch-loading .startup-loading-meter progress[value] { appearance: none; background: #25345b; }
+.startup-launch-loading .startup-loading-meter progress[value]::-webkit-progress-bar { background: #25345b; }
+.startup-launch-loading .startup-loading-meter progress[value]::-webkit-progress-value { background: linear-gradient(#fff3a2, #ffd417 38%, #ffad05); }
+.startup-launch-loading .startup-loading-meter progress[value]::-moz-progress-bar { background: linear-gradient(#fff3a2, #ffd417 38%, #ffad05); }
+
+.startup-launch-loading .startup-loading-percent {
+  min-width: 4ch;
+  font-size: clamp(12px, 3.2dvh, 18px);
+  font-variant-numeric: tabular-nums;
+}
+.startup-launch-loading .startup-loading-percent[hidden] { display: none; }
+.startup-launch-loading .startup-loading-tip { color: #deebff; font-size: clamp(11px, 3dvh, 15px); line-height: 1.35; }
+.startup-launch-loading :is(.startup-loading-meter,.startup-loading-tip)[hidden] { display: none; }
+
+/* Loading error — readable message and reachable recovery controls */
+.startup-launch-loading .startup-loading-failed { border-color: #ef8aa7; }
+.startup-launch-loading .startup-loading-failed .startup-loading-status { color: #ffe6ef; font-size: clamp(13px, 3.5dvh, 18px); }
+.startup-launch-loading .startup-loading-recovery { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; width: 100%; }
+.arcade-startup.startup-launch-loading .startup-loading-recovery .startup-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #718fd0;
+  border-radius: 9px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  box-shadow: none;
+  color: var(--loading-text);
+  font-size: clamp(12px, 3.4dvh, 17px);
+}
+.arcade-startup.startup-launch-loading .startup-loading-recovery .startup-primary {
+  background: linear-gradient(#fff3a2, #ffd417 38%, #ffad05);
+  border-color: #ffe788;
+  color: #351803;
+}
+.startup-launch-loading .startup-loading-recovery button:focus-visible { outline: 2px solid var(--loading-focus); outline-offset: -3px; }
+
+@media (orientation: portrait) {
+  .arcade-startup.startup-launch-loading { grid-template-columns: minmax(0, 1fr); }
+  .startup-launch-loading .startup-loading-alex { display: none; }
+  .startup-launch-loading .startup-content.startup-loading-card { grid-column: 1; }
+}

@@ -90,7 +90,7 @@ test('bus countdown requires an open lounge and at least 80% popularity', () => 
 });
 test('invalid names, insufficient cash and persistence failures cannot change upgrades', () => {
   const { system } = setup(); system.rename('Darshan & Friends'); assert.equal(system.state.shopName, 'Darshan & Friends');
-  assert.throws(() => system.rename('<script>'), /2–28/);
+  assert.throws(() => system.rename('<script>'), /2–20/);
   system.getCash = () => 1; assert.throws(() => system.upgradeFrontage(), /Not enough/);
   system.getCash = () => 10000; system.persist = () => false; const before = system.state;
   assert.throws(() => system.partnerCafe(), /Could not save/); assert.deepEqual(system.state, before);

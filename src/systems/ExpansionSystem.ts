@@ -101,6 +101,7 @@ export class ExpansionSystem {
   private readonly zonedLights: boolean;
   private readonly frontageEnd?: number;
   private loungeDesign: LoungeDesign = {};
+  private frontageLevel = 0;
 
   // Scene Groups
   public wallsGroup: THREE.Group = new THREE.Group();
@@ -261,6 +262,22 @@ export class ExpansionSystem {
    * Rebuilds perimeter walls, window walls, front doorway with door, and neon sign using Building Kit.
    * All 4 walls seamlessly enclose the room with clean 90-degree corners.
    */
+  unloadVisual(): void {
+    this.wallsReady = false;
+    this.wallsGroup.clear();
+    this.fixtures.unloadVisual();
+    this.lighting.group.clear();
+    this.gridSystem.floorGroup.clear();
+    this.gridSystem.gridGroup.clear();
+  }
+
+  async restoreVisual(): Promise<void> {
+    const { minX, maxX, minZ, maxZ } = this.currentBounds;
+    await this.gridSystem.rebuildFloor(minX, maxX, minZ, maxZ);
+    this.wallsReady = true;
+    this.rebuildWalls();
+  }
+
   public rebuildWalls() {
     if (!this.wallsReady) return;
 
@@ -277,25 +294,34 @@ export class ExpansionSystem {
     };
     const solid = (x: number, z: number, width: number, depth: number) => {
       const alongX = width > depth;
-      const skinWidth = width + (alongX ? 0 : .02), skinDepth = depth + (alongX ? .02 : 0);
+      // Wrap the back band around the outside corner. Butt the side band
+      // against it and stop inside the front jamb, clear of the wall end.
+      const skinWidth = alongX ? width : width + .02;
+      const skinDepth = alongX ? depth + .02 : depth - .02;
+      const skinX = alongX ? x - .01 : x;
       add(this.wallBody, width, height, depth, x, height / 2, z);
-      add(this.wallBand, skinWidth, height * .29, skinDepth, x, height * .49, z);
-      add(this.wallTrim, skinWidth, .024, skinDepth, x, height - .1, z);
+      add(this.wallBand, skinWidth, height * .29, skinDepth, skinX, height * .49, z);
+      add(this.wallTrim, skinWidth, .024, skinDepth, skinX, height - .1, z);
     };
     solid((minX + maxX - .16) / 2, minZ + .08, maxX - minX - .16, .16);
     solid(minX + .08, (minZ + .16 + maxZ) / 2, .16, maxZ - minZ - .16);
 
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
+    add(this.wallBody, .20, height + .01, .20, minX + .08, height / 2, maxZ - .015);
+
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd, this.frontageLevel);
     this.lighting.rebuild(this.currentBounds, this.zonedLights);
 
     this.setCutaway(this.cutaway);
   }
 
-  public setLoungeDesign(design: LoungeDesign): void {
-    if (JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+  public setLoungeDesign(design: LoungeDesign, name = this.fixtures.shopName, frontageLevel = this.frontageLevel): void {
+    if (frontageLevel === this.frontageLevel && name === this.fixtures.shopName &&
+        JSON.stringify(this.loungeDesign) === JSON.stringify(design)) return;
+    this.frontageLevel = frontageLevel;
+    this.fixtures.shopName = name;
     this.loungeDesign = { ...design };
     if (!this.wallsReady) return;
-    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd);
+    this.fixtures.rebuild(this.currentBounds, this.loungeDesign, this.frontageEnd, this.frontageLevel);
   }
 
   public updateEntrance(dt: number, occupied: boolean): void {

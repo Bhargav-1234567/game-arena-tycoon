@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { VIP_RULES, validVip } from '../../src/data/Vip.ts';
+import { DAY_MS } from '../../src/data/PremiumStore.ts';
 import { VipVisits } from '../../src/systems/VipVisits.ts';
 import { EconomySystem } from '../../src/systems/EconomySystem.ts';
 import { CustomerSystem } from '../../src/systems/CustomerSystem.ts';
@@ -15,6 +16,25 @@ import { PlacementSystem } from '../../src/systems/PlacementSystem.ts';
 import { ZonedLobby } from '../../src/systems/ZonedLobby.ts';
 
 const ok = () => true;
+test('VIP allowances migrate to midnight UTC without resetting on game days', t => {
+  t.mock.method(Date, 'now', () => 100 * DAY_MS - 1);
+  const saved = new VipVisits(7).state;
+  saved.free = 0;
+  saved.ads = ['ad1', 'ad2'];
+  saved.recoveryDay = 9;
+  const visits = VipVisits.restore(saved, Date.now());
+  const economy = new EconomySystem();
+  economy.day = 50;
+  assert.equal(visits.state.day, 99);
+  assert.equal(visits.state.recoveryDay, 101);
+  assert.equal(visits.due(180, economy, true), undefined);
+  assert.equal(visits.state.ads.length, 2);
+  t.mock.method(Date, 'now', () => 100 * DAY_MS);
+  const next = VipVisits.restore(visits.state);
+  assert.equal(next.state.ads.length, 0);
+  assert.ok(next.state.free > 0);
+  assert.equal(next.state.recoveryDay, 101);
+});
 test('VIP offline free schedule, rollover, cooldown and clock rollback', () => {
   const v = new VipVisits(1), e = new EconomySystem();
   assert.equal(v.due(1, e, true), undefined);
@@ -38,13 +58,13 @@ test('VIP offline free schedule, rollover, cooldown and clock rollback', () => {
   assert.equal(new VipVisits(1, rescue.state).due(0, e, false), undefined);
 });
 
-test('VIP five ad visits, active limit, duplicate IDs, failed save and reload at payment', () => {
+test('VIP two ad visits, active limit, duplicate IDs, failed save and reload at payment', () => {
   let v = new VipVisits(1);
   const e = new EconomySystem(), reward = v.estimate(e, 25);
   assert.equal(v.start('ad', 'a', reward, () => false), false);
   assert.equal(v.state.ads.length, 0);
   const initial = e.cash, rep = e.reputation;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 2; i++) {
     const id = 'ad-' + i;
     assert.ok(v.start('ad', id, reward, ok));
     assert.equal(v.start('ad', 'duplicate', reward, ok), false);
@@ -62,12 +82,12 @@ test('VIP five ad visits, active limit, duplicate IDs, failed save and reload at
     assert.equal(v.pay(e, ok), false);
     assert.equal(v.start('ad', id, reward, ok), false);
   }
-  assert.equal(v.start('ad', 'six', reward, ok), false);
+  assert.equal(v.start('ad', 'three', reward, ok), false);
   assert.equal(e.cash, initial);
   assert.equal(e.collect('vip-front', () => false), 0);
-  assert.equal(e.collect('vip-front', ok), reward.cash * 5);
+  assert.equal(e.collect('vip-front', ok), reward.cash * 2);
   assert.equal(e.collect('vip-front', ok), 0);
-  assert.equal(e.cash, initial + 5 * reward.cash);
+  assert.equal(e.cash, initial + 2 * reward.cash);
   v.roll(2);
   assert.equal(v.state.ads.length, 0);
 });

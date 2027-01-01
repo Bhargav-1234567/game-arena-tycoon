@@ -1,3 +1,4 @@
+import { ActionCircles, actionDistanceSquared } from './ActionCircles.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { SoundManager } from '../services/SoundManager.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,10 +14,11 @@ export interface PurchasePad {
   z: number;
   size: number;
   fixedUtility?: boolean;
+  waterLoad?: number;
   complete: () => Promise<void> | void;
 }
 
-function padSurface(pad: PurchasePad) {
+function padSurface(pad: PurchasePad, arena: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 384;
   const c = canvas.getContext('2d')!;
@@ -25,7 +27,8 @@ function padSurface(pad: PurchasePad) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pad.size, pad.size),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(pad.x, pad.fixedUtility ? .012 : .045, pad.z);
+  // Arena pads also use fixed payment handling, but the entrance runner rises to .030.
+  mesh.position.set(pad.x, arena ? .05 : pad.fixedUtility ? .012 : .045, pad.z);
   // A single additive mesh for all four luminous corner posts.
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.004, .022, .34, 5),
     new THREE.MeshBasicMaterial({ color: 0x61ffff, transparent: true, opacity: .68,
@@ -108,7 +111,16 @@ export class PhysicalCash {
   private readonly back = new THREE.Vector3();
   private dirty = true;
   private readonly flights: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  onCollected?: (id: string) => void;
+  onBuilt?: (pad: PurchasePad) => void;
+  onApproachPad?: (pad: PurchasePad) => void;
+  get trainingPads(): readonly PurchasePad[] { return this.pads; }
   private pads: PurchasePad[] = [];
+  private readonly approaches = new Map<string, THREE.Vector3>();
+  private gestureTime = 0;
+  private gesture?: 'Collect' | 'Spend';
+  get handAction() { return this.gestureTime > 0 ? this.gesture : undefined; }
+  get handSecondsLeft() { return Math.max(0, this.gestureTime); }
   private active = '';
   private spentPad?: PurchasePad;
   private time = 0;
@@ -116,7 +128,14 @@ export class PhysicalCash {
   private cooldown = 0;
   private readonly collectionPlans = new Map<string, { amount: number; stacks: number }>();
 
-  constructor(scene: THREE.Scene, economy: EconomySystem) {
+  private readonly onlyPile?: string;
+  private readonly ownFrame: boolean;
+  readonly circles: ActionCircles;
+  constructor(scene: THREE.Scene, economy: EconomySystem, onlyPile?: string,
+    circles?: ActionCircles) {
+    this.ownFrame = !circles;
+    this.circles = circles ?? new ActionCircles(scene);
+    this.onlyPile = onlyPile;
     this.scene = scene;
     this.economy = economy;
     const parts = [[.39,.096,.21,0x74ce34],[.088,.103,.22,0xffdc50]].map(([w,h,d,color]) => {
@@ -145,6 +164,21 @@ export class PhysicalCash {
     }
   }
 
+  showBundle(show: boolean) { this.carried.visible = show; }
+
+  dispose(): void {
+    this.circles.clear();
+    this.setPads([]);
+    this.carried.removeFromParent();
+    this.piles.removeFromParent();
+    this.carried.dispose();
+    this.piles.dispose();
+    this.piles.geometry.dispose();
+    const materials = this.piles.material;
+    for (const material of Array.isArray(materials) ? materials : [materials]) material.dispose();
+    for (const flight of this.flights) flight.mesh.removeFromParent();
+  }
+
   expansionPoint(): THREE.Vector3 | undefined {
     const pad = this.pads.find(p => p.id.startsWith('expand_'));
     return pad && new THREE.Vector3(pad.x, 0, pad.z);
@@ -154,6 +188,7 @@ export class PhysicalCash {
     this.positions.clear();
     this.dirty = true;
     this.pads = pads;
+    this.circles.pads = pads;
     for (const [id, surface] of this.surfaces) {
       const pad = pads.find(p => p.id === id);
       if (pad && surface.mesh.position.x === pad.x && surface.mesh.position.z === pad.z) continue;
@@ -162,7 +197,7 @@ export class PhysicalCash {
     }
     for (const pad of pads) {
       if (this.surfaces.has(pad.id)) continue;
-      const surface = padSurface(pad);
+      const surface = padSurface(pad, this.onlyPile === 'arena');
       surface.draw(this.economy.deposits[pad.id] ?? 0);
       this.scene.add(surface.mesh);
       this.surfaces.set(pad.id, surface);
@@ -195,9 +230,35 @@ export class PhysicalCash {
     flight.mesh.visible = true;
   }
 
+  collectBundle(id: string, save: () => boolean, effect?: { point: THREE.Vector3; target: THREE.Vector3 }): number {
+    if (this.onlyPile && this.onlyPile !== id) return 0;
+    const stacks = this.pileCount(id);
+    if (!stacks) return 0;
+    const amount = this.economy.piles[id];
+    const collected = this.economy.collect(id, save, Math.ceil(amount / stacks));
+    if (!collected) return 0;
+
+    const remaining = this.economy.piles[id] ?? 0;
+    if (remaining > 0 && remaining === amount - collected && stacks > 1) {
+      this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
+    } else {
+      this.collectionPlans.delete(id);
+    }
+    if (effect) {
+      const top = (this.positions.get(id) ?? effect.point).clone().setY(.09 + (stacks - 1) * .099);
+      this.fly(top, effect.target);
+      SoundManager.getInstance().playCash();
+    }
+    this.dirty = true;
+    return collected;
+  }
+
   update(dt: number, player: THREE.Group, enabled: boolean, moving: boolean,
-    point: (id: string) => THREE.Vector3, save: () => boolean, report: (message: string) => void) {
+    point: (id: string) => THREE.Vector3, save: () => boolean, report: (message: string) => void, operationSpeed = 1) {
     const economy = this.economy;
+    if (this.ownFrame) this.circles.begin(dt);
+    const workTime = dt * operationSpeed;
+    this.gestureTime -= workTime;
     if (!this.carried.parent) player.add(this.carried);
     this.carried.count = this.bundleCount(economy.cash);
     for (const f of this.flights) {
@@ -208,10 +269,11 @@ export class PhysicalCash {
       f.mesh.rotation.y = f.t * Math.PI;
       f.mesh.visible = f.t < 1;
     }
-    this.cooldown -= dt;
+    this.cooldown -= workTime;
     for (const id of this.collectionPlans.keys()) if (!economy.piles[id]) this.collectionPlans.delete(id);
     let size = 0;
     for (const id in economy.piles) {
+      if (this.onlyPile && this.onlyPile !== id) continue;
       let pos = this.positions.get(id);
       if (!pos) {
         pos = point(id).clone();
@@ -220,19 +282,12 @@ export class PhysicalCash {
         this.dirty = true;
       }
       if (economy.piles[id] > 0 && enabled && !this.busy && this.cooldown <= 0 &&
-        this.flights.some(flight => flight.t >= 1) && player.position.distanceToSquared(pos) < .95 ** 2) {
-        const stacks = this.pileCount(id);
-        const amount = economy.piles[id];
-        const collected = economy.collect(id, save, Math.ceil(amount / stacks));
+        this.flights.some(flight => flight.t >= 1) && actionDistanceSquared(pos, player.position) < .95 ** 2) {
+        const collected = this.collectBundle(id, save, { point: pos, target: this.carried.getWorldPosition(this.back) });
         if (collected) {
-          const remaining = economy.piles[id] ?? 0;
-          if (remaining > 0 && remaining === amount - collected && stacks > 1) this.collectionPlans.set(id, { amount: remaining, stacks: stacks - 1 });
-          else this.collectionPlans.delete(id);
-          const top = pos.clone();
-          top.y += (stacks - 1) * .099;
-          this.fly(top, this.carried.getWorldPosition(this.back));
-          SoundManager.getInstance().playCash();
-          this.dirty = true;
+          this.gesture = 'Collect';
+          this.gestureTime = .33;
+          this.onCollected?.(id);
         } else report('Cash collection could not be saved.');
         this.cooldown = .25;
       }
@@ -244,6 +299,7 @@ export class PhysicalCash {
       this.counts.clear();
       let index = 0;
       for (const id in economy.piles) {
+        if (this.onlyPile && this.onlyPile !== id) continue;
         const pos = this.positions.get(id)!;
         const royal = id.startsWith('vip-');
         const count = this.pileCount(id);
@@ -261,19 +317,32 @@ export class PhysicalCash {
       if (this.piles.instanceColor) this.piles.instanceColor.needsUpdate = true;
       this.dirty = false;
     }
+    this.approaches.clear();
+    for (const pad of this.pads) {
+      const d = pad.size / 2 + .36;
+      const approach = this.circles.place('buy-' + pad.id, new THREE.Vector3(pad.x,0,pad.z), d, d + .27);
+      if (approach) this.approaches.set(pad.id, approach);
+    }
+    this.circles.finish();
+    const onApproach = (id: string) => {
+      const p = this.approaches.get(id);
+      return p && actionDistanceSquared(p, player.position) < .29 ** 2;
+    };
     if (this.spentPad) {
       const { x, z, size } = this.spentPad;
-      if (Math.max(Math.abs(player.position.x - x), Math.abs(player.position.z - z)) <= size / 2) return;
+      if (onApproach(this.spentPad.id) || Math.max(Math.abs(player.position.x - x), Math.abs(player.position.z - z)) <= size / 2) return;
       this.spentPad = undefined;
     }
-    const pad = enabled && !moving && !this.busy && this.pads.find(p =>
+    const pad = enabled && !moving && !this.busy && this.handAction !== 'Collect' && this.pads.find(p => onApproach(p.id) ||
       Math.abs(player.position.x - p.x) < p.size * .46 && Math.abs(player.position.z - p.z) < p.size * .46);
     if (!pad || this.active !== pad.id) {
+      if (pad) this.onApproachPad?.(pad);
       this.active = pad ? pad.id : '';
       this.time = 0;
       return;
     }
-    this.time += dt;
+    this.circles.mark('buy-' + pad.id);
+    this.time += workTime;
     if (this.time < .6) return;
     this.time = .48;
     if ((economy.deposits[pad.id] ?? 0) < pad.price) {
@@ -284,6 +353,8 @@ export class PhysicalCash {
         this.time = -2;
         return;
       }
+      this.gesture = 'Spend';
+      this.gestureTime = .24;
       SoundManager.getInstance().playEvent('cashSpend');
       this.surfaces.get(pad.id)!.draw(economy.deposits[pad.id]);
       this.fly(this.carried.getWorldPosition(this.back), new THREE.Vector3(pad.x, .12, pad.z));
@@ -291,6 +362,8 @@ export class PhysicalCash {
     if (economy.deposits[pad.id] !== pad.price) return;
     this.busy = true;
     void Promise.resolve().then(pad.complete).then(() => {
+      this.circles.mark('buy-' + pad.id, true);
+      this.onBuilt?.(pad);
       SoundManager.getInstance().playPlacement();
       if (pad.fixedUtility) this.spentPad = pad;
     }).catch((error: Error) => {

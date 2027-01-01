@@ -1,0 +1,58 @@
+/* Store-themed confirmations and notices, including nested settings and ad dialogs. */
+dialog.game-prompt {
+  width: min(92vw, 480px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(12px, 3dvh, 22px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid #ac7aff;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top, #1e245d, #081a3a 60%, #060d23);
+  color: #f5f8ff;
+  font: 600 clamp(14px, 1.8vw, 17px)/1.45 var(--font-family, system-ui);
+}
+.game-prompt::backdrop { background: #070e25c9; }
+.game-prompt header, .game-prompt footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.game-prompt h2 {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #ac7aff;
+  border-radius: 10px;
+  background: linear-gradient(#7926de, #351075);
+  font-size: 1.2em;
+  font-style: italic;
+}
+.game-prompt p { margin: clamp(12px, 4dvh, 24px) 2px; color: #deebff; }
+
+/* Keep cancellation and destructive actions visually distinct. */
+.game-prompt footer { justify-content: flex-end; flex-wrap: wrap; }
+.game-prompt footer button {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 6px 14px;
+  border: 1px solid #549adb;
+  border-radius: 10px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  color: #f5f8ff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.game-prompt footer .game-prompt-action {
+  color: #351803;
+  background: linear-gradient(#fff3a2, #ffd417, #ffad05);
+  border-color: #ffe788;
+}
+.game-prompt-danger footer .game-prompt-action {
+  color: #fff;
+  background: linear-gradient(#ce284d, #931736);
+  border-color: #ff90a1;
+}
+.game-prompt button:focus-visible { outline: 2px solid #35d8ff; outline-offset: 2px; }

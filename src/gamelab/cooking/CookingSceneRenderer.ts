@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import type { IngredientId } from './catalog.ts';
+import { COOKING_ART, getIngredient, STATIONS, type IngredientId, type StationId } from './catalog.ts';
+import { appliance, applianceSlot, isAppliance } from './KitchenModels.ts';
+import { USE_3D_APPLIANCES } from './ApplianceSettings.ts';
+import { internet } from '../../services/InternetConnection.ts';
 import type { CookingEngine, CustomerOrder } from './CookingEngine.ts';
 
 // ---------- Texture helpers ----------
@@ -68,81 +71,22 @@ function makeSteelTexture(): THREE.CanvasTexture {
 
 export type CookingInteraction =
   | { type: 'ingredient'; id: IngredientId }
+  | { type: 'job'; id: number } | { type: 'station'; id: StationId }
   | { type: 'board' } | { type: 'stove' } | { type: 'serve' }
   | { type: 'trash' } | { type: 'customer'; customerId: number };
 
-const INGREDIENT_SLOTS: { id: IngredientId; label: string; col: number; row: number; color: number }[] = [
-  { id: 'bread', label: 'Bread', col: 0, row: 0, color: 0xc2813a },
-  { id: 'bun', label: 'Bun', col: 1, row: 0, color: 0xe0a041 },
-  { id: 'patty', label: 'Patty', col: 2, row: 0, color: 0x6b2e16 },
-  { id: 'cheese', label: 'Cheese', col: 3, row: 0, color: 0xf1c232 },
-  { id: 'tomato', label: 'Tomato', col: 4, row: 0, color: 0xe23b3b },
-  { id: 'lettuce', label: 'Lettuce', col: 0, row: 1, color: 0x4caf50 },
-  { id: 'onion', label: 'Onion', col: 1, row: 1, color: 0xa855f7 },
-  { id: 'potato', label: 'Potato', col: 2, row: 1, color: 0xc99a3c },
-  { id: 'sauce', label: 'Sauce', col: 3, row: 1, color: 0xd93838 },
-  { id: 'salt', label: 'Salt', col: 4, row: 1, color: 0xe2e8f0 },
-];
-
-function roundedBox(w: number, h: number, d: number, _r: number, seg = 4): THREE.BufferGeometry {
+function roundedBox(w: number, h: number, d: number, _r: number, seg = 1): THREE.BufferGeometry {
   return new THREE.BoxGeometry(w, h, d, seg, seg, seg);
 }
 
 // ---------- Dish meshes ----------
-function buildDishMesh(recipeId: string): THREE.Group {
-  const g = new THREE.Group();
-  const mat = (color: number, rough = 0.55, metal = 0.0) =>
-    new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-
-  if (recipeId === 'french_fries') {
-    const carton = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.34, 24, 1, true), mat(0xef4444, 0.5));
-    carton.position.y = 0.17;
-    carton.material.side = THREE.DoubleSide;
-    g.add(carton);
-    const fryMat = mat(0xfacc15, 0.45);
-    for (let i = 0; i < 11; i++) {
-      const fry = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.32, 4, 8), fryMat);
-      fry.position.set((Math.random() - 0.5) * 0.32, 0.42 + Math.random() * 0.08, (Math.random() - 0.5) * 0.28);
-      fry.rotation.z = (Math.random() - 0.5) * 0.4;
-      g.add(fry);
-    }
-  } else if (recipeId === 'veg_sandwich' || recipeId === 'special_sandwich') {
-    const isSpecial = recipeId === 'special_sandwich';
-    const layers = [
-      { c: 0xf5e6b8, y: 0.05, h: 0.1 },
-      { c: isSpecial ? 0xa855f7 : 0xef4444, y: 0.14, h: 0.08 },
-      { c: 0xfacc15, y: 0.21, h: 0.06 },
-      { c: 0x4caf50, y: 0.27, h: 0.05 },
-      { c: 0xf0c66b, y: 0.34, h: 0.1 },
-    ];
-    for (const L of layers) {
-      const m = new THREE.Mesh(roundedBox(0.62, L.h, 0.52, 0.04), mat(L.c, 0.65));
-      m.position.y = L.y;
-      g.add(m);
-    }
-  } else {
-    const bottom = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xd97706, 0.7));
-    bottom.scale.y = 0.45; bottom.position.y = 0.08;
-    const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24), mat(0x6b2e16, 0.85));
-    patty.position.y = 0.16;
-    const midColor = recipeId === 'veg_burger' ? 0x4caf50 : 0xfacc15;
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 20), mat(midColor, 0.5));
-    mid.position.y = 0.26;
-    const lettuce = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 8, 18), mat(0x4caf50, 0.6));
-    lettuce.rotation.x = Math.PI / 2; lettuce.position.y = 0.3;
-    const top = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xe0a041, 0.6));
-    top.position.y = 0.32;
-    const seedMat = mat(0xfff7d6, 0.4);
-    for (let i = 0; i < 5; i++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), seedMat);
-      const a = (i / 5) * Math.PI * 2;
-      s.position.set(Math.cos(a) * 0.13, 0.5, Math.sin(a) * 0.13);
-      g.add(s);
-    }
-    g.add(bottom, patty, mid, lettuce, top);
-  }
-  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return g;
+function foodModel(asset: string): THREE.Sprite {
+  const texture = new THREE.TextureLoader().load(COOKING_ART[asset]);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  sprite.scale.set(.8, .8, 1);
+  sprite.position.y = .55;
+  return sprite;
 }
 
 // ---------- Main renderer ----------
@@ -156,6 +100,8 @@ export class CookingSceneRenderer {
   private rafId: number | null = null;
   private disposed = false;
 
+  private rack = new THREE.Group();
+  private rackSignature = '';
   private customersGroup = new THREE.Group();
   private boardItemsGroup = new THREE.Group();
   private stoveItemsGroup = new THREE.Group();
@@ -178,10 +124,7 @@ export class CookingSceneRenderer {
 
   constructor(private canvas: HTMLCanvasElement, private engine: CookingEngine) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     this.renderer.toneMapping = THREE.LinearToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -194,34 +137,14 @@ export class CookingSceneRenderer {
     this.camera.position.set(0, 5.25, 8.9);
     this.camera.lookAt(0, 1.35, -0.35);
 
-    // FIXED: Balanced lighting rig to eliminate gloom
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x594233, 1.8); // Much brighter ambient
-    const key = new THREE.DirectionalLight(0xfff1d6, 2.0);
+    const tone = { morning: 0xffe3b3, afternoon: 0xfff7ee, evening: 0xd8b5ff }[engine.service.period];
+    const key = new THREE.DirectionalLight(tone, 2);
     key.position.set(5, 9, 6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.left = -9; key.shadow.camera.right = 9;
-    key.shadow.camera.top = 9; key.shadow.camera.bottom = -6;
-    key.shadow.camera.near = 0.5; key.shadow.camera.far = 30;
-    key.shadow.bias = -0.0005;
-    key.shadow.normalBias = 0.02;
-
-    // Stronger fill light from camera left
-    const fill = new THREE.DirectionalLight(0x9dd0ff, 1.5);
-    fill.position.set(-7, 5, 3);
-
-    // Stronger rim light to separate characters from background
-    const rim = new THREE.DirectionalLight(0xff9e6b, 1.2);
-    rim.position.set(0, 4, -8);
-
-    // Global ambient to lift shadows even further
-    const ambient = new THREE.AmbientLight(0xffffff, 0.4);
-
-    this.scene.add(hemi, key, fill, rim, ambient);
+    this.scene.add(new THREE.HemisphereLight(tone, 0x6b667e, 1.8), key);
 
     this.buildInterior();
     this.buildCountersAndStations();
-    this.scene.add(this.customersGroup, this.boardItemsGroup, this.stoveItemsGroup, this.plateItemsGroup);
+    this.scene.add(this.customersGroup, this.plateItemsGroup);
 
     this.scene.traverse((object) => {
       if (object.userData.interact) this.pickTargets.push(object);
@@ -229,6 +152,7 @@ export class CookingSceneRenderer {
 
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     this.canvas.addEventListener('pointerup', this.handlePointerUp);
+    this.canvas.addEventListener('pointercancel', this.cancelDrag);
 
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -237,13 +161,15 @@ export class CookingSceneRenderer {
     const loop = (now: number) => {
       if (this.disposed) return;
       const elapsed = this.lastFrame === undefined ? 25 : now - this.lastFrame;
-      if (!document.hidden && (this.dirty || (this.engine.status === 'playing' && elapsed >= 24))) {
+      if (!document.hidden && internet.online && this.canvas.isConnected && (this.dirty || (this.engine.playing && elapsed >= 33))) {
         this.dirty = false;
         this.lastFrame = now;
-        if (this.engine.status === 'playing' && !this.reducedMotion) this.time += Math.min(elapsed, 50) / 1000;
+        if (this.engine.playing && !this.reducedMotion) this.time += Math.min(elapsed, 50) / 1000;
         this.syncDynamicState();
         this.animateScene();
         this.renderer.render(this.scene, this.camera);
+        this.canvas.dataset.triangles = String(this.renderer.info.render.triangles);
+        this.canvas.dataset.drawCalls = String(this.renderer.info.render.calls);
       }
       this.rafId = requestAnimationFrame(loop);
     };
@@ -255,7 +181,7 @@ export class CookingSceneRenderer {
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects([...this.pickTargets, this.customersGroup], true);
+    const hits = this.raycaster.intersectObjects([...this.pickTargets, this.rack, this.customersGroup, this.stoveItemsGroup, this.plateItemsGroup], true);
     for (const hit of hits) {
       let cur: THREE.Object3D | null = hit.object;
       while (cur) {
@@ -266,7 +192,10 @@ export class CookingSceneRenderer {
     return null;
   }
 
+  private cancelDrag = () => { this.dragIngredient = null; };
+
   private handlePointerDown = (e: PointerEvent): void => {
+    this.canvas.setPointerCapture(e.pointerId);
     const hit = this.pickInteraction(e.clientX, e.clientY);
     this.dragIngredient = hit?.type === 'ingredient' ? hit.id : null;
   };
@@ -395,43 +324,7 @@ export class CookingSceneRenderer {
     tray.castShadow = true; tray.receiveShadow = true;
     rackGroup.add(tray);
 
-    for (const slot of INGREDIENT_SLOTS) {
-      const cellGroup = new THREE.Group();
-      const x = (slot.col - 2) * 0.72; // Widened spacing
-      const z = (slot.row - 0.5) * 0.85;
-      cellGroup.position.set(x, 0.12, z);
-      cellGroup.userData.interact = { type: 'ingredient', id: slot.id } satisfies CookingInteraction;
-
-      // FIXED: Enlarged ingredient model & added a bright background plate
-      const bgTex = makeCanvasTexture(128, 128, (ctx) => {
-        ctx.fillStyle = '#f5ebd9';
-        ctx.beginPath(); ctx.roundRect(4, 4, 120, 120, 16); ctx.fill();
-        ctx.strokeStyle = '#c4a484'; ctx.lineWidth = 4; ctx.stroke();
-      });
-      const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), new THREE.MeshBasicMaterial({ map: bgTex, transparent: true }));
-      bg.rotation.x = -Math.PI / 2;
-      bg.position.y = 0.01;
-      cellGroup.add(bg);
-
-      const model = this.buildIngredientModel(slot.id);
-      model.scale.setScalar(0.8); // Enlarged from 0.55 to 0.8
-      model.position.y = 0.12;
-      cellGroup.add(model);
-
-      // FIXED: Larger, clearer label
-      const labelTex = makeCanvasTexture(96, 32, (ctx) => {
-        ctx.fillStyle = 'rgba(30, 20, 15, 0.9)';
-        ctx.beginPath(); ctx.roundRect(2, 2, 92, 28, 8); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center';
-        ctx.fillText(slot.label, 48, 23);
-      });
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.18), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true }));
-      label.rotation.x = -Math.PI / 2;
-      label.position.set(0, 0.015, 0.24);
-      cellGroup.add(label);
-
-      rackGroup.add(cellGroup);
-    }
+    rackGroup.add(this.rack);
     this.scene.add(rackGroup);
 
     // Chopping board
@@ -446,42 +339,10 @@ export class CookingSceneRenderer {
     boardGroup.add(board, this.boardItemsGroup);
     this.scene.add(boardGroup);
 
-    // Stove
     const stoveGroup = new THREE.Group();
-    stoveGroup.position.set(1.75, 1.22, 0.86);
-    stoveGroup.rotation.x = 0.12;
-    stoveGroup.userData.interact = { type: 'stove' } satisfies CookingInteraction;
-    const stoveBody = new THREE.Mesh(roundedBox(1.6, 0.26, 1.55, 0.05), new THREE.MeshStandardMaterial({ color: 0x2a2a33, roughness: 0.4, metalness: 0.7 }));
-    stoveBody.castShadow = true; stoveBody.receiveShadow = true;
-
-    const burner = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 32), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3, metalness: 0.9 }));
-    burner.rotation.x = Math.PI / 2; burner.position.y = 0.14;
-    const burnerGlow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 32), new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.0 }));
-    burnerGlow.rotation.x = -Math.PI / 2; burnerGlow.position.y = 0.15;
-    burnerGlow.name = 'burnerGlow';
-
-    const panGeo = new THREE.CylinderGeometry(0.55, 0.46, 0.18, 32, 1, true);
-    const pan = new THREE.Mesh(panGeo, new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.25, metalness: 0.6, side: THREE.DoubleSide }));
-    pan.position.y = 0.22; pan.castShadow = true;
-    const panBottom = new THREE.Mesh(new THREE.CircleGeometry(0.46, 32), new THREE.MeshStandardMaterial({ color: 0x2a2a33, roughness: 0.4, metalness: 0.5 }));
-    panBottom.rotation.x = -Math.PI / 2; panBottom.position.y = 0.13;
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-    handle.rotation.z = Math.PI / 2; handle.position.set(0.68, 0.22, 0);
-
-    const cookBtnTex = makeCanvasTexture(160, 48, (ctx) => {
-      const g = ctx.createLinearGradient(0, 0, 0, 48);
-      g.addColorStop(0, '#ff8a3d'); g.addColorStop(1, '#e85d1f');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(4, 4, 152, 40, 14); ctx.fill();
-      ctx.strokeStyle = '#ffb27a'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('COOK', 80, 32);
-    });
-    const cookTag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28), new THREE.MeshBasicMaterial({ map: cookBtnTex, transparent: true }));
-    cookTag.rotation.x = -Math.PI / 3;
-    cookTag.position.set(-0.15, 0.12, 0.7);
-
-    this.stoveItemsGroup.position.set(0, 0.25, 0);
-    stoveGroup.add(stoveBody, burner, burnerGlow, pan, panBottom, handle, cookTag, this.stoveItemsGroup);
+    stoveGroup.position.set(1.75, 1.22, .86);
+    this.stoveItemsGroup.position.set(0, .22, 0);
+    stoveGroup.add(this.stoveItemsGroup);
     this.scene.add(stoveGroup);
 
     // Steam particles
@@ -557,55 +418,62 @@ export class CookingSceneRenderer {
     (this as any)._shiftTexture = shiftTexture;
   }
 
-  private buildIngredientModel(id: IngredientId): THREE.Group {
-    const g = new THREE.Group();
-    const m = (c: number, r = 0.6) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-    if (id === 'bread') {
-      g.add(new THREE.Mesh(roundedBox(0.9, 0.55, 0.7, 0.15), m(0xe0b06b, 0.8)));
-    } else if (id === 'bun') {
-      const top = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), m(0xe0a041, 0.65));
-      top.position.y = 0.1;
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.14, 20), m(0xc8892f, 0.7));
-      base.position.y = -0.1;
-      g.add(top, base);
-    } else if (id === 'patty') {
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 24), m(0x6b2e16, 0.9)));
-    } else if (id === 'cheese') {
-      g.add(new THREE.Mesh(roundedBox(0.72, 0.14, 0.72, 0.04), m(0xf1c232, 0.5)));
-    } else if (id === 'tomato') {
-      for (let i = 0; i < 2; i++) {
-        const t = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), m(0xe23b3b, 0.45));
-        t.position.set(i * 0.3 - 0.15, 0, 0);
-        t.scale.y = 0.75;
-        g.add(t);
-      }
-    } else if (id === 'lettuce') {
-      for (let i = 0; i < 3; i++) {
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), m(0x4caf50, 0.7));
-        l.position.set((i - 1) * 0.22, 0, (i % 2) * 0.1);
-        g.add(l);
-      }
-    } else if (id === 'onion') {
-      const o = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 24), m(0xa855f7, 0.6));
-      o.rotation.x = Math.PI / 2;
-      g.add(o);
-    } else if (id === 'potato') {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), m(0xc99a3c, 0.85));
-      p.scale.set(1.1, 0.75, 0.9);
-      g.add(p);
-    } else if (id === 'sauce') {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.55, 12), m(0xd93838, 0.3));
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.14, 8), m(0xffffff, 0.4));
-      cap.position.y = 0.34;
-      g.add(b, cap);
-    } else {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.5, 12), m(0xe2e8f0, 0.3));
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 8), m(0x64748b, 0.4));
-      cap.position.y = 0.31;
-      g.add(b, cap);
+  private syncRack() {
+    const ingredients = this.engine.ingredientIds;
+    const signature = ingredients.join(',');
+    if (this.rackSignature === signature) return;
+    this.rackSignature = signature;
+    disposeObjects(this.rack);
+    this.rack.clear();
+    const columns = Math.max(5, Math.ceil(Math.sqrt(ingredients.length * 2)));
+    const rows = Math.ceil(ingredients.length / columns);
+    this.rack.scale.set(5 / columns, 1, Math.min(1, 2 / rows));
+    for (const [index, id] of ingredients.entries()) {
+      const slot = { id, label: getIngredient(id).name, col: index % columns, row: Math.floor(index / columns) };
+      const cellGroup = new THREE.Group();
+      const x = (slot.col - (columns - 1) / 2) * 0.72; // Widened spacing
+      const z = (slot.row - (rows - 1) / 2) * 0.85;
+      cellGroup.position.set(x, 0.12, z);
+      cellGroup.userData.interact = { type: 'ingredient', id: slot.id } satisfies CookingInteraction;
+
+      // FIXED: Enlarged ingredient model & added a bright background plate
+      const bgTex = makeCanvasTexture(128, 128, (ctx) => {
+        ctx.fillStyle = '#f5ebd9';
+        ctx.beginPath(); ctx.roundRect(4, 4, 120, 120, 16); ctx.fill();
+        ctx.strokeStyle = '#c4a484'; ctx.lineWidth = 4; ctx.stroke();
+      });
+      const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), new THREE.MeshBasicMaterial({ map: bgTex, transparent: true }));
+      bg.rotation.x = -Math.PI / 2;
+      bg.position.y = 0.01;
+      cellGroup.add(bg);
+
+      const model = this.buildIngredientModel(slot.id);
+      model.scale.setScalar(0.8); // Enlarged from 0.55 to 0.8
+      model.position.y = 0.12;
+      cellGroup.add(model);
+
+      // FIXED: Larger, clearer label
+      const labelTex = makeCanvasTexture(96, 32, (ctx) => {
+        ctx.fillStyle = 'rgba(30, 20, 15, 0.9)';
+        ctx.beginPath(); ctx.roundRect(2, 2, 92, 28, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(slot.label, 48, 23);
+      });
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.18), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true }));
+      label.rotation.x = -Math.PI / 2;
+      label.position.set(0, 0.015, 0.24);
+      cellGroup.add(label);
+
+      this.rack.add(cellGroup);
     }
-    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    return g;
+  }
+
+  private buildIngredientModel(id: IngredientId): THREE.Group {
+    const group = new THREE.Group();
+    const sprite = foodModel(getIngredient(id).asset);
+    sprite.position.y = .1;
+    group.add(sprite);
+    return group;
   }
 
   private createCustomerMesh(c: CustomerOrder, x: number, selected: boolean): THREE.Group {
@@ -632,23 +500,23 @@ export class CookingSceneRenderer {
     const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 });
     const hairMat = new THREE.MeshStandardMaterial({ color: hair, roughness: 0.9 });
 
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.44, 0.55, 6, 14), shirtMat);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.44, 0.55, 3, 8), shirtMat);
     torso.position.y = 0.6;
     torso.castShadow = true;
     group.add(torso);
 
-    const armGeo = new THREE.CapsuleGeometry(0.12, 0.42, 4, 10);
+    const armGeo = new THREE.CapsuleGeometry(0.12, 0.42, 2, 6);
     const leftArm = new THREE.Mesh(armGeo, shirtMat);
     leftArm.position.set(-0.52, 0.6, 0.05); leftArm.rotation.z = 0.25; leftArm.castShadow = true;
     const rightArm = new THREE.Mesh(armGeo, shirtMat);
     rightArm.position.set(0.52, 0.6, 0.05); rightArm.rotation.z = -0.25; rightArm.castShadow = true;
     group.add(leftArm, rightArm);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), skinMat);
     head.position.y = 1.5; head.castShadow = true;
     group.add(head);
 
-    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
     hairTop.position.set(0, 1.56, -0.03);
     group.add(hairTop);
 
@@ -695,8 +563,8 @@ export class CookingSceneRenderer {
         ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
         ctx.fillText(`Shift ${eng.level.number}`, 96, 52);
         ctx.font = 'bold 19px system-ui'; ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(`Orders: ${eng.completed}/${eng.level.targetOrders}`, 96, 104);
-        ctx.fillText(`Missed: ${eng.missed}/${eng.level.maxMissed}`, 96, 140);
+        ctx.fillText(`Orders: ${eng.completed}/${eng.level.orders}`, 96, 104);
+        ctx.fillText(`Missed: ${eng.missed}/${eng.level.maxMisses}`, 96, 140);
         ctx.fillStyle = '#fbbf24';
         ctx.font = 'bold 22px system-ui';
         ctx.fillText(`Score: ${eng.score}`, 96, 180);
@@ -704,6 +572,7 @@ export class CookingSceneRenderer {
       }
     }
 
+    this.syncRack();
     const boardSig = eng.selectedIngredients.join(',');
     if (boardSig !== this.lastBoardSig) {
       this.lastBoardSig = boardSig;
@@ -713,29 +582,56 @@ export class CookingSceneRenderer {
       eng.selectedIngredients.forEach((id, idx) => {
         const model = this.buildIngredientModel(id);
         model.scale.setScalar(0.55);
-        const offsetX = (idx - (count - 1) / 2) * 0.56;
+        const offsetX = (idx - (count - 1) / 2) * Math.min(.56, 2.1 / count);
         model.position.set(offsetX, 0.1 + idx * 0.005, (idx % 2 === 0 ? -0.14 : 0.14));
         model.rotation.y = (Math.random() - 0.5) * 0.6;
         this.boardItemsGroup.add(model);
       });
     }
 
-    const cooking = eng.customers.filter((c) => c.state === 'cooking');
-    const stoveSig = cooking.map((c) => `${c.id}:${c.recipeId}`).join(',');
+    const job = eng.job;
+    const step = job?.recipe.steps[job.stage];
+    const stoveSig = job ? [job.id, job.stage, job.state, job.interaction].join(':') : '';
     if (stoveSig !== this.lastStoveSig) {
       this.lastStoveSig = stoveSig;
       disposeObjects(this.stoveItemsGroup);
       this.stoveItemsGroup.clear();
-      if (cooking.length > 0) this.stoveItemsGroup.add(buildDishMesh(cooking[0].recipeId));
+      if (job && step) {
+        const count = eng.capacity(step.station);
+        const imageMode = !USE_3D_APPLIANCES && isAppliance(step.station);
+        const machine = imageMode ? foodModel(STATIONS[step.station].asset) : appliance(step.station, count);
+        if (imageMode) {
+          machine.scale.set(1.5, 1.5, 1);
+          machine.position.y = .72;
+        }
+        machine.userData.interact = job.state === 'prepared' ? { type: 'station', id: step.station } : { type: 'job', id: job.id };
+        this.stoveItemsGroup.add(machine);
+        if (job.state !== 'raw') {
+          const food = foodModel(job.state === 'burnt' ? step.burntAsset! :
+            job.state === 'ready' || job.state === 'held' ? step.readyAsset : step.preparedAsset);
+          if (isAppliance(step.station)) {
+            food.position.copy(applianceSlot(step.station, count, job.slot ?? 0));
+            food.scale.multiplyScalar(Math.min(.7, 1.25 / count));
+            food.renderOrder = 1;
+          } else food.position.y = 1.1;
+          this.stoveItemsGroup.add(food);
+        }
+      }
     }
 
-    const ready = eng.customers.filter((c) => c.state === 'ready');
-    const plateSig = ready.map((c) => `${c.id}:${c.recipeId}`).join(',');
+    const ready = eng.jobs.filter(item => item.state === 'held' && !item.served);
+    const plateSig = ready.map(item => item.id).join(',');
     if (plateSig !== this.lastPlateSig) {
       this.lastPlateSig = plateSig;
       disposeObjects(this.plateItemsGroup);
       this.plateItemsGroup.clear();
-      if (ready.length > 0) this.plateItemsGroup.add(buildDishMesh(ready[0].recipeId));
+      for (const [index, item] of ready.entries()) {
+        const sprite = foodModel(item.recipe.readyAsset);
+        sprite.position.x = (index - (ready.length - 1) / 2) * .46;
+        sprite.userData.interact = { type: 'job', id: item.id } satisfies CookingInteraction;
+        sprite.scale.setScalar(.64);
+        this.plateItemsGroup.add(sprite);
+      }
     }
 
     const custSig = eng.customers.map((c) => `${c.id}:${c.state}`).join('|') + `:${eng.selectedCustomerId}`;
@@ -744,7 +640,7 @@ export class CookingSceneRenderer {
       disposeObjects(this.customersGroup);
       this.customersGroup.clear();
       const count = eng.customers.length;
-      const xs = count === 1 ? [0] : count === 2 ? [-2.1, 2.1] : count === 3 ? [-3.3, 0, 3.3] : [-3.8, -1.3, 1.3, 3.8];
+      const xs = eng.customers.map((_, index) => (index - (count - 1) / 2) * 1.9);
       eng.customers.forEach((c, idx) => {
         const m = this.createCustomerMesh(c, xs[idx] ?? 0, c.id === eng.selectedCustomerId);
         this.customersGroup.add(m);
@@ -761,11 +657,8 @@ export class CookingSceneRenderer {
       if (ring) (ring as THREE.Mesh).rotation.z = this.time * 0.8;
     });
 
-    const cooking = this.engine.customers.some((c) => c.state === 'cooking');
-    this.stoveItemsGroup.position.y = cooking ? 0.25 + Math.abs(Math.sin(this.time * 14)) * 0.04 : 0.25;
-
-    const glow = this.scene.getObjectByName('burnerGlow') as THREE.Mesh | undefined;
-    if (glow) (glow.material as THREE.MeshBasicMaterial).opacity = cooking ? 0.5 + Math.sin(this.time * 10) * 0.25 : 0;
+    const cooking = this.engine.job?.state === 'cooking';
+    this.stoveItemsGroup.position.y = .22;
 
     this.steamParticles.forEach((sp, i) => {
       sp.visible = cooking;
@@ -783,7 +676,7 @@ export class CookingSceneRenderer {
     });
 
     if (this.plateItemsGroup.children.length > 0) {
-      this.plateItemsGroup.rotation.y = this.time * .9;
+      this.plateItemsGroup.rotation.y = 0;
       this.plateItemsGroup.position.y = 1.2 + Math.sin(this.time * 3) * 0.02;
     }
   }
@@ -793,6 +686,7 @@ export class CookingSceneRenderer {
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.camera.fov = Math.max(42, 2 * Math.atan(.69 / this.camera.aspect) * 180 / Math.PI);
     this.dirty = true;
     this.camera.updateProjectionMatrix();
   }
@@ -802,8 +696,10 @@ export class CookingSceneRenderer {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
+    this.canvas.removeEventListener('pointercancel', this.cancelDrag);
     this.resizeObserver.disconnect();
     disposeObjects(this.scene);
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

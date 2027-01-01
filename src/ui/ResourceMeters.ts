@@ -1,3 +1,4 @@
+import { RESOURCE_ART, upgradeIcon } from './UpgradeIcons.ts';
 import { SHOW_PROGRESS_BARS } from '../data/Presentation.ts';
 import { utilityEnabled } from '../data/NetworkPolicy.ts';
 export const RESOURCE_METERS = {
@@ -39,11 +40,13 @@ export class ResourceMeters {
     this.element.className = compact ? 'resource-meters resource-meters-compact' : 'resource-meters';
     this.element.setAttribute('aria-label', 'Game Zone resources');
     for (const key of VISIBLE_RESOURCES) {
-      const { name, icon } = RESOURCE_METERS[key];
+      const { name } = RESOURCE_METERS[key];
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'resource-meter';
-      button.innerHTML = `<span class="resource-meter-label"><img src="/assets/icons/game-icons/${icon}.svg" alt="">${name}</span>
+      if (compact) button.dataset.trainingMeter = key;
+      const icon = upgradeIcon(RESOURCE_ART[key]);
+      button.innerHTML = `${compact ? icon : ''}<span class="resource-meter-label">${compact ? '' : icon}${name}</span>
         <strong>—</strong><span class="resource-meter-track" aria-hidden="true"><i></i></span><small></small>`;
       button.onclick = () => onSelect(key);
       this.element.append(button);
@@ -72,7 +75,7 @@ export class ResourceMeters {
       if (card.value.textContent !== value) card.value.textContent = value;
       if (card.detail.textContent !== label) card.detail.textContent = label;
       card.button.title = `${name} · ${value} · ${label}`;
-      card.button.setAttribute('aria-label', card.button.title);
+      card.button.setAttribute('aria-label', state + ' · ' + card.button.title);
       if (SHOW_PROGRESS_BARS) card.fill.style.width = `${reading.capacity > 0 ? Math.min(100, reading.value / reading.capacity * 100) : state === 'shortage' ? 100 : 0}%`;
     }
   }

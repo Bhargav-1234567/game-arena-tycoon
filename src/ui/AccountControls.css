@@ -1,0 +1,22 @@
+/* Account and recovery actions */
+.online-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #365b99;
+  border-radius: 10px;
+  background: linear-gradient(#142953, #0b1834);
+}
+.online-account p { flex-basis: 100%; margin: 0; color: #deebff; }
+.online-account button {
+  padding: 6px 12px;
+  min-height: 40px;
+  color: #f5f8ff;
+  border: 1px solid #549adb;
+  border-radius: 9px;
+  background: linear-gradient(#1d366a, #0c1b3c);
+}
+.connection-screen .online-account { justify-content: center; }
+.connection-screen:has(.online-account) { overflow-y: auto; }

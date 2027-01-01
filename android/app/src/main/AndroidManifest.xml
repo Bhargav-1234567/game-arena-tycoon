@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:appCategory="game"
         android:isGame="true"
         android:icon="@mipmap/ic_launcher"
@@ -11,10 +11,14 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/pgs_game_id" />
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adsId}" />
+        <provider android:name="com.google.android.gms.ads.MobileAdsInitProvider" tools:node="remove" />
+        <provider android:name="com.google.android.gms.games.provider.PlayGamesInitProvider" tools:node="remove" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="sensor"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
@@ -41,4 +45,5 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 </manifest>

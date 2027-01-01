@@ -2,7 +2,7 @@ import { validVip, type VipState } from '../data/Vip.ts';
 import { premiumParts } from '../data/PremiumStation.ts';
 import type { PremiumStation } from '../data/PremiumStation.ts';
 import { vendingTier, type VendingProduct } from '../data/vending.ts';
-import { newInfrastructureState, validateInfrastructure } from '../systems/InfrastructureSystem.ts';
+import { validateInfrastructure } from '../systems/InfrastructureSystem.ts';
 import type { InfrastructureState } from '../systems/InfrastructureSystem.ts';
 import { PC_SESSIONS_BEFORE_SERVICE } from '../data/simulation.ts';
 import { MAX_HIRED_RECEPTIONISTS } from '../data/employees.ts';
@@ -14,10 +14,11 @@ import type { BusinessState } from '../systems/EconomySystem.ts';
 import { STAFF_ROLES, validateWorkforce } from '../data/employees.ts';
 import type { SavedWorkforce } from '../data/employees.ts';
 import type { ShiftResult } from '../systems/LoungeOperations.ts';
-import { WorkshopSystem, newWorkshopState } from '../systems/WorkshopSystem.ts';
+import { WorkshopSystem } from '../systems/WorkshopSystem.ts';
 import type { WorkshopState } from '../systems/WorkshopSystem.ts';
 import { NeighborhoodSystem } from '../systems/NeighborhoodSystem.ts';
 import type { NeighborhoodState } from '../systems/NeighborhoodSystem.ts';
+import { MAX_PLAYER_POWERUP_LEVEL, type PlayerPowerupLevels } from '../data/PlayerPowerups.ts';
 
 export interface SavedStationData {
   id: string;
@@ -77,9 +78,12 @@ export interface GameSaveState {
   infrastructure?: InfrastructureState;
   lobbyLayout?: 'zoned';
   loungeOpen?: boolean;
+  offlineHourlyRate?: number;
   employeeRoomX?: number;
+  studioLayout?: 'east';
   vip?: VipState;
   officeLevels?: number[];
+  playerPowerups?: PlayerPowerupLevels;
   receptionWingSize?: number;
   business?: BusinessState;
   workforce?: SavedWorkforce;
@@ -107,13 +111,14 @@ export interface GameSaveState {
   neighborhood?: NeighborhoodState;
 }
 
-const SAVE_KEY = 'gaming_zone_tycoon_save_v1';
+const SAVE_KEY = 'gzt:' + (import.meta.env?.MODE ?? 'test') + (import.meta.env?.VITE_SAVE_NAMESPACE ? ':' + import.meta.env.VITE_SAVE_NAMESPACE : '') + ':save:2';
 
 export class SaveManager {
   private static instance: SaveManager;
 
   private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   readonly key: string;
+  private valid = true;
   private knownRaw: string | null | undefined;
 
   constructor(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage, key = SAVE_KEY) {
@@ -121,10 +126,24 @@ export class SaveManager {
     this.key = key;
   }
 
+  static switchProfile(profile?: string): void {
+    const guest = localStorage.getItem(SAVE_KEY + ':guest');
+    if (!guest || (profile && !/^account-[0-9a-f]{24}$/.test(profile))) throw new Error('Invalid profile.');
+    localStorage.setItem(SAVE_KEY + ':active', profile ?? guest);
+    location.reload();
+  }
+
   public static getInstance(): SaveManager {
     if (!SaveManager.instance) {
       const preview = import.meta.env?.DEV && new URLSearchParams(location.search).get('layout-preview') === '1';
-      SaveManager.instance = new SaveManager(localStorage, preview ? `${SAVE_KEY}_recreation_preview` : `${SAVE_KEY}_recreation`);
+      const identity = SAVE_KEY + ':active';
+      let id = localStorage.getItem(identity);
+      if (!id) {
+        id = 'GZ-' + crypto.randomUUID();
+        localStorage.setItem(SAVE_KEY + ':guest', id);
+        localStorage.setItem(identity, id);
+      }
+      SaveManager.instance = new SaveManager(localStorage, SAVE_KEY + ':' + id + (preview ? ':preview' : ''));
     }
     return SaveManager.instance;
   }
@@ -137,6 +156,10 @@ export class SaveManager {
         throw new Error('Progress changed in another tab. Reload before saving.');
       }
       const serialized = JSON.stringify(state);
+      if (previous && previous !== serialized) {
+        if (!this.valid) throw new Error('Restore or explicitly reset this save.');
+        this.storage.setItem(this.key + ':backup', previous);
+      }
       this.storage.setItem(this.key, serialized);
       this.knownRaw = serialized;
       return true;
@@ -149,26 +172,56 @@ export class SaveManager {
   public load(): GameSaveState | null {
     const raw = this.storage.getItem(this.key);
     this.knownRaw = raw;
-    if (!raw) return null;
+    this.valid = raw === null;
+    if (raw === null) return null;
+    const decoded = this.decode(raw);
+    this.valid = true;
+    return decoded;
+  }
+
+  private decode(raw: string): GameSaveState {
     const parsed = JSON.parse(raw) as GameSaveState;
-    if (!parsed || ![1, 2].includes(parsed.version)) throw new Error('Unsupported save version. Your existing save has been kept.');
-    if (parsed.version === 1) {
-      parsed.version = 2;
-      parsed.workshop = { ...newWorkshopState(), diamonds: 100 }; // Preserve the version 1 migration grant.
-    }
-    // Only migrate the original fixed arcade anchors. Validate all other placements normally.
-    if (Array.isArray(parsed.facilities)) for (const facility of parsed.facilities) {
-      const slot = recreationSlots.get(facility?.id);
-      if (slot?.stage === 7 && facility.gridZ === -18 && facility.gridX === slot.x) facility.gridZ = slot.z;
-    }
+    if (parsed?.version !== 2) throw new Error('Unsupported save version. Your existing save has been kept.');
     validateSave(parsed);
-    parsed.infrastructure ??= newInfrastructureState();
     return parsed;
   }
 
+  exportSnapshot(): string {
+    const raw = this.storage.getItem(this.key);
+    if (!raw || raw !== this.knownRaw || !this.valid) throw new Error('Save current progress first.');
+    if (this.decode(raw).workshop.store?.pendingOrder) throw new Error('Recover the pending order first.');
+    return raw;
+  }
+
+  importSnapshot(snapshot: string, expected: string | null): void {
+    const next = this.decode(snapshot);
+    if (next.workshop.store?.pendingOrder) throw new Error('Incomplete payment in backup.');
+    const current = this.storage.getItem(this.key);
+    if (current !== expected || this.knownRaw !== expected) throw new Error('Progress changed. Compare saves again.');
+    if (current && this.valid && this.decode(current).workshop.store?.pendingOrder) throw new Error('Resolve pending purchase first.');
+    if (current) this.storage.setItem(this.key + ':recovery', current);
+    this.storage.setItem(this.key, snapshot);
+    this.storage.removeItem(this.key + ':backup');
+    this.knownRaw = snapshot;
+    this.valid = true;
+  }
+
+  restoreBackup(): void {
+    const backup = this.storage.getItem(this.key + ':backup');
+    if (!backup) throw new Error('No previous save available.');
+    this.decode(backup);
+    if (this.storage.getItem(this.key) !== this.knownRaw) throw new Error('Progress changed. Reload first.');
+    if (this.knownRaw) this.storage.setItem(this.key + ':recovery', this.knownRaw);
+    this.storage.setItem(this.key, backup);
+    this.knownRaw = backup;
+    this.valid = true;
+  }
+
   public clear(): void {
+    this.storage.removeItem(this.key + ':backup');
     this.storage.removeItem(this.key);
     this.knownRaw = null;
+    this.valid = true;
   }
 
   public hasSave(): boolean {
@@ -176,7 +229,7 @@ export class SaveManager {
   }
 }
 
-function validateSave(state: GameSaveState): void {
+export function validateSave(state: GameSaveState): void {
   const whole = (value: unknown, min: number, max: number): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
   const finite = (value: unknown, min: number, max: number): value is number =>
@@ -186,9 +239,14 @@ function validateSave(state: GameSaveState): void {
   if (!state || state.version !== 2 || (state.lobbyLayout !== undefined && state.lobbyLayout !== 'zoned') ||
     (state.purchaseUnlocks !== undefined && (!array(state.purchaseUnlocks) || !state.purchaseUnlocks.every(identifier))) ||
     (state.loungeOpen !== undefined && typeof state.loungeOpen !== 'boolean') ||
+    (state.offlineHourlyRate !== undefined && !finite(state.offlineHourlyRate, 0, Number.MAX_SAFE_INTEGER / 8)) ||
     (state.vip !== undefined && !validVip(state.vip)) ||
+    (state.playerPowerups !== undefined && (!state.playerPowerups ||
+      !whole(state.playerPowerups.operation, 1, MAX_PLAYER_POWERUP_LEVEL) ||
+      !whole(state.playerPowerups.movement, 1, MAX_PLAYER_POWERUP_LEVEL))) ||
     (state.officeLevels !== undefined && (!Array.isArray(state.officeLevels) || state.officeLevels.length !== 7 ||
       state.officeLevels.some(level => !Number.isInteger(level) || level < 1 || level > 5))) ||
+    (state.studioLayout !== undefined && state.studioLayout !== 'east') ||
     (state.employeeRoomX !== undefined && (!Number.isSafeInteger(state.employeeRoomX) || state.employeeRoomX < 8 || state.employeeRoomX > 17)) ||
     (state.receptionWingSize !== undefined && !whole(state.receptionWingSize, 1, MAX_RECEPTION_COUNTERS)) ||
     !finite(state.timestamp, 0, Number.MAX_SAFE_INTEGER) || !state.economy ||
@@ -266,7 +324,8 @@ function validateSave(state: GameSaveState): void {
   const roleIds = new Set<string>();
   for (const role of state.staff) {
     if (!role || roleIds.has(role.id) || !STAFF_ROLES.some(id => id === role.id) ||
-      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0, role.id === 'receptionist' ? MAX_HIRED_RECEPTIONISTS + 1 : 2)) throw new Error('Invalid saved staff.');
+      !whole(role.hiredCount, role.id === 'receptionist' ? 1 : 0,
+        role.id === 'receptionist' ? MAX_HIRED_RECEPTIONISTS + 1 : role.id === 'collector' ? 1 : 2)) throw new Error('Invalid saved staff.');
     roleIds.add(role.id);
   }
   if (state.workforce !== undefined) validateWorkforce(state.workforce, state.staff);

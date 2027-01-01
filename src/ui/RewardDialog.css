@@ -1,0 +1,197 @@
+/* Store reward confirmation and image selection */
+.reward-dialog {
+  --reward-gap: clamp(6px, 1vw, 14px);
+  --reward-edge: #ac7aff;
+  box-sizing: border-box;
+  width: min(420px, 94vw);
+  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: var(--reward-gap);
+  border: 2px solid var(--reward-edge);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at top, #1e245d, transparent 70%), linear-gradient(#081a3a, #060d23);
+  color: #f5f8ff;
+  font: 600 clamp(13px, 1.55vw, 17px)/1.25 system-ui, sans-serif;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.reward-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--reward-gap);
+}
+.reward-dialog.reward-wide { width: min(780px, 94vw); }
+.reward-dialog::backdrop { background: #070e25cb; }
+.reward-dialog header, .reward-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--reward-gap);
+}
+.reward-dialog h2 {
+  margin: 0;
+  padding: 7px 14px;
+  font-size: clamp(16px, 2.2vw, 24px);
+  font-style: italic;
+  font-weight: 850;
+  background: linear-gradient(120deg, #7926de, #351075);
+  border: 1px solid #ac7aff;
+  border-radius: 12px;
+}
+.reward-dialog .reward-body {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: #ac7aff #101b41;
+}
+.reward-dialog .reward-grid {
+  display: grid;
+  gap: var(--reward-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+}
+.reward-dialog [data-tone=rare] { --reward-edge: #50ccff; }
+.reward-dialog [data-tone=epic] { --reward-edge: #ac7aff; }
+.reward-dialog [data-tone=legendary] { --reward-edge: #ffd459; }
+.reward-dialog .reward-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: start;
+  padding: 12px 8px;
+  min-width: 0;
+  border: 2px solid var(--reward-edge);
+  border-radius: 12px;
+  background: linear-gradient(155deg, #242775, #111a3e 55%, #0a1430);
+  color: #f5f8ff;
+  font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.reward-dialog .reward-card > span { font-size: .87em; color: #deebff; line-height: 1.35; }
+.reward-dialog .reward-card[data-reward=cash] { --reward-edge: #39dc8e; }
+.reward-dialog .reward-card[data-reward=diamonds] { --reward-edge: #cd50ff; }
+.reward-dialog .reward-card[data-reward=cash] strong { color: #75ffb2; }
+.reward-dialog .reward-card[data-reward=diamonds] strong { color: #90eaff; }
+.reward-dialog .reward-art {
+  width: 100%;
+  height: clamp(62px, 22dvh, 136px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto;
+}
+.reward-dialog .reward-art :is(img, svg, span) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.reward-dialog .reward-art :is(svg, .gzt-icon) { width: auto; height: 78%; max-width: 100%; }
+.reward-dialog .reward-card > strong { font-size: 1.12em; }
+.reward-dialog .reward-grid:has(> article:only-child) .reward-card { background: transparent; border: 0; }
+.reward-dialog .reward-grid:has(> article:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Purchase confirmation */
+.reward-dialog .reward-checkout {
+  display: grid;
+  grid-template-columns: minmax(64px, 26%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 8px;
+}
+.reward-dialog .reward-checkout .reward-art { height: clamp(60px, 21dvh, 108px); }
+.reward-dialog .reward-checkout strong { display: block; font-size: 1.15em; overflow-wrap: anywhere; }
+.reward-dialog .reward-checkout b { display: block; margin-block: 6px; color: #ffd459; font-size: 1.35em; }
+.reward-dialog .reward-checkout span { color: #deebff; }
+.reward-dialog:has(.reward-checkout).reward-wide { width: min(530px, 94vw); }
+.reward-dialog:has(.reward-checkout) footer button { flex: 1 1 auto; }
+.reward-dialog footer [data-done] { min-width: 105px; }
+.reward-dialog footer [data-destination] { min-width: 155px; }
+.reward-dialog button { cursor: pointer; }
+.reward-dialog button[aria-pressed=true] {
+  border-color: #ffe788;
+  background: linear-gradient(145deg, #9c45ff, #5314cc, #361182);
+}
+.reward-dialog footer { justify-content: flex-end; flex-wrap: wrap; }
+.reward-dialog footer p { margin: 0; flex: 1 1 150px; color: #abecff; overflow-wrap: anywhere; }
+.reward-dialog footer :is(button, select) {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #365b99;
+  background: linear-gradient(#1d366a, #0c1b3c);
+  padding: 6px 14px;
+  font: inherit;
+  color: #f5f8ff;
+}
+.reward-dialog footer select { max-width: 30%; background: #10254b; border-color: #549adb; color-scheme: dark; }
+.reward-dialog footer .reward-primary { background: linear-gradient(#fff3a2, #ffd417, #ffad05); color: #351803; border-color: #ffe788; }
+.reward-dialog footer :disabled { background: #25385c; border-color: #475d84; color: #c7d7f2; cursor: default; }
+.reward-dialog :focus-visible { outline: 3px solid #35d8ff; outline-offset: -3px; }
+
+/* Hinged chest and the three saved rewards */
+.reward-dialog .reward-chest {
+  position: relative;
+  margin: auto;
+  width: 100%;
+  height: min(61dvh, 390px);
+  overflow: hidden;
+}
+.reward-chest canvas {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 68%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.reward-chest .chest-prize {
+  position: absolute;
+  top: 0;
+  width: 33.33%;
+  left: 33.33%;
+  height: 37%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  opacity: 0;
+  animation: chest-prize .72s .62s cubic-bezier(.2,.72,.3,1) forwards;
+}
+.reward-chest .chest-prize:nth-of-type(1) { --travel: -100%; }
+.reward-chest .chest-prize:nth-of-type(2) { --travel: 0%; animation-delay: .73s; }
+.reward-chest .chest-prize:nth-of-type(3) { --travel: 100%; animation-delay: .84s; }
+.reward-chest .chest-prize .reward-art { height: 68%; margin: 0; min-height: 0; }
+.reward-chest .chest-prize strong {
+  color: #f5f8ff;
+  font-size: clamp(11px, 1.65vw, 18px);
+  text-shadow: 0 2px 3px #070e25;
+  overflow-wrap: anywhere;
+}
+@keyframes chest-prize {
+  0% { opacity: 0; transform: translateY(132%) scale(.12); }
+  30% { opacity: 1; transform: translateY(58%) scale(.58); }
+  78% { opacity: 1; transform: translate(var(--travel), -5%) scale(1.08); }
+  100% { opacity: 1; transform: translateX(var(--travel)) scale(1); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .reward-dialog .reward-grid { grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr)); }
+  .reward-dialog .reward-card { padding: 8px 5px; }
+  .reward-dialog footer :is(button, select) { padding-inline: 9px; }
+  .reward-dialog footer p { font-size: 12px; flex-basis: 110px; }
+}
+@media (max-width: 480px) {
+  .reward-dialog .reward-grid:has(> article:nth-child(3):last-child) { grid-template-columns: 1fr; }
+}

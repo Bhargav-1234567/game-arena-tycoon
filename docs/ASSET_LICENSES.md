@@ -19,8 +19,15 @@ Game-icons.net archive. Icons made by **Delapouite** and **Lorc**, from
 [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/).
 The original white backgrounds were removed and the foregrounds recolored.
 The maintenance refill marker uses Delapouite’s **Water Bottle** icon, recolored with a transparent background.
+The shared `star.svg` uses the game's original HUD popularity artwork.
 
 The archive's contributor and license notice is in game-icons.net.svg/icons/license.txt.
+
+## City Rush
+
+The project owner supplied the CityRush AI Implementation Pack. The PNG files in `public/assets/city-rush/` come from its asset manifest. The pack includes no separate redistribution license. The new district props and hazards are original procedural Three.js geometry.
+
+The original City Rush runner uses procedural geometry and joint animation in `CityRunner.ts`, with the supplied launcher illustration as a costume reference.
 
 ## Original characters
 
@@ -48,11 +55,15 @@ The VR wing, neon treadmill rigs, training display, and tracking hardware are al
 original procedural geometry and Canvas artwork in `src/data/VRRoom.ts` and
 `src/systems/VRWing.ts`.
 
-The interface favicon at `public/favicon.svg` is original SVG artwork created for this repository. It uses no third-party images, fonts, or asset packs.
+The project owner supplied `Neon Gaming Zone Tycoon Icon-2.png` and `Neon Gaming Zone Tycoon Logo-1.png`. Originals are preserved in `source-assets/branding/`. Web, PWA and Android branding assets are resized exports of those files.
 
 Puzzle component silhouettes and hazard styling in `src/puzzle/presentation.ts` and `src/puzzle.css` are adapted from the user-provided local Build & Boot project's `Home.razor.cs` and `wwwroot/css/app.css`. Level/build descriptions and tips are synchronized from its `GameCatalog.cs`. These are local project sources; no external image, font or asset pack was downloaded for the puzzle artwork.
 
-The Pixel District storefronts, roofs, signs, streets, trees, plaza, lighting fixtures and map controls are original procedural geometry, Canvas text and CSS. Imported neighborhood buildings, cars, bus and bicycle reuse the existing city GLB files under `public/assets/models/environment/city/`; no new external asset pack was downloaded for this feature. Existing source/license records still apply; the procedural additions do not independently verify the provenance of imported files.
+The Pixel District storefronts, roofs, signs, streets, trees, plaza, lighting fixtures and map controls are original procedural geometry, Canvas text and CSS. The neighborhood, City Rush props, sofas, planter and neon sign use original Three.js geometry authored for this project in `src/entities/SceneryModels.ts`. Building pieces use original geometry in `src/entities/BuildWallModel.ts`. No external model or texture pack is required for these assets.
+
+The lounge storefront upgrades in `src/entities/Storefront.ts` are original procedural Three.js geometry and materials created for this project.
+
+The reception property touchscreen and first-person wall finishes use original Three.js geometry, Canvas lettering and the project's existing procedural poster designs.
 
 The historical imported-asset records below identify assets sourced from **Kenney**
 and **Quaternius**. They do not describe the new original character family.
@@ -97,6 +108,8 @@ The illuminated repair wrench (public/assets/icons/game-icons/repair-light.svg) 
 
 ### Cooking Rush food art
 
+The project owner supplied `CookingRush_2_Full_Implementation_Pack/CookingRush_2`. The runtime uses the individual WebP files listed in its `config/asset-manifest.json` and preserves the original food atlas. The pack describes project-generated artwork and original atlas crops. Source sheets, PNG masters and previews stay outside runtime assets. The appliance models are original procedural Three.js geometry.
+
 `public/assets/cooking/food-atlas.webp` was generated for this project using the built-in ImageGen tool. The original transparent sprite sheet was resized and encoded as WebP for runtime use.
 
 Generation prompt:
@@ -106,6 +119,8 @@ Generation prompt:
 The playable avatar at `public/assets/models/characters/playable-custom.glb` uses the user-supplied `Untitled.glb` mesh and the project-authored Aarav rig, animations, and accessories. The supplied mesh has no embedded license metadata.
 
 ### Playful Arcade startup kit
+The main-menu Alex pose at `public/assets/startup/branding/alex-main-menu.png` was generated with OpenAI ImageGen using the project owner's `alex-guide.png` as the character reference. The generated transparent artwork was resized for runtime.
+
 Startup artwork in public/assets/startup was supplied by the user from Gaming_Zone_Tycoon_Playful_Arcade_Kit. Its ASSET_LICENSES.md describes original programmatically authored mascot, logo, room illustrations and layouts; reused controls/icons from the earlier kit; system fonts only and no included audio. No external stock or third-party brand logos are declared. No trademark clearance is supplied.
 
 ### Cartoon facial expressions
@@ -114,3 +129,26 @@ public/assets/characters/faces/*.png: seven transparent expression images suppli
 Facial PNG replacements supplied from clean_cartoon_faces/PNG by the user. No separate license/author metadata accompanied the images.
 
 The cordless vacuum cleaner is original project-authored procedural geometry; no external assets.
+
+
+## Alex training portraits
+
+The user supplied the Alex_Expressions pack for Gaming Zone Tycoon. The 22 runtime PNGs under `public/assets/training/` were resized from the supplied 1024 x 1024 portraits with bicubic resampling. The pack README identifies six individual generations and sixteen enlarged contact-sheet crops. No separate third-party redistribution license was supplied. The source contact sheet is excluded from the build.
+
+## Landscape Store artwork
+
+The project owner supplied the GZT_UI_Kit artwork. The 11 WebP files in `public/assets/store/premium/` are unchanged copies of `temp/GZT_UI_Kit/assets/`. The kit contains no separate redistribution license. Reference screenshots are excluded from runtime assets. The HUD uses the existing Alex portrait and original inline SVG controls.
+
+The Store chest meshes are original procedural geometry in `src/entities/ChestMesh.ts`. They use the project's Three.js dependency and existing game, part and currency artwork for the rewards.
+
+## Gaming Zone Tycoon upgrade icons
+
+The project owner supplied the Gaming_Zone_Tycoon_Icons pack for this game. Originals are archived in `source-assets/upgrade-icons/`. Runtime WebP files are resized derivatives. No separate redistribution license is asserted.
+
+OpenAI ImageGen generated the Cash Collector portrait for this project using the supplied Technician portrait as a style reference. The generated original is archived in `source-assets/generated-icons/`.
+
+## Cooking Rush kitchen and guest art
+
+OpenAI ImageGen generated the original transparent six-portrait sheet and the six-cell equipment sheet for this project. They are used directly from `public/assets/cooking/art/`. The supplied kitchen screenshots guided composition only.
+The Home glyph in `src/ui/ArcadeArt.ts` and the revised Continue, Settings and Credits SVGs in `public/assets/startup/icons/` are original project vector artwork.
+

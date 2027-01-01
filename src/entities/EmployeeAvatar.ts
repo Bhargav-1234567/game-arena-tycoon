@@ -8,14 +8,16 @@ import { AssetManager } from '../services/AssetManager.ts';
 import type { FacilityEntity } from './FacilityEntity.ts';
 import { makeTools } from './StaffProps.ts';
 
-export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CarryCrate' | 'Restock' | 'FillWater';
-const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1', receptionist: '#704b80' };
+export type WorkerPose = 'Idle' | 'Walk' | 'Assist' | 'Repair' | 'PickUp' | 'Mop' | 'CarryBag' | 'Dispose' | 'Collect' | 'CollectCash' | 'CarryCrate' | 'Restock' | 'FillWater';
+const colors = { janitor: '#399a88', technician: '#c38636', attendant: '#577fc1', receptionist: '#704b80', collector: '#347147' };
 
 export class EmployeeAvatar {
   readonly group = new THREE.Group();
-  readonly tools = makeTools();
+  private props?: ReturnType<typeof makeTools>;
+  private get tools() { return this.props ??= makeTools(); }
   ready = false;
   private disposed = false;
+  private background = false;
   private model?: THREE.Group;
   private rig?: OriginalCharacterMotion;
   private mixer?: THREE.AnimationMixer;
@@ -26,7 +28,13 @@ export class EmployeeAvatar {
   private readonly right = new THREE.Vector3();
   pose: WorkerPose = 'Idle';
 
+  cashPickupPosition(): THREE.Vector3 | undefined {
+    if (!this.rig) return;
+    return this.group.localToWorld(this.rig.handPosition('R', new THREE.Vector3()));
+  }
+
   async build(e: Employee) {
+    if (this.background) { this.ready = true; return; }
     const person = CUSTOMER_CHARACTERS[e.seed % CUSTOMER_CHARACTERS.length];
     const model = await AssetManager.getInstance().loadRequiredModel(person.gamePath);
     if (this.disposed) {
@@ -34,6 +42,7 @@ export class EmployeeAvatar {
       this.dispose();
       return;
     }
+    if (this.background) { this.ready = true; return; }
     let seed = e.seed;
     const appearance = randomCharacterAppearance(person.gender, 'customer', () => {
       seed = (Math.imul(seed,1664525)+1013904223) >>> 0; return seed/4294967296;
@@ -60,11 +69,19 @@ export class EmployeeAvatar {
   }
 
   animate(pose: WorkerPose, delta: number, speed: number, role: Employee['role'], machine?: FacilityEntity, progress = 0) {
+    if (this.background) { this.pose = pose; return; }
     if (!this.ready) return;
     const walking = pose === 'Walk' || pose === 'CarryCrate' || pose === 'CarryBag';
     const action = this.clips.get(walking ? 'Walk' : pose === 'Assist' ? 'CheckIn' : 'Idle') ?? this.clips.get('Idle');
-    if (action && this.current !== action) {
+    if (action && pose === 'CollectCash' && this.pose !== 'CollectCash') {
+      this.mixer!.stopAllAction();
+      action.reset().play();
+      action.paused = true;
+      this.current = action;
+    } else if (action && pose !== 'CollectCash' && this.current !== action) {
       this.current?.fadeOut(.12); action.reset().fadeIn(.12).play(); this.current = action;
+    } else if (action && this.pose === 'CollectCash' && pose !== 'CollectCash') {
+      action.paused = false;
     }
     if (this.pose !== pose) this.elapsed = 0;
     this.pose = pose; this.elapsed += delta * speed;
@@ -127,6 +144,9 @@ export class EmployeeAvatar {
       const lowerGrip = this.left.set(0, .72, .17).applyEuler(vacuum.rotation).add(vacuum.position);
       const upperGrip = this.right.set(0, .94, .08).applyEuler(vacuum.rotation).add(vacuum.position);
       rig.workPose(lowerGrip, upperGrip, .025, .12, blend);
+    } else if (pose === 'CollectCash') {
+      const reach = THREE.MathUtils.smoothstep(progress, 0, .8);
+      rig.workPose(undefined, this.right.set(.24, .86 + reach * .1, .15 + reach * .23), 0, 0, blend);
     } else if (pose === 'Collect') {
       const height = .85 - reachPhase * .43;
       const left = this.left.set(-.20, height, .25);
@@ -164,9 +184,16 @@ export class EmployeeAvatar {
     }
   }
 
-  dispose() {
-    this.disposed = true; this.ready = false;
-    this.mixer?.stopAllAction(); this.group.removeFromParent();
+  async restoreVisual(e: Employee) {
+    if (!this.background || this.disposed) return;
+    this.background = false;
+    await this.build(e);
+  }
+
+  unloadVisual() {
+    // Job eligibility uses ready, even when no rig exists.
+    this.background = true;
+    this.mixer?.stopAllAction();
     if (this.model) {
       this.mixer?.uncacheRoot(this.model);
       this.model.traverse(node => {
@@ -178,12 +205,23 @@ export class EmployeeAvatar {
       });
       this.model=undefined;
     }
-    const {vacuum,mop,crate,kit,bag,scanner,panel}=this.tools;
+    this.clips.clear();
+    this.current = this.mixer = this.rig = undefined;
+    this.group.clear();
+    if (!this.props) return;
+    const {vacuum,mop,crate,kit,bag,scanner,panel} = this.props;
+    this.props = undefined;
     panel.removeFromParent();
     for (const prop of [vacuum,mop,crate,kit,bag,scanner,panel]) prop.traverse(node=>{
       const mesh=node as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.group.clear();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.ready = false;
+    this.group.removeFromParent();
+    this.unloadVisual();
   }
 }

@@ -29,6 +29,7 @@ async function step(page:Page,seconds:number) {
   await page.evaluate(n=>(window as any).tickStaff(n),seconds);
 }
 async function hire(page:Page,roles:string[]) {
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   for(const role of roles) await page.locator('.hire-btn[data-role="'+role+'"]').click();
   await page.waitForFunction(()=>[...(window as any).staffGame.workforce.workers.values()].every((w:any)=>w.avatar.ready));
@@ -106,6 +107,7 @@ test('hired people repair, operate reception and restock with individual pay, re
   expect([...snapshot.poses,...result.poses]).toEqual(expect.arrayContaining(['Collect','CarryCrate','Restock']));
   expect(result.away).toEqual({duration:2,pending:0,helped:0});
   expect(result.downtime).toBeGreaterThan(0);expect(result.jobs).toBe(2);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   const assignment=page.getByLabel('Assigned counter');
   await expect(assignment).toHaveValue('unassigned');
@@ -126,6 +128,7 @@ test('hired people repair, operate reception and restock with individual pay, re
   expect(reception).toMatchObject({jobs:1,playerAtCounter:false,reserved:1});
   expect(reception.progress).toBeGreaterThan(0);
   await page.evaluate(()=>{const g=(window as any).staffGame;g.staffSystem.update(15);});
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await expect(page.locator('[data-current-shift]')).toContainText('Staff jobs 3');
   await expect(page.locator('[data-current-shift]')).toContainText(/Wages paid \$[1-9]/);
@@ -296,6 +299,7 @@ test('two assigned receptionists independently run both counters and keep their 
   // The initial guest queued at the unattended first desk. The second desk invites them across.
   await step(page,32);
   expect(await page.evaluate(()=>(window as any).staffGame.workforce.receptionists.map((e:any)=>e.jobs))).toEqual([0,1]);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await assignments.nth(0).selectOption({label:'Counter 1'});
   await page.getByRole('button',{name:'Close management'}).click();
@@ -324,6 +328,7 @@ test('two assigned receptionists independently run both counters and keep their 
   expect(run.stationIds).toHaveLength(2);expect(run.stationIds.every(Boolean)).toBe(true);
   expect(new Set(run.stationIds).size).toBe(2);expect(run.saved).toBe(true);
   await page.reload();await ready(page);await freeze(page);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await expect(assignments.nth(1)).toHaveValue('east-counter');
   await expect(assignments.nth(0)).toHaveValue(run.cashiers[0][1]);
@@ -348,6 +353,7 @@ test('players can hire all three roles and a receptionist runs the first PC sess
   const readSave=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gaming_zone_tycoon_save_v1')!));
   expect((await readSave()).workforce.employees).toHaveLength(0);
   await page.locator('button[data-view="lounge"]').click();
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await page.getByRole('button',{name:'Hire staff',exact:true}).click();
   for(const label of ['Hire Cleaner ($100)','Hire Technician ($350)','Hire Receptionist ($150)']){
@@ -369,6 +375,7 @@ test('players can hire all three roles and a receptionist runs the first PC sess
     return employee.jobs;
   },{timeout:30000}).toBeGreaterThan(0);
   await page.reload();await ready(page);
+  await page.getByRole('button', { name: 'Game menu', exact: true }).click();
   await page.getByRole('button',{name:/Management/}).click();
   await expect(assignment).toHaveValue(receptionist.priority);
   await assignment.scrollIntoViewIfNeeded();

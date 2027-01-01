@@ -75,59 +75,9 @@ export function renderGameArtwork(gameType: MiniGameType, variant: 'hero' | 'car
     </div>`;
   }
   if (gameType === 'city_rush') {
-    return `<div class="${cls}" aria-hidden="true">
-      <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="cr-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0a1633"/>
-            <stop offset="100%" stop-color="#172554"/>
-          </linearGradient>
-          <linearGradient id="cr-road" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#1e293b"/>
-            <stop offset="100%" stop-color="#090d16"/>
-          </linearGradient>
-        </defs>
-        <rect width="320" height="150" fill="url(#cr-sky)"/>
-        <g fill="#1e3a8a" opacity="0.7">
-          <rect x="14" y="28" width="34" height="58" rx="3"/>
-          <rect x="54" y="14" width="28" height="72" rx="3"/>
-          <rect x="236" y="18" width="32" height="68" rx="3"/>
-          <rect x="274" y="34" width="34" height="52" rx="3"/>
-        </g>
-        <polygon points="122,76 198,76 286,150 34,150" fill="url(#cr-road)" stroke="#3b82f6" stroke-width="1.5"/>
-        <line x1="147" y1="76" x2="112" y2="150" stroke="#60a5fa" stroke-width="2" stroke-dasharray="8 8" opacity="0.7"/>
-        <line x1="173" y1="76" x2="208" y2="150" stroke="#60a5fa" stroke-width="2" stroke-dasharray="8 8" opacity="0.7"/>
-        <circle cx="118" cy="116" r="7" fill="#fbbf24" stroke="#fef08a" stroke-width="1.5"/>
-        <circle cx="128" cy="100" r="5.5" fill="#fbbf24" stroke="#fef08a" stroke-width="1.5"/>
-        <rect x="184" y="106" width="28" height="14" rx="4" fill="#f97316" stroke="#fed7aa" stroke-width="1.5"/>
-        <circle cx="160" cy="104" r="9" fill="#38bdf8"/>
-        <path d="M160 113 L150 132 M160 113 L172 128 M160 116 L146 120 M160 116 L174 114" stroke="#e0f2fe" stroke-width="3.5" stroke-linecap="round"/>
-      </svg>
-    </div>`;
+    return `<div class="${cls}" aria-hidden="true"><img class="city-cover" src="/assets/city-rush/art/launcher.png" alt=""></div>`;
   }
-  return `<div class="${cls}" aria-hidden="true">
-    <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="ck-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#2a120a"/>
-          <stop offset="100%" stop-color="#3b1610"/>
-        </linearGradient>
-      </defs>
-      <rect width="320" height="150" fill="url(#ck-bg)"/>
-      <rect x="0" y="104" width="320" height="46" fill="#451a12" stroke="#f97316" stroke-opacity="0.4"/>
-      <rect x="28" y="20" width="54" height="32" rx="6" fill="#7c2d12" stroke="#fb923c" stroke-width="1.5"/>
-      <rect x="92" y="20" width="54" height="32" rx="6" fill="#7c2d12" stroke="#f87171" stroke-width="1.5"/>
-      <g transform="translate(130,52)">
-        <path d="M8 26 C8 10, 62 10, 62 26 Z" fill="#f59e0b"/>
-        <rect x="6" y="28" width="58" height="7" rx="3" fill="#22c55e"/>
-        <rect x="6" y="36" width="58" height="9" rx="4" fill="#ef4444"/>
-        <rect x="8" y="46" width="54" height="5" rx="2" fill="#facc15"/>
-        <path d="M8 52 H62 V59 C62 63, 8 63, 8 59 Z" fill="#d97706"/>
-      </g>
-      <circle cx="248" cy="76" r="24" fill="#7f1d1d" stroke="#fb923c" stroke-width="2"/>
-      <circle cx="248" cy="76" r="14" fill="#fca5a5" opacity="0.35"/>
-    </svg>
-  </div>`;
+  return `<div class="${cls}" aria-hidden="true"><img class="cr-cover" src="/assets/cooking/art/launcher.webp" alt=""></div>`;
 }
 
 export function renderGameHUD(metrics: HudMetric[]): string {

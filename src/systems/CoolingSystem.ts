@@ -25,13 +25,21 @@ export class CoolingSystem {
   isPersonHot(id: string): boolean { return this.hotPeople.has(id); }
   isPcHot(id: string): boolean { return this.hotPcs.has(id); }
 
+  private background = false;
+
+  setBackground(background: boolean): void {
+    this.background = background;
+    this.group.clear();
+    this.modelKey = '';
+  }
+
   update(bounds: WorldBounds, providers: InfrastructureProvider[], people: readonly string[],
-    pcs: readonly { id: string; tier: number }[], poweredIds: ReadonlySet<string>, employeeX?: number): CoolingReadout {
+    pcs: readonly { id: string; tier: number }[], poweredIds: ReadonlySet<string>, employeeX?: number, waterFactor = 1): CoolingReadout {
     const catalog = INFRASTRUCTURE_CATALOG.airConditioner;
     const installed = providers.filter(unit => unit.kind === 'airConditioner').sort((a, b) => a.commissionedOrder - b.commissionedOrder);
     const key = [employeeX, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ,
       ...installed.map(unit => [unit.id, unit.tier, unit.mount].join(':'))].join('|');
-    if (key !== this.modelKey) {
+    if (!this.background && key !== this.modelKey) {
       this.rebuild(bounds, installed, employeeX);
       this.modelKey = key;
     }
@@ -44,6 +52,8 @@ export class CoolingSystem {
       projectedKw += catalog.powerKw[unit.tier - 1];
       powered++;
     }
+    pcCapacity = +(pcCapacity * waterFactor).toFixed(2);
+    peopleCapacity = Math.floor(peopleCapacity * waterFactor);
     this.hotPcs = allocatePcCooling(pcs, pcCapacity);
     const present = new Set(people);
     for (const id of this.people) if (!present.has(id)) this.people.delete(id);

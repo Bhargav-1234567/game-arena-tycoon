@@ -21,7 +21,7 @@ export function renderVisitorAccessDialog(place: keyof typeof VISITOR_PANELS): s
         <div class="hq-emblem"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg></div>
         <h3 id="visitor-access-dialog-title">${title}</h3>
       </div>
-      <button type="button" class="close-btn" data-world-action="close" aria-label="Close ${title}">×</button>
+      <button type="button" class="close-btn game-close-btn" data-world-action="close" aria-label="Close ${title}">✕</button>
     </header>
     <div class="utility-body">
       <section class="utility-unit-card visitor-access-card">

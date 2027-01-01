@@ -1,0 +1,30 @@
+{
+  "name": "gaming-zone-api",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "backup": "node src/backup.js",
+    "start:testing": "node --experimental-strip-types --env-file=.env.testing src/server.js",
+    "start:production": "node --experimental-strip-types --env-file=.env.production src/server.js",
+    "start": "node --experimental-strip-types src/server.js",
+    "dev": "node --experimental-strip-types --watch src/server.js",
+    "test": "node --experimental-strip-types --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mongoose": "^8.19.0",
+    "jsonwebtoken": "^9.0.2",
+    "google-auth-library": "^10.3.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "cors": "^2.8.5",
+    "cookie": "^1.0.2",
+    "pino": "^9.9.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^10.2.0",
+    "supertest": "^7.1.4"
+  }
+}

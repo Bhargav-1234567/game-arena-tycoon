@@ -7,7 +7,7 @@ export function renderCafeDialog(partnered: boolean, error: string): string {
   return `<div class="utility-drawer-handle" aria-hidden="true"></div>
     <header class="modal-header">
       <div class="modal-title-wrap"><div class="hq-emblem">${CUP_ICON}</div><h3 id="cafe-dialog-title">Pixel Bites Café</h3></div>
-      <button type="button" class="close-btn" data-world-action="close" aria-label="Close Pixel Bites Café">×</button>
+      <button type="button" class="close-btn game-close-btn" data-world-action="close" aria-label="Close Pixel Bites Café">✕</button>
     </header>
     <div class="utility-body">
       <p class="utility-error" role="alert" ${error ? '' : 'hidden'}>${escapeHtml(error)}</p>

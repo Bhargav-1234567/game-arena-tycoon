@@ -2,7 +2,7 @@ import { INFRASTRUCTURE_CATALOG } from '../data/infrastructure.ts';
 import { EMPLOYEE_ROOM_X, serviceWing, WAITING_ROOM_BOUNDS, type WorldBounds } from '../data/world-layout.ts';
 
 export const AC_PRICES = [500, 750, 1500, 2800, 4600] as const;
-export const AC_NAMES = ['Wall split', 'Twin-fan split', 'Ceiling cassette', 'Exposed duct', 'Industrial duct'] as const;
+export const AC_NAMES = ['Wall split', 'Twin-fan split', 'Dual-outlet split', 'Exposed duct', 'Industrial duct'] as const;
 
 export function acMount(bounds: WorldBounds, mount: number, employeeX = EMPLOYEE_ROOM_X) {
   if (mount < 6) {

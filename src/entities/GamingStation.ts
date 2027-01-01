@@ -236,6 +236,44 @@ export class GamingStation {
     this.group.add(this.selectionRing);
   }
 
+  // Keep the transform and computed chair offsets used by navigation.
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.premiumGroup = undefined;
+    this.chairMesh = this.deskMesh = this.pcMesh = this.monitorMesh = undefined;
+    this.keyboardMesh = this.mouseMesh = this.speakerMesh = this.headphonesMesh = undefined;
+  }
+
+  async maxComponents(changes: Partial<GamingStation>, save: () => void) {
+    if (this.isUpgrading || this.serviceOwner || this.tournamentReserved || this.isOccupied) throw new Error('Wait until the station is free.');
+    this.isUpgrading = true;
+    try {
+      const models = [
+        ['PC', 'pcMesh'], ['Monitor', 'monitorMesh'], ['Chair', 'chairMesh'], ['Desk', 'deskMesh'],
+        ['Keyboard', 'keyboardMesh'], ['Mouse', 'mouseMesh'], ['Speaker', 'speakerMesh'], ['Headphones', 'headphonesMesh']
+      ] as const;
+      const loaded = await Promise.all(models.map(async ([key, field]) => {
+        const tier = changes[`current${key}`];
+        if (!tier) return;
+        const mesh = await AssetManager.getInstance().loadRequiredModel(tier.model);
+        return { field, mesh };
+      }));
+      if (this.serviceOwner || this.tournamentReserved || this.isOccupied) throw new Error('Station is busy.');
+      if ((changes.currentChair || changes.currentDesk) && this.prepareUpgradePlacement?.(
+        changes.currentChair?.level ?? this.currentChair.level, changes.currentDesk?.level ?? this.currentDesk.level)) {
+        throw new Error('Make room for this larger station first.');
+      }
+      save();
+      for (const entry of loaded) if (entry) {
+        this[entry.field]?.removeFromParent();
+        this[entry.field] = entry.mesh;
+        this.group.add(entry.mesh);
+      }
+      this.updateLayout();
+      this.onLayoutChanged?.();
+    } finally { this.isUpgrading = false; }
+  }
+
   public async build() {
     if (this.premium) return this.refreshPremium();
     const assetMgr = AssetManager.getInstance();
@@ -371,6 +409,8 @@ export class GamingStation {
   }
 
   public getTechnicianPosition(): THREE.Vector3 {
+    // Leave a reachable approach beside the chair when the desk is against the east wall.
+    if (this.premium?.kind === 'stream') return this.group.localToWorld(new THREE.Vector3(1.2, 0, .6));
     const surface = DESK_SURFACES[this.currentDesk.level];
     return this.group.localToWorld(new THREE.Vector3(Math.max(.8, surface.maxRightX) + .36, 0, -.05));
   }

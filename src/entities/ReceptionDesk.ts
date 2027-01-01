@@ -19,7 +19,7 @@ export const RECEPTION_TIERS: ReceptionTier[] = [
     level: 1,
     name: 'Starter Front Desk',
     price: 300,
-    model: '/assets/models/furniture/counters/reception_lvl1.glb',
+    model: 'builtin:reception-1',
     desktopItems: 'Check-in monitor, guest ledger and card reader',
     perkDescription: 'Starter check-in counter for greeting visitors.',
     reputationBonus: 10,
@@ -29,7 +29,7 @@ export const RECEPTION_TIERS: ReceptionTier[] = [
     level: 2,
     name: 'Executive Reception Counter',
     price: 650,
-    model: '/assets/models/furniture/counters/reception_lvl2.glb',
+    model: 'builtin:reception-2',
     desktopItems: 'Wide monitor, receipt printer and card reader',
     perkDescription: 'Speeds up customer check-in throughput by +25%.',
     reputationBonus: 20,
@@ -39,7 +39,7 @@ export const RECEPTION_TIERS: ReceptionTier[] = [
     level: 3,
     name: 'Tech Bar Counter',
     price: 1200,
-    model: '/assets/models/furniture/counters/reception_lvl3.glb',
+    model: 'builtin:reception-3',
     desktopItems: 'Dual displays, receipt printer and card reader',
     perkDescription: 'Digital check-in reduces queue wait times by +50%.',
     reputationBonus: 35,
@@ -49,7 +49,7 @@ export const RECEPTION_TIERS: ReceptionTier[] = [
     level: 4,
     name: 'Cyberpunk POS Arena Terminal',
     price: 2400,
-    model: '/assets/models/furniture/counters/reception_lvl4.glb',
+    model: 'builtin:reception-4',
     desktopItems: 'Dual displays, receipt printer and contactless ticket scanner',
     perkDescription: 'Automated ticketing: +75% check-in throughput. Maximum prestige!',
     reputationBonus: 60,
@@ -70,6 +70,8 @@ export class ReceptionDesk {
   private selectionRing?: THREE.Mesh;
   public isSelected: boolean = false;
   public isUpgrading = false;
+
+  get checkInScreen() { return this.mesh?.getObjectByName('Check-in touchscreen'); }
 
   constructor(
     id: string,
@@ -160,19 +162,41 @@ export class ReceptionDesk {
       box(neon, .12, .035, .015, -.75, 1.23, .48, true);
     }
     batchFixtures(counter);
+    // Local coordinates face the operator, including on rotated counters.
+    const screen = new THREE.Group();
+    screen.name = 'Check-in touchscreen';
+    screen.position.set(-.42, 1.32, -.105);
+    screen.rotation.y = Math.PI;
+    screen.scale.x = .39 + level * .045;
+    screen.visible = false;
+    counter.add(screen);
+    const tile = (color: number, w: number, h: number, x: number, y: number, z: number) => {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, .001), new THREE.MeshBasicMaterial({ color }));
+      part.position.set(x, y, z);
+      screen.add(part);
+      return part;
+    };
+    tile(0x101c38, 1, .23, 0, 0, 0);
+    tile(0x304977, .9, .09, 0, .05, .002).name = 'guest';
+    tile(0x58eaff, .14, .026, -.28, .066, .004);
+    tile(0x58eaff, .24, .023, -.28, .032, .004);
+    tile(0xffffff, .43, .01, .13, .062, .004);
+    tile(0xbadfff, .31, .008, .07, .036, .004);
+    tile(0x304977, .9, .072, 0, -.055, .002).name = 'confirm';
+    tile(0xffffff, .045, .027, -.043, -.062, .004).rotation.z = .68;
+    tile(0xffffff, .045, .049, .031, -.054, .004).rotation.z = -.68;
     return counter;
+  }
+
+  unloadVisual(): void {
+    this.group.clear();
+    this.selectionRing = this.mesh = this.queueMarkings = undefined;
   }
 
   public build(): void {
     this.mesh = this.createCounter(this.currentTier.level);
     this.group.add(this.mesh);
     this.addQueueMarkings();
-
-    const marker = new THREE.Mesh(new THREE.RingGeometry(.21, .28, 48),
-      new THREE.MeshBasicMaterial({ color: 0x50f2cf, side: THREE.DoubleSide }));
-    marker.rotation.x = -Math.PI / 2;
-    marker.position.set(0, .035, RECEPTION_STAFF_Z);
-    this.group.add(marker);
 
     // Selection highlight ring around reception table
     const ringGeo = new THREE.RingGeometry(.76, .85, 32);
@@ -223,8 +247,8 @@ export class ReceptionDesk {
     }
   }
 
-  public async upgrade(nextTier: ReceptionTier, beforeCommit: () => boolean = () => true): Promise<void> {
-    if (this.isUpgrading || !this.group.visible || nextTier.level !== this.currentTier.level + 1) throw new Error('This upgrade is no longer available.');
+  public async upgrade(nextTier: ReceptionTier, beforeCommit: () => boolean = () => true, max = false): Promise<void> {
+    if (this.isUpgrading || !this.group.visible || nextTier.level !== (max ? RECEPTION_TIERS.length : this.currentTier.level + 1)) throw new Error('This upgrade is no longer available.');
     this.isUpgrading = true;
     try {
       const model = this.createCounter(nextTier.level);
