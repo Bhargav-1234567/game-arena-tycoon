@@ -1,3 +1,4 @@
+import { initializeIndex } from './startupDiagnostics.js';
 import { installPlay } from './play.js';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
@@ -64,8 +65,8 @@ export async function installCommerce(app, db, authenticate, sandbox, config, pr
   const wallets = db.db.collection('purchased_wallets');
   const grants = db.db.collection('paid_grants');
   const ledger = db.db.collection('financial_ledger');
-  await grants.createIndex({ owner: 1, revision: 1 }, { unique: true });
-  await ledger.createIndex({ owner: 1, createdAt: 1 });
+  await initializeIndex('paid_grants', () => grants.createIndex({ owner: 1, revision: 1 }, { unique: true }));
+  await initializeIndex('financial_ledger', () => ledger.createIndex({ owner: 1, createdAt: 1 }));
   app.get('/api/wallet', authenticate, async (req, res) => {
     const owner = req.player.id;
     res.json(await wallets.findOne({ _id: owner }) ?? emptyWallet(owner));
