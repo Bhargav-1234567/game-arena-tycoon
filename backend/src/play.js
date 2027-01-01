@@ -1,3 +1,4 @@
+import { initializeIndex } from './startupDiagnostics.js';
 import { GoogleAuth, OAuth2Client } from 'google-auth-library';
 import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -71,7 +72,7 @@ export function checkPlay(record, id, account) {
 export async function installPlay(app, db, authenticate, config, commit, provider = publisher(config)) {
   const orders = db.db.collection('play_orders');
   const wallets = db.db.collection('purchased_wallets');
-  await orders.createIndex({ status: 1, updated: 1 });
+  await initializeIndex('play_orders', () => orders.createIndex({ status: 1, updated: 1 }));
   const item = z.string().refine(value => Object.hasOwn(TEST_PRODUCTS, value));
   const tester = (req, res, next) => config.TEST_GOOGLE_SUB_ALLOWLIST.split(',').map(x => x.trim())
     .includes(req.player.googleSub) ? next() : res.sendStatus(403);

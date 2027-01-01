@@ -1,3 +1,4 @@
+import { initializeIndex } from './startupDiagnostics.js';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
@@ -25,7 +26,7 @@ export async function createApp(db, config, log, google = new OAuth2Client(), pr
     refreshHash: { type: String, unique: true, sparse: true },
     expires: Date
   }, { timestamps: true }));
-  await Player.init();
+  await initializeIndex('players', () => Player.init());
   const app = express();
   const allowed = (list, id) => !!id && !!list?.split(',').map(s => s.trim()).includes(id);
   const secure = config.NODE_ENV !== 'development';
