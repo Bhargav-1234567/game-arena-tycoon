@@ -20,6 +20,14 @@ Use Settings → Game in development to compare and restore device-only test bac
 
 Use environment-specific Vite files for VITE_GAME_API and VITE_GOOGLE_CLIENT_ID. Supply server configuration through deployment secrets following backend/.env.example. Use separate origins, credentials and database permissions. BILLING_MODE=google is restricted to allowlisted Play testing. Follow the [Android handoff](../docs/ANDROID_HANDOFF.md) for build commands and support configuration. Never ship a development bundle.
 
+## Render and Play notification checks
+
+Render sets RENDER=true automatically. Development keeps Express proxy trust disabled. Hosted builds restrict the direct peer to internal or Cloudflare networks and allow only a Cloudflare address at the next hop. Keep private network access restricted to trusted services. Review the [Cloudflare ranges](https://www.cloudflare.com/ips/) when ingress changes.
+
+1. After deploying the backend, request /health through the public Render URL. Look for `Render proxy path observed` in the instance logs. The entry reports the selected hop count and whether it matches the edge client address. Each combination logs once per process. Investigate zero hops or matchesEdge=false before relying on per-client limits. Never set blanket proxy trust.
+2. Configure GOOGLE_PLAY_PACKAGE_NAME, GOOGLE_PUBSUB_AUDIENCE and GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT. Use a wrapped, authenticated Pub/Sub push to /api/play/notifications with the configured audience. A POST without a bearer token should return 403. A 404 indicates missing configuration or an older deployment.
+3. Send a test notification from Play Console. Expect HTTP 204 and an `rtdn_test` log with the environment only. Keep billing disabled for this check. With billing disabled, actual product or void notifications receive 503 for retry. No checkout credentials are needed for a test notification.
+
 ## Tests and backups
 
 Run `npm test` and `npm --prefix backend test`. Backend tests spin up isolated local replicas. The recovery test checks balances, receipts and transactions and exercises rollback on a damaged snapshot.

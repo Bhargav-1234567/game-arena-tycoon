@@ -5,7 +5,6 @@ import androidx.credentials.exceptions.GetCredentialException;
 import androidx.core.content.ContextCompat;
 import com.google.android.libraries.identity.googleid.*;
 import com.google.android.gms.games.PlayGames;
-import com.google.android.gms.games.PlayGamesSdk;
 import com.google.android.gms.games.SnapshotsClient;
 import com.google.android.gms.games.snapshot.Snapshot;
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange;
@@ -47,7 +46,6 @@ public class GameIdentity extends Plugin {
             call.reject("Play Games unavailable"); return;
         }
         getActivity().runOnUiThread(() -> {
-            PlayGamesSdk.initialize(getActivity().getApplication());
             PlayGames.getGamesSignInClient(getActivity()).signIn().addOnCompleteListener(auth -> {
                 if (!auth.isSuccessful() || !auth.getResult().isAuthenticated()) { call.reject("Sign in to Play Games first"); return; }
                 SnapshotsClient client = PlayGames.getSnapshotsClient(getActivity());
