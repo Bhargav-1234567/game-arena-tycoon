@@ -1,5 +1,5 @@
 import { initializeIndex } from './startupDiagnostics.js';
-import { GoogleAuth, OAuth2Client } from 'google-auth-library';
+import { GoogleAuth } from 'google-auth-library';
 import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { TEST_PRODUCTS } from '../../src/data/PremiumStore.ts';
@@ -156,28 +156,10 @@ export async function installPlay(app, db, authenticate, config, commit, provide
   timer.unref();
   db.once('close', () => clearInterval(timer));
 
-  if (config.GOOGLE_PUBSUB_AUDIENCE && config.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT) {
-    const oauth = new OAuth2Client();
-    app.post('/api/play/notifications', async (req, res) => {
-      try {
-        const ticket = await oauth.verifyIdToken({ audience: config.GOOGLE_PUBSUB_AUDIENCE,
-          idToken: (req.get('authorization') ?? '').replace(/^Bearer /, '') });
-        const claims = ticket.getPayload();
-        if (!claims.email_verified || claims.email !== config.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT) throw new Error();
-      } catch { return res.sendStatus(403); }
-      const event = JSON.parse(Buffer.from(req.body.message.data, 'base64').toString());
-      if (event.packageName !== config.GOOGLE_PLAY_PACKAGE_NAME) return res.sendStatus(403);
-      const notice = event.voidedPurchaseNotification ?? event.oneTimeProductNotification;
-      if (notice?.purchaseToken) {
-        const key = digest(notice.purchaseToken);
-        const row = await orders.findOne({ _id: key });
-        if (row && event.voidedPurchaseNotification) await review(key);
-        else if (row) {
-          const data = await provider(row.id, notice.purchaseToken);
-          if (data.purchaseState === 1) await review(key);
-        }
-      }
-      res.sendStatus(204);
-    });
-  }
+  return async (token, voided) => {
+    const key = digest(token);
+    const row = await orders.findOne({ _id: key });
+    if (!row) return;
+    if (voided || (await provider(row.id, token)).purchaseState === 1) await review(key);
+  };
 }

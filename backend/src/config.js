@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const schema = z.object({
+  RENDER: z.string().optional(),
   NODE_ENV: z.enum(['production', 'development', 'test']),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\/.+/),

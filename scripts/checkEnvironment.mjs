@@ -15,7 +15,9 @@ function check(group, values, names) {
   if (missing.length) problems.push(group + ' missing ' + missing.join(', '));
 }
 check('Client', env, ['VITE_GAME_API','VITE_GOOGLE_CLIENT_ID','VITE_PGS_GAME_ID','VITE_SUPPORT_EMAIL','VITE_PRIVACY_POLICY_URL','VITE_TERMS_URL']);
-check('Upload', env, ['ANDROID_VERSION_CODE','ANDROID_KEYSTORE_PATH','ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_ALIAS','ANDROID_KEY_PASSWORD']);
+check('Upload', env, ['ANDROID_VERSION_CODE','ANDROID_KEYSTORE_PATH','ANDROID_KEY_ALIAS',
+  ...(process.platform === 'win32' && env.ANDROID_KEYSTORE_DPAPI_PATH ? [] : ['ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_PASSWORD'])]);
+if (env.ANDROID_KEYSTORE_DPAPI_PATH && !existsSync(env.ANDROID_KEYSTORE_DPAPI_PATH)) problems.push('Protected upload password file missing');
 if (env.ANDROID_KEYSTORE_PATH && !existsSync(env.ANDROID_KEYSTORE_PATH)) problems.push('Upload key file missing');
 if (env.ANDROID_VERSION_CODE && !/^[1-9][0-9]*$/.test(env.ANDROID_VERSION_CODE)) problems.push('Invalid ANDROID_VERSION_CODE');
 check('Server', backend, ['MONGODB_URI','JWT_ACCESS_SECRET','GOOGLE_CLIENT_ID','ADMIN_ALLOWED_ORIGIN','ADMIN_GOOGLE_SUB_ALLOWLIST','FINANCIAL_BACKUP_PATH']);

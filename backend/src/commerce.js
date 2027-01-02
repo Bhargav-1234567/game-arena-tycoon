@@ -100,7 +100,8 @@ export async function installCommerce(app, db, authenticate, sandbox, config, pr
       return { grant, revision: wallet.revision, wallet };
     }, { writeConcern: { w: 'majority' }, readConcern: { level: 'snapshot' } });
   }
-  if (config.BILLING_MODE === 'google') await installPlay(app, db, authenticate, config, commit, provider);
+  const onPurchase = config.BILLING_MODE === 'google'
+    ? await installPlay(app, db, authenticate, config, commit, provider) : undefined;
   if (!sandbox && config.BILLING_MODE !== 'google') return;
   app.post(sandbox ? '/api/dev/order' : '/api/wallet/spend', authenticate, async (req, res) => {
     if (sandbox && !req.player.googleSub.startsWith('dev:')) return res.sendStatus(403);
@@ -110,4 +111,5 @@ export async function installCommerce(app, db, authenticate, sandbox, config, pr
     if (typeof outcome === 'string') return res.status(409).json({ error: outcome });
     res.json(outcome);
   });
+  return onPurchase;
 }

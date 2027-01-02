@@ -11,6 +11,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { installCommerce } from './commerce.js';
+import { configureRenderProxy } from './renderProxy.js';
+import { installNotifications } from './notifications.js';
 
 const hash = token => createHash('sha256').update(token).digest('hex');
 const duration = 30 * 86400000;
@@ -28,6 +30,7 @@ export async function createApp(db, config, log, google = new OAuth2Client(), pr
   }, { timestamps: true }));
   await initializeIndex('players', () => Player.init());
   const app = express();
+  if (config.RENDER === 'true' && config.APP_ENV !== 'development') configureRenderProxy(app, log);
   const allowed = (list, id) => !!id && !!list?.split(',').map(s => s.trim()).includes(id);
   const secure = config.NODE_ENV !== 'development';
   const cookieName = secure ? '__Host-gzt' : 'gzt';
@@ -118,7 +121,8 @@ export async function createApp(db, config, log, google = new OAuth2Client(), pr
       review: !!wallet?.review, transactions });
   });
   app.get('/api/player/profile', authenticate, (req, res) => res.json(profile(req.player)));
-  await installCommerce(app, db, authenticate, sandbox, config, provider);
+  const onPurchase = await installCommerce(app, db, authenticate, sandbox, config, provider);
+  installNotifications(app, config, log, google, onPurchase);
   app.use((err, req, res, _next) => {
     if (err instanceof z.ZodError || err.type === 'entity.parse.failed') return reject(res, 400, 'invalid_request');
     if (err.status === 413) return reject(res, 413, 'too_large');

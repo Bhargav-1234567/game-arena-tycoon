@@ -7,6 +7,9 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { configuration } from '../src/config.js';
+import { generateKeyPairSync } from 'node:crypto';
+import { OAuth2Client } from 'google-auth-library';
+import jwt from 'jsonwebtoken';
 
 let db, mongo, app;
 const origin = 'http://localhost:3000';
@@ -107,12 +110,19 @@ test('testing billing enforces tester, token ownership, durable grants, recovery
     GOOGLE_PLAY_PACKAGE_NAME: 'com.gamingzonetycoon.app', TEST_GOOGLE_SUB_ALLOWLIST: 'tester,other',
     GOOGLE_SERVICE_ACCOUNT_EMAIL: 'fixture', GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: 'fixture',
     PURCHASE_ACCOUNT_HASH_SECRET: 'k'.repeat(32), PURCHASE_TOKEN_ENCRYPTION_KEY: 'a'.repeat(64),
-    ADMIN_ALLOWED_ORIGIN: 'https://admin.example', ADMIN_GOOGLE_SUB_ALLOWLIST: 'agent' };
+    ADMIN_ALLOWED_ORIGIN: 'https://admin.example', ADMIN_GOOGLE_SUB_ALLOWLIST: 'agent',
+    GOOGLE_PUBSUB_AUDIENCE: 'https://api.example.org/api/play/notifications',
+    GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: 'push@example.iam.gserviceaccount.com' };
   assert.throws(() => configuration({ ...options, APP_ENV: 'production', MONGODB_URI: 'mongodb://localhost/gzt_accounts_prod' }));
   const isolated = db.useDb('gzt_accounts_test');
   let account, attempts = 0, acknowledged = 0;
   const server = await createApp(isolated, configuration(options), { error() {} }, {
-    async verifyIdToken({ idToken }) { return { getPayload: () => ({ sub: idToken }) }; }
+    async verifyIdToken({ idToken, audience }) {
+      if (audience === options.GOOGLE_PUBSUB_AUDIENCE && idToken === 'push-fixture') {
+        return { getPayload: () => ({ aud: audience, email: options.GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT, email_verified: true }) };
+      }
+      return { getPayload: () => ({ sub: idToken }) };
+    }
   }, async (id, token, action) => {
     if (action === 'consume' && ++attempts === 1) throw new Error('Temporary provider outage');
     if (action === 'acknowledge') acknowledged++;
@@ -156,6 +166,13 @@ test('testing billing enforces tester, token ownership, durable grants, recovery
   assert.equal(summary.transactions.length, 3);
   assert.equal(summary.transactions[1].balance, 85);
   assert.ok(!JSON.stringify(summary).includes('testtoken'));
+  const notice = { packageName: options.GOOGLE_PLAY_PACKAGE_NAME, voidedPurchaseNotification: { purchaseToken: 'testtoken' } };
+  const push = () => request(server).post('/api/play/notifications').set('Authorization', 'Bearer push-fixture')
+    .send({ message: { data: Buffer.from(JSON.stringify(notice)).toString('base64') } });
+  await push().expect(204);
+  await push().expect(204);
+  assert.equal((await lookup('agent')).body.review, true);
+  await send('play/intent', { id }, access).expect(409);
 });
 
 test('voided order reconciliation follows page tokens and uses only token digests', async () => {
@@ -165,4 +182,64 @@ test('voided order reconciliation follows page tokens and uses only token digest
     async key => keys.push(key));
   assert.deepEqual(keys, [digest('first'), digest('second')]);
   await assert.rejects(() => reconcileVoids(async () => ({ tokenPagination: { nextPageToken: 'same' } }), async () => {}));
+});
+
+test('Render applies both limits per client across supported proxy paths and ignores extra prefixes', async () => {
+  assert.equal(app.get('trust proxy'), false);
+  const options = configuration({ ...env, NODE_ENV: 'production', APP_ENV: 'testing', RENDER: 'true',
+    CLIENT_ORIGINS: 'https://localhost', MONGODB_URI: 'mongodb://localhost/gzt_accounts_test' });
+  const logs = [];
+  const server = await createApp(db.useDb('gzt_proxy'), options, { info: row => logs.push(row) });
+  const trust = server.get('trust proxy fn');
+  assert.equal(trust('203.0.113.1', 0), false);
+  assert.equal(trust('10.0.0.1', 0), true);
+  assert.equal(trust('10.0.0.1', 1), false);
+  assert.equal(trust('2606:4700::1', 1), true);
+  assert.equal(trust('104.16.0.1', 2), false);
+  const client = '192.0.2.45';
+  const getWith = (path, chain, ip = client) => request(server).get('/api/' + path)
+    .set('CF-Connecting-IP', ip).set('X-Forwarded-For', chain);
+  await getWith('wallet', client).expect('X-RateLimit-Limit', '180').expect(401);
+  await getWith('wallet', '198.51.100.2, ' + client + ', 104.16.0.1').expect('X-RateLimit-Remaining', '178');
+  for (let i = 0; i < 30; i++) {
+    await getWith('auth/missing', '198.51.100.' + i + ', ' + client).expect(404);
+  }
+  await getWith('auth/missing', client).expect(429);
+  await getWith('auth/missing', '192.0.2.46', '192.0.2.46').expect(404);
+  assert.deepEqual(logs, [{ hops: 1, matchesEdge: true }, { hops: 2, matchesEdge: true }]);
+});
+
+test('Pub/Sub verifies signed test pushes with checkout disabled and logs no request data', async () => {
+  const path = '/api/play/notifications';
+  const audience = 'https://api.example.org' + path;
+  const email = 'push@example.iam.gserviceaccount.com';
+  const packageName = 'com.gamingzonetycoon.app';
+  const options = configuration({ ...env, NODE_ENV: 'production', APP_ENV: 'testing',
+    CLIENT_ORIGINS: 'https://localhost', MONGODB_URI: 'mongodb://localhost/gzt_accounts_test',
+    GOOGLE_PUBSUB_AUDIENCE: audience, GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: email,
+    GOOGLE_PLAY_PACKAGE_NAME: packageName, BILLING_MODE: 'disabled' });
+  const google = new OAuth2Client();
+  // Only the public certificate source is a fixture. Use the real Google JWT verifier.
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  google.getFederatedSignonCertsAsync = async () => ({
+    certs: { fixture: publicKey.export({ type: 'spki', format: 'pem' }) }
+  });
+  const sign = claims => jwt.sign({ aud: audience, iss: 'https://accounts.google.com',
+    email, email_verified: true, ...claims }, privateKey, { algorithm: 'RS256', keyid: 'fixture', expiresIn: 300 });
+  const logs = [];
+  const server = await createApp(db.useDb('gzt_push'), options, { info: (...args) => logs.push(args) }, google);
+  const event = { packageName, testNotification: { version: '1.0' }, secret: 'never-log' };
+  const wrap = value => ({ message: { data: Buffer.from(JSON.stringify(value)).toString('base64') } });
+  const send = (token, payload = wrap(event)) => request(server).post(path).set('Authorization', 'Bearer ' + token).send(payload);
+  const token = sign({});
+  await request(server).post(path).send(wrap(event)).expect(403);
+  await send('invalid').expect(403);
+  await send(sign({ aud: 'other' })).expect(403);
+  await send(sign({ email_verified: false })).expect(403);
+  await send(sign({ email: 'elsewhere@example.com' })).expect(403);
+  await send(token, wrap({ ...event, packageName: 'wrong' })).expect(403);
+  await send(token, { message: { data: '!' } }).expect(400);
+  await send(token, wrap({ packageName, oneTimeProductNotification: { purchaseToken: 'private' } })).expect(503);
+  await send(token).expect(204);
+  assert.deepEqual(logs, [[{ event: 'rtdn_test', environment: 'testing' }, 'Authenticated Play test notification received']]);
 });
